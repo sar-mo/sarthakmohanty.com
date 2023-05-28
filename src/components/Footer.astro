@@ -1,21 +1,33 @@
 ---
-import Social from './Social.astro';
 
 const socials = [
     {
         platform : "GitHub",
+        logo: "github.svg",
         url: "github.com/sar-mo",
     },
     {
         platform : "LinkedIn",
+        logo: "linkedin.svg",
         url: "linkedin.com/in/sarmo",
     },
     {
         platform : "Instagram",
+        logo: "instagram.svg",
         url: "instagram.com/sarthak_m03",
     },
 ]
 ---
+
+<footer>
+    {socials.map(social => (
+        <a href={`https://www.${social.url}`} class="social" target="_blank">
+            <img src={`assets/${social.logo}`} alt={`${social.platform} logo`} />
+            {social.platform}
+        </a>
+    ))}
+</footer>
+
 
 <style>
     footer {
@@ -23,11 +35,36 @@ const socials = [
       gap: 1rem;
       margin-top: 2rem;
     }
+
+    .social {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem;
+        border-radius: 0.5rem;
+        background-color: var(--color-bg);
+        color: var(--color-text);
+        transition: background-color 0.2s ease-in-out;
+    }
+
+    .social:hover {
+        background-color: var(--color-bg-hover);
+    }
+
+    .social img {
+        width: 1.5rem;
+        height: 1.5rem;
+    }
+
+    .social:hover img {
+        filter: invert(1);
+    }
+
+    @media (max-width: 768px) {
+        footer {
+            flex-direction: column;
+            align-items: center;
+        }
+    }
 </style>
 
-
-<footer>
-    {socials.map(social => (
-        <Social {...social} />
-    ))}
-</footer>
