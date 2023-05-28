@@ -1,10 +1,21 @@
 ---
 import Social from './Social.astro';
 
-const platform = "github";
-const username = "sar-mo";
+const socials = [
+    {
+        platform : "GitHub",
+        url: "github.com/sar-mo",
+    },
+    {
+        platform : "LinkedIn",
+        url: "linkedin.com/in/sarmo",
+    },
+    {
+        platform : "Instagram",
+        url: "instagram.com/sarthak_m03",
+    },
+]
 ---
-
 
 <style>
     footer {
@@ -16,7 +27,7 @@ const username = "sar-mo";
 
 
 <footer>
-  <Social platform="twitter" username="astrodotbuild" />
-  <Social platform="github" username="withastro" />
-  <Social platform="youtube" username="astrodotbuild" />
+    {socials.map(social => (
+        <Social {...social} />
+    ))}
 </footer>
