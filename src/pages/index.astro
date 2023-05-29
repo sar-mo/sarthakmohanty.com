@@ -1,17 +1,56 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-const pageTitle = "Sarthak Mohanty";
+import { Image, Picture } from '@astrojs/image/components';
+import BaseLayout from "../layouts/BaseLayout.astro";
 ---
-<BaseLayout pageTitle={pageTitle}>
-  <h2>Home Page</h2>
 
-  <p> email: mail (dot) sarthak (dot) mohanty (dot) com</p>
-  Hello, this is my personal website. <u>It is currently still under development.</u>
+<BaseLayout>
+  <div class="home-page">
+    <div>
+      <Image
+        class="profile picture"
+        aspectRatio="1:1"
+        format="webp"
+        width={300}
+        height={300}
+        src="/profile.jpg#"
+        alt="Profile image"
+      />
+    </div>
+    <h1>Hello, Hello! I'm Sarthak!</h2>
 
-  <p> This website is being built using <a href="https://astro.build/" target="_blank">Astro</a> and hosted on <a href="https://vercel.com/" target="_blank">Vercel</a>.
-      You can follow along on this journey at my <a href="https://sarthakmohanty.com/posts/post-1" target="_blank">blog post</a> documenting the process.
-  </p>
+    Welcome to my personal website, which is <u> currently still under development.</u
+    >
 
-  I'm a 19 year old student who recently graduated from Georgia Institute of Technology (GT) with a Bachelors of Science degree in Computer Science. Currently, I am spending time with my family, and will return to
-  Georgia Tech in the Fall to continue my Master's degree.
+    <p>
+      This website is being built using <a
+        href="https://astro.build/"
+        target="_blank">Astro</a
+      > and hosted on <a href="https://vercel.com/" target="_blank">Vercel</a>.
+      You can follow along on this journey at my <a
+        href="https://sarthakmohanty.com/posts/post-1"
+        target="_blank">blog post</a
+      > documenting the process.
+    </p>
+
+    I'm a 19 year old student who recently graduated from Georgia Institute of
+    Technology (GT) with a Bachelors of Science degree in Computer Science.
+    Currently, I am spending time with my family, and will return to Georgia
+    Tech in the Fall to continue my Master's degree.
+
+
+    <p>email: mail (dot) sarthak (dot) mohanty (dot) com</p>
+  </div>
 </BaseLayout>
+
+  <style>
+    .home-page {
+      text-align: center;
+      padding: 10rem;
+      /* margin-top: 10rem; */
+    }
+
+    .profile {
+      border-radius: 50%;
+      margin: 0 auto;
+    }
+  </style>

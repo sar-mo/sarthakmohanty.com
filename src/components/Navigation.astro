@@ -20,7 +20,15 @@ const navLinks = [
 ---
 
 <div class="nav-links">
-  {navLinks.map((item) => (
-    <a href={item.url}>{item.label}</a>
-  ))}
+  {navLinks.map((item) => <a href={item.url}>{item.label}</a>)}
 </div>
+
+<style>
+  .nav-links {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: 1rem;
+    text-decoration: none;
+  }
+</style>
