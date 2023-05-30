@@ -1,5 +1,9 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+
+import InterestCard from '../../components/InterestCard.astro';
+
+
 const pageTitle = "Interests";
 
 const interests = ["gym", "chess"]
@@ -7,18 +11,7 @@ const interests = ["gym", "chess"]
 <BaseLayout pageTitle={pageTitle}>
     <ul>
         {interests.map((interest) => (
-            <li>
-                <a href={`${interest}`}> {interest}</a>
-            </li>
+            <InterestCard interestTitle={interest} />
         ))}
     </ul>
 </BaseLayout>
-
-<style>
-    {
-      padding: 0.5rem 1rem;
-      color: white;
-      background-color: #4c1d95;
-      text-decoration: none;
-    }
-  </style>

@@ -1,0 +1,25 @@
+---
+    const {interestTitle} = Astro.props;
+---
+
+<a class="box" href={interestTitle}>
+   <h1>{interestTitle}</h1>
+</a> 
+
+<style>
+  .box {
+    transition: box-shadow .3s;
+    width: 300px;
+    height: 500px;
+    margin: 50px;
+    border-radius:10px;
+    background: #fff;
+    float: left;
+    color: black;
+    
+  }
+  .box:hover {
+    box-shadow: 0 0 11px var(--light-purple)
+  }
+
+</style>

@@ -1,8 +1,5 @@
 ---
 
-import github from "../assets/logos/github.svg";
-
-
 const socials = [
     {
         platform : "GitHub",
@@ -25,46 +22,8 @@ const socials = [
 <footer>
     {socials.map(social => (
         <a href={`https://www.${social.url}`} class="social" target="_blank">
-            <img src={`logos/${social.logo}`} alt={`${social.platform} logo`} class='iconImage'/>
+            <img src={`/assets/${social.logo}`} alt={`${social.platform} logo`} class='iconImage'/>
             {social.platform}
         </a>
     ))}
 </footer>
-
-
-<style>
-    footer {
-        display: flex;
-        gap: 1rem;
-        margin-top: auto;
-        padding: 2rem;
-        justify-content: center;
-
-    }
-
-    .social {
-        display: flex;
-        align-items: center;
-        transition: all 0.3s;
-    }
-
-    .social:hover {
-        color: #00bcd4;
-    }
-
-    .social img {
-        margin-left: 10px;
-        margin-right: 10px;
-    }
-
-    @media (min-width: 640px) {
-    .social img {
-        height: 2rem;
-        width: 2rem;
-    }
-    }
-
-    .iconImage {
-        color: "#AB7C94";
-    }
-</style>

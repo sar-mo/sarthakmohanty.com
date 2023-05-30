@@ -7,16 +7,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   <div class="home-page">
     <div>
       <Image
-        class="profile picture"
+        class="profile-picture"
         aspectRatio="1:1"
         format="webp"
         width={300}
         height={300}
-        src="/profile.jpg#"
+        src="/profile.jpg"
         alt="Profile image"
       />
     </div>
-    <h1>Hello, Hello! I'm Sarthak!</h2>
+    <h1>Hi! I'm Sarthak!</h2>
 
     Welcome to my personal website, which is <u> currently still under development.</u
     >
@@ -41,16 +41,3 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <p>email: mail (dot) sarthak (dot) mohanty (dot) com</p>
   </div>
 </BaseLayout>
-
-  <style>
-    .home-page {
-      text-align: center;
-      padding: 10rem;
-      /* margin-top: 10rem; */
-    }
-
-    .profile {
-      border-radius: 50%;
-      margin: 0 auto;
-    }
-  </style>
