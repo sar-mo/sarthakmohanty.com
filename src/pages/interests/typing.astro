@@ -1,0 +1,51 @@
+---
+
+
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import LineChart from '../../components/LineChart.svelte';
+
+interface resultsType {
+    id: string;
+    wpm: number;
+    rawWpm: number;
+    charStats: any[];
+    acc: number;
+    mode: string;
+    mode2: string;
+    quoteLength: number;
+    timestamp: number;
+    restartCount: number;
+    incompleteTestSeconds: number;
+    tags: any[];
+    consistency: number;
+    keyConsistency: number;
+    chartData: any;
+    testDuration: number;
+    afkDuration: number;
+    keySpacingStats: any;
+    keyDurationStats: any;
+}
+
+
+const pageTitle = "Typing";
+
+const baseAPIurl = "https://api.monkeytype.com/";
+const apeKey = "removed";
+const data = await fetch(baseAPIurl + "results/last", {
+  headers: {
+    Authorization: `ApeKey ${apeKey}`,
+  }
+}).then((res) => res.json());
+var results : resultsType[] = [data.data];
+
+// const timeList = results.map((result) => result.timestamp);
+// const wpmList = results.map((result) => result.wpm);
+const wpmList = [1,2,3,4,5,6,7,8,9,10];
+const timeList = [1,2,3,4,5,6,7,8,9,10];
+---
+
+
+<BaseLayout pageTitle={pageTitle}>
+  I practice typing for about 10 minutes each day. Each day I take a 2 minutes typing test.
+  <LineChart client:load wpmList= {wpmList} timeList={timeList} />
+</BaseLayout>

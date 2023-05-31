@@ -12,6 +12,9 @@
   "dependencies": {
     "@astrojs/image": "^0.16.9",
     "@astrojs/mdx": "^0.19.4",
-    "astro": "^2.5.5"
+    "@astrojs/svelte": "^2.2.0",
+    "astro": "^2.5.6",
+    "chart.js": "^4.3.0",
+    "svelte": "^3.59.1"
   }
 }

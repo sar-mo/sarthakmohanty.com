@@ -44,13 +44,19 @@ Changed the font, but currently doing so by calling the google fonts API. Perhap
 Added a profile picture, Images in Astro are still an experimental feature and I will explore the docs more on this feature.
 
 ## Day 5
-Took a break from the project for today, mostly just fixed a few bugs (CSS 🤮)
+Took a break from the project for today, mostly just fixed a few bugs (CSS 🤮). Also prototyped the Interests page.
 
 ## Day 6
-First components?! Will start fleshing out the interests page.
-Also will improve the color scheme and work on mobile responsiveness.
+    Wanted to see how Astro handles API integrations. I started with making a simple graph displaying my latest typing test results, using the Chart.js library
+    (for easy prototyping). I then used the fetch API to get the data from the typing test API.
+    However, it is possible that this graph could require some client-side interactivity. I realized it was beyond time to start using a component library.
 
-
+    React is of course the most popular framework for this, but I wanted to try something new. Vue was more promising, but I wanted to try something newer,
+    some that don't even use the Virtual Dom. My options for component-based architecture quickly condensed into three options: Solid, and Svelte. For now, I'm going with
+    Svelte, for the following reasons:
+    - First, it has a bigger community, which means more resources and support.
+    - Second (and perhaps more important to me) it feels more conducive to Astro. For instance, Solid uses JSX, while Svelte uses a Vue-like approach with script, style, and template tags.
+    
 ## What's next
 
 Things I still have to do, in order of priority:
