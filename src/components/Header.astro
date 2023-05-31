@@ -1,9 +1,38 @@
 ---
-import Navigation from "./Navigation.astro";
+const navLinks = [
+  {
+    label: "Home",
+    url: "/",
+  },
+  {
+    label: "Interests",
+    url: "/interests/",
+  },
+  {
+    label: "Blog",
+    url: "/blog/",
+  },
+  {
+    label: "Schedule",
+    url: "/schedule/",
+  },
+];
 ---
 
 <header>
   <nav>
-    <Navigation />
+    <div class="nav-links">
+      {navLinks.map((item) => <a href={item.url}>{item.label}</a>)}
+    </div>
   </nav>
 </header>
+
+<style>
+  .nav-links {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: 1rem;
+    text-decoration: none;
+  }
+</style>

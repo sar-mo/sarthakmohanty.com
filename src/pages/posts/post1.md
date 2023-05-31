@@ -38,7 +38,7 @@ Establishing the Structure:
 
 ## Day 4
 
-Styling the site: Made the decision not to use Tailwind (at least for now). I've found that Tailwind is great for rapid prototyping, but it's a bit more difficult to debug.
+Styling the site: Made the decision not to use Tailwind (MAY REVISIT THIS DECISION). I've found that Tailwind is great for rapid prototyping, but it's a bit more difficult to debug.
 Had some difficulties styling SVGs, will have to come back to it.
 Changed the font, but currently doing so by calling the google fonts API. Perhaps later I'll try to do so locally.
 Added a profile picture, Images in Astro are still an experimental feature and I will explore the docs more on this feature.
@@ -47,15 +47,18 @@ Added a profile picture, Images in Astro are still an experimental feature and I
 Took a break from the project for today, mostly just fixed a few bugs (CSS 🤮). Also prototyped the Interests page.
 
 ## Day 6
-    Wanted to see how Astro handles API integrations. I started with making a simple graph displaying my latest typing test results, using the Chart.js library
-    (for easy prototyping). I then used the fetch API to get the data from the typing test API.
-    However, it is possible that this graph could require some client-side interactivity. I realized it was beyond time to start using a component library.
+Wanted to see how Astro handles API integrations. I started with making a simple graph displaying my latest typing test results, using the Chart.js library
+(for easy prototyping). I then used the fetch API to get the data from the typing test API.
+However, it is possible that this graph could require some client-side interactivity. I realized it was beyond time to start using a component library.
 
-    React is of course the most popular framework for this, but I wanted to try something new. Vue was more promising, but I wanted to try something newer,
-    some that don't even use the Virtual Dom. My options for component-based architecture quickly condensed into three options: Solid, and Svelte. For now, I'm going with
-    Svelte, for the following reasons:
-    - First, it has a bigger community, which means more resources and support.
-    - Second (and perhaps more important to me) it feels more conducive to Astro. For instance, Solid uses JSX, while Svelte uses a Vue-like approach with script, style, and template tags.
+React is of course the most popular framework for this, but I wanted to try something new. Vue was more promising, but I wanted to try something newer,
+some that don't even use the Virtual Dom. My options for component-based architecture quickly condensed into three options: Solid, and Svelte. For now, I'm going with
+Svelte, for the following reasons:
+- First, it has a bigger community, which means more resources and support.
+- Second (and perhaps more important to me) it feels more conducive to Astro. For instance, Solid uses JSX, while Svelte uses a Vue-like approach with script, style, and template tags.
+
+## Day 7
+I learnt a bit of Svelte (enough to successfully create my interactive component)
     
 ## What's next
 

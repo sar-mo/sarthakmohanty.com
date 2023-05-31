@@ -4,6 +4,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
 <BaseLayout>
+  <div class="home-page-container">
   <div class="home-page">
     <div>
       <Image
@@ -18,26 +19,64 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     </div>
     <h1>Hi! I'm Sarthak!</h2>
 
-    Welcome to my personal website, which is <u> currently still under development.</u
+    <p>Welcome to my personal website, which is <u> currently still under development.</u
     >
+  </p>
 
     <p>
       This website is being built using <a
         href="https://astro.build/"
         target="_blank">Astro</a
-      > and hosted on <a href="https://vercel.com/" target="_blank">Vercel</a>.
+      >, <a
+      href="https://svelte.dev/"
+      target="_blank">Svelte,</a
+    > and hosted on <a href="https://vercel.com/" target="_blank">Vercel</a>.
       You can follow along on this journey at my <a
-        href="https://sarthakmohanty.com/posts/post-1"
-        target="_blank">blog post</a
+        href="/posts/post1">blog post</a
       > documenting the process.
     </p>
 
-    I'm a 19 year old student who recently graduated from Georgia Institute of
+    <!-- I'm a 19 year old student who recently graduated from Georgia Institute of
     Technology (GT) with a Bachelors of Science degree in Computer Science.
     Currently, I am spending time with my family, and will return to Georgia
-    Tech in the Fall to continue my Master's degree.
+    Tech in the Fall to continue my Master's degree. -->
 
 
     <p>email: mail (dot) sarthak (dot) mohanty (dot) com</p>
   </div>
+</div>
 </BaseLayout>
+
+<style>
+  .home-page {
+    margin-top: 8px;
+    display: flex;
+    max-width: 100%;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 3rem;
+    padding-bottom: 3rem; 
+    transition: all;
+    margin:0 auto;
+    text-align:center
+  }
+  .home-page-container {
+    display: flex;
+    flex: 1;
+  }
+
+  @media (min-width: 640px) { 
+    .home-page {
+      padding-left: 3rem;
+      padding-right: 3rem; 
+      max-width: 36rem; 
+    }
+  }
+
+  /* @media (min-width: 1280px) { 
+  .home-page {
+    max-width: 32rem; 
+  } */
+/* } */
+</style>
+   

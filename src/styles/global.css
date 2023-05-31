@@ -41,15 +41,6 @@ a {
   }
 }
 
-footer {
-  display: flex;
-  gap: 1.5rem;
-  margin-top: auto;
-  padding: 1.5rem;
-  justify-content: center;
-
-}
-
 .social {
   display: flex;
   align-items: center;
@@ -64,34 +55,28 @@ footer {
   margin-right: 10px;
 }
 
-@media (min-width: 640px) {
 .social img {
   height: 1.5rem;
   width: 1.5rem;
-}
 }
 
 .iconImage {
   color: #AB7C94;
 }
-
-.home-page {
-  text-align: center;
-  padding: 10rem;
-  max-width: 800px;
-  margin: 0 auto;
-}
-
 .profile-picture {
-  width: 300px;
-  height: 300px;
+  width: 250px;
+  height: 250px;
   border-radius: 50%;
 }
 
 /* prifle picture shoudl be smaller on mobile */
 @media (max-width: 769px) {
+  .social text {
+    display: none;
+  }
+
   .profile-picture {
-    width: 200px;
-    height: 200px;
+    width: 175px;
+    height: 175px;
   }
 }

@@ -4,26 +4,43 @@ const socials = [
     {
         platform : "GitHub",
         logo: "github.svg",
-        url: "github.com/sar-mo",
+        url: "www.github.com/sar-mo",
     },
     {
         platform : "LinkedIn",
         logo: "linkedin.svg",
-        url: "linkedin.com/in/s-mohanty",
+        url: "www.linkedin.com/in/s-mohanty",
     },
     {
         platform : "Instagram",
         logo: "instagram.svg",
-        url: "instagram.com/sarthak_m03",
+        url: "www.instagram.com/sarthak_m03",
     },
+    {
+        platform: "Spotify",
+        logo: "spotify.svg",
+        url: "open.spotify.com/user/sarthak_mohanty"
+    }
 ]
 ---
 
 <footer>
     {socials.map(social => (
-        <a href={`https://www.${social.url}`} class="social" target="_blank">
+        <a href={`https://${social.url}`} class="social" target="_blank">
             <img src={`/assets/${social.logo}`} alt={`${social.platform} logo`} class='iconImage'/>
-            {social.platform}
+            <text>
+                {social.platform}
+            </text>
         </a>
     ))}
 </footer>
+
+<style>
+    footer {
+        display: flex;
+        gap: 1.5rem;
+        margin-top: auto;
+        padding: 1.5rem;
+        justify-content: center;
+    }
+</style>
