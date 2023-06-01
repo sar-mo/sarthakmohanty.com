@@ -10,7 +10,6 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/image": "^0.16.9",
     "@astrojs/mdx": "^0.19.4",
     "@astrojs/svelte": "^2.2.0",
     "@astrojs/vercel": "^3.4.1",

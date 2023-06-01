@@ -43,15 +43,6 @@ a {
   }
 }
 
-.iconImage {
-  color: #AB7C94;
-}
-.profile-picture {
-  width: 250px;
-  height: 250px;
-  border-radius: 50%;
-}
-
 /* profle picture shoudl be smaller on mobile */
 @media (max-width: 769px) {
   .social text {
