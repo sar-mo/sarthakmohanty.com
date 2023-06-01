@@ -1,0 +1,30 @@
+---
+const {blogPostTitle} = Astro.props;
+const path = blogPostTitle.replace(/\s+/g, '-').toLowerCase()
+---
+
+<a class="box" href={path}>
+   <h1>{blogPostTitle}</h1>
+</a> 
+
+<style>
+  .box {
+    transition: box-shadow .3s;
+    width: 250px;
+    height: 200px;
+    margin: 50px;
+    border-radius:10px;
+    background: #fff;
+    float: left;
+    color: black;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    
+  }
+  .box:hover {
+    box-shadow: 0 0 11px var(--light-purple)
+  }
+
+</style>

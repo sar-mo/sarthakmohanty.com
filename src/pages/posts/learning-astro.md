@@ -73,3 +73,4 @@ Things I still have to do, in order of priority:
 - Learn Three.js
 - Implement graphics using react-three-fiber and optimize for performance
 - Headless CNS
+- refactor everything

@@ -1,9 +1,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@500&display=swap');
 
 :root {
-  --dark-blue: #0d0c1d;
   --white: #ffffff;
   --light-purple: #a6a8ff;
+  --dark-red: #2e151b;
+  --soft-pink: #da7b93;
+  --dark-blue: #0f0f1a;
+  --turquoise: #376e6f;
 }
 
 html, body {
@@ -12,7 +15,6 @@ html, body {
   background-color: var(--dark-blue);
   color: var(--white);
   font-family: 'Roboto Mono', monospace;
-  /* font-weight: bold; */
   font-size: 20px;
 }
 
@@ -41,25 +43,6 @@ a {
   }
 }
 
-.social {
-  display: flex;
-  align-items: center;
-  transition: all 0.3s;
-}
-
-.social:hover {
-  color: #00bcd4;
-}
-
-.social img {
-  margin-right: 10px;
-}
-
-.social img {
-  height: 1.5rem;
-  width: 1.5rem;
-}
-
 .iconImage {
   color: #AB7C94;
 }
@@ -69,7 +52,7 @@ a {
   border-radius: 50%;
 }
 
-/* prifle picture shoudl be smaller on mobile */
+/* profle picture shoudl be smaller on mobile */
 @media (max-width: 769px) {
   .social text {
     display: none;
