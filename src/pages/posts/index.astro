@@ -1,0 +1,19 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+import BlogPostCard from '../../components/BlogPostCard.astro';
+const pageTitle = "Posts";
+const posts = ['Learning Astro']
+---
+
+<BaseLayout pageTitle={pageTitle}>
+  <ul>
+      {posts.map((post) => (
+          <BlogPostCard blogPostTitle={post} />
+      ))}
+  </ul>
+</BaseLayout>
+
+<style>
+
+</style>

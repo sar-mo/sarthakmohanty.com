@@ -1,4 +1,7 @@
 ---
+
+import { Image, Picture } from '@astrojs/image/components';
+
 const navLinks = [
   {
     label: "Home",
@@ -10,7 +13,7 @@ const navLinks = [
   },
   {
     label: "Blog",
-    url: "/blog/",
+    url: "/posts/",
   },
   {
     label: "Schedule",
@@ -21,6 +24,17 @@ const navLinks = [
 
 <header>
   <nav>
+    <!-- <a href="/">
+      <Image
+        class="nav-logo"
+        aspectRatio="1:1"
+        format="webp"
+        width={40}
+        height={40}
+        src="/profile.jpg"
+        alt="Profile image"
+      />
+    </a> -->
     <div class="nav-links">
       {navLinks.map((item) => <a href={item.url}>{item.label}</a>)}
     </div>
@@ -28,11 +42,24 @@ const navLinks = [
 </header>
 
 <style>
+  /* nav {
+    display: flex;
+    justify-content: space-between; 
+    align-items: center; 
+    padding: 1rem;
+   } */
   .nav-links {
     display: flex;
     justify-content: flex-end;
     gap: 1rem;
     padding: 1rem;
     text-decoration: none;
+  }
+  /* .nav-logo {
+    padding: 1rem;
+  } */
+
+  .nav-logo {
+    border-radius: 50%;
   }
 </style>
