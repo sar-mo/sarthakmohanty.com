@@ -1,5 +1,6 @@
 ---
-import { Image, Picture } from "@astrojs/image/components";
+import {Image} from 'astro:assets';
+import profilePicture from '../assets/profile.jpg';
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
@@ -8,12 +9,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <div>
       <Image
         class="profile-picture"
-        aspectRatio="1:1"
-        format="webp"
-        width={300}
-        height={300}
-        src="/profile.jpg"
-        alt="Profile image"
+        width={250}
+        height={250}
+        src={profilePicture}
+        alt="Profile Picture"
       />
     </div>
     <h1>Hi! I'm Sarthak!</h1>
@@ -58,12 +57,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       padding: 0 1rem;
       max-width: 100%;
     }
-
-  .profile-picture {
-    width: 250px;
-    height: 250px;
-    border-radius: 50%;
   }
 
+  .profile-picture {
+    border-radius: 50%;
   }
 </style>
