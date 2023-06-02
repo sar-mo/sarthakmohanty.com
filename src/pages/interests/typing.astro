@@ -33,14 +33,14 @@ interface resultsType {
 
 const pageTitle = "Typing";
 
-const baseAPIurl = "https://api.monkeytype.com/";
-const apeKey = "REDACTED_MONKEYTYPE_APE_KEY";
-const data = await fetch(baseAPIurl + "results/last", {
-  headers: {
-    Authorization: `ApeKey ${apeKey}`,
-  }
-}).then((res) => res.json());
-var results : resultsType[] = [data.data];
+// const baseAPIurl = "https://api.monkeytype.com/";
+// const apeKey = "REDACTED_MONKEYTYPE_APE_KEY";
+// const data = await fetch(baseAPIurl + "results/last", {
+//   headers: {
+//     Authorization: `ApeKey ${apeKey}`,
+//   }
+// }).then((res) => res.json());
+// var results : resultsType[] = [data.data];
 
 // const timeList = results.map((result) => result.timestamp);
 // const wpmList = results.map((result) => result.wpm);
