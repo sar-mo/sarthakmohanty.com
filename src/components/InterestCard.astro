@@ -2,28 +2,30 @@
 const {interestTitle} = Astro.props;
 ---
 
-<a class="box" href={interestTitle}>
-   <h1>{interestTitle}</h1>
+<a class="card" href={interestTitle}>
+    <h1>{interestTitle}</h1>
 </a> 
 
+</div>
+
 <style>
-  .box {
+  .card {
     transition: box-shadow .3s;
     width: 250px;
     height: 200px;
     margin: 50px;
-    border-radius:10px;
-    background: #fff;
+    border-radius: 10px;
     float: left;
     color: black;
     display: flex;
     align-items: center;
     justify-content: center;
-
-    
+    border: 5px solid gray;
+    background: linear-gradient(15deg, #cf7d30 0%, #ae5e2b 35.61%, #8c3f25 71.97%, #6a201f 108.33%, #47001a 145.45%);
   }
-  .box:hover {
+
+/* background: linear-gradient(36.05deg, #0c5868 0%, #154561 44.79%, #1d335a 87.75%, #252052 133.46%, #2d0f4b 175.51%); */
+  .card:hover {
     box-shadow: 0 0 11px var(--light-purple)
   }
-
 </style>
