@@ -1,35 +1,44 @@
 ---
 
-
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import LineChart from '../../components/LineChart.svelte';
+import typingResults from '../../data/typingResults.json';
 
 // import Layout from "../../layouts/Layout.astro";
 // import { app } from "../../firebase/server";
 // import { getFirestore } from "firebase-admin/firestore";
 
-interface resultsType {
-    id: string;
-    wpm: number;
-    rawWpm: number;
-    charStats: any[];
-    acc: number;
-    mode: string;
-    mode2: string;
-    quoteLength: number;
-    timestamp: number;
-    restartCount: number;
-    incompleteTestSeconds: number;
-    tags: any[];
-    consistency: number;
-    keyConsistency: number;
-    chartData: any;
-    testDuration: number;
-    afkDuration: number;
-    keySpacingStats: any;
-    keyDurationStats: any;
-}
-
+// interface resultsType {
+//     _id: string;
+//     wpm: number;
+//     rawWpm: number;
+//     charStats: number[];
+//     acc: number;
+//     mode: string;
+//     mode2: string;
+//     timestamp: number;
+//     restartCount: number;
+//     incompleteTestSeconds: number;
+//     consistency: number;
+//     keyConsistency: number;
+//     chartData: {
+//         wpm: number[];
+//         raw: number[];
+//         err: number[];
+//     };
+//     testDuration: number;
+//     uid: string;
+//     keySpacingStats: {
+//         average: number;
+//         sd: number;
+//     };
+//     keyDurationStats: {
+//         average: number;
+//         sd: number;
+//     };
+//     name: string;
+//     afkDuration: number;
+// }
 
 const pageTitle = "Typing";
 
@@ -40,12 +49,18 @@ const pageTitle = "Typing";
 //     Authorization: `ApeKey ${apeKey}`,
 //   }
 // }).then((res) => res.json());
-// var results : resultsType[] = [data.data];
 
-// const timeList = results.map((result) => result.timestamp);
-// const wpmList = results.map((result) => result.wpm);
-const wpmList = [1,2,3,4,5,6,7,8,9,10];
-const timeList = [1,2,3,4,5,6,7,8,9,10];
+// store typingResults.data in a variable called results
+const results = typingResults.data;
+
+// filter results such that the language is "english_1k" and mode2 is "120"
+const filteredResults1 = results.filter((result) => result.mode2 === "120" && result.language === "english_1k");
+const timeList1 = filteredResults1.map((result) => result.timestamp);
+const wpmList1 = filteredResults1.map((result) => result.wpm);
+
+// const filteredResults2 = results.filter((result) => !result.mode2 && !result.language);
+// const timeList2 = filteredResults2.map((result) => result.timestamp);
+// const wpmList2 = filteredResults2.map((result) => result.wpm);
 ---
 
 
@@ -54,5 +69,12 @@ const timeList = [1,2,3,4,5,6,7,8,9,10];
 
 
   Below will be a graph of my average wpm per day (once I have a backend set up, right now this is just a placeholder graph).
-  <LineChart client:load wpmList= {wpmList} timeList={timeList} />
+  <LineChart client:load wpmList= {wpmList1} timeList={timeList1} />
+
+  <!-- and here are my results with the default settings
+
+  <LineChart client:load wpmList= {wpmList2} timeList={timeList2} /> -->
+
+
+
 </BaseLayout>

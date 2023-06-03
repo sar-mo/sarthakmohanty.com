@@ -10,6 +10,6 @@ export default defineConfig({
   experimental: {
     assets: true
   },
-  output: "server",
+  output: "server", 
   adapter: vercel()
 });
