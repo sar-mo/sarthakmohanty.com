@@ -2,7 +2,7 @@
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import LineChart from '../../components/LineChart.svelte';
-import typingResults from '../../data/typingResults.json';
+import typingResults from '../../data/typingData.json';
 
 // import Layout from "../../layouts/Layout.astro";
 // import { app } from "../../firebase/server";
@@ -77,9 +77,9 @@ const wpmList1 = filteredResults1.map((result) => result.wpm);
 
   Test of firebase functions
 
-  <form action="/api/typing/upload">
-      <button type="submit">test</button>
-    </form>
+  <form action="/api/cron/update">
+    <button type="submit">test</button>
+  </form>
   
 
 </BaseLayout>

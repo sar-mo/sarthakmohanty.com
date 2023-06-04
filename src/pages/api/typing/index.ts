@@ -36,6 +36,3 @@
 //     });
 //   }
 // };
-
-
-// Create a function that takes sample_results.json and uploads it to the database
