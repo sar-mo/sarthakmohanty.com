@@ -2,6 +2,7 @@ import { initializeApp } from "firebase/app";
 
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+// it is ok to expose this key since it is only used in the client
 const firebaseConfig = {
   apiKey: "REDACTED_FIREBASE_WEB_KEY",
   authDomain: "personal-website-ed00e.firebaseapp.com",
