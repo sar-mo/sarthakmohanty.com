@@ -1,7 +1,23 @@
 ---
+
 import BaseLayout from '../../layouts/BaseLayout.astro';
 const pageTitle = "Gym";
+
+import { getBlocks, getMarkdown }from '../api/notion';
+
+const pageId = '251709a3a56145df9302b85e37f159e4';
+
+const response = await getMarkdown(pageId);
+console.log(response.parent);
+
 ---
 <BaseLayout pageTitle={pageTitle}>
     I have been working out for almost 2 years.
+    This is my current workout routine. Below is my workout routine, taken from my Notion page.
+
+    <div class="notion-page">
+      <pre>
+        <p>{response.parent}</p>
+      </pre>
+    </div>
 </BaseLayout>

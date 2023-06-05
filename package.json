@@ -1,5 +1,5 @@
 {
-  "name": "tutorial",
+  "name": "astro",
   "type": "module",
   "version": "0.0.1",
   "scripts": {
@@ -11,13 +11,18 @@
   },
   "dependencies": {
     "@astrojs/mdx": "^0.19.4",
+    "@astrojs/react": "^2.2.1",
+    "@astrojs/solid-js": "^2.2.0",
     "@astrojs/svelte": "^2.2.0",
     "@astrojs/vercel": "^3.4.1",
+    "@notionhq/client": "^2.2.5",
     "astro": "^2.5.6",
     "chart.js": "^4.3.0",
     "firebase": "^9.22.1",
     "firebase-admin": "^11.9.0",
     "googleapis": "^118.0.0",
+    "notion-to-md": "^3.0.1",
+    "solid-js": "^1.4.3",
     "svelte": "^3.59.1"
   }
 }

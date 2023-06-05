@@ -1,8 +1,8 @@
 import fs from 'fs';
 
-const baseAPIurl = "https://api.monkeytype.com/";
+const baseAPIurl = "https://api.monkeytype.com";
 const apeKey = "removed";
-const data =  fetch(baseAPIurl + "users/stats/", {
+const data =  fetch(baseAPIurl + "/users/stats/", {
   headers: {
     Authorization: `ApeKey ${apeKey}`,
   }

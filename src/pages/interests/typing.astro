@@ -42,20 +42,19 @@ import typingResults from '../../data/typingData.json';
 
 const pageTitle = "Typing";
 
-// const baseAPIurl = "https://api.monkeytype.com/";
-// const apeKey = "removed";
-// const data = await fetch(baseAPIurl + "results/last", {
-//   headers: {
-//     Authorization: `ApeKey ${apeKey}`,
-//   }
-// }).then((res) => res.json());
-
 // store typingResults.data in a variable called results
 const results = typingResults.data;
 
+// create a function to convert the timestamps (in milliseconds) to dates
+function convertTimes(timestamps: number[]) {
+  const dates = timestamps.map((timestamp) => new Date(timestamp));
+  // return just the month-day-year
+  return dates.map((date) => date.toLocaleDateString());
+}
+
 // filter results such that the language is "english_1k" and mode2 is "120"
 const filteredResults1 = results.filter((result) => result.mode2 === "120" && result.language === "english_1k");
-const timeList1 = filteredResults1.map((result) => result.timestamp);
+const timeList1 = convertTimes(filteredResults1.map((result) => result.timestamp));
 const wpmList1 = filteredResults1.map((result) => result.wpm);
 
 // const filteredResults2 = results.filter((result) => !result.mode2 && !result.language);
@@ -68,18 +67,12 @@ const wpmList1 = filteredResults1.map((result) => result.wpm);
   I practice typing for about 10 minutes each day. Each day I take a 2 minutes typing test.
 
 
-  Below will be a graph of my average wpm per day (once I have a backend set up, right now this is just a placeholder graph).
+  Below is a graph of my average wpm per day
   <LineChart client:load wpmList= {wpmList1} timeList={timeList1} />
 
   <!-- and here are my results with the default settings
 
   <LineChart client:load wpmList= {wpmList2} timeList={timeList2} /> -->
-
-  Test of firebase functions
-
-  <form action="/api/cron/update">
-    <button type="submit">test</button>
-  </form>
   
 
 </BaseLayout>
