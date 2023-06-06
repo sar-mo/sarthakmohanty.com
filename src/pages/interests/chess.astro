@@ -1,9 +1,26 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 const pageTitle = "Chess";
+
+import { getChessGames } from '../api/lichess'
+
+const parsedGames = await getChessGames();
+
 ---
 <BaseLayout pageTitle={pageTitle}>
     I am slowly getting better at chess. I am currently 
     learning the Sicilian defense (acceleted dragon variation)
     and the King's Gambit.
+
+    Here was my last five Lichess games (using the public Lichess api)
+
+    
+    {parsedGames.map((game: any) => (
+        <div>
+            <p>{game.players.white.user.name} vs {game.players.black.user.name}</p>
+            <p>{game.winner}</p>
+            <p>{game.moves}</p>
+        </div>
+    ))}
+
 </BaseLayout>

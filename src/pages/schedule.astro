@@ -1,7 +1,28 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+
+import { getEvents } from './api/google/';
+
 const pageTitle = "My Schedule";
+
+const currentDate = new Date();
+currentDate.setHours(0, 0, 0, 0);
+const start = currentDate.toISOString();
+currentDate.setHours(23, 59, 59, 999);
+const end = currentDate.toISOString();
+
+const events = await getEvents(start, end);
+
 ---
 <BaseLayout pageTitle={pageTitle}>
-    Eventually, this will connect with the Google Calendar API using a backend service to display my schedule.
+    This is my schedule for today (Connected with the Google Calendar API)
+
+    <div>
+        {events && events.map((event: any) => (
+            <div>
+                <h1>{event.summary}</h1>
+                <p>{new Date(event.start.dateTime)} - {new Date(event.end.dateTime)}</p>
+            </div>
+        ))}
+    </div>
 </BaseLayout>
