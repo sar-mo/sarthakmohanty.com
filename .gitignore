@@ -20,4 +20,4 @@ pnpm-debug.log*
 # macOS-specific fsiles
 .DS_Store
 
-.private/
+private/
