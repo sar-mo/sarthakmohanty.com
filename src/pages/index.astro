@@ -1,6 +1,6 @@
 ---
-import {Image} from 'astro:assets';
-import profilePicture from '../assets/profile.jpg';
+import { Image } from "astro:assets";
+import profilePicture from "../assets/profile.jpg";
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
@@ -18,9 +18,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <h1>Hi! I'm Sarthak!</h1>
 
     <p>
-      Welcome to my personal website, which is <u>
-        currently still under development.</u
-      >
+      I'm a 19 year old student who recently graduated from Georgia Institute of
+      Technology (GT) with a Bachelors of Science degree in Computer Science.
+      Currently, I am spending time with my family, and will return to Georgia
+      Tech in the Fall to continue my Master's degree.
     </p>
 
     <p>
@@ -33,17 +34,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       the process.
     </p>
 
-    <!-- I'm a 19 year old student who recently graduated from Georgia Institute of
-    Technology (GT) with a Bachelors of Science degree in Computer Science.
-    Currently, I am spending time with my family, and will return to Georgia
-    Tech in the Fall to continue my Master's degree. -->
+    <!--  -->
 
-    <p>email: mail (dot) sarthak (dot) mohanty (dot) com</p>
+    <smallText>
+      email: mail (dot) sarthak (dot) mohanty (dot) com
+    </smallText>
   </div>
 </BaseLayout>
 
 <style>
-
   .home-page {
     display: flex;
     flex-direction: column; /* organizes the div into a column */
@@ -61,5 +60,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   .profile-picture {
     border-radius: 50%;
+  }
+
+  smallText {
+    font-size: 0.8rem;
   }
 </style>
