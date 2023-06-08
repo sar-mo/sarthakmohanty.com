@@ -2,7 +2,6 @@ import { google } from 'googleapis';
 
 const GOOGLE_PRIVATE_KEY = import.meta.env.GOOGLE_PRIVATE_KEY
 const GOOGLE_CLIENT_EMAIL = import.meta.env.GOOGLE_CLIENT_EMAIL;
-const calendarId = "mail.sarthak.mohanty@gmail.com";
 const SCOPES = 'https://www.googleapis.com/auth/calendar';
 const calendar = google.calendar({version : "v3"});
 
@@ -13,7 +12,7 @@ const auth = new google.auth.JWT(
     SCOPES,
 );
 
-export const getEvents = async (dateTimeStart: any, dateTimeEnd: any) => {
+export const getEvents = async (calendarId: string, dateTimeStart: any, dateTimeEnd: any) => {
     try {
         const response = await calendar.events.list({
             auth: auth,
@@ -21,6 +20,7 @@ export const getEvents = async (dateTimeStart: any, dateTimeEnd: any) => {
             timeMin: dateTimeStart,
             timeMax: dateTimeEnd,
             timeZone: 'America/New_York',
+            singleEvents: true
         });
         const items = response['data']['items'];
         return items;

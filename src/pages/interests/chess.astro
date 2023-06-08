@@ -1,10 +1,12 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import ChessGame from '../../components/ChessGame.astro';
+
 const pageTitle = "Chess";
 
 import { getChessGames } from '../api/lichess'
 
-const parsedGames = await getChessGames();
+const pgn = await getChessGames();
 
 ---
 <BaseLayout pageTitle={pageTitle}>
@@ -12,15 +14,18 @@ const parsedGames = await getChessGames();
     learning the Sicilian defense (acceleted dragon variation)
     and the King's Gambit.
 
-    Here was my last five Lichess games (using the public Lichess api)
+    Here was my last chess game (using the public Lichess api)
 
-    
-    {parsedGames.map((game: any) => (
-        <div>
-            <p>{game.players.white.user.name} vs {game.players.black.user.name}</p>
-            <p>{game.winner}</p>
-            <p>{game.moves}</p>
-        </div>
-    ))}
+    <div class="chess-game">
+    <ChessGame pgn={pgn} />
+    </div>
 
 </BaseLayout>
+
+<style>
+    .chess-game {
+        width: 100%;
+        max-width: 600px;
+        margin: 0 auto;
+    }
+</style>
