@@ -1,0 +1,66 @@
+---
+// first, we need to include the libraries
+import { Chess } from 'chess.js';
+import 'chessboard-element';
+
+const { pgn } = Astro.props
+
+const game = new Chess();
+game.loadPgn(pgn);
+
+console.log(pgn)
+// push the starting position into the array
+const positions: string[] = ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]
+
+const moves = game.history();
+const game1 = new Chess();
+for (let i = 0; i < moves.length; i++) {
+    game1.move(moves[i]);
+    positions.push(game1.fen());
+}
+
+---
+
+<chess-board id="board"
+    style="width: 400px"
+    draggable-pieces
+    position={ positions[0] }>
+</chess-board>
+
+<button id="previous-move">Show Previous Move</button>
+
+<button id="next-move">Show Next Move</button>
+
+<script define:vars={{ positions }}>
+    let currentMoveIndex = 0;
+
+    const board = document.querySelector('chess-board')
+
+    document.getElementById('previous-move').addEventListener('click', () => {
+        // Ensure that there is a previous move.
+        if (currentMoveIndex > 0) {
+            // Decrement currentMoveIndex.
+            currentMoveIndex--;
+
+            // Update the board's position.
+            board.setPosition(positions[currentMoveIndex]);
+        }
+    });
+
+    document.getElementById('next-move').addEventListener('click', () => {
+        // Ensure that there is a next move.
+        if (currentMoveIndex < positions.length) {
+            // Update the board's position.
+            board.setPosition(positions[currentMoveIndex]);
+
+            // Increment currentMoveIndex.
+            currentMoveIndex++;
+        }
+    });
+
+
+
+</script>
+
+<script type="module" src="https://unpkg.com/chessboard-element/bundled/chessboard-element.bundled.js"></script>
+
