@@ -1,7 +1,7 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import BaseLayout from "../layouts/BaseLayout.astro";
 
-import { getEvents } from './api/google/';
+import { getEvents } from "./api/google/";
 
 const pageTitle = "My Schedule";
 
@@ -11,37 +11,88 @@ const start = currentDate.toISOString();
 currentDate.setHours(23, 59, 59, 999);
 const end = currentDate.toISOString();
 
-
-const calendarIds = ["mail.sarthak.mohanty@gmail.com", "2e78c7fcbec0c3eb655093673f322381cda05d11f55b15318e5def45377d44f1@group.calendar.google.com"];
+const calendarIds = [
+	"mail.sarthak.mohanty@gmail.com",
+	"2e78c7fcbec0c3eb655093673f322381cda05d11f55b15318e5def45377d44f1@group.calendar.google.com",
+];
 
 // events should be the concatenation of all the getevents from all the calendars
 let events: any[] = [];
 for (const calendarId of calendarIds) {
-    const calendarEvents = await getEvents(calendarId, start, end);
-    if (calendarEvents) {
-        events = [...events, ...calendarEvents];
-    }
+	const calendarEvents = await getEvents(calendarId, start, end);
+	if (calendarEvents) {
+		events = [...events, ...calendarEvents];
+	}
 }
 
 // Sort the events by their start time
 if (events) {
-    events.sort((a, b) => {
-        if (a.start.dateTime < b.start.dateTime) return -1;
-        if (a.start.dateTime > b.start.dateTime) return 1;
-        return 0;
-    });
+	events.sort((a, b) => {
+		if (a.start.dateTime < b.start.dateTime) return -1;
+		if (a.start.dateTime > b.start.dateTime) return 1;
+		return 0;
+	});
+	// calculate the grid positions
+	for(let i=0; i<events.length; i++) {
+		events[i].column = 1;
+		for(let j=0; j<i; j++) {
+				if(events[i].start.dateTime < events[j].end.dateTime &&
+						events[i].end.dateTime > events[j].start.dateTime) {
+						events[i].column = Math.max(events[i].column, events[j].column+1);
+				}
+		}
+}
 }
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-    This is my schedule for today (Connected with the Google Calendar API)
+	This is my schedule for today (Connected with the Google Calendar API)
 
-    <div>
+	<gridContainer>
+		<!-- {Array.from({length: 96}, (_, i) => (
+			<timeLine style={{gridRowStart: i+1}}>
+					{i % 4 === 0 ? <timeLabel>{Math.floor(i/4)}:00</timeLabel> : null}
+			</timeLine>
+	))} -->
         {events ? events.map((event: any) => (
-            <div>
-                <h1>{event.summary}</h1>
-                <p>{new Date(event.start.dateTime).toLocaleTimeString()} - {new Date(event.end.dateTime).toLocaleTimeString()}</p>
-            </div>
-        )) : <p>No events today</p> }
-    </div>
+				<calendarComponent 
+					style={{
+						gridRowStart: event.start.dateTime,
+						gridRowEnd: event.end.dateTime,
+						gridColumnStart: event.column,
+						padding: '20px',
+						margin: '1px',
+						borderRadius: '10px',
+						color: 'white',
+						background: 'linear-gradient(34.41deg, #4d4657 0%, rgba(61, 59, 84, 0.74) 38.5%, rgba(44, 48, 81, 0.479) 77.01%, rgba(29, 38, 78, 0.234) 113.2%, rgba(15, 28, 75, 0) 147.85%)'
+					}}
+					>
+							<h1>{event.summary}</h1>
+							<p>{new Date(event.start.dateTime).toLocaleTimeString()} - {new Date(event.end.dateTime).toLocaleTimeString()}</p>
+					</calendarComponent>
+			)) : <p>No events today</p> }
+	</gridContainer>
 </BaseLayout>
+
+<style>
+
+	gridContainer {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(96, 1fr);
+    gap: 2px;
+	}
+
+	timeLine {
+    position: relative;
+    grid-column: 1;
+    border-bottom: 1px solid gray;
+	}
+
+	timeLabel {
+    position: absolute;
+    right: 5px;
+    top: -50%;
+    transform: translateY(-50%);
+	}
+</style>
