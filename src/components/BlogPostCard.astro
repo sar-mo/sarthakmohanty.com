@@ -1,9 +1,8 @@
 ---
-const {blogPostTitle} = Astro.props;
-const path = blogPostTitle.replace(/\s+/g, '-').toLowerCase()
+const {blogPostURL, blogPostTitle } = Astro.props
 ---
 
-<a class="box" href={path}>
+<a class="box" href={blogPostURL}>
    <h1>{blogPostTitle}</h1>
 </a> 
 

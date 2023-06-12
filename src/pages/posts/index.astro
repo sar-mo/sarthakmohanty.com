@@ -1,15 +1,16 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
+const allPosts = await Astro.glob('./*.mdx');
+
 import BlogPostCard from '../../components/BlogPostCard.astro';
 const pageTitle = "Posts";
-const posts = ['Learning Astro']
 ---
 
 <BaseLayout pageTitle={pageTitle}>
   <ul>
-      {posts.map((post) => (
-          <BlogPostCard blogPostTitle={post} />
+      {allPosts.map((post) => (
+          <BlogPostCard blogPostURL={post.url} blogPostTitle={post.frontmatter.title} />
       ))}
   </ul>
 </BaseLayout>
