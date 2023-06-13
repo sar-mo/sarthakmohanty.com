@@ -3,13 +3,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 import { getEvents } from "./api/google/";
 
+
 const pageTitle = "My Schedule";
 
-const currentDate = new Date();
-currentDate.setHours(0, 0, 0, 0);
-const start = currentDate.toISOString();
-currentDate.setHours(23, 59, 59, 999);
-const end = currentDate.toISOString();
+let currentDate = new Date();
+
+// Convert to EST
+let estDate = new Date(currentDate.toLocaleString("en-US", {timeZone: "America/New_York"}));
+
+estDate.setHours(0, 0, 0, 0);
+let start = estDate.toISOString();
+
+estDate.setHours(23, 59, 59, 999);
+let end = estDate.toISOString();
 
 const calendarIds = [
 	"mail.sarthak.mohanty@gmail.com",
@@ -68,7 +74,7 @@ if (events) {
 					}}
 					>
 							<h1>{event.summary}</h1>
-							<p>{new Date(event.start.dateTime).toLocaleTimeString()} - {new Date(event.end.dateTime).toLocaleTimeString()}</p>
+							<p>{new Date(event.start.dateTime).toLocaleTimeString("en-US", {timeZone: "America/New_York"})} - {new Date(event.end.dateTime).toLocaleTimeString("en-US", {timeZone: "America/New_York"})}</p>
 					</calendarComponent>
 			)) : <p>No events today</p> }
 	</gridContainer>
