@@ -3,23 +3,40 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 
 const allPosts = await Astro.glob('./*.mdx');
 
-import BlogPostCard from '../../components/BlogPostCard.astro';
 const pageTitle = "Posts";
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-  <ul>
+  <div>
       {allPosts.map((post) => (
-          <BlogPostCard blogPostURL={post.url} blogPostTitle={post.frontmatter.title} />
+        <a class="box" href={post.url}>
+          <h1>{post.frontmatter.title}</h1>
+          <p>{post.frontmatter.description}</p>
+          <p>Author: {post.frontmatter.author}</p>
+          <p>Date published: {post.frontmatter.pubDate}</p>
+          <p>Last updated: {post.frontmatter.lastUpdated}</p>
+          <p>Tags: {post.frontmatter.tags.join(", ")}</p>
+        </a> 
       ))}
-  </ul>
+  </div>
 </BaseLayout>
 
-
 <style>
-  ul {
-      list-style: none;
+  div {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: flex-start;
   }
-</style>
+  .box {
+    transition: box-shadow .3s;
+    width: 100%;
+    padding: 20px;
+    margin-bottom: 50px;
+    border-radius:10px;
+    background: #fff;
+    color: black;
+    text-decoration: none;
+    background: linear-gradient(36.05deg, #0c5868 0%, #154561 44.79%, #1d335a 87.75%, #252052 133.46%, #2d0f4b 175.51%);
+    color: white;
+  }
+  .box:hover 

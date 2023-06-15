@@ -49,6 +49,9 @@ dependencies:
   svelte:
     specifier: ^3.59.1
     version: 3.59.1
+  three:
+    specifier: ^0.153.0
+    version: 0.153.0
 
 packages:
 
@@ -5497,6 +5500,10 @@ packages:
 
   /text-decoding@1.0.0:
     resolution: {integrity: sha512-/0TJD42KDnVwKmDK6jj3xP7E2MG7SHAOG4tyTgyUCRPdHwvkquYNLEQltmdMa3owq3TkddCVcTsoctJI8VQNKA==}
+    dev: false
+
+  /three@0.153.0:
+    resolution: {integrity: sha512-OCP2/uQR6GcDpSLnJt/3a4mdS0kNWcbfUXIwLoEMgLzEUIVIYsSDwskpmOii/AkDM+BBwrl6+CKgrjX9+E2aWg==}
     dev: false
 
   /titleize@3.0.0:

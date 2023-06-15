@@ -1,21 +1,29 @@
 ---
+// edit grid-template-columns to change the number of columns
+// edit grid-template-rows to change the number of rows
+
 import BaseLayout from "../layouts/BaseLayout.astro";
 
 import { getEvents } from "./api/google/";
-
 
 const pageTitle = "My Schedule";
 
 let currentDate = new Date();
 
 // Convert to EST
-let estDate = new Date(currentDate.toLocaleString("en-US", {timeZone: "America/New_York"}));
+let estDate = new Date(
+	currentDate.toLocaleString("en-US", { timeZone: "America/New_York" })
+);
 
 estDate.setHours(0, 0, 0, 0);
 let start = estDate.toISOString();
 
 estDate.setHours(23, 59, 59, 999);
 let end = estDate.toISOString();
+
+// Formatting the date as required
+let options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+let dateString = estDate.toLocaleDateString("en-US", options);
 
 const calendarIds = [
 	"mail.sarthak.mohanty@gmail.com",
@@ -39,20 +47,25 @@ if (events) {
 		return 0;
 	});
 	// calculate the grid positions
-	for(let i=0; i<events.length; i++) {
+	for (let i = 0; i < events.length; i++) {
 		events[i].column = 1;
-		for(let j=0; j<i; j++) {
-				if(events[i].start.dateTime < events[j].end.dateTime &&
-						events[i].end.dateTime > events[j].start.dateTime) {
-						events[i].column = Math.max(events[i].column, events[j].column+1);
-				}
+		for (let j = 0; j < i; j++) {
+			if (
+				events[i].start.dateTime < events[j].end.dateTime &&
+				events[i].end.dateTime > events[j].start.dateTime
+			) {
+				events[i].column = Math.max(
+					events[i].column,
+					events[j].column + 1
+				);
+			}
 		}
-}
+	}
 }
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-	This is my schedule for today (Connected with the Google Calendar API)
+	This is my schedule for today, {dateString} (Connected with the Google Calendar API)
 
 	<gridContainer>
 		<!-- {Array.from({length: 96}, (_, i) => (
@@ -60,45 +73,64 @@ if (events) {
 					{i % 4 === 0 ? <timeLabel>{Math.floor(i/4)}:00</timeLabel> : null}
 			</timeLine>
 	))} -->
-        {events ? events.map((event: any) => (
-				<calendarComponent 
-					style={{
-						gridRowStart: event.start.dateTime,
-						gridRowEnd: event.end.dateTime,
-						gridColumnStart: event.column,
-						padding: '20px',
-						margin: '1px',
-						borderRadius: '10px',
-						color: 'white',
-						background: 'linear-gradient(34.41deg, #4d4657 0%, rgba(61, 59, 84, 0.74) 38.5%, rgba(44, 48, 81, 0.479) 77.01%, rgba(29, 38, 78, 0.234) 113.2%, rgba(15, 28, 75, 0) 147.85%)'
-					}}
+		{
+			events ? (
+				events.map((event: any) => (
+					<calendarComponent
+						style={{
+							gridRowStart: event.start.dateTime,
+							gridRowEnd: event.end.dateTime,
+							gridColumnStart: event.column,
+							padding: "20px",
+							margin: "1px",
+							borderRadius: "10px",
+							color: "white",
+							background:
+								"linear-gradient(34.41deg, #4d4657 0%, rgba(61, 59, 84, 0.74) 38.5%, rgba(44, 48, 81, 0.479) 77.01%, rgba(29, 38, 78, 0.234) 113.2%, rgba(15, 28, 75, 0) 147.85%)",
+						}}
 					>
-							<h1>{event.summary}</h1>
-							<p>{new Date(event.start.dateTime).toLocaleTimeString("en-US", {timeZone: "America/New_York"})} - {new Date(event.end.dateTime).toLocaleTimeString("en-US", {timeZone: "America/New_York"})}</p>
+						<calendarComponentHeading>
+							{event.summary}
+						</calendarComponentHeading>
+						<br/>
+						<calendarComponentText>
+							{new Date(event.start.dateTime).toLocaleTimeString(
+								"en-US",
+								{ timeZone: "America/New_York" }
+							)}{" "} -{" "}
+							{new Date(event.end.dateTime).toLocaleTimeString(
+								"en-US",
+								{ timeZone: "America/New_York" }
+							)}
+						</calendarComponentText>
 					</calendarComponent>
-			)) : <p>No events today</p> }
+				))
+			) : (
+				<p>No events today</p>
+			)
+		}
 	</gridContainer>
 </BaseLayout>
 
 <style>
-
 	gridContainer {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    grid-template-rows: repeat(96, 1fr);
-    gap: 2px;
+		display: grid;
+		grid-template-columns: repeat(1, 1fr);
+		grid-template-rows: repeat(96, 1fr);
+		gap: 5px;
+		padding: 10px;
 	}
 
 	timeLine {
-    position: relative;
-    grid-column: 1;
-    border-bottom: 1px solid gray;
+		position: relative;
+		grid-column: 1;
+		border-bottom: 1px solid gray;
 	}
 
 	timeLabel {
-    position: absolute;
-    right: 5px;
-    top: -50%;
-    transform: translateY(-50%);
+		position: absolute;
+		right: 5px;
+		top: -50%;
+		transform: translateY(-50%);
 	}
 </style>

@@ -13,6 +13,8 @@ const interests = ["gym", "chess", "running", "typing"]
         {interests.map((interest) => (
             <InterestCard interestTitle={interest} />
         ))}
+        <!-- <canvas class="gymIcon"></canvas> -->
+        <script type="module" src="../src/scripts/webgl/gym.js"></script>
     </ul>
 </BaseLayout>
 
@@ -22,4 +24,9 @@ const interests = ["gym", "chess", "running", "typing"]
         display: flex;
         flex-wrap: wrap;
     }
+    .gymIcon {
+        width: 250px;
+        height: 200px;
+        margin: 50px;
+  }
 </style>
