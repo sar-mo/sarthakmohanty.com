@@ -8,10 +8,10 @@ const pageTitle = "Interests";
 
 const interests = ["gym", "chess", "running", "typing"]
 ---
-<BaseLayout pageTitle={pageTitle}>
+<BaseLayout pageTitle={pageTitle} description="A 2023 archive of Sarthak’s interests in the gym, chess, running, and typing.">
     <ul>
         {interests.map((interest) => (
-            <InterestCard interestTitle={interest} />
+            <li><InterestCard interestTitle={interest} /></li>
         ))}
     </ul>
 </BaseLayout>

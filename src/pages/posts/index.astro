@@ -1,20 +1,23 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatPostDate } from '../../utils/postDate';
 
 const allPosts = await Astro.glob('./*.mdx');
 
 const pageTitle = "Posts";
 ---
 
-<BaseLayout pageTitle={pageTitle}>
+<BaseLayout pageTitle={pageTitle} description="Archived blog posts about learning Astro and Three.js.">
   <div>
       {allPosts.map((post) => (
         <a class="box" href={post.url}>
-          <h1>{post.frontmatter.title}</h1>
+          <h2>{post.frontmatter.title}</h2>
           <p>{post.frontmatter.description}</p>
           <p>Author: {post.frontmatter.author}</p>
-          <p>Date published: {post.frontmatter.pubDate}</p>
-          <p>Last updated: {post.frontmatter.lastUpdated}</p>
+          <p>Date published: <time datetime={formatPostDate(post.frontmatter.pubDate).iso}>{formatPostDate(post.frontmatter.pubDate).label}</time></p>
+          {post.frontmatter.lastUpdated && (
+            <p>Last updated: <time datetime={formatPostDate(post.frontmatter.lastUpdated).iso}>{formatPostDate(post.frontmatter.lastUpdated).label}</time></p>
+          )}
           <p>Tags: {post.frontmatter.tags.join(", ")}</p>
         </a> 
       ))}
@@ -30,6 +33,7 @@ const pageTitle = "Posts";
   .box {
     transition: box-shadow .3s;
     width: 100%;
+    box-sizing: border-box;
     padding: 20px;
     margin-bottom: 50px;
     border-radius:10px;
@@ -39,4 +43,6 @@ const pageTitle = "Posts";
     background: linear-gradient(36.05deg, #0c5868 0%, #154561 44.79%, #1d335a 87.75%, #252052 133.46%, #2d0f4b 175.51%);
     color: white;
   }
-  .box:hover 
+  .box h2 { font-size: 2em; }
+  .box:hover, .box:focus-visible { box-shadow: 0 0 11px var(--light-purple); }
+</style>
