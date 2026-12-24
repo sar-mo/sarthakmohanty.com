@@ -14,23 +14,21 @@ export const prerender = true;
         width={200}
         height={200}
         src={profilePicture}
-        alt="Profile Picture"
+        alt="Sarthak Mohanty"
         loading="eager"
         fetchpriority="high"
       />
     </div>
-    <h1>Sarthak Mohanty</h1>
+    <h1>Hi! I'm Sarthak!</h1>
+
+    <p class="archive-note">worst personal website of all time, tread with care</p>
+    <p class="archive-date">An archive of my website from June 2023, when I was 19.</p>
 
     <p>
-      I'm a machine learning engineer at Google, based in the San Francisco Bay
-      Area, where I work on ML models and infrastructure. Previously, I was a
-      software engineer at Amazon.
-    </p>
-
-    <p>
-      I earned my B.S. and M.S. in Computer Science from Georgia Tech, where I
-      researched reinforcement learning and computer vision for robotics. Outside
-      of work, I enjoy strength training, martial arts, and chess.
+      I recently graduated from Georgia Institute of Technology (GT) with a
+      Bachelor of Science degree in Computer Science. Currently, I'm spending
+      time with my family, and will return to Georgia Tech in the fall to
+      continue my master's degree.
     </p>
 
     <small> Email: mail (dot) sarthak (dot) mohanty (dot) com</small>
@@ -55,6 +53,17 @@ export const prerender = true;
 
   .profile-picture {
     border-radius: 50%;
+  }
+
+  .archive-note {
+    color: var(--light-purple);
+    font-size: 0.95rem;
+    margin: 0 0 0.5rem;
+  }
+
+  .archive-date {
+    font-size: 0.8rem;
+    margin: 0;
   }
 
   small {

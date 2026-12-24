@@ -28,6 +28,11 @@ a {
   color: var(--light-purple);
 }
 
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--light-purple);
+  outline-offset: 4px;
+}
+
 /* Media Queries */
 @media (max-width: 768px) {
   /* Add styles for smaller screens */
@@ -45,7 +50,7 @@ a {
 
 /* profle picture shoudl be smaller on mobile */
 @media (max-width: 769px) {
-  .social text {
+  .social .social-label {
     display: none;
   }
 

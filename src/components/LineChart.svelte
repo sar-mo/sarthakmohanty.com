@@ -29,10 +29,26 @@
 </script>
 
 <div class="chart-container">
-    <canvas bind:this={canvas} />
+    <canvas bind:this={canvas} aria-hidden="true"></canvas>
 </div>
+<details>
+    <summary>View typing results as a table</summary>
+    <table>
+        <caption>Typing speed by test date</caption>
+        <thead><tr><th scope="col">Date</th><th scope="col">WPM</th></tr></thead>
+        <tbody>
+            {#each timeList as time, index}
+                <tr><td>{time}</td><td>{wpmList[index]}</td></tr>
+            {/each}
+        </tbody>
+    </table>
+</details>
 
 <style>
+    details { margin-top: 1rem; }
+    summary { cursor: pointer; }
+    table { border-collapse: collapse; margin-top: 0.5rem; }
+    th, td { text-align: left; padding: 0.4rem 0.8rem; border-bottom: 1px solid #a6a8ff; }
     .chart-container {
         width: 100%;
         height: 100%;

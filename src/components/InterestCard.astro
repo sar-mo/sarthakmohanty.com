@@ -2,8 +2,8 @@
 const {interestTitle} = Astro.props;
 ---
 
-<a class="card" href={interestTitle}>
-    <h1>{interestTitle}</h1>
+<a class="card" href={`/interests/${interestTitle}`}>
+    <h2>{interestTitle}</h2>
 </a>
 
 <style>
@@ -20,7 +20,9 @@ const {interestTitle} = Astro.props;
     background: linear-gradient(15deg, #cf7d30 0%, #ae5e2b 35.61%, #8c3f25 71.97%, #6a201f 108.33%, #47001a 145.45%);
   }
 
-  .card:hover {
+  .card h2 { font-size: 2em; }
+
+  .card:hover, .card:focus-visible {
     box-shadow: 0 0 11px var(--light-purple)
   }
 

@@ -26,11 +26,9 @@ const socials = [
 
 <footer>
     {socials.map(social => (
-        <a href={`https://${social.url}`} class="social" target="_blank">
-            <img src={`/logos/${social.logo}`} height={30} width={30} alt={`${social.platform} logo`} class='iconImage'/>
-            <text>
-                {social.platform}
-            </text>
+        <a href={`https://${social.url}`} class="social" target="_blank" rel="noopener noreferrer" aria-label={social.platform}>
+            <img src={`/logos/${social.logo}`} height={30} width={30} alt="" class="iconImage" />
+            <span class="social-label">{social.platform}</span>
         </a>
     ))}
 </footer>

@@ -17,12 +17,17 @@ const navLinks = [
     url: "/cv/",
   },
 ];
+const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
 ---
 
 <header>
-  <nav>
+  <nav aria-label="Main navigation">
     <div class="nav-links">
-      {navLinks.map((item) => <a href={item.url}>{item.label}</a>)}
+      {navLinks.map((item) => (
+        <a href={item.url} aria-current={(item.url.replace(/\/+$/, '') || '/') === currentPath ? 'page' : undefined}>
+          {item.label}
+        </a>
+      ))}
     </div>
   </nav>
 </header>
