@@ -5,8 +5,10 @@ pubDate: '2021-06-09'
 description: 'Learning 3D graphics with Three.js'
 author: 'Sarthak Mohanty'
 image:
-    url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Three.js_Icon.svg/1200px-Three.js_Icon.svg.png' 
+    url: '/images/threejs-logo.svg'
     alt: 'The Three.js Logo'
+    width: 300
+    height: 300
 tags: ["learning", "three.js", "javascript", "webdev"]
 ---
 

@@ -1,5 +1,5 @@
 {
-  "name": "astro",
+  "name": "sarthak-website-archive",
   "type": "module",
   "version": "0.0.1",
   "scripts": {
@@ -9,23 +9,12 @@
     "preview": "astro preview",
     "astro": "astro"
   },
-  "dependencies": {
-    "@astrojs/mdx": "^0.19.5",
-    "@astrojs/react": "^2.2.1",
-    "@astrojs/solid-js": "^2.2.0",
-    "@astrojs/svelte": "^2.2.0",
-    "@astrojs/vercel": "^3.4.1",
-    "@notionhq/client": "^2.2.5",
-    "astro": "^2.5.6",
-    "chart.js": "^4.3.0",
-    "chess.js": "1.0.0-beta.6",
-    "chessboard-element": "^1.2.0",
-    "firebase": "^9.22.1",
-    "firebase-admin": "^11.9.0",
-    "googleapis": "^118.0.0",
-    "notion-to-md": "^3.0.1",
-    "solid-js": "^1.4.3",
-    "svelte": "^3.59.1",
-    "three": "^0.153.0"
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "packageManager": "pnpm@9.9.0",
+  "devDependencies": {
+    "astro": "7.5.3"
   }
 }

@@ -6,8 +6,10 @@ lastUpdated: '2023-06-14'
 description: 'This is the first post of my new Astro blog.'
 author: 'Sarthak Mohanty'
 image:
-    url: 'https://docs.astro.build/assets/full-logo-light.png' 
+    url: '/images/astro-logo.png'
     alt: 'The full Astro logo.'
+    width: 300
+    height: 79
 tags: ["astro", "blogging", "learning in public"]
 ---
 
@@ -60,7 +62,7 @@ Svelte, for the following reasons:
 
 ### Day 7
 I learnt a bit of Svelte (enough to successfully create my interactive component)
-    
+
 ### What's next
 
 Things I still have to do, in order of priority:

@@ -1,8 +1,22 @@
 {
-    "crons": [
+  "headers": [
+    {
+      "source": "/_astro/(.*)",
+      "headers": [
         {
-        "path": "/api/cron",
-        "schedule": "0 0 * * *"
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
         }
-    ]
+      ]
+    },
+    {
+      "source": "/fonts/roboto-mono-500-latin.13842cb739.woff2",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
 }

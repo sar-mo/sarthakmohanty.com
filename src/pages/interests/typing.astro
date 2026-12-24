@@ -1,78 +1,64 @@
 ---
-
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import LineChart from '../../components/LineChart.svelte';
-import typingResults from '../../data/typingData.json';
+import data from '../../data/archivedTyping.json';
 
-// import Layout from "../../layouts/Layout.astro";
-// import { app } from "../../firebase/server";
-// import { getFirestore } from "firebase-admin/firestore";
-
-// interface resultsType {
-//     _id: string;
-//     wpm: number;
-//     rawWpm: number;
-//     charStats: number[];
-//     acc: number;
-//     mode: string;
-//     mode2: string;
-//     timestamp: number;
-//     restartCount: number;
-//     incompleteTestSeconds: number;
-//     consistency: number;
-//     keyConsistency: number;
-//     chartData: {
-//         wpm: number[];
-//         raw: number[];
-//         err: number[];
-//     };
-//     testDuration: number;
-//     uid: string;
-//     keySpacingStats: {
-//         average: number;
-//         sd: number;
-//     };
-//     keyDurationStats: {
-//         average: number;
-//         sd: number;
-//     };
-//     name: string;
-//     afkDuration: number;
-// }
-
-const pageTitle = "Typing";
-
-// store typingResults.data in a variable called results
-const results = typingResults.data;
-
-// create a function to convert the timestamps (in milliseconds) to dates
-function convertTimes(timestamps: number[]) {
-  const dates = timestamps.map((timestamp) => new Date(timestamp));
-  // return just the month-day-year
-  return dates.map((date) => date.toLocaleDateString());
-}
-
-// filter results such that the language is "english_1k" and mode2 is "120"
-const filteredResults1 = results.filter((result) => result.mode2 === "120" && result.language === "english_1k");
-const timeList1 = convertTimes(filteredResults1.map((result) => result.timestamp));
-const wpmList1 = filteredResults1.map((result) => result.wpm);
-
-// const filteredResults2 = results.filter((result) => !result.mode2 && !result.language);
-// const timeList2 = filteredResults2.map((result) => result.timestamp);
-// const wpmList2 = filteredResults2.map((result) => result.wpm);
+const width = 660;
+const height = 300;
+const left = 52;
+const right = width - 21;
+const top = 18;
+const bottom = height - 46;
+const min = Math.floor(Math.min(...data.map(row => row.wpm)) / 5) * 5;
+const max = Math.max(min + 5, Math.ceil(Math.max(...data.map(row => row.wpm)) / 5) * 5);
+const x = (index: number) => left + index / Math.max(data.length - 1, 1) * (right - left);
+const y = (wpm: number) => bottom - (wpm - min) / (max - min) * (bottom - top);
+const points = data.map((row, index) => `${x(index)},${y(row.wpm)}`).join(' ');
+const ticks = Array.from({ length: (max - min) / 5 + 1 }, (_, i) => min + i * 5);
+const shortDate = (date: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 ---
-
-
-<BaseLayout pageTitle={pageTitle} description="Archived typing practice notes and words-per-minute results.">
-  I practice typing for about 10 minutes each day. Each day I take a 2 minutes typing test.
-
-
-  Below is a graph of my average wpm per day
-  <LineChart client:load wpmList= {wpmList1} timeList={timeList1} />
-
-  <!-- and here are my results with the default settings
-
-  <LineChart client:load wpmList= {wpmList2} timeList={timeList2} /> -->
-  
-
+<BaseLayout pageTitle="Typing" description="Archived typing practice notes and words-per-minute results.">
+  <p>I practice typing for about 10 minutes each day. Each day I take a 2 minute typing test.</p>
+  <p>Below is a graph of my archived words per minute for the English 1k, two-minute tests from May 2023.</p>
+  <figure class="typing-chart">
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="typing-chart-title typing-chart-desc">
+      <title id="typing-chart-title">Typing speed by test date</title>
+      <desc id="typing-chart-desc">Six recorded typing tests in May 2023, from {data[0].wpm} to {data.at(-1)?.wpm} words per minute. A data table follows.</desc>
+      {ticks.map(value => (
+        <g><line x1={left} x2={right} y1={y(value)} y2={y(value)} class="gridline" /><text x={left - 9} y={y(value) + 4} text-anchor="end">{value}</text></g>
+      ))}
+      <polygon points={`${left},${bottom} ${points} ${right},${bottom}`} class="area" />
+      <polyline points={points} class="line" />
+      {data.map((row, index) => (
+        <g>
+          <circle cx={x(index)} cy={y(row.wpm)} r="4" class="point"><title>{shortDate(row.date)}: {row.wpm} WPM</title></circle>
+          <text x={x(index)} y={bottom + 20} text-anchor={index === 0 ? 'start' : index === data.length - 1 ? 'end' : 'middle'}>{shortDate(row.date)}</text>
+        </g>
+      ))}
+      <text x={left} y={height - 6}>Test date</text>
+      <text x="10" y="12">WPM</text>
+    </svg>
+    <figcaption>Typing speed in words per minute, May 2023.</figcaption>
+  </figure>
+  <details>
+    <summary>View typing results as a table</summary>
+    <table>
+      <caption>Typing speed by test date</caption>
+      <thead><tr><th scope="col">Date</th><th scope="col">WPM</th></tr></thead>
+      <tbody>{data.map(row => <tr><td><time datetime={row.date}>{row.date}</time></td><td>{row.wpm}</td></tr>)}</tbody>
+    </table>
+  </details>
 </BaseLayout>
+<style>
+  .typing-chart { margin: 1.5rem 0; max-width: 45rem; }
+  svg { width: 100%; height: auto; display: block; color: var(--white); }
+  svg text { fill: currentColor; font-size: 12px; }
+  .gridline { stroke: #a6a8ff; opacity: .2; }
+  .area { fill: #21b34a; opacity: .14; }
+  .line { fill: none; stroke: #25b94f; stroke-width: 4; stroke-linejoin: round; }
+  .point { fill: #25b94f; stroke: #0f0f1a; stroke-width: 1; }
+  figcaption { font-size: .8rem; }
+  details { margin: 1rem 0; }
+  summary { cursor: pointer; }
+  table { border-collapse: collapse; margin-top: .5rem; }
+  th, td { text-align: left; padding: .4rem .8rem; border-bottom: 1px solid #a6a8ff; }
+</style>

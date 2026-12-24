@@ -1,66 +1,85 @@
 ---
-// first, we need to include the libraries
-import { Chess } from 'chess.js';
-import 'chessboard-element';
-
-const { pgn } = Astro.props
-
-const game = new Chess();
-game.loadPgn(pgn);
-
-console.log(pgn)
-// push the starting position into the array
-const positions: string[] = ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]
-
-const moves = game.history();
-const game1 = new Chess();
-for (let i = 0; i < moves.length; i++) {
-    game1.move(moves[i]);
-    positions.push(game1.fen());
+interface Props {
+  game: {
+    date: string;
+    url: string;
+    white: string;
+    black: string;
+    result: string;
+    moves: string[];
+    positions: string[];
+  };
 }
 
+const { game } = Astro.props;
+const pieces: Record<string, string> = {
+  K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
+  k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟',
+};
+const expand = (fen: string) => fen.replace(/\//g, '').replace(/[1-8]/g, digit => ' '.repeat(Number(digit))).split('');
+const start = expand(game.positions[0]);
 ---
+<section class="chess-game" data-chess-replay data-game={JSON.stringify(game)} data-pieces={JSON.stringify(pieces)}>
+  <p class="game-caption"><a href={game.url}>{game.white} vs {game.black}</a> · <time datetime={game.date}>{game.date}</time> · {game.result}</p>
+  <div class="board" aria-hidden="true">
+    {start.map((piece, i) => (
+      <span class:list={['square', (Math.floor(i / 8) + i % 8) % 2 ? 'dark' : 'light', piece !== ' ' && piece === piece.toUpperCase() && 'white-piece']}>
+        {pieces[piece] || ''}
+      </span>
+    ))}
+  </div>
+  <p class="move-status" data-status aria-live="polite">Starting position — 0/{game.moves.length}</p>
+  <div class="controls">
+    <button type="button" data-prev disabled>Show Previous Move</button>
+    <button type="button" data-next>Show Next Move</button>
+  </div>
+  <details>
+    <summary>View move list</summary>
+    <ol class="moves">
+      {game.moves.map((move, i) => <li>{Math.floor(i / 2) + 1}{i % 2 ? '…' : '.'} {move}</li>)}
+    </ol>
+  </details>
+</section>
+<script>
+  const root = document.querySelector<HTMLElement>('[data-chess-replay]');
+  if (root) {
+    const game = JSON.parse(root.dataset.game!);
+    const pieces = JSON.parse(root.dataset.pieces!);
+    const squares = root.querySelectorAll<HTMLElement>('.square');
+    const previous = root.querySelector<HTMLButtonElement>('[data-prev]')!;
+    const next = root.querySelector<HTMLButtonElement>('[data-next]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    let index = 0;
 
-<chess-board id="board"
-    style="width: 400px"
-    draggable-pieces
-    position={ positions[0] }>
-</chess-board>
+    function show(position: number) {
+      index = Math.max(0, Math.min(position, game.moves.length));
+      const expanded = game.positions[index].replace(/\//g, '').replace(/[1-8]/g, (digit: string) => ' '.repeat(Number(digit))).split('');
+      squares.forEach((square, i) => {
+        const piece = expanded[i];
+        square.textContent = pieces[piece] || '';
+        square.classList.toggle('white-piece', piece !== ' ' && piece === piece.toUpperCase());
+      });
+      status.textContent = `${index ? `Move ${index}: ${game.moves[index - 1]}` : 'Starting position'} — ${index}/${game.moves.length}`;
+      previous.disabled = index === 0;
+      next.disabled = index === game.moves.length;
+    }
 
-<button id="previous-move">Show Previous Move</button>
-
-<button id="next-move">Show Next Move</button>
-
-<script define:vars={{ positions }}>
-    let currentMoveIndex = 0;
-
-    const board = document.querySelector('chess-board')
-
-    document.getElementById('previous-move').addEventListener('click', () => {
-        // Ensure that there is a previous move.
-        if (currentMoveIndex > 0) {
-            // Decrement currentMoveIndex.
-            currentMoveIndex--;
-
-            // Update the board's position.
-            board.setPosition(positions[currentMoveIndex]);
-        }
-    });
-
-    document.getElementById('next-move').addEventListener('click', () => {
-        // Ensure that there is a next move.
-        if (currentMoveIndex < positions.length) {
-            // Update the board's position.
-            board.setPosition(positions[currentMoveIndex]);
-
-            // Increment currentMoveIndex.
-            currentMoveIndex++;
-        }
-    });
-
-
-
+    previous.addEventListener('click', () => show(index - 1));
+    next.addEventListener('click', () => show(index + 1));
+  }
 </script>
-
-<script type="module" src="https://unpkg.com/chessboard-element/bundled/chessboard-element.bundled.js"></script>
-
+<style>
+  .chess-game { width: 100%; max-width: 600px; margin: 1.5rem auto; }
+  .game-caption, .move-status { font-size: .85rem; }
+  .board { display: grid; grid-template-columns: repeat(8, 1fr); width: min(100%, 400px); aspect-ratio: 1; margin: auto; border: 1px solid #a6a8ff; }
+  .square { display: flex; align-items: center; justify-content: center; font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', serif; font-size: clamp(22px, 8vw, 40px); line-height: 1; color: #151515; }
+  .square.light { background: #f0d9b5; }
+  .square.dark { background: #b58863; }
+  .square.white-piece { color: #fafafa; text-shadow: 0 0 1px #111, 1px 1px #333; }
+  .controls { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+  .controls button { padding: .5rem; cursor: pointer; }
+  .controls button:disabled { cursor: default; }
+  .move-status { text-align: center; }
+  details { margin-top: 1rem; }
+  .moves { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; font-size: .85rem; }
+</style>
