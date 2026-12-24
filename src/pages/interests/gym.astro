@@ -1,31 +1,8 @@
 ---
-
 import BaseLayout from '../../layouts/BaseLayout.astro';
-const pageTitle = "Gym";
-
-import { getBlocks, getMarkdown }from '../api/notion';
-
-const pageId = '251709a3a56145df9302b85e37f159e4';
-
-const response = await getMarkdown(pageId);
-// console.log(response.parent);
-
 ---
-<BaseLayout pageTitle={pageTitle} description="Notes about Sarthak’s workout routine and tracking workouts in Notion.">
-    I have been working out for almost 2 years.
-    This is my current workout routine.
-
-    I use 
-    <a
-      href="https://painted-manuscript-d54.notion.site/Gym-Dashboard-e4416171eca14c5f9150b19c9ae4d64c"
-      target="_blank"
-    >
-      this
-    </a> Notion template to track my workouts
-
-    <div class="notion-page">
-      <pre>
-        <p>{response.parent}</p>
-      </pre>
-      
+<BaseLayout pageTitle="Gym" description="Notes about Sarthak’s workout routine and tracking workouts in Notion.">
+  <p>I have been working out for almost 2 years. This is my current workout routine.</p>
+  <p>I use <a href="https://painted-manuscript-d54.notion.site/Gym-Dashboard-e4416171eca14c5f9150b19c9ae4d64c" target="_blank" rel="noopener noreferrer">this</a> Notion template to track my workouts.</p>
+  <p><small>Archive note: the original live Notion workout page is no longer connected.</small></p>
 </BaseLayout>

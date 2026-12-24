@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { formatPostDate } from '../../utils/postDate';
 
-const allPosts = await Astro.glob('./*.mdx');
+const allPosts = Object.values(import.meta.glob('./*.md', { eager: true }));
 
 const pageTitle = "Posts";
 ---
