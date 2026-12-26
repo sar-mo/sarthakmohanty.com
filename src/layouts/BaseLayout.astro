@@ -7,7 +7,7 @@ const title = pageTitle ? `${pageTitle} | Sarthak Mohanty` : 'Sarthak Mohanty | 
 const pageDescription = description || 'An archive of Sarthak Mohanty’s personal website from 2023, shortly after graduating from Georgia Tech with a B.S. in Computer Science.';
 const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const canonicalPath = ['/interests', '/posts', '/cv'].includes(pathname) ? `${pathname}/` : pathname;
-const canonicalUrl = new URL(canonicalPath, Astro.site || 'https://sarthakmohanty.com');
+const canonicalUrl = new URL(canonicalPath, Astro.site || 'https://archive.sarthakmohanty.com');
 ---
 
 <!doctype html>
