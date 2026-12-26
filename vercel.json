@@ -1,6 +1,26 @@
 {
   "routes": [
     {
+      "src": "^/robots[.]txt$",
+      "has": [
+        {
+          "type": "host",
+          "value": "archive.sarthakmohanty.com"
+        }
+      ],
+      "dest": "/archive-robots.txt"
+    },
+    {
+      "src": "^/sitemap[.]xml$",
+      "has": [
+        {
+          "type": "host",
+          "value": "archive.sarthakmohanty.com"
+        }
+      ],
+      "dest": "/archive-sitemap.xml"
+    },
+    {
       "src": "^/$",
       "has": [
         {
