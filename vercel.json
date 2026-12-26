@@ -18,5 +18,27 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "sarthakmohanty.com"
+        }
+      ],
+      "destination": "/robot/index.html"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.sarthakmohanty.com"
+        }
+      ],
+      "destination": "/robot/index.html"
+    }
   ]
 }
