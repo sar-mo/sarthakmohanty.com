@@ -1,44 +1,38 @@
 {
-  "headers": [
+  "routes": [
     {
-      "source": "/_astro/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    },
-    {
-      "source": "/fonts/roboto-mono-500-latin.13842cb739.woff2",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    }
-  ],
-  "rewrites": [
-    {
-      "source": "/",
+      "src": "^/$",
       "has": [
         {
           "type": "host",
           "value": "sarthakmohanty.com"
         }
       ],
-      "destination": "/robot/index.html"
+      "dest": "/robot/index.html"
     },
     {
-      "source": "/",
+      "src": "^/$",
       "has": [
         {
           "type": "host",
           "value": "www.sarthakmohanty.com"
         }
       ],
-      "destination": "/robot/index.html"
+      "dest": "/robot/index.html"
+    },
+    {
+      "src": "/_astro/(.*)",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      },
+      "continue": true
+    },
+    {
+      "src": "/fonts/roboto-mono-500-latin.13842cb739[.]woff2",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      },
+      "continue": true
     }
   ]
 }
