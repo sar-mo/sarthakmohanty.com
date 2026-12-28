@@ -9,12 +9,12 @@ const smooth = (a, b, v) => { v = clamp((v-a)/(b-a)); return v*v*(3-2*v) }
 
 // Both within reach of the trail, and both a good way from the oak.
 const spots = [[-3.9,1.6,1],[-4.3,12,-1]]
-const blade = ['#3d7748','#4b8a50'], rib = '#c3d694', stem = '#7d9a58'
+const blade = ['#4c8a4c','#5fa056'], rib = '#c3d694', stem = '#7d9a58'
 // How a leaf lies: along it from the stalk to the tip, and how wide it is there.
 const rows = [[.55,.54],[.3,.85],[-.1,.96],[-.55,.88],[-.98,.64],[-1.32,.34],[-1.5,.03]]
 const across = [-1,-.52,-.045,.045,.52,1]
 // Past these it hangs over the edge of whatever it lies on, which is mostly him.
-const front = .8, side = .36, crown = .935
+const front = .8, side = .5, crown = .985
 
 /* One point of a leaf. `brim` is how far the tip hangs down, `sag` how far the sides do. */
 function place(i, k, brim, sag, out) {
