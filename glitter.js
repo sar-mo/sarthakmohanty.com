@@ -40,7 +40,7 @@ export function glitter(scene, sky, sea, coarse) {
       ${floodShader}
       ${shoreShader}
       ${oceanShader}
-      float level(vec2 p, float s) { return breakerAt(s,p.y,seaTime).x+swellAt(p).x*.62*smoothstep(1.4,9.,s); }
+      float level(vec2 p, float s) { return breakerAt(s,p.y,seaTime).x+swellAt(p).x*.62*chopAt(s); }
       void main() {
         shine = vec4(0.);
         gl_Position = vec4(2.,2.,2.,1.);

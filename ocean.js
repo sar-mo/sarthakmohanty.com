@@ -22,8 +22,9 @@ export function ocean(random) {
     const k2 = x*x+z*z
     if (k2 < .02) return 0
     const along = (x*wind.x+z*wind.z)/Math.sqrt(k2)
+    // The long swells are in shore.js, where they can break. This is the chop.
     // Nothing shorter than half a unit: it would only flicker at this size.
-    return Math.exp(-1/(k2*fetch*fetch*4))/(k2*k2)*along*along*(along < 0 ? .12 : 1)*Math.exp(-k2*.012)
+    return Math.exp(-1/(k2*fetch*fetch*4))/(k2*k2)*along*along*(along < 0 ? .12 : 1)*Math.exp(-k2*.012)*(1-Math.exp(-((k2/1.1)**2)))
   }
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const k = j*size+i
@@ -123,6 +124,8 @@ export const oceanShader = `
   uniform sampler2D swellA, swellB;
   uniform float swellMix;
   vec4 swellIn(vec2 p) { return mix(textureLod(swellA,p,0.),textureLod(swellB,p,0.),swellMix); }
+  // How much of the chop there is, this far from the waterline.
+  float chopAt(float s) { return 1.-exp(-max(0.,s)/8.); }
   // x: height, yz: sideways push, w: foam.
   vec4 swellAt(vec2 p) {
     vec4 one = swellIn(p/${patch}.);
