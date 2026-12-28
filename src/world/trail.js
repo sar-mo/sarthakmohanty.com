@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { keep, recall } from '../keep.js'
 
 // Reaches well past the edge of the meadow, in cells of a fifth of a unit.
-const cells = 290
-const size = 58
+const cells = 360
+const size = 72
 const cell = size/cells
 
 /* Where things have been pressed flat lately, and which way. It springs back. */
@@ -25,7 +25,7 @@ export function trails() {
   // A faint track can survive until the next visit by the flock. A fully
   // worn cell closes in half an hour, even if nobody walks there again.
   const heal = (w, seconds) => Math.max(0,Math.sqrt(w)-seconds/1800)**2
-  const old = recall('trails',[])
+  const old = recall('trails72',[])
   const elapsed = Math.max(0,(Date.now()-recall('trailTime',Date.now()))/1000)
   for (let i = 0; i+1 < old.length; i += 2) if (old[i] < worn.length) paths[old[i]] = 255*(worn[old[i]] = heal(Math.min(1,old[i+1]/99),elapsed))
   wear.needsUpdate = true
@@ -85,7 +85,7 @@ export function trails() {
         if (trodden && (saving += healing) > 30) {
           const list = []
           for (let k = 0; k < worn.length && list.length < 8000; k++) if (worn[k] > .2) list.push(k,Math.round(worn[k]*99))
-          keep('trails',list)
+          keep('trails72',list)
           keep('trailTime',Date.now())
           saving = 0
           trodden = false

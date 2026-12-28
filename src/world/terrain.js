@@ -125,7 +125,8 @@ export const tread = (x, z) => {
 
 // Low rises that keep the meadow from lying flat. The first has the tree on it,
 // and the one to the east is where the rabbits dig.
-const knolls = [[7.3,-.6,27,.72],[20.5,.6,24,.95],[12.5,21,30,.8],[-4.5,21.5,34,.95],[26,13,30,.8],[-13.5,-4,26,.55],[15,-6,34,.7]]
+const knolls = [[7.3,-.6,27,.72],[20.5,.6,24,.95],[12.5,21,30,.8],[-4.5,21.5,34,.95],[26,13,30,.8],[-13.5,-4,26,.55],[15,-6,34,.7],
+  [30.5,-3,40,.85],[23,-20,46,1.1],[-7,-27,40,.8],[16,28.5,44,1],[-12,29,36,.8]]
 
 // A step in the ground on its south side, turf on top and rock in its face, with
 // the rabbits' front doors along the foot of it. 1 is how high it stands.
@@ -156,7 +157,7 @@ export const hillShader = `
 `
 
 // The world is an ellipse, set west of the middle so it takes in some sea.
-const world = {x:-4.25, wide:31.25, long:27}
+const world = {x:-.9, wide:34.6, long:33}
 // How far out its edge is in each direction, or `more` past that.
 export function bounds(x, z, more = 0) {
   const l = Math.hypot(x, z), a = world.wide + more, b = world.long + more
@@ -169,10 +170,12 @@ export function bounds(x, z, more = 0) {
 // A low rise with one tree on it, and nothing else.
 export const grove = {x:7.3, z:-.6, radius:4.2}
 
-// Shallow puddles, where the trail is level enough to hold water.
+// Shallow puddles, where the trail is level enough to hold water, and two hollows
+// out toward the edge that are little more than damp until it rains.
 export const pools = [
   [path(7.3)+.5, 7.3, 1.85, 1.22], [path(10.9)-.45, 10.9, 2.1, 1.4],
-  [path(5.3)-1.3, 5.3, .8, .54], [path(-11.6)+.2, -11.6, 2, 1.32]
+  [path(5.3)-1.3, 5.3, .8, .54], [path(-11.6)+.2, -11.6, 2, 1.32],
+  [path(27)-.2, 27, 1.7, 1.1], [26.2, -8.6, 1.5, 1.1]
 ].map(([x,z,rx,rz]) => ({x,z,rx,rz,level:hill(x,z)-.05}))
 
 // How far out from the middle of the nearest puddle or the stream: 1 is its edge.

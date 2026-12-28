@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { height } from './terrain.js'
 
-const size = 90
-const cells = 768
+const size = 98
+const cells = 836
+export const burnt = {size,cells}
 // Not before the last flame is out and its coals are cold; see flames.js.
 export const regrow = {start:22, end:30}
 

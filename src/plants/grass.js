@@ -6,7 +6,7 @@ import { field } from '../drawing/stencil.js'
 import { trailShader } from '../world/trail.js'
 import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
 
-const half = 41
+const half = 48
 const blades = 9
 // Beds run away from the camera, which always looks the same way, so a narrow
 // screen takes in few that it only shows a part of.

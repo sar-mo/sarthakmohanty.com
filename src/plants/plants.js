@@ -234,16 +234,32 @@ export function plants(world) {
 
   // Shrubs: a pair by the garden, one of them in flower, and one on its own to
   // the west. Solid enough to walk round.
-  for (const [shape,x,z,size,squat] of [[hawthorn,12.1,4.3,1.12,1],[rose,11.2,5.5,.8,.92],[hawthorn,-10.6,-6.3,1.05,.85],[rose,22.9,-.55,.95,.8],
-    // The hibiscus is the showpiece of a thicket: buckthorn at its back keeps
-    // the wind off it, as it does wherever a garden meets a beach.
-    [buckthorn,-13.1,2.95,.86,.86],[buckthorn,-11.75,3.75,.62,.8]]) {
+  function bush(shape, x, z, size, squat) {
     set('shrub',[shape],x,z,{size:[size,size],tall:[squat,squat],spin:0,tilt:0})
     const y = height(x,z)
     perches.push({kind:'shrub',at:new THREE.Vector3(x,y+1.2*size*squat,z),free:true,sit() {}})
     shelter.push({x,z:z+.2,reach:.6*size})
     obstacles.push(post(new THREE.Vector3(x,y,z),.75*size+.62))
   }
+  for (const [shape,x,z,size,squat] of [[hawthorn,12.1,4.3,1.12,1],[rose,11.2,5.5,.8,.92],[hawthorn,-10.6,-6.3,1.05,.85],[rose,22.9,-.55,.95,.8],
+    // The hibiscus is the showpiece of a thicket: buckthorn at its back keeps
+    // the wind off it, as it does wherever a garden meets a beach.
+    [buckthorn,-13.1,2.95,.86,.86],[buckthorn,-11.75,3.75,.62,.8]]) bush(shape,x,z,size,squat)
+
+  // Out toward the edge, a few places worth the walk: bushes in a loose ring round
+  // the eastern hollow, one alone on the north rise, a hedge's worth in the south.
+  for (const [shape,x,z,size,squat] of [[rose,24.2,-10.4,.95,.85],[hawthorn,29,-9.4,1.15,.95],[hawthorn,19,-22.8,1.2,1],[rose,-6.4,-25.6,.85,.85],
+    [hawthorn,29.4,14.6,1.1,.9],[hawthorn,10.8,29,1.15,1],[rose,13.2,29.8,.85,.85],[buckthorn,-13.4,21.8,.8,.85]]) bush(shape,x,z,size,squat)
+  drift('parsley',parsleys,18,-20.6,6,1.8,.8,tall)
+  drift('parsley',parsleys,29,17,6,1.8,.8,{...tall,turn:.4})
+  drift('parsley',parsleys,-7.4,25.2,5,1.4,.7,tall)
+  drift('foxglove',spires,30,-11.4,5,1,.6,cool)
+  drift('foxglove',spires,-10.8,-23.2,4,.8,.6,cool)
+  drift('daisy',daisies,24.4,-6.8,22,1.9,.7,{...meadow,turn:.3})
+  drift('daisy',daisies,3.6,24,20,1.7,.7,{...meadow,turn:-.3})
+  drift('daisy',daisies,-3.4,-21,18,1.6,.7,meadow)
+  drift('fern',ferns,28,-11.7,4,.6,.6,shaded)
+  drift('fern',ferns,20.4,23.4,3,.5,.6,shaded)
 
   // Its other side runs down onto the sand.
   set('creeper',[creeper(span)],-15,6.1,{size:[1,1],tall:[1,1],spin:0,tilt:0})
