@@ -6,28 +6,62 @@
   "routes": [
     {
       "src": "^/archive(?:/.*)?$",
-      "missing": [{ "type": "host", "value": "archive.sarthakmohanty.com" }],
+      "missing": [
+        {
+          "type": "host",
+          "value": "archive.sarthakmohanty.com"
+        }
+      ],
       "status": 404
     },
     {
-      "src": "^/robot(?:/(?:index[.]html)?)?$",
-      "missing": [{ "type": "host", "value": "archive.sarthakmohanty.com" }],
+      "src": "^/(?:robot(?:/(?:index[.]html)?)?|index(?:[.]html)?)$",
+      "missing": [
+        {
+          "type": "host",
+          "value": "archive.sarthakmohanty.com"
+        }
+      ],
       "status": 308,
-      "headers": { "Location": "/" }
+      "headers": {
+        "Location": "/"
+      }
+    },
+    {
+      "src": "^/.*$",
+      "has": [
+        {
+          "type": "host",
+          "value": "archive.sarthakmohanty.com"
+        }
+      ],
+      "headers": {
+        "X-Robots-Tag": "noindex"
+      },
+      "continue": true
     },
     {
       "src": "^/_astro/.*$",
-      "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      },
       "continue": true
     },
     {
       "src": "^/fonts/roboto-mono-500-latin[.]13842cb739[.]woff2$",
-      "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      },
       "continue": true
     },
     {
       "src": "^/(.*)$",
-      "has": [{ "type": "host", "value": "archive.sarthakmohanty.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "archive.sarthakmohanty.com"
+        }
+      ],
       "dest": "/archive/$1"
     }
   ]
