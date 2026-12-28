@@ -229,7 +229,8 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
           clamp((level-position.y)*2.2,-1.3,scared ? 3.4 : 1.5)+(fly.flapping ? .65 : -.75),Math.cos(wanted)*pace)
         for (const rock of obstacles) {
           const gap = flat(rock.center,position)-rock.radius+1.26
-          if (gap > .8) continue
+          // Unless its flower grows right up against one.
+          if (gap > .8 || !scared && away < 2.2 && flat(rock.center,target)-rock.radius+1.26 < .8) continue
           const push = (.8-gap)*4.5/Math.max(.1,flat(rock.center,position))
           drift.x += (position.x-rock.center.x)*push
           drift.z += (position.z-rock.center.z)*push
