@@ -13,12 +13,11 @@ const heads = {
 }
 
 export function gulls(world, beach) {
-  const {zoo, life, sea, robot, coarse, wind, camera, sparks} = world, {shell, gulls:list} = beach
-  const things = (world.obstacles ?? []).filter(thing => (thing.center?.x ?? 0) < -12), perches = world.buried?.perches ?? []
+  const {zoo, life, sea, robot, coarse, wind, camera, sparks} = world, {shell, things, free, gulls:list} = beach
+  const perches = world.buried?.perches ?? []
   // The breeze comes in off the sea, and everybody faces it.
   const down = wind?.direction ?? new THREE.Vector3(.94,0,-.34), into = Math.atan2(-down.x,-down.z)
   const water = (x, z) => sea?.water(x,z) ?? 0, top = (x, z) => height(x,z)+water(x,z)
-  const free = (x, z, size) => things.every(thing => thing.gap(x,z)+.8 > size)
   const right = new THREE.Vector3(), above = new THREE.Vector3(), rel = new THREE.Vector3(), crown = new THREE.Vector3()
   const spray = new THREE.Color('#dfe9e6')
   const inView = (p, more) => {
@@ -30,22 +29,28 @@ export function gulls(world, beach) {
   const along = reach => clamp((watched() ? robot.at.z : 2)+between(-reach,reach),-19,21)
   const crowd = (x, z, room) => list.some(g => g.here && away(g.at,x,z) < room)
 
+  // The robot must not be standing where it would come in, which is downwind.
+  const open = (x, z, clear) => {
+    const dx = robot.at.x-x, dz = robot.at.z-z, s = clamp(dx*down.x+dz*down.z,0,5.5)
+    return Math.hypot(dx,dz) > clear && Math.hypot(dx-down.x*s,dz-down.z*s) > 2.1
+  }
+
   /* ---- Places to come down ---- */
   const spots = {
     sand(clear = 3.4) {
       for (let i = 0; i < 16; i++) {
         const z = along(7), x = waterline(z)+between(.5,2.6)
-        if (x < shoreline(z)+5 && free(x,z,.6) && bank(x,z) > .8 && away(robot.at,x,z) > clear && !crowd(x,z,1.1)) return {x,z,y:height(x,z),kind:'sand'}
+        if (x < shoreline(z)+5 && free(x,z,.6) && bank(x,z) > .8 && open(x,z,clear) && !crowd(x,z,1.1)) return {x,z,y:height(x,z),kind:'sand'}
       }
     },
     perch(taken = false) {
-      const good = perches.filter(p => away(robot.at,p.at.x,p.at.z) > 3 && p.at.y > top(p.at.x,p.at.z)+.2 && !!life.holder(p) === taken)
+      const good = perches.filter(p => open(p.at.x,p.at.z,3) && p.at.y > top(p.at.x,p.at.z)+.2 && !!life.holder(p) === taken)
       const p = good[Math.floor(Math.random()*good.length)]
       return p && {x:p.at.x,y:p.at.y,z:p.at.z,kind:'perch',perch:p}
     },
     water() {
       const z = along(7), x = waterline(z)-between(4.6,7)
-      return away(robot.at,x,z) > 4 && !crowd(x,z,1.4) ? {x,z,y:top(x,z),kind:'water'} : null
+      return open(x,z,4) && !crowd(x,z,1.4) ? {x,z,y:top(x,z),kind:'water'} : null
     }
   }
 
@@ -100,6 +105,7 @@ export function gulls(world, beach) {
       yaw += 9.8*Math.tan(roll)/Math.max(2.5,speed)*dt
       let low = surface(at.x,at.z)
       for (const thing of things) if (thing.gap(at.x,at.z) < .6) low = Math.max(low,height(at.x,at.z)+1.1)
+      if (away(robot.at,at.x,at.z) < 2.6) low = Math.max(low,height(robot.at.x,robot.at.z)+2.3)
       const climb = clamp((Math.max(aimY,low+.55)-at.y)*.75,-1.3,1.5)
       vy += (climb+gust*1.6-vy)*ease(2.2,dt)
       speed += (cruise-vy*.35-speed)*ease(1.4,dt)
@@ -245,7 +251,7 @@ export function gulls(world, beach) {
           // It would not move.
           if (left < .75) return off()
         }
-        if (shy && left > .5) return off()
+        if (left > .5 && (shy || spot.kind !== 'robot' && away(robot.at,at.x,at.z) < 1.9 && at.y < robot.at.y+2.4)) return off()
         yield
       }
       if (spot.perch && !life.claim(spot.perch,me)) return off()
@@ -364,9 +370,8 @@ export function gulls(world, beach) {
       for (const other of list) if (other !== me) other.startled(at,.2,me)
     }
     function* sleep() {
-      me.doing = 'sleep'
-      face = into
       yield* stand(between(1,4))
+      me.doing = 'sleep'
       if (me.spot?.kind !== 'water') want.leg = 1
       want.quick = 3
       look(heads.doze)

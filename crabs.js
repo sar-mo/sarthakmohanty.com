@@ -29,10 +29,8 @@ function shapes() {
 
 export function crabs(world, beach) {
   const {zoo, life, sea, sparks, robot, coarse} = world
-  const things = (world.obstacles ?? []).filter(thing => (thing.center?.x ?? 0) < -12)
-  const made = shapes(), list = []
+  const made = shapes(), list = [], {free} = beach
   const water = (x, z) => sea?.water(x,z) ?? 0
-  const free = (x, z, size = .15) => things.every(thing => thing.gap(x,z)+.8 > size)
 
   /* Where a crab lives: a hole, what it threw out, and the sand it has been
      through for food, in rows of little balls. The sea smooths it all away. */

@@ -18,7 +18,7 @@ function mussel({zoo, sea}) {
   return {
     on:false, by:null, meat:0,
     get x() { return at.x }, get y() { return at.y }, get z() { return at.z },
-    take(gull) { this.on = root.visible = true; this.by = gull; this.meat = 0; open = age = 0; state = 'held'; root.scale.setScalar(1) },
+    take(gull) { this.on = root.visible = true; this.by = gull; this.meat = 0; open = age = 0; state = 'held'; root.scale.setScalar(1.6) },
     drop(rock, wind, cracks) {
       const fall = Math.sqrt(2*Math.max(.1,at.y-rock.y)/9.8)
       target = rock; land = wind; breaks = cracks; state = 'fall'; bounces = 0; vy = 0
@@ -58,7 +58,11 @@ function mussel({zoo, sea}) {
 export function seaside(world) {
   const {robot, sky} = world, tone = new THREE.Color()
   const count = (list, key) => { let n = 0; for (const one of list) if (one[key]) n++; return n }
+  const things = (world.obstacles ?? []).filter(thing => (thing.center?.x ?? 0) < -12)
+  // Small things in the sand, which are no trouble to the robot.
+  const litter = (world.buried?.things ?? []).filter(({name}) => name !== 'boat' && name !== 'rocks').map(({look}) => look)
   const beach = {
+    things, free:(x, z, size) => things.every(thing => thing.gap(x,z)+.8 > size) && litter.every(at => Math.hypot(at.x-x,at.z-z) > .55+size*.5),
     gulls:[], crabs:[], most:2, shell:mussel(world),
     out:() => count(beach.crabs,'out'), here:() => count(beach.gulls,'here'),
     /* A colour as it looks in the light there is, for what gives no shade. */
