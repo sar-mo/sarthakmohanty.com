@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { solid } from './stencil.js'
-import { clearing, height, pools, seaward, waterline } from './terrain.js'
+import { clearing, height, path, pools, run, seaward, steps, waterline } from './terrain.js'
 
 const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -10,7 +10,11 @@ const home = 14
 // And the beach, down to where its feet get wet.
 // The stretch of beach with nothing on it to trip over.
 const open = [-9.5,4.6]
-const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 && seaward(x,z) < 1.1
+// The stream and what is just across it, and the old garden, are worth the walk.
+const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 && seaward(x,z) < 1.1 ||
+  Math.abs(x+3) < 11 && z > 0 && z < 19.4 || Math.hypot(x-17,z-6) < 6.5
+// Who it likes to watch, and how close it dares to come.
+const shy = {rabbit:4.4, bird:3.8, gull:4.6, crab:2.8, duck:3.1, duckling:2.9, snail:2}
 
 // A damped spring. Damping below one leaves a little overshoot.
 function spring(value, frequency, damping) {
@@ -67,6 +71,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const jolt = {x:spring(0,1.7,.42), z:spring(0,1.7,.42)}
   let knocked = -9
   const smelled = [], found = []
+  // The other animals and the hibiscus, once they have arrived.
+  let wild = null, watched = null
   let seen = null
   // One thing leads to another: what it is on its way to do next, and how many
   // more things it has in it before it wants a moment to itself.
@@ -1643,6 +1649,130 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       yield* rest(.7)
     },
 
+    // Somebody else lives here. It gets down low and keeps very still, because
+    // the last time it did not, they left.
+    *company(friend) {
+      if (!friend) return
+      const {at} = friend, keep = shy[friend.kind] ?? 3.5
+      watched = friend
+      intent.gaze = at
+      intent.eye = 1.4
+      intent.roll = either(.16)
+      yield* rest(.8)
+      intent.roll = 0
+      intent.height = -.16
+      if (flat(at,player) > keep+.6) {
+        // Closer, a little at a time.
+        const stand = new THREE.Vector3()
+        for (let i = 0; i < 3 && flat(at,player) > keep+.4; i++) {
+          const away = flat(at,player), go = Math.min(away-keep,2.4)
+          stand.set(player.x+(at.x-player.x)/away*go,0,player.z+(at.z-player.z)/away*go)
+          if (!free(stand)) break
+          yield* travel(stand,.95,.12,() => flat(at,player) < keep,1.2)
+          intent.height = -.26
+          yield* rest(between(.5,1.1))
+        }
+      }
+      intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+      intent.fuss = true
+      yield* rest(.4)
+      intent.fuss = false
+      intent.height = -.4
+      intent.neck = .06
+      const long = between(8,14)
+      for (let t = 0, tilt = 2.5; t < long && flat(at,player) < 10;) {
+        const dt = yield
+        t += dt
+        const close = flat(at,player) < 2
+        // Right here. Nobody breathe.
+        intent.still = close
+        intent.eye = close ? 1.6 : 1.15
+        intent.height = close ? -.44 : -.4+.018*Math.sin(t*1.4)
+        if ((tilt -= dt) < 0) { tilt = between(2.4,4.5); intent.roll = close ? 0 : either(between(.06,.2)) }
+      }
+      intent.still = false
+      intent.roll = 0
+      intent.eye = 1.2
+      intent.height = -.1
+      yield* rest(.6)
+      intent.height = 0
+      yield* rest(.5)
+    },
+
+    // Over the stream, one stone at a time, with a look at the water halfway.
+    *ford() {
+      const north = player.z < run(-.2), way = north ? 1 : -1
+      const bank = side => { const z = run(-.2)+side*3; return new THREE.Vector3(path(z),0,z) }
+      if (!(yield* travel(bank(-way),2,.2))) return
+      const ahead = north ? steps : [...steps].reverse()
+      const eyes = new THREE.Vector3(ahead[0].x,ahead[0].top,ahead[0].z)
+      intent.gaze = eyes
+      intent.face = north ? Math.PI : 0
+      intent.lean = .1
+      intent.height = -.12
+      yield* rest(1)
+      const toward = new THREE.Vector3()
+      for (const [i,stone] of ahead.entries()) {
+        const next = ahead[i+1]
+        eyes.set(next?.x ?? stone.x,stone.top,next?.z ?? stone.z+way*2)
+        yield* travel(toward.set(stone.x,0,stone.z),1.05,.12,undefined,1.4)
+        yield* rest(between(.1,.35))
+        if (i === 1) {
+          // Something went by under there.
+          eyes.set(stone.x-2.2,stone.top-.2,run(stone.x-2.2))
+          intent.eye = 1.4
+          intent.roll = .18*way
+          yield* rest(1.5)
+          eyes.x -= 1.4
+          eyes.z = run(eyes.x)
+          yield* rest(1)
+          intent.roll = 0
+          intent.eye = 1
+        }
+      }
+      intent.height = 0
+      intent.lean = 0
+      yield* travel(bank(way),1.9,.25)
+      intent.gaze = null
+      wiggle = .5
+      perk(1)
+      yield* rest(.6)
+    },
+
+    // The hibiscus, or one of yesterday's flowers on the ground beneath it.
+    *blossom({at, near}) {
+      const away = Math.atan2(player.x-at.x,player.z-at.z), stand = new THREE.Vector3()
+      for (let i = 0; i < 14; i++) {
+        const angle = away+Math.ceil(i/2)*.35*(i%2 ? 1 : -1)
+        stand.set(at.x+Math.sin(angle)*near,0,at.z+Math.cos(angle)*near)
+        if (free(stand,.05)) break
+      }
+      if (!(yield* travel(stand,1.7,.15))) return
+      const low = at.y-height(at.x,at.z) < .5
+      intent.gaze = at
+      intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+      intent.lean = low ? .16 : .08
+      intent.height = low ? -.34 : .02
+      intent.neck = .12
+      yield* rest(.9)
+      // Two short ones and a long one.
+      for (const long of [.22,.22,.9]) {
+        intent.shift = .14
+        intent.neck = .2
+        yield* rest(long)
+        intent.shift = .02
+        intent.neck = .1
+        yield* rest(.2)
+      }
+      intent.squint = true
+      intent.shift = 0
+      yield* rest(1.1)
+      intent.squint = false
+      intent.height = 0
+      intent.lean = 0
+      yield* rest(.6)
+    },
+
     *settle() {
       intent.height = -.13
       intent.fuss = true
@@ -1706,6 +1836,13 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       sniff:flower && {at:flower, want:.8*wants('sniff',4,75)},
       chase:fly && {at:fly.position, want:.7*wants('chase',3,62), with:fly}
     }
+    things.ford = Math.abs(player.x) < 13 && player.z > 3 && {at:new THREE.Vector3(path(13),0,player.z < 15.7 ? 13 : 18.4), want:.8*wants('ford',26,170), far:8}
+    if (wild) {
+      const friend = wild.life.near(player,11,Object.keys(shy),watched)
+      if (friend && friend.at.y-height(friend.at.x,friend.at.z) < 1.4 && friend.at.y > -1.4) things.company = {at:friend.at, want:1.5*wants('company',8,80), with:friend, far:10}
+      const bush = wild.hibiscus, down = bush?.fallen?.[0]
+      if (bush?.at) things.blossom = {at:bush.at, want:.8*wants('blossom',0,190), far:7, with:down && random() < .6 ? {at:down.at,near:1.45} : {at:new THREE.Vector3(bush.at.x,bush.at.y+1.1,bush.at.z),near:(bush.radius ?? 1.3)+1.25}}
+    }
     if (sea) {
       const z = clamp(player.z,...open), shore = new THREE.Vector3(waterline(z)+3.6,0,z)
       const low = (sky?.shafts.value ?? 0) > .3 ? 2 : 1
@@ -1742,7 +1879,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     rests = 0
     // A little way off, with a butterfly about: that is how it finds it.
     const away = flat(thing.at,player)
-    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && name !== 'comb' && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
+    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
       flies.find(fly => flat(fly.position,player) < 5.8 && flat(fly.position,player) > .9)
     if (guide && random() < .85) {
       start('follow',guide,guided(name,thing))
@@ -1766,7 +1903,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     horizon:{comb:1.8, dare:1.3, romp:1.5},
     comb:{dare:1.5, comb:1, horizon:1.2},
     nap:{play:1.5, mirror:1.6, sniff:1.4, bump:.3},
-    guest:{chase:4, sniff:1.4}
+    guest:{chase:4, sniff:1.4},
+    company:{mirror:1.5, chase:.5, bump:.4},
+    ford:{company:1.6, mirror:.5},
+    blossom:{dare:1.5, horizon:1.6, comb:1.5}
   }
 
   // Where a butterfly has to go for it to end up in front of something.
@@ -2045,6 +2185,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       daze = Math.max(daze,Math.min(.7,power*.35))
       blink()
     },
+
+    /* The others have moved in. */
+    meet(world, solid = []) { wild = world; obstacles.push(...solid) },
 
     /* The kick from a shot: chassis thrown back over planted feet. */
     recoil() {
