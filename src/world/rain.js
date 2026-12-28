@@ -11,7 +11,7 @@ const f = n => n.toFixed(3)
  * water, the crown of the oak or the robot's back. Where one lands is where it splashes.
  */
 export function rainfall(scene, sky, clock, gusts, pads, coarse) {
-  const amount = coarse ? 1000 : 1900
+  const amount = coarse ? 1300 : 2600
   const luck = Float32Array.from({length:amount*4},(_,i) => { const s = Math.sin(i*12.9898+4)*43758.5453; return s-Math.floor(s) })
   // The few that come down when it is hardly raining should not all be neighbours.
   for (let i = 0; i < amount; i++) luck[i*4+3] = (i+.5)/amount
@@ -98,10 +98,10 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
       vec3 p = land+way*(up+position.y*min(length_,${f(high)}-up));
       vec4 seen = viewMatrix*vec4(p,1.);
       vec2 on = normalize((viewMatrix*vec4(way,0.)).xy);
-      seen.xy += vec2(on.y,-on.x)*position.x*mix(.013,.026,heavy);
+      seen.xy += vec2(on.y,-on.x)*position.x*mix(.014,.026,heavy);
       gl_Position = projectionMatrix*seen;
       along = position.y;
-      tint = vec4(glow(p),mix(.2,.42,near)+.16*heavy);
+      tint = vec4(glow(p),mix(.26,.5,near)+.16*heavy);
     }`,`
     varying vec4 tint;
     varying float along;

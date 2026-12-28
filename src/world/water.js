@@ -94,6 +94,15 @@ export function water(sky, sparks, stones) {
     },
     /* Something slapped the surface. */
     splash(x, z, amount) { drops(x,z,amount,1.3,2.6) },
+    /* Somebody jumped in: a ring of it goes up all round, from 0 to 1. */
+    heave(x, z, force) {
+      const y = surface(x,z)+.04, count = 10+46*force*force
+      for (let i = 0; i < count; i++) {
+        const a = Math.random()*Math.PI*2, r = .22+.3*Math.random(), out = (.8+1.5*force)*(.4+.6*Math.random()), up = (1.6+3.4*force)*(.45+.55*Math.random())
+        sparks.droplet(x+Math.cos(a)*r,y,z+Math.sin(a)*r,Math.cos(a)*out,up,Math.sin(a)*out,shade(.8+.5*Math.random()),1.6,.035+.045*Math.random()*(.6+force))
+      }
+      for (let i = 0; i < 6*force; i++) { const a = i*1.1; push(x+Math.cos(a)*.6,z+Math.sin(a)*.6,.16,1.6*force) }
+    },
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true})) },
 
     /* A shot overhead: the puddle is torn open and thrown into the air. */

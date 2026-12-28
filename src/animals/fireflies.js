@@ -87,7 +87,7 @@ export function fireflies(scene, sky, flock, coarse) {
     },
     update(dt, time, focus, wind) {
       const night = sky.night.value
-      const shown = smooth(night,.25,.85)
+      const shown = smooth(night,.25,.85)*(1-.9*smooth(sky.rain.value,.03,.3))
       points.visible = shown > .01
       for (const slot of near) slot.w = 0
       for (const hero of heroes) hero.group.visible = points.visible

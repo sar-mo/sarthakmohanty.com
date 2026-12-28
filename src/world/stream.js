@@ -64,11 +64,13 @@ export function stream(scene, sky, clock) {
         float solid = (.3+.52*deep)*smoothstep(.05,-.07,e+.12*(fold-.5))*(1.-sea);
         if (solid < .01) discard;
         vec3 color = mix(vec3(.2,.19,.1),vec3(.035,.1,.085),deep);
+        // After rain it carries some of the field away with it.
+        color = mix(color,vec3(.17,.13,.075),.55*brim*(.6+.5*fold));
         float lit = shadowAt(field)*mix(.4,1.,cloudLight(field));
         color *= ambient*.9+direct*lit*.6;
         // It breaks white only where it is squeezed: round the stones, and
         // where it hurries down to the beach.
-        float quick = smoothstep(.92,.68,breadthAt(p.x))*.6+smoothstep(-13.6,-15.2,p.x)*smoothstep(-18.6,-16.4,p.x);
+        float quick = smoothstep(.92,.68,breadthAt(p.x))*(.6+.35*brim)+smoothstep(-13.6,-15.2,p.x)*smoothstep(-18.6,-16.4,p.x);
         float white = quick*smoothstep(.56,.72,fold)*smoothstep(.02,-.25,e);
         if (abs(p.x) < 3.) for (int i = 0; i < ${steps.length}; i++) {
           vec2 d = p-stones[i].xy;

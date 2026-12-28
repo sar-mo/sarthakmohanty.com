@@ -5,7 +5,7 @@
 const horizon = .5
 // Half the usual rate is plenty for anything here but sparks and crickets, at half the work.
 const coarse = 24000
-const level = {air:.047, grass:.016, bird:.044, cricket:.008, owl:.016, rumble:.062, roar:.03, spark:.1, note:.095, pad:.0045}
+const level = {air:.047, grass:.016, bird:.044, cricket:.008, owl:.016, rumble:.062, roar:.03, spark:.1, note:.095, pad:.0045, rain:.05, patter:.03, leaf:.05, plip:.032}
 
 const between = (a,b) => a+Math.random()*(b-a)
 const pick = list => list[Math.floor(Math.random()*list.length)]
@@ -63,7 +63,7 @@ export function atmosphere(ctx, out) {
   space.connect(out)
 
   const parts = [
-    breeze(), flames(), birds(), crickets(), owl()
+    breeze(), flames(), birds(), crickets(), owl(), shower()
   ]
   const piano = music()
 
@@ -147,8 +147,9 @@ export function atmosphere(ctx, out) {
     air.connect(gain(.85,space))
     flock.connect(air)
     let visitor = null, next = ctx.currentTime+between(3,7), before = null
-    return (now,{night},late) => {
-      const here = 1-ease(.2,.6,night)
+    return (now,{night,rain},late) => {
+      // They sit a shower out, and are the first to say it is over.
+      const here = (1-ease(.2,.6,night))*(1-ease(.08,.5,rain))
       glide(flock.gain,here,1.2)
       if (late) { next = now+between(2,7); visitor = null }
       if (here < .05) { next = Math.max(next,now+3); return }
@@ -183,8 +184,8 @@ export function atmosphere(ctx, out) {
     ].map(([pitch,pulses,step,gap,loud,side]) => ({
       sound:chirp(buffer(1,pulses*step+.02),rate,pitch,pulses,step), gap, loud, at:pan(side,field), next:0, until:0, bout:1
     }))
-    return (now,{night},late) => {
-      const here = ease(.45,.85,night)
+    return (now,{night,rain},late) => {
+      const here = ease(.45,.85,night)*(1-ease(.05,.35,rain))
       glide(field.gain,here,1.5)
       for (const one of singers) {
         if (here < .02 || late || one.next < now-.2) {
@@ -206,11 +207,65 @@ export function atmosphere(ctx, out) {
     }
   }
 
+  /* Rain: a soft wash of all the drops too far off to tell apart, and in front of it
+     the near ones, a tick on a leaf, a plip in a puddle. Under the oak the wash goes
+     dull and the leaves take over, and they go on dripping after it has stopped. */
+  function shower() {
+    const wash = gain(0,out), body = gain(0,out)
+    const veil = filter('lowpass',5200,.2,wash), low = filter('bandpass',620,.5,body)
+    const high = filter('highpass',900,.3,veil)
+    let sources = null
+    const ticks = Array.from({length:8},() => tick(buffer(1,.05),rate))
+    const plips = Array.from({length:7},() => plip(buffer(1,.12),rate))
+    const sides = [-.7,-.3,.1,.45,.75].map(at => pan(at,filter('lowpass',6500,.2,out)))
+    let next = 0, leafAt = 0, waterAt = 0, falling = false
+    return (now,{rain,roof,pond,crown},late) => {
+      if (rain < .004 && crown < .04) {
+        if (falling) for (const node of [wash,body]) glide(node.gain,0,1.2)
+        if (sources && !falling && now > next+6) { for (const source of sources) { source.stop(); source.disconnect() } sources = null }
+        if (falling) next = now
+        falling = false
+        return
+      }
+      if (!sources) {
+        const noise = pink(buffer(2,5.3,coarse))
+        sources = [[high,1.18],[low,.9]].map(([into,speed]) => {
+          const source = ctx.createBufferSource()
+          source.buffer = noise
+          source.loop = true
+          source.playbackRate.value = speed
+          source.connect(into)
+          source.start(0,between(0,3))
+          return source
+        })
+      }
+      if (!falling || late) leafAt = waterAt = now+.05
+      falling = true
+      if (now >= next) {
+        next = now+.15
+        const strong = rain**.8
+        glide(wash.gain,level.rain*strong*(1-.45*roof)*between(.92,1.08),.4)
+        glide(body.gain,level.patter*strong*(1+.5*roof),.5)
+        glide(veil.frequency,5200-3100*roof,.5)
+      }
+      // How many of each there are in a second. Only the first few can be counted.
+      const leaves = 1.2*Math.min(1,rain*12)+9*rain+(5+9*roof)*crown*(.35+.65*roof), water = (1+8*rain)*pond*Math.min(1,rain*8+.4*crown)
+      while (leafAt < now+.15) {
+        if (leaves > .05) play(pick(ticks),Math.max(now,leafAt),level.leaf*(.12+.88*Math.random()**2.6)*(.7+.5*roof),pick(sides),between(.7,1.35))
+        leafAt += leaves > .05 ? Math.min(2,-Math.log(1-Math.random())/leaves) : .3
+      }
+      while (waterAt < now+.15) {
+        if (water > .05) play(pick(plips),Math.max(now,waterAt),level.plip*(.15+.85*Math.random()**2),pick(sides),between(.75,1.45))
+        waterAt += water > .05 ? Math.min(2,-Math.log(1-Math.random())/water) : .3
+      }
+    }
+  }
+
   function owl() {
     const wood = gain(1,gain(.5,out),gain(1.6,space))
     let next = 0
-    return (now,{night},late) => {
-      if (night < .8) { next = 0; return }
+    return (now,{night,rain},late) => {
+      if (night < .8 || rain > .1) { next = 0; return }
       if (!next || late) next = now+between(18,60)
       if (now < next) return
       const sound = sing(buffer,hoots(),between(.97,1.03),.16)
@@ -374,13 +429,13 @@ export function atmosphere(ctx, out) {
   let before = -1
   return {
     // dt goes unused: the audio clock is the only one the ear can hear.
-    update(dt, {night = 0, wind = 0, fire = 0} = {}) {
+    update(dt, {night = 0, wind = 0, fire = 0, rain = 0, roof = 0, pond = 0, crown = 0} = {}) {
       const now = ctx.currentTime
       if (now === before) return
       // Back from a hidden tab: everyone starts afresh rather than catching up.
       const late = before >= 0 && now-before > 1
       before = now
-      const state = {night:clamp(night), wind:clamp(wind), fire:clamp(fire)}
+      const state = {night:clamp(night), wind:clamp(wind), fire:clamp(fire), rain:clamp(rain), roof:clamp(roof), pond:clamp(pond), crown:clamp(crown)}
       for (const part of parts) part(now,state,late)
       piano.update(now,state,late)
       while (aside.length && aside[0][1] < now) aside.shift()[0].disconnect()
@@ -392,6 +447,29 @@ export function atmosphere(ctx, out) {
 /* ---- Sounds, worked out sample by sample ---- */
 
 const pitch = midi => 440*2**((midi-69)/12)
+
+/* A drop on a leaf: a tap with a little body, gone in no time. */
+function tick(sound) {
+  const data = sound.getChannelData(0), rate = sound.sampleRate, tone = between(850,2100), dull = between(.25,.6)
+  let low = 0
+  for (let i = 0; i < data.length; i++) {
+    const t = i/rate
+    low += (Math.random()*2-1-low)*dull
+    data[i] = Math.min(1,t*2500)*(low*.8*Math.exp(-t*330)+.5*Math.sin(2*Math.PI*tone*t)*Math.exp(-t*190))*Math.min(1,(sound.duration-t)*200)
+  }
+  return sound
+}
+/* A drop in water: the bubble it takes under rings, and rises as it closes. */
+function plip(sound) {
+  const data = sound.getChannelData(0), rate = sound.sampleRate, low = between(620,1150), up = between(4,11)
+  let turn = 0
+  for (let i = 0; i < data.length; i++) {
+    const t = i/rate
+    turn += 2*Math.PI*low*(1+up*t)/rate
+    data[i] = Math.min(1,t*900)*Math.sin(turn)*Math.exp(-t*38)*Math.min(1,(sound.duration-t)*100)
+  }
+  return sound
+}
 
 /* Noise with the brightness taken off, joined end to start without a seam. */
 function pink(sound) {

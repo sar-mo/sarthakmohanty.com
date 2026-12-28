@@ -6,18 +6,21 @@ import { flat, wrap } from './range.js'
  * Things that come over him: a shake, a sneeze, a good long sniff.
  */
 export function fits({between, blink, body, burst, ease, either, flock, flowers, intent, jolt, last, look, now,
-  perch, perk, player, pollen, random, rest, say, tree, viewYaw}) {
+  perch, perk, player, pollen, random, rest, say, soak, tree, viewYaw}) {
   // Like a wet dog.
   function* shake() {
     const yaw = look.yaw.value
+    // It takes longer if he really is one.
+    const long = .85+.5*Math.min(1,(soak?.value ?? 0)*1.5)
     intent.still = false
     intent.height = -.1
     intent.pitch = 0
-    now.wiggle = .9
-    for (let t = 0; t < .85;) {
+    now.wiggle = long+.05
+    for (let t = 0; t < long;) {
       intent.yaw = yaw+.42*Math.sin(t*27)
       intent.roll = .34*Math.sin(t*27+1)
       const before = t
+      soak?.shake(1)
       t += yield
       if (before < .3 && t >= .3) tree?.shed()
     }

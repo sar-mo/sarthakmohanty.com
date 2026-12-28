@@ -25,12 +25,14 @@ import { laser } from './robot/laser.js'
 import { loadRobot } from './robot/load.js'
 import { marks as marking } from './robot/marks.js'
 import { solids } from './robot/shape.js'
+import { soaking } from './robot/wet.js'
 import { shot } from './robot/shot.js'
 import { snore } from './robot/snore.js'
 import { sound } from './sound/sound.js'
 import { barrier, wallAt } from './world/barrier.js'
 import { burnField } from './world/burn.js'
 import { dew } from './world/dew.js'
+import { drips } from './world/drips.js'
 import { embers } from './world/embers.js'
 import { flames } from './world/flames.js'
 import { flotsam } from './world/flotsam.js'
@@ -111,17 +113,20 @@ const zzz = snore(scene)
 const clocks = dandelions(scene,burn,light.uniforms,sparks.scale,coarse)
 const puddles = water(light.uniforms,sparks,stones.stones)
 post.waves = puddles.map
+const wetness = soaking({weather,sparks,tree:oak,sky:light.uniforms})
+blaze.roof = oak.roof
 const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
 const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
 sea.around(buried.wet)
+const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
 const blow = gusty({gusts,flowers,sparks,focus})
 
 // The visitor, and the robot they came to see. He has a head and a mind once he
 // has been loaded, and the animals are there once they have.
 let head, mind, walk, body, wire, wild
 const feet = () => walk?.feet ?? []
-const listen = sound({feet, side:watcher.side, oak, plank, edge, blaze, stones, clocks, puddles, sea})
+const listen = sound({weather, feet, side:watcher.side, oak, plank, edge, blaze, stones, clocks, puddles, sea})
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height,
@@ -165,10 +170,10 @@ const arrival = loadRobot().then(made => {
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({
     robot:him, head, jaw, player, cursor, view, yaw:robot.heading, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle],
-    blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, wind:gusts, sky:light.uniforms,
+    blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {weather, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {wetness, dripping, weather, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
@@ -256,7 +261,7 @@ function frame(now) {
   if (body) rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
   rain.update(dt,time,focus)
   lawn.update(time)
-  flock.update(dt,time,{position:player, speed:robot.pacing, seat:mind?.seat ?? null, wind:gusts, night:light.night})
+  flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 ? null : mind?.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
   blow(dt)
   strokes.update(dt,time,focus,gusts)
   if (driven && robot.pacing > 1.5) for (const foot of feet()) stones.disturb(foot,.38,direction.x,direction.z,3)
@@ -266,7 +271,10 @@ function frame(now) {
   plank.update(dt,time,body?.update() ?? [],gusts)
   if (plank.knock > .5) mind.shove(plank.from,plank.knock)
   edge.update(dt,time,player,robot.pressing)
+  blaze.rain = weather.rain.value
   blaze.update(dt,time,feet())
+  wetness.update(dt,player,head)
+  dripping.update(dt)
   marks.tread(dt,feet(),body)
   puddles.update(dt,time,robot.pacing)
   moon.update(dt)

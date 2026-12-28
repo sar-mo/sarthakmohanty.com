@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from '../world/terrain.js'
 import { solid } from '../drawing/stencil.js'
+import { damp } from '../drawing/damp.js'
 import { charred, regrow } from '../world/burn.js'
 import { cropped, within } from './plot.js'
 
@@ -71,6 +72,7 @@ export function meadow(scene, sky) {
     shader.fragmentShader = 'uniform float night;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb*night*.13;')
   }
+  if (sky) damp(stones.material,sky,{dark:.64,gloss:.42})
   scene.add(stones,stems,petals)
   stones.castShadow = true
   function place(mesh,index,x,y,z,w,h,d,color,spin) {
@@ -299,6 +301,7 @@ export function meadow(scene, sky) {
   for (const mesh of [stems,petals]) mesh.count = Math.min(index,mesh.count)
   const rockery = new THREE.Mesh(mergeGeometries(pieces),new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}))
   rockery.name = 'rocks'
+  if (sky) damp(rockery.material,sky,{dark:.62,gloss:.4})
   rockery.castShadow = rockery.receiveShadow = true
   scene.add(rockery)
   transform.rotation.set(0,0,0)

@@ -64,7 +64,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
       group, wings, position:group.position, velocity:new THREE.Vector3(),
       state:'perch', timer:between(1,12), flower:null, seat:null, partner:null,
       yaw:between(-3,3), pace:between(1.25,1.75), cruise:between(.7,1.5), swerve:0, swerveTimer:0,
-      flapping:true, stroke:0, beat:random()*9, fold:0, fear:0, from:new THREE.Vector3(), delay:0, sociable:between(4,20), seed:random()*50
+      flapping:true, stroke:0, beat:random()*9, fold:0, fear:0, from:new THREE.Vector3(), delay:0, hidden:0, sociable:between(4,20), seed:random()*50
     }
   })
 
@@ -75,6 +75,16 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
     fly.state = 'fly'
     fly.seat = fly.flower = null
     fly.cruise = between(.65,1.6)
+    // A drop is as heavy as they are. The nearest bloom will do for a roof.
+    if (robot?.rain > .08) {
+      let near = Infinity
+      for (const flower of blooms) {
+        const distance = flat(flower,fly.position)
+        if (distance < near && flower.length > .3 && alive(flower) && flat(flower,robot.position) > 1.5 && !flock.some(other => other !== fly && other.flower === flower)) { near = distance; fly.flower = flower }
+      }
+      fly.cruise = .6
+      if (fly.flower) return
+    }
     if (robot?.seat && flat(fly.position,robot.position) < 4.5 && random() < .85) {
       fly.seat = robot.seat
       return
@@ -102,7 +112,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
   function flap(fly, dt, time) {
     if (fly.state === 'perch') {
       // Wings rest closed and open now and then to the sun.
-      const open = .5+.5*Math.sin(time*(.9+fly.pace*.5)+fly.seed)
+      const open = fly.hidden > .1 ? 0 : .5+.5*Math.sin(time*(.9+fly.pace*.5)+fly.seed)
       fly.fold += (1.38-1.15*open**3-fly.fold)*(1-Math.exp(-6*dt))
     } else if (fly.flapping || fly.fear) {
       fly.beat += dt*(fly.fear ? 34 : 24)
@@ -132,10 +142,16 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
       if (fly.state === 'perch') {
         if (fly.seat) fly.seat(target)
         else fly.flower.top(target)
+        // In the rain it creeps round under the petals, hangs there and holds on; and
+        // comes out again a while after, each in its own time.
+        const wet = !fly.seat && robot.rain > .06
+        fly.hidden += clamp((wet ? 1 : 0)-fly.hidden,-dt*1.1,dt*1.4)
+        if (wet) fly.timer = Math.max(fly.timer,1.5+fly.seed*.16)
+        target.y -= .17*fly.hidden
         position.lerp(target,1-Math.exp(-16*dt))
-        fly.group.rotation.set(.12,fly.yaw+.25*Math.sin(time*.5+fly.seed),0,'YXZ')
+        fly.group.rotation.set(.12+1.75*fly.hidden,fly.yaw+.25*Math.sin(time*.5+fly.seed)*(1-fly.hidden),.12*fly.hidden*Math.sin(time*5+fly.seed),'YXZ')
         // A slow approach is tolerated; a charging robot is not.
-        const flushed = fly.guide || fly.seat ? robot.speed > .4 : distance < 1 || robot.speed > 1.3 && distance < 2.2 || !alive(fly.flower)
+        const flushed = fly.seat && robot.rain > .12 ? true : fly.guide || fly.seat ? robot.speed > .4 : distance < 1 || robot.speed > 1.3 && distance < 2.2 || !alive(fly.flower)
         if (flushed) frighten(fly,robot.position,.9)
         if (scared || flushed || fly.timer <= 0) {
           depart(fly,fly.guide ? null : robot)
@@ -147,7 +163,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
 
       if (fly.state === 'dance') {
         const other = fly.partner
-        if (scared || fly.timer <= 0 || other.partner !== fly) {
+        if (scared || robot.rain > .08 || fly.timer <= 0 || other.partner !== fly) {
           fly.partner = null
           // Fireflies find each other more often.
           fly.sociable = between(18,45)*(.4+.6*day)
@@ -206,7 +222,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
         const wanted = (scared ? Math.atan2(position.x-fly.from.x,position.z-fly.from.z) : Math.atan2(target.x-position.x,target.z-position.z)) + fly.swerve
         // Someone behind it: quicker when crowded, dawdling when they fall back.
         const pace = scared ? 4.3 : fly.guide ? THREE.MathUtils.lerp(3.1,.7,THREE.MathUtils.smoothstep(distance,1.3,4))*(fly.flapping ? 1.1 : .85)
-          : hurry*fly.pace*(fly.flapping ? 1.2 : .8)
+          : hurry*fly.pace*(fly.flapping ? 1.2 : .8)*(robot.rain > .08 ? 1.7 : 1)
         const level = scared ? height(position.x,position.z)+2.7
           : away < 1.3 ? target.y+.12+away*.45 : height(position.x,position.z)+fly.cruise
         drift.set(Math.sin(wanted)*pace,
@@ -229,7 +245,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
       fly.group.rotation.set(clamp(.1+velocity.y*.22,-.4,.6),fly.yaw,0,'YXZ')
       flap(fly,dt,time)
 
-      if (fly.sociable < 0 && !scared && !fly.seat && !fly.guide) {
+      if (fly.sociable < 0 && !(robot.rain > .08) && !scared && !fly.seat && !fly.guide) {
         const other = flock.find(other => other !== fly && other.state === 'fly' && !other.fear && !other.seat && !other.guide &&
           other.sociable < 6 && other.position.distanceTo(position) < 2.6-1.1*day)
         if (other) {

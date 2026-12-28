@@ -13,12 +13,13 @@ const volume = 1
 // What it says when it takes to something.
 const moods = {watch:'curious', follow:'curious', romp:'happy', chase:'happy', guilt:'startled', mirror:'curious', comb:'curious'}
 
-export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, puddles, sea}) {
+export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clocks, puddles, sea}) {
   const button = document.querySelector('#sound')
   let wanted = true
   try { wanted = localStorage.getItem('sound') !== 'off' } catch {}
   let ctx = null, master, air, play, swell, broken = false, woken = false, hello = Infinity, loosed = 0, worn = 0, heavy = false, where = null
   let spoke = -9, clock = 0, doing = null, dozing = false, standing = 0, swung = -9, way = 1, still = null
+  let roofed = 0
   const down = []
   const pan = point => Math.max(-1,Math.min(1,side(point)))*.7
 
@@ -120,6 +121,7 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
   oak.kicked = safely(at => { if (heard()) play.litter(pan(at)) })
   stones.kicked = safely(at => { if (heard()) play.pebble(pan(at),true) })
   puddles.torn = safely(pool => { if (heard()) play.splash(pan(pool)) })
+  blaze.hissed = safely(at => { if (heard()) play.stamp(pan(at)) })
   blaze.stamped = safely(() => { if (heard()) play.stamp() })
 
   // How near the water is, and where: all of it at the waterline, none of it
@@ -160,7 +162,9 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
     update(dt, {pace, night, wind, fires, charge, mind, player}) {
       clock += dt
       if (!heard()) return
-      air.update(dt,{night,wind:Math.min(1,wind),fire:Math.min(1,fires.reduce((sum,fire) => sum+fire.w,0)*.4)})
+      roofed += ((oak.roof(player.x,player.z) ? 1 : 0)-roofed)*(1-Math.exp(-3*dt))
+      const pond = Math.max(0,Math.min(1,1.6-.3*wet(player.x,player.z)))
+      air.update(dt,{rain:weather.rain.value, crown:weather.crown*Math.max(0,1-Math.hypot(player.x-oak.base.x,player.z-oak.base.z)/9), roof:roofed, pond, night, wind:Math.min(1,wind),fire:Math.min(1,fires.reduce((sum,fire) => sum+fire.w,0)*.4)})
       near = Math.max(0,Math.min(1,1+(seaward(player.x,player.z)+1)/13))
       const coast = waterline(player.z)-1.5
       swell.update(dt,{near,side:Math.max(-1,Math.min(1,side({x:coast,y:tide+flood.value,z:player.z}))),night,wind:Math.min(1,wind)})

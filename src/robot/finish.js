@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { solid } from '../drawing/stencil.js'
+import { drench } from './wet.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 /*
@@ -92,6 +93,7 @@ function treat(material) {
   const before = material.onBeforeCompile
   material.onBeforeCompile = (program, renderer) => {
     before?.call(material,program,renderer)
+    program.uniforms.drench = drench
     program.vertexShader = program.vertexShader
       .replace('#include <common>',`#include <common>
         attribute vec3 spot; attribute vec3 halfSize; attribute vec4 marks; attribute float dust;
@@ -101,13 +103,19 @@ function treat(material) {
     program.fragmentShader = program.fragmentShader
       .replace('#include <common>',`#include <common>
         varying float vDown;
+        uniform float drench;
         ${shader}`)
       .replace('#include <color_fragment>',`#include <color_fragment>
         // Lenses and rubber are left plain.
         if (vDown > -1.) diffuseColor.rgb = finished(diffuseColor.rgb);
         // Dust and dried mud, thickest at the sole and patchy above it.
         float dirt = smoothstep(.1,.95,vDown+.55*(blotch(vSpot*9.+vHalf*7.)-.5));
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.47,.27,.1),dirt*.72);`)
+        // Rain washes most of it off, and the enamel under it goes deep and glossy,
+        // in runs from the top down.
+        float run = drench > .001 ? smoothstep(0.,.3,drench*1.35-.75*blotch(vec3(vSpot.x*9.,vSpot.y*1.7,vSpot.z*9.)+vHalf*5.)-.12) : 0.;
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.47,.27,.1),dirt*.72*(1.-.45*run));
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.7,.7,.78),run);`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.24,run);')
   }
   material.customProgramCacheKey = () => 'finish'
 }

@@ -37,7 +37,7 @@ export function flora(scene, burn, sky, trail) {
       attribute vec2 trait;
       uniform float time, rest;
       uniform vec4 leans[${most}], push[${pushers}];
-      varying float charring;
+      varying float charring, wetness;
       varying vec3 through;
       ${burnShader}
       ${skyShader}
@@ -50,6 +50,7 @@ export function flora(scene, burn, sky, trail) {
       bool woody = root.w < 0.;
       vec2 fire = burnAt(woody ? position.xz : root.xz);
       charring = charred(fire.x)*smoothstep(.12,.5,fire.y);
+      wetness = soaked;
       float sway = max(root.w,0.), tall = position.y-root.y;
       if (woody) charring *= .72;
       else transformed = mix(transformed,root.xyz,charring*(.45+.5*sway));
@@ -74,14 +75,20 @@ export function flora(scene, burn, sky, trail) {
       lean *= sway;
       transformed.xz += lean*tall*(1.-charring);
       transformed.y -= (laid.z*sway*.5*step(trait.y,.5)+min(.6,dot(lean,lean)*.5))*tall*(1.-charring);
+      // Rain weighs down whatever bends, and every hit makes it nod.
+      if (soaked > .01) {
+        float beat = clock*(1.6+luck)+luck*31., hit = step(fract(sin(floor(beat)*12.9+root.x*7.)*4375.5),.55*rain)*exp(-fract(beat)*6.);
+        transformed.y -= sway*tall*(.07*soaked+.09*hit)*(1.-charring);
+      }
       // Late and early light comes in low, through the leaves instead of off them.
       float low = max(dusk,dawn);
       through = trait.x > 0. ? direct*trait.x*(.1+.55*low)*shadowAt(transformed+toSun*.12)*mix(.3,1.,cloudLight(root.xyz)) : vec3(0.);
     `)
     shader.fragmentShader = `
-      varying float charring;
+      varying float charring, wetness;
       varying vec3 through;
-    `+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb,vec3(.03,.024,.026),charring);')
+    `+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb*mix(vec3(1.),vec3(.8,.86,.82),wetness),vec3(.03,.024,.026),charring);')
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.45,wetness);')
       // Lit from both sides alike: leaves let the light through.
       .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*(.35+diffuseColor.rgb)*through;')
