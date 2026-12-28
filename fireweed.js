@@ -78,7 +78,7 @@ export function fireweed(world) {
       autumn = vec3(0.,fract(bend.w),0.);
       if (kind > .5 && kind < 1.5) {
         float out1 = smoothstep(along*.8,along*.8+.3,rise);
-        q *= out1; q.y -= dot(q.xz,q.xz)*(1.2+5.*stage.w);
+        q *= out1*(.85+.3*autumn.y); q.y -= dot(q.xz,q.xz)*(1.2+5.*stage.w);
         autumn.x = max(smoothstep(.1,.9,stage.z-along*.8),stage.w);
       } else if (kind > 1.5) {
         // Each waits its turn as a drooping bud, opens, and leaves a pod.
@@ -96,6 +96,7 @@ export function fireweed(world) {
           autumn.x = stage.z;
         }
       } else autumn.x = stage.w;
+      if (kind > 1.5) q *= .82+.33*autumn.y;
       float c = cos(bend.z), s = sin(bend.z);
       q.xz = mat2(c,s,-s,c)*q.xz;
       // A shoot comes up with its head bowed.
@@ -140,15 +141,25 @@ export function fireweed(world) {
   const suits = (x, z) => sand(x,z) < .1 && wet(x,z) > 1.6 && verge(x,z) > .25 && shade(x,z) < .05 && glade(x,z) < .3
     && obstacles.every(rock => rock.gap(x,z) > -.45) && [...plants,...coming].every(other => Math.hypot(other.x-x,other.z-z) > .6)
     && !(world.hibiscus && Math.hypot(world.hibiscus.at.x-x,world.hibiscus.at.z-z) < 2)
-  function sow({x, z, age = 0, tall = between(1.6,1.95), child = false}) {
+  function sow({x, z, age = 0, tall = between(1.42,2.02), child = false}) {
     if (plants.length >= most) return null
     const y = height(x,z)
-    const plant = {x,z,age,tall,child,at:new THREE.Vector3(x,y+tall*.75,z),spin:between(0,tau),tone:Math.random(),haste:between(.85,1.2),lean:new THREE.Vector2(),speed:new THREE.Vector2(),
+    // The same saved shoot keeps its bearing and its bend on the next visit.
+    const seed = Math.round(x*100)*.73+Math.round(z*100)*1.37
+    const spin = Math.sin(seed)*Math.PI, tone = .5+.5*Math.cos(seed*1.9)
+    const rest = new THREE.Vector2(.12*Math.sin(seed*1.7),.09*Math.cos(seed*.7))
+    const plant = {x,z,age,tall,child,at:new THREE.Vector3(x,y+tall*.75,z),spin,tone,rest,
+      haste:between(.85,1.2),lean:rest.clone(),speed:new THREE.Vector2(),
       open:0,health:1,weight:0,bee:null,climb:true,silk:between(2,9),heir:child || Math.random() < .5,burnt:0,
       // Where a bee sits: h goes up through the flowers that are open now.
       seat(h, into) {
-        const front = clamp(reached(plant.age)*1.7-.6+.45*h,0,1), a = low+(1-low)*front
-        return into.set(x+plant.lean.x*a*a*tall+.06,y+a*tall-.35*plant.lean.lengthSq()*tall,z+plant.lean.y*a*a*tall+.09)
+        const front = clamp(reached(plant.age)*1.7-.6+.45*h,0,1)
+        const t = clamp(plant.age/life.up,0,1), rise = t*(2-t)*.99+.01
+        const a = (low+(1-low)*front)*rise
+        // Match the bowed tip in grown(), including when it first flowers.
+        const curve = (1-smooth(rise,.5,1))*a*a*.25+.04*Math.sin(a*5+spin)*a
+        const dx = plant.lean.x*a*a+Math.cos(spin)*curve, dz = plant.lean.y*a*a+Math.sin(spin)*curve
+        return into.set(x+dx*tall+.06,y+(a-.35*(dx*dx+dz*dz))*tall,z+dz*tall+.09)
       }}
     // For butterflies; see hibiscus.js.
     plant.flower = {x, z, get health() { return plant.open > .7 && plant.health ? 1 : 0 }, top:into => plant.seat(.6,into)}
@@ -240,7 +251,7 @@ export function fireweed(world) {
         if (seed > .5 && age < life.dry && (plant.silk -= dt) < 0) { plant.silk = between(7,20); loosen(plant) }
         // A spring in the wind, pushed over by feet, and by a bee that lands.
         const gust = wind?.at(plant) ?? 0
-        let gx = .05+.05*Math.sin(time*1.1+x)*Math.sin(time*.43+z)+gust*.4+(plant.bee?.weight ?? 0)*.08, gz = .02*Math.sin(time*.9+z*2)-gust*.15
+        let gx = plant.rest.x+.05+.05*Math.sin(time*1.1+x+plant.spin)*Math.sin(time*.43+z)+gust*.4+(plant.bee?.weight ?? 0)*.08, gz = plant.rest.y+.02*Math.sin(time*.9+z*2+plant.spin)-gust*.15
         for (const foot of robot.feet) {
           const dx = x-foot.x, dz = z-foot.z, d = Math.hypot(dx,dz)
           if (d < .5) { gx += dx/(d+.01)*(1-d/.5)*1.1; gz += dz/(d+.01)*(1-d/.5)*1.1 }
