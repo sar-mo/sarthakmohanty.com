@@ -1052,23 +1052,23 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           up.copy(seat)
           up.y += .2
           intent.grip = up
-          yield* beat(.5)
+          yield* beat(.2)
           if (!(yield* reach(.07,3))) return
           intent.squint = intent.still = true
-          yield* beat(.4)
-          for (let t = 0; t < .75;) {
+          yield* beat(.2)
+          for (let t = 0; t < .55;) {
             const dt = yield
             t += dt
-            up.y = seat.y+.2*(1-THREE.MathUtils.smoothstep(t,0,.7))
+            up.y = seat.y+.2*(1-THREE.MathUtils.smoothstep(t,0,.5))
           }
           yield* reach(.035,1.2)
           // Let go, and hardly dare to move.
           jaw.gap = .37
           jaw.drop()
           pebbles.place(stone)
-          yield* beat(.5)
+          yield* beat(.35)
           up.y += .42
-          yield* beat(.65)
+          yield* beat(.4)
           intent.grip = null
           intent.squint = intent.still = intent.low = false
           intent.nod = null
@@ -1113,10 +1113,15 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         intent.height = .03
         yield* beat(.8)
         intent.roll = intent.height = 0
+        intent.gaze = null
+        intent.yaw = intent.face = viewYaw
+        intent.pitch = .2
         intent.eye = 1.4
+        yield* beat(.7)
+        say?.('happy')
         wiggle = .6
-        perk(1.5)
-        yield* beat(1.2)
+        perk(1.8)
+        yield* beat(1.3)
       } finally {
         jaw.drop()
         jaw.rest()
@@ -1212,158 +1217,165 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
     // The sea keeps coming at it and then thinking better of it.
     *dare() {
-      const z = clamp(player.z+between(-1.5,1.5),...open)
+      // Not where the hibiscus stands between him and us, going in or coming out.
+      const middle = player.z+between(-1.5,1.5), at = new THREE.Vector3()
+      const far = Math.hypot(view.x,view.z)
+      const seen = z => [.8,2.6,3.6].every(up => visible(at.set(waterline(z)+up,0,z)) && visible(at.set(at.x+view.x/far*1.3,0,z+view.z/far*1.3)))
+      const z = [0,1.5,-1.5,3,-3,4.5,-4.5].map(off => clamp(middle+off,...open)).find(seen) ?? clamp(middle,...open)
       const spot = new THREE.Vector3(), edge = new THREE.Vector3()
       const place = up => spot.set(waterline(z)+up,0,z)
       const watch = () => {
         const x = waterline(z)+sea.wash(z)
         intent.gaze = edge.set(x-.5,height(x,z)+.1,z)
       }
-      if (!(yield* during(travel(place(3.6),2.3,.25),watch))) return
-      // Side-on to the sea, so its face can be seen.
-      const showing = viewYaw+.62*Math.atan2(Math.sin(Math.PI/2-viewYaw),Math.cos(Math.PI/2-viewYaw))
-      intent.face = showing
+      if (!(yield* during(travel(place(2.6),2.8,.25),watch))) return
+      // In it marches, eye nearly shut, up to the ankles.
+      intent.eye = .5
       intent.height = -.1
-      let before = sea.wash(z)
-      const turning = up => { const now = sea.wash(z), is = up ? now > before+.002 : now < before-.002; before = now; return is }
-      const tease = new THREE.Vector3()
-      {
-        // After it, low, on its toes, as it draws back...
-        intent.goal = spot
-        intent.reach = .1
-        intent.speed = 2
-        intent.height = -.26
-        intent.lean = .16
-        intent.eye = 1.25
-        before = sea.wash(z)
-        for (let t = 0, up = 0, pat = .7; t < 4 && up < 2;) {
-          const dt = yield
-          t += dt
-          pat -= dt
-          watch()
-          // Nothing coming yet, so it pats at the edge to see what happens.
-          if (pat < 0 && !intent.paw) { before_(tease,1); intent.paw = tease; pat = .3 }
-          else if (pat < 0) {
-            sea.push(tease.x,tease.z,.2,1.8)
-            sea.drops(tease.x,tease.z,5,.8,1.5)
-            dab?.(tease)
-            intent.paw = null
-            pat = .6
-          }
-          place(Math.max(.75,sea.wash(z)+1.25))
-          up = turning(true) ? up+1 : 0
+      yield* during(travel(place(-.45),2.8,.15),watch)
+      intent.goal = null
+      intent.gaze = null
+      // Side-on to the sea, so that both it and his face can be seen.
+      intent.yaw = intent.face = viewYaw+.3*Math.sign(Math.sin(Math.PI/2-viewYaw))
+      perk(3)
+      intent.eye = 1.7
+      intent.height = .14
+      yield* rest(.4)
+      // The next one worth running from is that many seconds off.
+      const comes = () => {
+        for (let s = 0; s < 6; s += .2) if (sea.wash(z,s+.3) > sea.wash(z,s)+.1 && sea.wash(z,s+1) > .75) return s
+        return 9
+      }
+      // Oh. That is quite nice. One foot, then the other, until it is not.
+      const toe = new THREE.Vector3()
+      let side = either(1)
+      for (let i = 0; i < 8 && (i < 4 || comes() < 6); i++) {
+        if (i > 1 && comes() < .35) break
+        if (i === 4) {
+          intent.pitch = .14
+          say?.('happy')
+          wiggle = .6
+          perk(1.8)
+          yield* rest(.5)
         }
+        before_(toe,side)
+        intent.paw = toe
+        intent.roll = .2*side
+        intent.pitch = -.14
+        intent.height = -.04
+        yield* rest(i ? .15 : .32)
+        yield* ease(.13,t => { toe.y -= .045*t })
+        sea.push(toe.x,toe.z,.2,2.2)
+        sea.drops(toe.x,toe.z,18,1.3,2.8)
+        dab?.(toe)
         intent.paw = null
-        // ...and away again.
-        place(3.7)
-        intent.speed = 4.4
-        intent.height = .1
-        intent.lean = -.12
-        intent.eye = 1.6
+        intent.eye = 1.3
+        perk(1.1)
+        side = -side
+        yield* rest(.12)
+      }
+      intent.roll = 0
+      if (comes() < 2) {
+        // Here it comes. A look at it, a look at us, and out of there.
+        intent.gaze = edge.set(waterline(z)-3,height(waterline(z)-3,z)+.6,z)
+        intent.eye = 1.7
+        intent.height = .12
+        intent.shift = -.2
         say?.('startled')
         perk(2.6)
-        // Runs for it, and looks to us for help.
+        yield* rest(.35)
         intent.gaze = null
+        intent.shift = 0
         intent.yaw = viewYaw
-        yield* rest(.85)
-        intent.yaw = null
-        intent.lean = 0
-        intent.height = -.04
-        intent.eye = 1.1
-        if (random() < .5) wiggle = .5
+        intent.face = null
+        yield* travel(place(3.6),4.6,.2)
+      } else {
+        intent.face = intent.yaw = null
+        intent.pitch = 0
+        yield* travel(place(3),3.2,.3)
       }
-      // Right. This time it marches in and stays put, eye nearly shut.
-      yield* during(travel(place(.7),2.8,.15),watch)
-      intent.goal = null
-      intent.lean = -.1
-      intent.height = -.2
-      intent.eye = .5
-      intent.roll = .1
-      for (let t = 0; t < .9 && sea.wash(z) < player.x-waterline(z)+.3;) { t += yield; watch() }
-      perk(2.8)
-      intent.eye = 1.6
-      intent.height = .16
-      intent.roll = 0
-      yield* rest(.35)
-      // Oh. That is quite nice.
-      const side = either(1), toe = new THREE.Vector3()
-      before_(toe,side)
-      intent.gaze = toe
-      intent.paw = toe
-      intent.roll = .22*side
-      yield* rest(.35)
-      yield* ease(.25,t => { toe.y -= .02*t })
-      sea.push(toe.x,toe.z,.2,2.2)
-      sea.drops(toe.x,toe.z,7,.9,1.7)
-      dab?.(toe)
-      intent.paw = null
-      intent.roll = 0
+      intent.height = 0
       intent.eye = 1.1
-      yield* rest(.25)
-      say?.('happy')
-      wiggle = 1
-      perk(1.6)
-      yield* rest(.5)
-      // Out again, and shakes itself dry.
-      intent.face = null
-      intent.gaze = null
-      yield* travel(place(3.4),2.8,.3)
+      intent.yaw = intent.face = viewYaw
+      intent.pitch = .08
+      yield* rest(.3)
       yield* shake()
+      intent.pitch = 0
     },
 
     // Something is sticking out of the sand.
     *comb(find) {
       if (!find) return
-      intent.gaze = find.look
+      const {look, name} = find
+      const big = look.y-height(look.x,look.z) >= 1 || name === 'boat' || name === 'rocks'
+      intent.gaze = look
       intent.eye = 1.35
       intent.roll = either(.2)
       yield* rest(.25)
       intent.roll = 0
-      // Stop short of it, on the side it is on already.
-      const away = Math.atan2(player.x-find.at.x,player.z-find.at.z), stand = new THREE.Vector3()
-      for (let i = 0; i < 14; i++) {
-        const angle = away+Math.ceil(i/2)*.35*(i%2 ? 1 : -1)
-        stand.set(find.at.x+Math.sin(angle)*find.near,0,find.at.z+Math.cos(angle)*find.near)
-        if (free(stand,.05)) break
+      // The far side of it, so that it lies between him and the visitor, or as
+      // near to that as there is room for.
+      const front = Math.atan2(view.x,view.z), stand = new THREE.Vector3(), spot = new THREE.Vector3()
+      let best = Infinity
+      for (let i = 0; i < 24; i++) for (const far of big ? [1.7,2.1,2.5,2.9] : [1.25,1.5]) {
+        const angle = front+i*Math.PI/12
+        spot.set(look.x+Math.sin(angle)*far,0,look.z+Math.cos(angle)*far)
+        // A little to one side is better than square behind it.
+        const turn = Math.abs(wrap(angle-front))
+        const cost = 1.3*Math.abs(turn-2.3)+.22*flat(spot,player)+.7*far+(visible(spot) ? 0 : 3)
+        // One of them lies a little outside his patch. For that he will go.
+        if (cost < best && obstacles.every(rock => rock.gap(spot.x,spot.z) > .05) && seaward(spot.x,spot.z) < .3) { best = cost; stand.copy(spot) }
       }
-      if (!(yield* travel(stand,2.4,.15))) return
-      intent.face = Math.atan2(-(find.look.x-player.x),-(find.look.z-player.z))
-      intent.lean = .12
-      yield* rest(.25)
+      if (best === Infinity) return
+      if (!(yield* travel(stand,3,.12))) return
+      intent.face = Math.atan2(player.x-look.x,player.z-look.z)
       const side = either(1)
-      intent.roll = .45*side
+      // What have we here? Right down to it, one way and then the other.
+      intent.lean = .12
+      intent.height = big ? -.1 : -.3
+      intent.neck = .1
+      intent.roll = .4*side
       yield* rest(.5)
-      intent.roll = -.3*side
-      intent.height = -.22
-      intent.neck = .12
-      yield* rest(.45)
+      intent.roll = -.35*side
+      yield* rest(.4)
       blink()
       intent.roll = 0
-      if (find.look.y-height(find.look.x,find.look.z) < 1) {
-        // Is it alive? One tap, and wait.
-        const toe = new THREE.Vector3()
-        before_(toe,side)
+      // Is it alive? Two taps, and wait.
+      const toe = new THREE.Vector3(), way = new THREE.Vector3(look.x-player.x,0,look.z-player.z).normalize()
+      const reach = Math.min(1.3,flat(look,player)-.1)
+      for (let i = 0; i < 2; i++) {
+        toe.set(player.x+way.x*reach,look.y+.4,player.z+way.z*reach)
         intent.paw = toe
-        yield* rest(.55)
-        yield* ease(.25,t => { toe.y -= .016*t })
+        yield* rest(i ? .16 : .4)
+        yield* ease(.12,t => { toe.y = look.y+.4-.38*t })
         dab?.(toe)
-        intent.paw = null
-        perk(1.2)
-      } else {
-        // Up, and up. It is a good deal bigger than it is.
-        intent.height = .12
-        intent.lean = -.12
-        intent.neck = .16
-        intent.eye = 1.5
-        yield* rest(.8)
-        say?.('happy')
+        find.tap?.(way.x,way.z,i ? 4.5 : 1.6)
       }
-      intent.height = -.1
-      intent.eye = 1.3
-      yield* rest(.4)
-      intent.height = 0
-      intent.lean = 0
-      yield* rest(.2)
+      intent.paw = null
+      // It moved. Or it might have.
+      intent.eye = 1.7
+      intent.shift = -.36
+      intent.height = .1
+      intent.lean = -.1
+      perk(2.8)
+      if (find.tap) say?.('startled')
+      // Half a step back from it, to be on the safe side.
+      yield* during(rest(.5),() => { intent.goal = spot.set(stand.x-way.x*.4,0,stand.z-way.z*.4); intent.speed = 2.4; intent.reach = .05 })
+      intent.goal = null
+      // Look what he found!
+      intent.shift = intent.lean = 0
+      intent.gaze = null
+      intent.yaw = intent.face = viewYaw
+      intent.pitch = .16
+      intent.eye = 1.35
+      intent.neck = 0
+      intent.height = -.04
+      yield* rest(.35)
+      say?.('happy')
+      wiggle = .7
+      perk(1.8)
+      yield* rest(.65)
+      intent.pitch = 0
     },
 
     // Someone lives in the puddle, and does everything it does.
@@ -1454,7 +1466,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       for (const side of [-1,1]) for (const turn of [1.35,1.55,1.75]) {
         const angle = front+side*turn
         const goal = new THREE.Vector3(base.x-Math.sin(angle)*reach,0,base.z-Math.cos(angle)*reach)
-        const cost = flat(goal,player)
+        // On the right the low branches hang between him and us.
+        const right = (goal.x-base.x)*view.z-(goal.z-base.z)*view.x
+        const cost = flat(goal,player)+(right > 0 ? 20 : 0)
         if (cost < best && free(goal,.05)) { best = cost; stand.copy(goal); facing.set(Math.sin(angle),0,Math.cos(angle)) }
       }
       if (best === Infinity) return
@@ -1604,7 +1618,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           const k = Math.min(1,t/seconds)
           reachTo(from+(far-from)*k*k*(3-2*k))
           intent.shift = -.1+.3*k
-          t += yield
+          const dt = yield
+          t += dt
+          // A foot is a poor thing to push with. All his weight goes in as well.
+          const short = 3.4*far-swing.pace(away)
+          if (k > .4 && short > 0) swing.nudge(-side*Math.min(short,14*dt))
         }
         yield* rest(.06)
         intent.paw = null
@@ -1617,16 +1635,15 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       if (!(yield* travel(stand,2.9,.05))) return
       intent.face = Math.atan2(way.x*side,way.z*side)
       intent.fuss = true
-      yield* rest(.45)
+      yield* rest(.3)
       intent.fuss = false
       intent.shift = -.12
       intent.eye = 1.45
-      const pushes = [.3,.5]
-      for (const far of pushes) {
-        // Wait for it to come back and stop, just in front.
-        for (let t = 0; t < 2.4;) {
+      for (const far of [.45,.75]) {
+        // Once it is moving, wait for it to come back and stop, just in front.
+        for (let t = 0; t < 2.6 && Math.abs(swing.along(away))+Math.abs(swing.pace(away)) > .12;) {
           t += yield
-          if (t > .5 && swing.along(away) < -.04 && swing.pace(away) > -.06) break
+          if (swing.along(away) < -.04 && swing.pace(away) > -.06) break
         }
         yield* push(far,.34)
         perk(.8)
@@ -1639,28 +1656,47 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.eye = 1.3
       intent.shift = 0
       intent.height = -.12
-      intent.goal = at(side,1.2)
-      intent.speed = .9
+      intent.past = swing.obstacle
+      intent.goal = at(side,1.1)
+      intent.speed = 1.4
       intent.reach = .03
-      for (let t = 0; t < 1.8 && knocked < seenAt;) {
-        intent.roll = .14*Math.sin(t*4)
+      wiggle = .5
+      let hit = false
+      for (let t = 0, pace = 0; t < 2.6 && !hit;) {
+        intent.roll = .14*Math.sin(t*5)
         t += yield
+        // Coming back at him, and then all at once it is not.
+        const now = swing.pace(away)
+        hit = knocked >= seenAt || pace < -.9 && now > pace*.6
+        pace = now
       }
       intent.goal = null
       intent.roll = 0
-      if (knocked >= seenAt) {
+      if (hit) {
         intent.squint = true
-        yield* rest(.35)
+        if (knocked < seenAt) {
+          daze = .6
+          jolt.x.velocity -= away.x*3.4
+          jolt.z.velocity -= away.z*3.4
+          perk(1.4)
+        }
+        yield* rest(.4)
         intent.squint = false
         intent.gaze = seat
         intent.eye = 1.6
-        intent.height = 0
-        yield* rest(.25)
-        // Backs off to a respectful distance.
+        intent.height = .06
         intent.neck = .1
-        yield* travel(at(side,2.5),2,.1)
+        yield* rest(.45)
+        // Backs off to a respectful distance, and hopes nobody was looking.
+        intent.face = null
+        yield* travel(at(side,2.3),2.6,.1)
         intent.gaze = null
+        intent.yaw = intent.face = viewYaw
         intent.neck = 0
+        intent.height = -.1
+        yield* rest(.35)
+        blink(true)
+        intent.height = 0
       }
       wiggle = .6
       perk(1.2)
@@ -1814,19 +1850,59 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.lean = .1
       intent.height = -.12
       yield* rest(.35)
-      const toward = new THREE.Vector3()
+      const toward = new THREE.Vector3(), toe = new THREE.Vector3(), spot = new THREE.Vector3()
       for (const [i,stone] of ahead.entries()) {
         const next = ahead[i+1]
         eyes.set(next?.x ?? stone.x,stone.top,next?.z ?? stone.z+way*2)
-        yield* travel(toward.set(path(stone.z),0,stone.z),1.7,.12,undefined,1.4)
+        yield* travel(toward.set(path(stone.z),0,stone.z),2,.12,undefined,1)
+        if (i !== 2) continue
+        // Halfway: one foot misses, and in it goes.
+        // Into the open water between the stones, on the side we can see.
+        let side = 1, best = -Infinity
+        for (const turn of [-1,1]) for (const out of [.5,.75,1]) {
+          before(out,.85*turn,0,toe)
+          const clear = Math.min(...steps.map(s => Math.hypot(toe.x-s.x,toe.z-s.z)-s.r))
+          const score = Math.min(clear,.3)*4-Math.abs(toe.z-run(toe.x))*1.5+.2*(toe.x*view.x+toe.z*view.z)
+          if (score > best) { best = score; side = turn; spot.copy(toe) }
+        }
+        toe.copy(spot).y += .75
+        intent.paw = toe
+        intent.gaze = toe
+        yield* rest(.3)
+        yield* ease(.16,k => { toe.y -= .13*k; intent.roll = -.42*side*k; intent.height = -.12-.2*k })
+        puddles?.push(toe.x,toe.z,.24,2.6)
+        puddles?.splash?.(toe.x,toe.z,34)
+        dab?.(toe)
+        say?.('startled')
+        jolt.x.velocity += either(1.6)
+        intent.eye = 1.7
+        intent.paw = null
+        perk(3)
+        // All the way over to the other side, and back.
+        for (const lean of [.42,-.3,.12]) { intent.roll = lean*side; intent.height = -.1; yield* rest(.2) }
+        intent.roll = 0
+        intent.eye = 1.2
+        intent.gaze = eyes
       }
       intent.height = 0
       intent.lean = 0
-      yield* travel(bank(way),2.6,.25)
       intent.gaze = null
+      yield* travel(bank(way),3.2,.25)
+      // Made it. One wet foot, held up to the visitor and shaken out.
+      intent.yaw = intent.face = viewYaw
+      intent.pitch = .14
+      yield* rest(.4)
+      const side = either(1)
+      for (let t = 0; t < .8;) {
+        intent.paw = before(1.05,.62*side+.13*Math.sin(t*26),1.05,toe)
+        intent.roll = -.14*side
+        t += yield
+      }
+      intent.paw = null
+      intent.roll = 0
       wiggle = .5
-      perk(1)
-      yield* rest(.3)
+      perk(1.4)
+      yield* rest(.45)
     },
 
     // The hibiscus, or one of yesterday's flowers on the ground beneath it.
@@ -1871,25 +1947,32 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.gaze = face
       intent.face = toHim()
       intent.eye = 1.3
-      intent.roll = .2
-      yield* rest(.6)
-      intent.roll = -.2
-      yield* rest(.5)
-      // The same way round, and the same height. Is that how it is done?
+      intent.roll = .24
+      yield* rest(.45)
+      intent.roll = -.24
+      yield* rest(.4)
+      // The same way round, the same height, and an arm out. Is that how it is done?
       intent.gaze = null
       intent.roll = 0
       intent.yaw = intent.face = viewYaw
-      intent.height = .1
-      yield* rest(1.25)
+      intent.height = .12
+      yield* rest(.4)
+      const arm = new THREE.Vector3(), off = Math.sign((player.x-at.x)*Math.cos(viewYaw)-(player.z-at.z)*Math.sin(viewYaw)) || 1
+      yield* ease(1.1,() => { intent.paw = before(.25,1.5*off,1.05,arm); intent.still = true; intent.roll = -.06*off })
+      // A look along at him, without moving anything else.
+      intent.still = false
       intent.yaw = null
       intent.gaze = face
+      yield* rest(.6)
+      intent.paw = null
+      intent.roll = 0
       blink()
-      yield* rest(.45)
       // Still nothing. A nudge, then.
       intent.face = toHim()
       intent.height = -.12
-      yield* rest(.4)
-      intent.shift = .3
+      intent.shift = -.12
+      yield* rest(.35)
+      intent.shift = .34
       intent.lean = .16
       yield* rest(.16)
       him.knock(15)
@@ -1897,16 +1980,27 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.lean = 0
       // Round it comes, and there is an arm on that side too.
       for (let t = 0; t < .7 && Math.abs(him.angle) < 2.3;) t += yield
-      intent.shift = -.3
+      const hit = new THREE.Vector3(player.x-at.x,0,player.z-at.z).normalize()
+      daze = .9
+      jolt.x.velocity += hit.x*4.5
+      jolt.z.velocity += hit.z*4.5
+      intent.squint = true
       intent.height = -.36
-      intent.eye = 1.7
       intent.roll = .24
-      yield* rest(.7)
-      yield* shake()
-      intent.height = -.05
-      intent.shift = 0
+      say?.('startled')
+      yield* rest(.45)
+      // Turns to see whether anybody saw that.
+      intent.squint = false
+      intent.gaze = null
+      intent.yaw = intent.face = viewYaw
+      intent.pitch = .1
+      intent.eye = 1.7
       intent.roll = 0
-      yield* rest(.5)
+      intent.height = -.16
+      yield* rest(.7)
+      intent.eye = 1
+      yield* shake()
+      intent.pitch = 0
     },
 
     *settle() {
