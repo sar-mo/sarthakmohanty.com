@@ -86,13 +86,9 @@ export function anatomy() {
   const foot = facets().loft([[-.014,.012,.016,.016,.012],[.06,.014,.021,.017,.014],[.172,.008,.013,.009,.008]],4,(c,n) => n.y > .5 ? fur.foot : fur.belly,.5).done()
   const arm = facets().loft([[-.02,.004,.028,.03,.03],[.06,.004,.017,.018,.018],[.112,0,.013,.013,.013],[.134,.006,.016,.02,.012]],4,
     c => c.z > .1 ? fur.belly : fur.flank,.5).done(Math.PI/2)
-  const root = facets().loft([[-.02,0,.012,.012,.012],[0,0,.024,.024,.024],[.07,0,.014,.014,.014],[.13,0,0,0,0]],5,'#e0752c')
+  const root = facets().loft([[-.02,0,.012,.012,.012],[0,0,.024,.024,.024],[.07,0,.014,.014,.014],[.13,0,0,0,0]],5,'#f6832b')
   root.loft([[-.02,0,.01,.01,.01],[-.09,.012,.03,.03,.02],[-.13,.03,0,0,0]],3,'#5d8a35')
-  const leaf = facets()
-  leaf.tri(v(-.03,0,0),v(.03,0,0),v(0,.012,.08),v(0,-1,0),'#d8682c')
-  leaf.tri(v(-.03,0,0),v(.03,0,0),v(0,.01,-.05),v(0,-1,0),'#c9582a')
-  leaf.tri(v(-.03,0,0),v(.03,0,0),v(0,.012,.08),v(0,1,0),'#b8502a')
-  return {rump, chest, neck, head:skull(false), star:skull(true), earBase, earTip, earTorn, scut, haunch, foot, arm, carrot:root.done(), leaf:leaf.done()}
+  return {rump, chest, neck, head:skull(false), star:skull(true), earBase, earTip, earTorn, scut, haunch, foot, arm, carrot:root.done()}
 }
 
 // Heights and distances from the middle of the body on the ground. Pitches lean

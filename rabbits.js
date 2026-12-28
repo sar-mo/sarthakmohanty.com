@@ -58,9 +58,9 @@ function model(zoo, shapes, i) {
     tail.rotation.x = .52+p[I.tail]*.65+.12*sin(beat)
     carrot.visible = b.food > 0
     if (carrot.visible) {
-      carrot.position.set(0,-.037,.104)
+      carrot.position.set(0,-.028,.112)
       carrot.rotation.set(.44,1.1,.05)
-      carrot.scale.setScalar(Math.sqrt(b.food))
+      carrot.scale.setScalar(1.26*Math.sqrt(b.food))
     }
     for (const {side,ear,tip,arm,leg,foot} of sides) {
       const listen = .5+.5*sin(time*2.7+side*1.9)
@@ -106,7 +106,7 @@ export function rabbits(world) {
     const b = Object.assign(model(zoo,shapes,i),{
       i,home,kind:'rabbit',size:.32,pace:0,yaw:i?-1.05:1.1,look:0,roll:0,pose:i?'sit':'rest',
       doing:'listen',age:0,left:1+i,food:0,land:0,air:false,u:0,hidden:false,
-      hungry:.3+i*.5,trust:0,alarm:0,panic:false,listen:0,turn:0,rest:0,last:'',crop:null,
+      hungry:.3+i*.5,trust:0,alarm:0,panic:false,listen:0,turn:0,rest:0,retry:0,crop:null,
       from:new THREE.Vector3(),to:new THREE.Vector3(),goal:null,next:'',think:0,leap:false,
       startled(from,force,by) {
         if (b.hidden || b.panic || by?.kind === 'rabbit') return
@@ -124,7 +124,6 @@ export function rabbits(world) {
     return true
   }
   function wait(b,doing,pose,seconds) {
-    b.last = b.doing
     b.doing = doing; b.pose = pose; b.left = seconds; b.age = 0; b.pace = 0
   }
   function go(b,goal,next) {
@@ -133,13 +132,18 @@ export function rabbits(world) {
     b.blocked = 0
     b.heading = Math.atan2(goal.x-b.at.x,goal.z-b.at.z)
   }
-  // A takeoff and a landing are separate contacts. Between them the animal
-  // keeps the velocity it left the ground with, even if startled in midair.
+  function refugeFor(b) {
+    const mate = pair[1-b.i]
+    const safe = h => h !== b.home && away(h,robot.at) > 1.8
+    // Both can shelter underground through one entrance when the others are guarded.
+    return burrows.find(h => h !== mate.home && safe(h)) || (mate.hidden && safe(mate.home) ? mate.home : null)
+  }
+  // Keep the launch velocity until landing, even if startled in midair.
   function launch(b) {
     const {at,goal,panic} = b, d = away(at,goal)
     if (d < .13) return arrive(b)
     if (b.next === 'hide' && away(goal,robot.at) < 1.6) {
-      const refuge = burrows.find(h => h !== pair[1-b.i].home && away(h,robot.at) > 1.8)
+      const refuge = refugeFor(b)
       if (refuge) { b.home = refuge; return go(b,refuge,'hide') }
     }
     const angle = Math.atan2(goal.x-at.x,goal.z-at.z)
@@ -151,6 +155,7 @@ export function rabbits(world) {
       if (!clear(x,z) || !clear(at.x+dx*.5,at.z+dz*.5)) continue
       if (!mate.hidden) {
         const other = mate.air ? mate.to : mate.at
+        if (mate.air && hypot(x-mate.at.x,z-mate.at.z)<.68) continue
         if (hypot(x-other.x,z-other.z) < .68 || hypot(at.x+dx*.5-other.x,at.z+dz*.5-other.z) < .54) continue
       }
       if (hypot(goal.x-x,goal.z-z) >= d-.045 && i > 1) continue
@@ -166,11 +171,16 @@ export function rabbits(world) {
     }
     b.left = .18
     if (++b.blocked < 4) return
+    if (!panic && b.next === 'enter') {
+      b.crop = null
+      b.retry = between(8,14)
+    }
+    if (b.next === 'supper') return wait(b,'eat','hold',1.85)
     if (panic || b.crop || within(at.x,at.z) > 0) {
       // Hold still under cover if the opening is occupied.
       b.pose = 'flat'; b.left = .65
       if (b.next === 'hide') {
-        const refuge = burrows.find(h => h !== b.home && h !== mate.home && away(h,robot.at) > 1.8)
+        const refuge = refugeFor(b)
         if (refuge) { b.home = refuge; go(b,refuge,'hide') }
       }
       return
@@ -204,12 +214,20 @@ export function rabbits(world) {
       case 'raid': {
         if (!b.crop) return homeward(b)
         const {x,z} = b.crop.at
-        return go(b,{x:x+.52,z:z-.12},'dig')
+        return go(b,{x:x-.52,z:z+.05},'dig')
       }
       case 'dig':
         b.heading = Math.atan2(b.crop.at.x-b.at.x,b.crop.at.z-b.at.z)
         return wait(b,'dig','dig',.66)
-      case 'exit': return go(b,outside,b.food ? 'supper' : 'return')
+      case 'exit': return go(b,outside,b.food && !b.panic ? 'carry' : 'return')
+      case 'carry': {
+        const patch = {x:20.7,z:3.65}
+        if (away(robot.at,patch)>2 && away(pair[1-b.i].at,patch)>1) return go(b,patch,'supper')
+        return wait(b,'eat','hold',1.85)
+      }
+      case 'watch':
+        b.heading = Math.atan2(outside.x-b.at.x,outside.z-b.at.z)
+        return wait(b,'listen','stand',1.6)
       case 'supper':
         b.heading = -1.04
         return wait(b,'eat','hold',1.85)
@@ -222,7 +240,8 @@ export function rabbits(world) {
   }
   function choose(b) {
     const mate = pair[1-b.i], night = life.now.night
-    if (b.hungry > .64 && away(robot.at,outside) > 2.1 && !mate.crop && !mate.hidden && !mate.panic && carrots.length) {
+    if (mate.crop && away(b.at,outside)<1.35) return go(b,{x:21.3,z:2.95},'watch')
+    if (b.retry <= 0 && b.hungry > .64 && away(robot.at,outside) > 2.1 && !mate.crop && !mate.hidden && !mate.panic && carrots.length) {
       const crop = carrots.find(c => c.left > .75 && away(robot.at,c.at)>2.1)
       if (crop) { b.crop = crop; return go(b,outside,'enter') }
     }
@@ -268,13 +287,19 @@ export function rabbits(world) {
         return homeward(b)
       }
       case 'dive':
-        b.root.visible = false; b.hidden = true
+        b.root.visible = false; b.hidden = true; b.food = 0
         return wait(b,'under','flat',between(4,10))
-      case 'under':
+      case 'under': {
+        const mate = pair[1-b.i]
+        if (!mate.hidden && (away(b.home,mate.at)<1 || (mate.air && away(b.home,mate.to)<1))) {
+          b.left = .5
+          return
+        }
         if (away(b.at,robot.at) < 2.65 || life.weather.rain.value > .45) { b.left = 1; return }
         b.heading = b.yaw = 0
         b.hidden = false; b.root.visible = true; b.panic = false
         return wait(b,'peek','flat',.74)
+      }
       case 'peek': return go(b,{x:b.home.x,z:b.home.z+.93},'graze')
       default: choose(b)
     }
@@ -289,14 +314,15 @@ export function rabbits(world) {
     else if (b.listen < 0) { b.listen = between(.3,1.1); b.turn = between(-.52,.52) }
   }
   function live(b,dt,time) {
-    b.age += dt; b.left -= dt; b.rest -= dt; b.listen -= dt
+    b.age += dt; b.left -= dt; b.rest -= dt; b.retry -= dt; b.listen -= dt
     b.hungry = Math.min(1,b.hungry+dt/105)
     b.land *= Math.exp(-dt*14)
     if ((b.think -= dt) <= 0) { b.think = .12; sense(b) }
+    if (b.doing === 'tug' && b.left < .29) b.pose = 'reach'
     if (b.doing === 'eat') b.food = clamp(b.left/1.85,0,1)
     if (b.air) fly(b,dt)
     else if (b.alarm && !b.hidden && !b.panic) {
-      b.panic = true; b.alarm = 0; b.food = 0; b.crop = b.goal = null; b.leap = false
+      b.panic = true; b.alarm = 0; b.crop = b.goal = null; b.leap = false
       if (!pair[1-b.i].panic && away(b.at,robot.at) > 1.1) wait(b,'thump','sit',.42)
       else homeward(b)
     } else if (b.left <= 0) advance(b)

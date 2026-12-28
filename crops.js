@@ -139,6 +139,7 @@ export function vegetables({zoo, sparks, sky}, dice) {
           return got
         },
         /* Tug it right out of the ground. false if there is too little to hold. */
+        get pulling() { return leaving > 0 },
         pull() {
           if (leaving || crop.left < .3) return false
           leaving = .001
