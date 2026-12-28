@@ -231,15 +231,13 @@ function locateCursor(dt) {
 }
 const canvas = renderer.domElement
 const thumb = thumbs(canvas,{
-  push(x,y) { touch.set(x,y) },
-  tapped(event) { track(event); mind?.poke() }
+  push(x,y) { touch.set(x,y) }
 })
 canvas.addEventListener('pointermove', event => { if (event.pointerType !== 'touch') track(event) })
+// A click or a tap is nothing to do with the robot. It carries on.
 canvas.addEventListener('pointerdown', event => {
-  sight(event)
   if (event.pointerType === 'touch') return
   track(event)
-  mind?.poke()
   if (event.pointerType === 'mouse' && event.button === 0) {
     clicking = true
     canvas.setPointerCapture(event.pointerId)

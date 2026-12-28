@@ -2115,7 +2115,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       whip.rotation.z = whipZ.step(dt,clamp(side*.075 - look.yaw.velocity*.035,-.6,.6))
     },
 
-    /* A click or tap gets its attention even if it had lost interest. */
+    /* Coming in gets its attention, whatever it was doing. */
     poke() {
       if (controlled) return
       // It heard you, but there is a fire.
