@@ -390,7 +390,11 @@ export function garden(world) {
       if (slow > .25) { think(slow); slow = 0 }
       const near = hypot(robot.at.x-plot.x,robot.at.z-plot.z)
       // Too far off to be seen.
-      if (near > 24 && ready) return
+      if (near > 24 && ready) {
+        // Finish uprooting even when nobody is watching, so regrowth can start.
+        for (const crop of crops) if (crop.pulling) crop.update(dt,time,0)
+        return
+      }
       swing(dt,hypot(robot.at.x-gate.at.x,robot.at.z-gate.at.z))
       if (near < 6) for (const foot of robot.feet) for (const crop of crops) {
         const dx = crop.at.x-foot.x, dz = crop.at.z-foot.z, d = hypot(dx,dz) || .01, reach = .3+.2*crop.size
