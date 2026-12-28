@@ -123,8 +123,13 @@ export function songbirds(world) {
     for (let i = 0; i < 20; i++) {
       let x, z
       if (best.stream) { x = between(-2.2,1.9); const s = chance(.5) ? 1 : -1; z = run(x)+s*1.35; for (let k = 0; k < 30 && bank(x,z) > (inside ? -.12 : .05); k++) z -= s*.03 }
-      else { const a = between(0,6.3), q = inside ? .84 : 1.03; x = best.x+Math.cos(a)*best.rx*q; z = best.z+Math.sin(a)*best.rz*q }
+      else { const a = between(0,6.3), q = inside ? between(.44,.62) : 1.03; x = best.x+Math.cos(a)*best.rx*q; z = best.z+Math.sin(a)*best.rz*q }
       if (!clear(x,z) || Math.hypot(x-robot.at.x,z-robot.at.z) < 2.2-trust*.8) continue
+      // Leave space for both wings, with the breast turned partly into view.
+      if (inside && !best.stream && i < 14) {
+        const angle = Math.abs(wrap(Math.atan2(best.x-x,best.z-z)-front))
+        if (angle < .55 || angle > 1.55 || verge(x,z) > -.15) continue
+      }
       const place = ground(x,z,inside && !best.stream ? .045 : 0)
       place.key = 'bath'+Math.round(best.x)
       place.face = Math.atan2(best.x-x,best.z-z)
@@ -432,16 +437,21 @@ export function songbirds(world) {
           b.body.goal.fluff = .16; b.body.goal.fan = .7
           b.wide = .52; b.reach = .45; b.beatRate = 74
           if ((b.due -= dt) < 0) {
-            b.due = .04
-            const side = chance(.5) ? 1 : -1, a = b.yaw+side*1.6+between(-.5,.5), x = b.at.x+Math.sin(a)*.1, z = b.at.z+Math.cos(a)*.1
-            sparks.droplet(x,b.at.y+.09,z,Math.sin(a)*between(.2,.8),between(1.1,2.3),Math.cos(a)*between(.2,.8),water,.8,between(.035,.065))
-            if (chance(.3)) puddles.push(x,z,.08,.5)
+            // A pair of short fans from the wings, strongest on the low side.
+            b.due += .115
+            for (let side = -1; side <= 1; side += 2) {
+              const a = b.yaw+side*between(1.3,2), dx = Math.sin(a), dz = Math.cos(a)
+              const x = b.at.x+dx*.19, z = b.at.z+dz*.19
+              const out = between(.65,1.4), up = between(2.2,3.2)+side*b.body.goal.roll
+              sparks.droplet(x,b.at.y+.1,z,dx*out,up,dz*out,water,.85,between(.05,.082))
+            }
+            if (chance(.6)) puddles.push(b.at.x,b.at.z,.16,.72)
           }
           if (b.t < 0) { b.phase = 0; b.wide = 0; b.t = between(.25,1.1); if (--b.n <= 0) return true }
-        } else { idle(b,dt,low); b.body.goal.fluff = .06; if (b.t < 0) { b.phase = 1; b.t = between(.5,1.2) } }
+        } else { idle(b,dt,low); b.body.goal.fluff = .06; if (b.t < 0) { b.phase = 1; b.due = 0; b.t = between(.5,1.2) } }
         return false
       },
-      end(b) { b.wide = 0; b.need.wash = 0; b.damp = 1; b.mate.need.wash += .4 }
+      end(b) { b.wide = 0; b.need.wash = 0; b.damp = 1; b.mate.need.wash += .22 }
     },
     /* Fluffed right up, and shaken from the head back. */
     shake:{tick(b, dt) {
@@ -738,7 +748,7 @@ export function songbirds(world) {
     w.forage = (.7+need.food)*wary
     w.worm = (.8+2.4*need.food)*wary
     w.drink = need.drink > .5 ? 2.2*need.drink*wary : 0
-    w.bathe = need.wash > .7 && hour > 7 && hour < 19.5 ? 2*need.wash*wary : 0
+    w.bathe = need.wash > .6 && b.mate.plan !== 'bathe' && hour > 7 && hour < 19.5 ? 2*need.wash*wary : 0
     w.perch = 1.1+b.nerve*3
     w.ride = still > 25 ? .5+trust+b.bold*.4 : 0
     w.sun = need.sun > .6 && hour > 8.5 && hour < 17 ? 1.2*need.sun*wary : 0
