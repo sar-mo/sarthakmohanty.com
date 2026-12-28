@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { height } from './terrain.js'
+import { height, ledgeFoot } from './terrain.js'
+import { post, worn } from './meadow.js'
 import { burrows, inPlot, within } from './plot.js'
 import { anatomy, warren, poses, I } from './rabbitshape.js'
 
@@ -10,83 +11,115 @@ const wrap = a => Math.atan2(sin(a),cos(a))
 const away = (a,b) => hypot(a.x-b.x,a.z-b.z)
 const down = new THREE.Vector3(0,-1,0), axis = new THREE.Vector3()
 
-// Hips and shoulders are separate so the back can gather before a bound.
-function model(zoo, shapes, i) {
-  const root = new THREE.Group(), trunk = new THREE.Group()
+// One body between two points, the hips and the shoulders. Everything it does is
+// where those two go and how fast, so a jump runs through it from end to end.
+function model(zoo, i) {
+  const shapes = anatomy(i), root = new THREE.Group(), trunk = new THREE.Group()
   root.add(trunk)
   const part = (name,parent = trunk) => {
     const node = zoo.part(shapes[name])
     parent.add(node)
     return node
   }
-  const rump = part('rump'), chest = part('chest'), neck = part('neck')
-  const head = part(i ? 'star' : 'head'), tail = part('scut'), carrot = part('carrot',head)
+  const body = part('body'), neck = part('neck')
+  const head = part('head'), tail = part('scut'), carrot = part('carrot',head)
   const sides = [-1,1].map(side => {
     const ear = part('earBase',head), tip = part(!i && side < 0 ? 'earTorn' : 'earTip',ear)
-    ear.position.set(.023*side,.033,-.002)
-    tip.position.y = .1
-    return {side,ear,tip,arm:part('arm'),leg:part('haunch'),foot:part('foot')}
+    ear.position.set(.034*side,.062,-.018)
+    tip.position.y = .113
+    return {side,ear,tip,arm:part('arm'),leg:part('haunch'),foot:part('foot',root)}
   })
-  const scale = i ? 2.1 : 2.35
+  const scale = i ? 2.15 : 2.4
   root.scale.setScalar(scale)
   zoo.add(root)
-  const p = poses.rest.slice()
+  // Every number of a pose is on a spring, so it arrives with a little weight.
+  const p = poses.rest.slice(), v = new Float32Array(p.length)
+  let lag = 0, swing = 0, last = 0, rise = 0, squash = 0, press = 0, turned = 0, before = 0
   function show(b,dt,time) {
-    const pose = poses[b.pose], k = 1-Math.exp(-dt*(b.air ? 21 : 11))
-    for (let j=0;j<p.length;j++) p[j] += (pose[j]-p[j])*k
+    const pose = poses[b.pose], w = b.air || b.pose === 'crouch' ? 24 : 13, turns = Math.ceil(dt/.017), h = dt/turns
+    // Taking off and landing are felt a moment later in the ears and the belly.
+    const speed = dt > 0 ? clamp((b.at.y-last)/dt,-4,4) : 0, jolt = speed-rise
+    last = b.at.y; rise = speed
+    swing -= jolt*2.4; press += jolt*.5
+    for (let n = 0; n < turns; n++) {
+      for (let j = 0; j < p.length; j++) { v[j] += ((pose[j]-p[j])*w*w-1.35*w*v[j])*h; p[j] += v[j]*h }
+      swing += (-210*lag-13*swing)*h; lag += swing*h
+      press += (-420*squash-21*press)*h; squash += press*h
+    }
+    lag = clamp(lag,-.7,.7); squash = clamp(squash,-.16,.16)
     const beat = time*3.6+i, breath = .003*sin(beat), yaw = b.yaw
     const x = sin(yaw)*.37, z = cos(yaw)*.37
     root.rotation.set(Math.atan2(height(b.at.x-x,b.at.z-z)-height(b.at.x+x,b.at.z+z),.74),yaw,0,'YXZ')
     const thump = b.doing === 'thump' ? smoothstep(b.age,.11,.32)*(1-smoothstep(b.age,.32,.41)) : 0
-    const stretch = b.air ? sin(b.u*PI) : 0, land = b.land
-    trunk.rotation.set(b.air ? -.24*cos(b.u*PI) : 0,0,p[I.tilt]+b.roll)
-    trunk.position.y = .132*(1-cos(p[I.tilt]))-.023*land
-    rump.position.set(0,p[I.hipY],p[I.hipZ]-.024*stretch)
-    rump.rotation.x = p[I.hipP]
-    chest.position.set(0,p[I.chestY]+breath,p[I.chestZ]+.024*stretch)
-    chest.rotation.x = p[I.chestP]
-    neck.position.copy(chest.position)
-    neck.position.y += .018-.065*sin(p[I.chestP])
-    neck.position.z += .065*cos(p[I.chestP])
+    /*
+     * A jump: the shoulders lift first, the back legs push until they are
+     * straight, the body stretches out level, the front paws come down, and the
+     * hips swing through and over them.
+     */
+    const air = b.air, u = b.u, stride = (b.span ?? 0)/scale
+    const gather = air ? 0 : 1-smoothstep(b.since,0,.19)
+    const push = air ? smoothstep(u,0,.16)*(1-smoothstep(u,.2,.62)) : 0
+    const reach = air ? smoothstep(u,.35,.8) : gather
+    const long = air ? sin(Math.min(1,u*1.12)*PI) : 0
+    const steep = clamp(.55+stride*.9,.6,1.05)
+    trunk.rotation.set((-.42*push+.34*reach)*steep,0,p[I.tilt]+b.roll)
+    // Landed on the front paws, the rest of it is still arriving.
+    trunk.position.z = -.075*reach
+    // On the spot it turns with little steps.
+    const spun = Math.abs(wrap(yaw-before)); before = yaw
+    turned += (Math.min(1,spun/(dt || 1)/6)-turned)*(1-Math.exp(-12*dt))
+    trunk.position.y = .15*(1-cos(p[I.tilt]))+squash*.3+(air ? 0 : .016*turned*Math.abs(sin(time*19)))+.026*sin(gather*PI)
+    const hy = p[I.hipY]+.02*long, hz = p[I.hipZ]-.026*long+.03*gather, cy = p[I.chestY]+breath+.012*long, cz = p[I.chestZ]+.034*long-.028*gather
+    const dy = cy-hy, dz = cz-hz, far = hypot(dy,dz), stretch = clamp(far/.205,.72,1.3), girth = Math.sqrt(1/stretch)
+    const lean = -Math.atan2(dy,dz)
+    body.position.set(0,(hy+cy)/2,(hz+cz)/2)
+    body.rotation.x = lean
+    body.scale.set(girth*(1-squash*.7),girth*(1+squash)+breath,stretch)
+    neck.position.set(0,cy+.028-.03*sin(lean),cz+.042*cos(lean))
     neck.rotation.x = p[I.neckP]
-    head.position.copy(neck.position)
-    head.position.y += .013-.042*sin(p[I.neckP])
-    head.position.z += .035*cos(p[I.neckP])
+    head.position.set(0,neck.position.y+.034-.058*sin(p[I.neckP]),neck.position.z+.032+.034*cos(p[I.neckP]))
+    // The head stays level while everything behind it rocks.
     const nibble = b.pose === 'graze' || b.pose === 'chew' || b.pose === 'hold'
-    head.rotation.set(p[I.headP]+(nibble ? .068*sin(time*22) : .019*sin(beat)),b.look,.04*sin(beat*.7),'YXZ')
-    tail.position.set(0,rump.position.y-.012,rump.position.z-.15)
-    tail.rotation.x = .52+p[I.tail]*.65+.12*sin(beat)
+    head.rotation.set(p[I.headP]-trunk.rotation.x*.8+(nibble ? .05*sin(time*20) : .019*sin(beat)),b.look,.04*sin(beat*.7)+b.look*.12,'YXZ')
+    tail.position.set(0,hy+.012-.17*sin(-lean)*.6,hz-.108*cos(lean))
+    tail.rotation.x = .45+p[I.tail]*.65+.1*sin(beat)+lag*.4
     carrot.visible = b.food > 0
     if (carrot.visible) {
-      carrot.position.set(0,-.028,.112)
+      carrot.position.set(0,-.034,.122)
       carrot.rotation.set(.44,1.1,.05)
-      carrot.scale.setScalar(1.26*Math.sqrt(b.food))
+      carrot.scale.setScalar(1.3*Math.sqrt(b.food))
     }
     for (const {side,ear,tip,arm,leg,foot} of sides) {
-      const listen = .5+.5*sin(time*2.7+side*1.9)
+      // One ear or the other turns to something, then both are still again.
+      const turn = smoothstep(sin(time*.83+side*1.9+i),.55,.8)
       const wash = b.pose === 'wash' ? .5-.5*cos(b.age*6) : 0
-      ear.rotation.set(-p[I.ear]-head.rotation.x-.24*listen+wash*1.45,-side*(.35+.5*listen),-side*p[I.spread],'ZXY')
-      tip.rotation.x = -.06-.14*land+.7*wash
+      ear.rotation.set(-p[I.ear]*.9-head.rotation.x*.5-.12*turn+lag*.8+wash*1.3,-side*(.3+.75*turn),-side*(p[I.spread]+.05),'ZXY')
+      tip.rotation.x = -.07+lag*1.1+.7*wash
       const front = p[I.fore], back = p[I.hind]
-      arm.position.set(side*.049,chest.position.y-.034,chest.position.z+.026)
-      axis.set(side*p[I.foreX],lerp(.013,p[I.foreY],front)+stretch*.062+wash*.052,lerp(.14,p[I.foreZ],front)+stretch*(b.u-.3)*.23+wash*.035)
+      // The paws: tucked up on the way over, then held out for the ground.
+      const tuck = air ? sin(smoothstep(u,.02,.86)*PI) : 0, ahead = air ? smoothstep(u,.4,.82)*(1-smoothstep(u,.86,1)) : 0
+      arm.position.set(side*.056,cy-.045,cz+.022)
+      axis.set(side*lerp(.05,p[I.foreX],front),lerp(.014,p[I.foreY],front)+tuck*.075+wash*.052-trunk.position.y,lerp(.132,p[I.foreZ],front)-tuck*.045+ahead*.12+wash*.035-trunk.position.z)
       if (b.doing === 'dig') {
         const rake = b.age*19+side*PI/2
         axis.z += .055*sin(rake); axis.y += .042*Math.max(0,cos(rake))
       }
-      aim(arm,.134)
-      leg.position.set(side*.089,rump.position.y,rump.position.z)
-      foot.position.set(side*.075,lerp(.004,p[I.hindY],back)+stretch*.078,lerp(rump.position.z-.05,p[I.hindZ],back)+stretch*(b.u-.58)*.37)
-      if (side === 1) foot.position.y += thump*.07
-      foot.rotation.x = p[I.hindP]*back+stretch*(1-b.u)*1.8
+      aim(arm,.14)
+      leg.position.set(side*.098,hy-.012,hz+.012)
+      // The feet stay where they pushed off until the legs are straight.
+      const stay = air ? Math.min(u,.24)*stride*(1-smoothstep(u,.34,.94)) : 0, kick = air ? smoothstep(u,.06,.3)*(1-smoothstep(u,.45,.9)) : 0
+      const over = air ? sin(smoothstep(u,.16,.97)*PI) : 0
+      foot.position.set(side*.088,lerp(.004,p[I.hindY],back)+over*.07+(side === 1 ? thump*.08 : 0),lerp(-.135,p[I.hindZ],back)-stay-kick*.14+(air ? 0 : .012*turned*sin(time*19+side)))
+      foot.rotation.x = p[I.hindP]*back+kick*1.35+over*.25
       axis.copy(foot.position)
+      axis.y += .012-trunk.position.y; axis.z += .03-trunk.position.z
       aim(leg,.155)
     }
   }
   function aim(node,length) {
     axis.sub(node.position)
     const d = axis.length()
-    node.scale.y = d/length
+    node.scale.y = clamp(d/length,.72,1.35)
     node.quaternion.setFromUnitVectors(down,axis.divideScalar(d || 1))
   }
   return {root,show,at:root.position}
@@ -94,18 +127,37 @@ function model(zoo, shapes, i) {
 
 export function rabbits(world) {
   const {zoo,life,robot,trail,garden,obstacles} = world
-  const shapes = anatomy()
-  for (const [i,home] of burrows.entries()) {
-    const {mouth,spill} = warren(home,[.12,-.2,.3][i],319+i*41,[1,.88,.76][i])
-    const earth = new THREE.Group()
-    earth.position.copy(home)
-    earth.add(zoo.part(mouth),zoo.part(spill))
-    zoo.add(earth)
+  // Their home: old rock showing through under the turf, and a door between each
+  // pair of stones. The rock keeps heavy feet from going over the edge.
+  const rock = worn(.12), colors = [], edge = rock.attributes.edge
+  for (let i = 0; i < edge.count; i++) { const k = 1+.16*edge.getX(i); colors.push(k,k,k) }
+  rock.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+  rock.computeVertexNormals()
+  const stone = (x, z, y, [w,h,d], spin, color, tilt = 0) => {
+    const at = new THREE.Group(), node = zoo.part(rock,color)
+    at.position.set(x,height(x,z)+y,z)
+    node.scale.set(w,h,d); node.rotation.set(tilt,spin,tilt*.6)
+    at.add(node)
+    zoo.add(at)
   }
+  const face = x => ledgeFoot(x)-.2
+  for (const [x,w,h,d,spin,color] of [[18.25,.62,.55,.5,.4,'#87817b'],[20.38,.6,.66,.48,2.2,'#918b81'],[22.25,.58,.6,.46,.9,'#7d7982'],[24.15,.72,.58,.52,3.6,'#8c867c'],[17.45,.32,.28,.3,1.2,'#8c8790'],[24.95,.36,.3,.34,5,'#7f7a78']]) {
+    const z = face(x), y = height(x,ledgeFoot(x))-height(x,z)
+    stone(x,z,y+h*.45,[w,h,d],spin,color,.1)
+    obstacles.push(post(new THREE.Vector3(x,height(x,z),z),w*.85+.62))
+  }
+  burrows.forEach((home,i) => {
+    const earth = new THREE.Group(), size = [1,.95,.82][i]
+    earth.position.copy(home)
+    earth.add(zoo.part(warren(home,319+i*41,size)))
+    zoo.add(earth)
+    // A lintel, and turf hanging over it.
+    stone(home.x+.04,home.z-.32,home.y-height(home.x+.04,home.z-.32)+.86*size,[.78*size,.19,.42],i*1.7+.1,['#989185','#8b8580','#958e82'][i],.05)
+  })
   const pair = burrows.slice(0,2).map((home,i) => {
-    const b = Object.assign(model(zoo,shapes,i),{
+    const b = Object.assign(model(zoo,i),{
       i,home,kind:'rabbit',size:.32,pace:0,yaw:i?-1.05:1.1,look:0,roll:0,pose:i?'sit':'rest',
-      doing:'listen',age:0,left:1+i,food:0,land:0,air:false,u:0,hidden:false,
+      doing:'listen',age:0,left:1+i,food:0,land:0,since:9,span:0,air:false,u:0,hidden:false,
       hungry:.3+i*.5,trust:0,alarm:0,panic:false,listen:0,turn:0,rest:0,retry:0,crop:null,
       from:new THREE.Vector3(),to:new THREE.Vector3(),goal:null,next:'',think:0,leap:false,
       startled(from,force,by) {
@@ -132,7 +184,7 @@ export function rabbits(world) {
   }
   function go(b,goal,next) {
     b.goal = goal; b.next = next
-    wait(b,b.panic ? 'bolt' : 'bound','rest',.13)
+    wait(b,b.panic ? 'bolt' : 'bound','crouch',b.panic ? .06 : .15)
     b.blocked = 0
     b.heading = Math.atan2(goal.x-b.at.x,goal.z-b.at.z)
   }
@@ -167,9 +219,9 @@ export function rabbits(world) {
       if (hypot(x-robot.at.x,z-robot.at.z) < Math.min(1.35,away(at,robot.at))) continue
       if (Math.abs(wrap(a-b.yaw)) > .6) { b.heading = a; b.left = .055; return }
       b.from.copy(at); b.to.set(x,height(x,z),z)
-      b.heading = a; b.u = 0; b.air = true
-      b.duration = b.leap ? .52 : panic ? .245 : .25+.095*length
-      b.arc = b.leap ? .49 : Math.min(.18,.07+.085*length)
+      b.heading = a; b.u = 0; b.air = true; b.span = length
+      b.duration = b.leap ? .52 : panic ? .27 : .27+.1*length
+      b.arc = b.leap ? .49 : panic ? .2 : .1+.13*length
       b.pace = length/b.duration
       b.pose = panic ? 'run' : 'hop'
       return
@@ -195,16 +247,18 @@ export function rabbits(world) {
   }
   function fly(b,dt) {
     const t = b.u = Math.min(1,b.u+dt/b.duration)
-    b.at.lerpVectors(b.from,b.to,t)
+    // It leaves faster than it arrives.
+    b.at.lerpVectors(b.from,b.to,t*(1.22-.22*t))
     b.at.y += b.arc*4*t*(1-t)
     b.roll = b.leap ? .47*sin(t*PI*2)*sin(t*PI) : 0
     if (t < 1) return
-    b.air = false; b.land = 1; b.leap = false; b.pace = 0
-    b.left = b.panic ? .045 : between(.09,.22)
+    b.air = false; b.land = 1; b.since = 0; b.leap = false; b.pace = 0
+    // Two or three together, and then a look round.
+    b.left = b.panic ? .05 : Math.random() < .25 ? between(.45,.9) : between(.13,.2)
     trail.walk(b.at.x,b.at.z,.023)
     trail.stamp(b.at.x,b.at.z,.45,1,sin(b.yaw),cos(b.yaw))
     if (away(b.at,b.goal) < .13) arrive(b)
-    else b.pose = b.panic ? 'run' : 'rest'
+    else b.pose = b.left > .4 ? 'sit' : 'crouch'
   }
   function homeward(b) {
     // Go back through the missing rail rather than jumping through the wood.
@@ -226,7 +280,7 @@ export function rabbits(world) {
         return wait(b,'dig','dig',.66)
       case 'exit': return go(b,outside,b.food && !b.panic ? 'carry' : 'return')
       case 'carry': {
-        const patch = {x:20.7,z:3.65}
+        const patch = {x:20.9,z:3.5}
         if (away(robot.at,patch)>2 && away(pair[1-b.i].at,patch)>1) return go(b,patch,'supper')
         b.heading = .85
         return wait(b,'eat','hold',1.85)
@@ -302,7 +356,7 @@ export function rabbits(world) {
           b.left = .5
           return
         }
-        if (away(b.at,robot.at) < 2.65 || life.hot(b.home.x,b.home.z+.6,2) || life.weather.rain.value > .45) { b.left = 1; return }
+        if (away(b.home,robot.at) < 2.65 || life.hot(b.home.x,b.home.z+.6,2) || life.weather.rain.value > .45) { b.left = 1; return }
         b.heading = b.yaw = 0
         b.hidden = false; b.root.visible = true; b.panic = false
         return wait(b,'peek','flat',.74)
@@ -324,6 +378,7 @@ export function rabbits(world) {
     b.age += dt; b.left -= dt; b.rest -= dt; b.retry -= dt; b.listen -= dt
     b.hungry = Math.min(1,b.hungry+dt/105)
     b.land *= Math.exp(-dt*14)
+    b.since += dt
     if ((b.think -= dt) <= 0) { b.think = .12; sense(b) }
     if (b.doing === 'tug' && b.left < .29) b.pose = 'reach'
     if (b.doing === 'eat') b.food = clamp(b.left/1.85,0,1)
@@ -340,8 +395,8 @@ export function rabbits(world) {
     b.look += ((b.doing === 'listen' ? clamp(b.turn,-.93,.93) : 0)-b.look)*(1-Math.exp(-11*dt))
     if (b.doing === 'dive' || b.doing === 'peek') {
       const t = b.doing === 'dive' ? smoothstep(b.age,0,.42) : 1-smoothstep(b.age,0,.74)
-      b.at.y = b.home.y-t*.9
-      b.at.z = b.home.z-.25*t
+      b.at.y = b.home.y-t*.12
+      b.at.z = b.home.z-1.05*t
     }
     if (away(b.at,robot.at) > 16) return
     if (!b.air) trail.stamp(b.at.x,b.at.z,.64,1)

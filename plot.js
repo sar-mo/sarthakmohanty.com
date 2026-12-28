@@ -1,4 +1,4 @@
-import { height } from './terrain.js'
+import { height, ledgeFoot } from './terrain.js'
 
 /*
  * The lie of the old vegetable garden, shared by whoever lives there: the fence,
@@ -36,7 +36,7 @@ export const cropped = (x, z) => {
   return 1-smooth(.62,1.05,d)
 }
 // Ways into the warren, under the ledge.
-export const burrows = [{x:19.4,z:2.3},{x:21.6,z:2.0},{x:23.2,z:1.1}].map(at => ({...at,y:height(at.x,at.z)}))
+export const burrows = [19.4,21.35,23.1].map(x => ({x,z:ledgeFoot(x)+.34})).map(at => ({...at,y:height(at.x,at.z)}))
 
 // The rows were never straight. How far across the plot each one is, by how far
 // along, and how much bare earth is left at a spot, from 0 to 1.
