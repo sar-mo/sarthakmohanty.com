@@ -7,7 +7,8 @@ import { cropped, within } from './plot.js'
 
 // The big rocks, and how big.
 export const boulderSpots = [[4.1,-7.8,1.88],[-5.5,5.8,1.46],[-3.3,-7.9,1.32],
-  [-7,-3,1.9],[6,-10,1.68],[-6,-12,1.45],[8,8,1.75],[-9,0,1.24],[8,13,1.52]]
+  [-7,-3,1.9],[6,-10,1.68],[-6,-12,1.45],[8,8,1.75],[-9,0,1.24],[8,13,1.52],
+  [28.6,-13.4,1.7],[16.5,-22.5,1.85],[-9.5,-25,1.45],[30.6,8.6,1.4],[21.5,25.2,1.65],[-9.6,27,1.55]]
 
 /*
  * A rock with its edges worn: the same twelve-sided stone, each side drawn in a
@@ -56,14 +57,14 @@ export function meadow(scene, sky) {
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const transform = new THREE.Object3D()
   const palette = ['#fbf0cf', '#f4b94e', '#e98e6c']
-  const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({flatShading:true}), 220)
+  const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({flatShading:true}), 290)
   const stalk = new THREE.CylinderGeometry(.017,.022,1,4,1,true)
   // Lit as if open to the sky, like the grass, or they stand there like burnt sticks.
   for (let i = 0; i < stalk.attributes.normal.count; i++) stalk.attributes.normal.setXYZ(i,0,1,0)
-  const stems = new THREE.InstancedMesh(stalk, new THREE.MeshStandardMaterial({color:'#6f943c',...solid}), 1700)
+  const stems = new THREE.InstancedMesh(stalk, new THREE.MeshStandardMaterial({color:'#6f943c',...solid}), 2500)
   // Twelve shared corners, not sixty: there are well over a thousand of these.
   const bead = new THREE.IcosahedronGeometry(1).deleteAttribute('normal').deleteAttribute('uv')
-  const petals = new THREE.InstancedMesh(mergeVertices(bead), new THREE.MeshStandardMaterial({flatShading:true,...solid}), 1700)
+  const petals = new THREE.InstancedMesh(mergeVertices(bead), new THREE.MeshStandardMaterial({flatShading:true,...solid}), 2500)
   // Petals hold a little of the day's light after dark.
   if (sky) petals.material.onBeforeCompile = shader => {
     shader.uniforms.night = sky.night
@@ -80,7 +81,7 @@ export function meadow(scene, sky) {
     mesh.setMatrixAt(index,transform.matrix)
     if (color) mesh.setColorAt(index,new THREE.Color(color))
   }
-  for (let i = 0; i < stones.count; i++) {
+  for (let i = 0; i < 220; i++) {
     const z = random() * 38 - 19
     const x = (random() < .5 ? -1 : 1) * (1.7 + random() ** 3 * 12)
     const radius = (.055 + random() ** 3 * .26)*(shade(x,z) > 0 || sand(x,z) > .4 || bank(x,z) < .1 ? .001 : 1)
@@ -144,7 +145,6 @@ export function meadow(scene, sky) {
     } while (Math.abs(x-path(z)) < 4 || Math.abs(x) < 16.5 && Math.abs(z) < 19 || sand(x-2,z) > .05 || bank(x,z) < 1.6 || within(x,z) > -2 || cropped(x,z) > 0)
     drift(x,z,2+dice()*1.2,.8+dice()*.5,dice()*3-1.5,i%3,33)
   }
-  for (const mesh of [stems,petals]) mesh.count = Math.min(index,mesh.count)
 
   // Each flower can bend from its root, burn, and grow back.
   function flower(index,x,y,z,length,color,size = 1) {
@@ -281,6 +281,22 @@ export function meadow(scene, sky) {
     transform.updateMatrix()
     pieces.push(painted(new THREE.CylinderGeometry(.92,1.08,2,9).toNonIndexed(),transform.matrix,new THREE.Color('#a59d90')))
   }
+  // Further out than it used to go. All of this is thrown last, so that nothing
+  // nearer in has moved.
+  for (let i = 220; i < stones.count; i++) {
+    const z = (i%2 ? 1 : -1)*(19+dice()*21), x = path(z)+(dice() < .5 ? -1 : 1)*(1.6+dice()**2*7)
+    const radius = (.055+dice()**3*.24)*(bank(x,z) < .1 ? .001 : 1)
+    place(stones,i,x,height(x,z),z,radius,radius*.7,radius*.8,'#ada690',dice())
+  }
+  for (const one of [[26.5,-10.8,2.2,.9,.4,coral,34],[30,-7.4,1.8,.8,-.6,cream,30],[20.5,-19.5,2.6,1,.2,amber,42],[14,-24,2.4,1,-.2,cream,40],[4.6,-22.6,1.9,.8,.3,coral,32],
+    [-6,-22.5,2.2,.9,-.3,amber,34],[-13.5,-20.5,2,.9,.4,cream,34],[30.4,4.6,1.7,.8,1.1,amber,30],[28.4,12,2.2,.9,.3,coral,34],[24,22.6,2.4,.9,-.3,cream,38],
+    [17,24.6,2.1,.9,.2,coral,34],[8.4,26.6,2.2,.9,-.1,amber,34],[-5.6,25.4,2,.8,.3,coral,32],[-12.5,24.6,2.2,.9,-.2,cream,36],[4,29.6,2,.9,.2,cream,30]]) drift(...one)
+  for (let i = 0; i < 12; i++) {
+    const angle = -.6+i/12*3.9, away = 35+7*dice()
+    const x = Math.sin(angle)*away, z = Math.cos(angle)*away
+    if (Math.abs(x-path(z)) > 4 && sand(x-2,z) < .05 && bank(x,z) > 2) drift(x,z,2.4+dice(),1,dice()*3-1.5,i%3,26)
+  }
+  for (const mesh of [stems,petals]) mesh.count = Math.min(index,mesh.count)
   const rockery = new THREE.Mesh(mergeGeometries(pieces),new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}))
   rockery.name = 'rocks'
   rockery.castShadow = rockery.receiveShadow = true

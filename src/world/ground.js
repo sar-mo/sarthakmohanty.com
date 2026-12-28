@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { height, offshore, poolShader, streamShader, vergeShader, shadeShader, coastShader, cairn } from './terrain.js'
-import { burnShader } from './burn.js'
+import { burnShader, burnt } from './burn.js'
 import { trailShader } from './trail.js'
 import { skyShader } from './sky.js'
 import { beachShader } from './sea.js'
@@ -36,7 +36,7 @@ export function ground(scene, burn, sky, shore, trail, weather) {
       }
       // The map is coarse, so blend its four nearest cells.
       vec4 smoothSoot(vec2 p) {
-        float c = 90./768.;
+        float c = ${(burnt.size/burnt.cells).toFixed(8)};
         vec2 g = p/c-.5, f = fract(g), a = (floor(g)+.5)*c;
         return mix(mix(soot(a),soot(a+vec2(c,0)),f.x),mix(soot(a+vec2(0,c)),soot(a+vec2(c)),f.x),f.y);
       }
@@ -187,9 +187,9 @@ export function ground(scene, burn, sky, shore, trail, weather) {
 /* One surface, cut into tiles so that only the ones in view are drawn. Yields
    them a strip at a time, from north to south. */
 export function* lie() {
-  const cells = 480, side = cells+1, tiles = 12, step = cells/tiles, wide = step+1
+  const cells = 560, side = cells+1, tiles = 14, step = cells/tiles, wide = step+1
   // In the plane's own terms: x east, y north, and z up.
-  const spots = Float32Array.from({length:side},(_,i) => i*.2-48)
+  const spots = Float32Array.from({length:side},(_,i) => i*.2-56)
   const tall = new Float32Array(side*side), normal = new Float32Array(side*side*3)
   const index = []
   for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {

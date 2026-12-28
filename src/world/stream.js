@@ -19,7 +19,7 @@ export const currentShader = `
 export function stream(scene, sky, clock) {
   const position = [], index = [], rows = 9
   let count = 0
-  for (let x = -22.6; x < 42; x += .34, count++) {
+  for (let x = -22.6; x < 52; x += .34, count++) {
     const half = breadth(x)+.35, turn = .364*Math.cos(x*.28)+.305*Math.cos(x*.61), l = Math.hypot(1,turn)
     for (let j = 0; j < rows; j++) {
       const off = (j/(rows-1)*2-1)*half
