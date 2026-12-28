@@ -3,13 +3,13 @@ import { recall, keep } from './keep.js'
 import { skin } from './finch.js'
 
 /*
- * The nest, in the fork high in the tree where the crown opens toward the
- * viewer. It is laid one stick or straw at a time: a rough platform first, then
+ * The nest, on the low bare limb, in the crook of a shoot: under the leaves, not up
+ * among them, where nobody would ever find it. It is laid one stick or straw at a time: a rough platform first, then
  * a ring that climbs and closes in, paler and finer as it goes.
  */
 export const whole = 40
 // Where it rests, measured from the foot of the tree.
-export const fork = new THREE.Vector3(.08,4.38,.32)
+export const fork = new THREE.Vector3(-1.18,2.98,.38)
 const between = (a, b) => a+Math.random()*(b-a)
 
 // A stick bent round part of a circle, thinner at the ends and lying on y = 0.

@@ -72,7 +72,7 @@ export function songbirds(world) {
     out.y += .02-spur.dip
     return out.add(oak.shift(spur.base.y+spur.tip.y,sway))
   }})
-  const beside = [inTree('near',.62,-.17,4.9), inTree('nearer',.8,-.19,5)]
+  const beside = [inTree('near',-1.62,.36,3.5), inTree('nearer',-1.92,.4,3.6)]
   places.push(...beside)
   const cup = {key:'nest', kind:'nest', high:true, at:out => out.copy(home.at).setY(home.at.y+home.rim*1.2)}
   // A place on the edge of the nest, on the side the leaves leave open to view.
