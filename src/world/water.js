@@ -92,6 +92,8 @@ export function water(sky, sparks, stones) {
       }
       return 0
     },
+    /* Whether there is a puddle here. */
+    holds:(x, z) => inside(x,z,1),
     /* Something slapped the surface. */
     splash(x, z, amount) { drops(x,z,amount,1.3,2.6) },
     /* Somebody jumped in: a ring of it goes up all round, from 0 to 1. */

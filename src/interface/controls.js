@@ -8,7 +8,7 @@ import { thumbs } from './thumbs.js'
  */
 const steering = ['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']
 
-export function controls({canvas, watcher, coarse, door, busy}) {
+export function controls({canvas, watcher, coarse, door, busy, touched}) {
   const {camera, offset, view} = watcher
   const keys = new Set(), direction = new THREE.Vector3(), touch = new THREE.Vector2(), pointer = new THREE.Vector2()
   const pivot = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3()
@@ -37,15 +37,18 @@ export function controls({canvas, watcher, coarse, door, busy}) {
   const glance = lens(canvas,{coarse, asleep:() => door.open || busy()})
   const thumb = thumbs(canvas,{
     push(x,y) { touch.set(x,y) },
+    tap(x,y) { if (!door.open) touched(x,y) },
     pinch(times) { if (!door.open) glance.by(times) }
   })
   canvas.addEventListener('pointermove', event => { if (event.pointerType !== 'touch') track(event) })
-  // A click or a tap is nothing to do with the robot. It carries on.
+  // A click or a tap is nothing to do with the robot. It carries on. What is under it
+  // may mind.
   canvas.addEventListener('pointerdown', event => {
     if (event.pointerType === 'touch') return
     track(event)
     if (event.pointerType === 'mouse' && event.button === 0) {
       clicking = true
+      if (!door.open && !document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       canvas.setPointerCapture(event.pointerId)
     }
   })
@@ -70,7 +73,10 @@ export function controls({canvas, watcher, coarse, door, busy}) {
   return {
     cursor, glance, thumb, direction,
     get running() { return keys.has('shift') },
-    get firing() { return clicking || thumb.firing },
+    get firing() { return clicking || !!thumb.aim && !door.open },
+    /* Whether a finger has asked for him, by resting on somewhere. A mouse button alone
+       does not. */
+    get calling() { return !!thumb.aim && !door.open },
     /* Which way to go, over the ground. Nowhere, until the visitor has come in. */
     read() {
       direction.set(held('d','right')-held('a','left'),0,held('s','down')-held('w','up'))
@@ -97,6 +103,9 @@ export function controls({canvas, watcher, coarse, door, busy}) {
     /* Turns the head: after the mouse while that is in use, else the way it goes. */
     aim(dt, {head, mind, drive, fire, firing}) {
       head.getWorldPosition(pivot).project(camera)
+      const finger = thumb.aim
+      if (finger) { pointer.set(finger.x/innerWidth*2-1,1-finger.y/innerHeight*2); aiming = true; aimed = 0 }
+      else if (document.body.classList.contains('thumbs') && !fire.charge) aiming = false
       // Resolve the screen direction in a horizontal plane through the neck.
       const x = (pointer.x - pivot.x) * camera.right
       const z = (pivot.y - pointer.y) * camera.top * offset.length() / offset.y

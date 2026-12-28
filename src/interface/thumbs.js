@@ -1,79 +1,72 @@
 /*
- * Playing by thumb. A joystick that turns up under whichever finger starts to
- * drag, and a button to fire, which is there for as long as the visitor drives.
+ * Playing by hand. There are no buttons: a finger that drags walks him about, one
+ * that rests on a spot has him aim at it and fire, and one that only taps touches the
+ * world. Two at once can walk and aim, or, if they come down together, lean in closer.
  */
 // A tap that slips a little is still a tap, and not a wish to drive.
 const slack = 10
+// How long a finger has to rest before it means it, in thousandths of a second.
+const patience = 260
 // How far the knob travels, and how much of that is already full speed.
 const reach = 31
 const full = 17
-const words = 'Hold<br>to fire'
 
-export function thumbs(surface, {push, pinch}) {
-  const stick = document.querySelector('#stick')
-  const button = document.querySelector('#fire')
-  const knob = stick.firstElementChild
-  button.innerHTML = `<i class="rim"></i><i class="band"></i><b>${words}</b><b class="ready" aria-hidden="true">${words}</b>`
-  const from = {x:0,y:0}, last = {x:0,y:0}
-  let finger = null, dragging = false, pressed = null
-  // Two fingers that come down together are a pinch. Where each of them is.
-  const pair = new Map()
-  let landed = 0, apart = 0
-  const gap = () => { const [a,b] = pair.values(); return Math.max(24,Math.hypot(a.x-b.x,a.y-b.y)) }
+export function thumbs(surface, {push, pinch, tap}) {
+  const stick = document.querySelector('#stick'), knob = stick.firstElementChild, ring = document.querySelector('#aim')
+  // Every finger that is down, where it is, and what it is up to: 'walk', 'aim',
+  // 'pinch', or nothing yet.
+  const fingers = new Map()
+  const doing = what => [...fingers.values()].filter(finger => finger.doing === what)
+  let apart = 0
+  const gap = () => { const [a,b] = doing('pinch'); return b ? Math.max(24,Math.hypot(a.x-b.x,a.y-b.y)) : 0 }
 
-  function lift(event) {
-    // The finger that is left over does not start walking.
-    pair.delete(event.pointerId)
-    if (event.pointerId !== finger) return
-    drop()
+  function mean(finger, what) {
+    clearTimeout(finger.wait)
+    if (finger.doing === 'walk') { stick.classList.remove('held'); push(0,0) }
+    if (finger.doing === 'aim') ring.classList.remove('held')
+    finger.doing = what
+    if (what === 'walk') stick.classList.add('held')
+    if (what === 'aim') { follow(finger); ring.classList.add('held') }
+    if (what === 'walk' || what === 'aim') document.body.classList.add('thumbs')
   }
-  function drop() {
-    finger = null
-    dragging = false
-    stick.classList.remove('held')
-    push(0,0)
-  }
+  const follow = ({x,y}) => { ring.style.translate = `${x}px ${y}px` }
+
   surface.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'touch' || pair.size > 1) return
-    // One finger walks. Another landing while it does changes nothing.
-    if (finger !== null) {
-      if (dragging && event.timeStamp-landed > 220) return
-      pair.set(finger,{...last}).set(event.pointerId,{x:event.clientX,y:event.clientY})
-      surface.setPointerCapture(event.pointerId)
+    if (event.pointerType !== 'touch' || fingers.size > 1) return
+    const finger = {x:event.clientX, y:event.clientY, from:{x:event.clientX,y:event.clientY}, landed:event.timeStamp, doing:null}
+    const [other] = fingers.values()
+    fingers.set(event.pointerId,finger)
+    surface.setPointerCapture(event.pointerId)
+    // Together, or near enough.
+    if (other && other.doing !== 'aim' && event.timeStamp-other.landed < 220) {
+      mean(other,'pinch')
+      mean(finger,'pinch')
       apart = gap()
-      drop()
       return
     }
-    if (pair.size) return
-    landed = event.timeStamp
-    last.x = event.clientX
-    last.y = event.clientY
-    finger = event.pointerId
-    surface.setPointerCapture(finger)
-    from.x = event.clientX
-    from.y = event.clientY
+    finger.wait = setTimeout(() => { if (!finger.doing && !doing('aim').length) mean(finger,'aim') },patience)
   })
   surface.addEventListener('pointermove', event => {
-    const held = pair.get(event.pointerId)
-    if (held) {
-      held.x = event.clientX
-      held.y = event.clientY
-      if (pair.size < 2) return
+    const finger = fingers.get(event.pointerId)
+    if (!finger) return
+    const {from} = finger
+    finger.x = event.clientX
+    finger.y = event.clientY
+    if (finger.doing === 'pinch') {
       const now = gap()
-      pinch(now/apart)
-      apart = now
+      if (now) { pinch(now/apart); apart = now }
       return
     }
-    if (event.pointerId !== finger) return
-    last.x = event.clientX
-    last.y = event.clientY
-    let x = event.clientX-from.x, y = event.clientY-from.y
+    if (finger.doing === 'aim') return follow(finger)
+    let x = finger.x-from.x, y = finger.y-from.y
     const far = Math.hypot(x,y)
-    if (!dragging) {
-      if (far < slack) return
-      dragging = true
-      document.body.classList.add('thumbs')
-      stick.classList.add('held')
+    if (finger.doing !== 'walk') {
+      if (far < slack || finger.doing) return
+      // One of them walks. With that taken, the other can only be pointing.
+      const taken = doing('walk').length
+      if (taken && doing('aim').length) return
+      mean(finger,taken ? 'aim' : 'walk')
+      if (taken) return
     }
     // Past the rim the whole thing comes along, so turning back is immediate.
     if (far > reach) {
@@ -87,40 +80,32 @@ export function thumbs(surface, {push, pinch}) {
     const speed = 1/Math.max(full,Math.hypot(x,y))
     push(x*speed,y*speed)
   })
-  surface.addEventListener('pointerup',lift)
-  surface.addEventListener('pointercancel',lift)
-  surface.addEventListener('lostpointercapture',lift)
-
-  const release = event => {
-    if (event && event.pointerId !== pressed) return
-    pressed = null
-    button.classList.remove('held')
+  const lift = event => {
+    const finger = fingers.get(event.pointerId)
+    if (!finger) return
+    if (event.type === 'pointerup' && !finger.doing && event.timeStamp-finger.landed < patience+40) tap(finger.x,finger.y)
+    // The finger that is left over from a pinch does not start walking.
+    mean(finger,finger.doing === 'pinch' ? 'pinch' : 'nothing')
+    fingers.delete(event.pointerId)
   }
-  button.addEventListener('pointerdown', event => {
-    if (pressed !== null) return
-    pressed = event.pointerId
-    button.setPointerCapture(pressed)
-    button.classList.add('held')
-  })
-  for (const end of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(end,release)
-  button.addEventListener('contextmenu', event => event.preventDefault())
+  for (const end of ['pointerup','pointercancel','lostpointercapture']) surface.addEventListener(end,lift)
   // Back to a mouse or keys: none of this is needed.
   const away = event => { if (event.pointerType !== 'touch') document.body.classList.remove('thumbs') }
   window.addEventListener('pointerdown',away)
   window.addEventListener('keydown',away)
 
-  let shown = -1
-  let shot = false
-  button.addEventListener('animationend', () => button.classList.remove('shot'))
+  let shown = -1, shot = false
+  ring.addEventListener('animationend', () => ring.classList.remove('shot'))
   return {
-    get firing() { return pressed !== null },
-    /* Show the shot building, and let a ring go when it leaves. */
+    /* The finger that is aiming, if there is one. */
+    get aim() { return doing('aim')[0] },
+    /* Shows the shot building round that finger, and lets a ring go when it leaves. */
     charge(amount, fired) {
-      if (fired && !shot && pressed !== null) button.classList.add('shot')
+      if (fired && !shot && this.aim) ring.classList.add('shot')
       shot = fired
       amount = fired ? 1 : Math.round(amount*40)/40
-      if (amount !== shown) button.style.setProperty('--charge',shown = amount)
+      if (amount !== shown) ring.style.setProperty('--charge',shown = amount)
     },
-    release() { drop(); pair.clear(); release() }
+    release() { for (const finger of fingers.values()) mean(finger,'nothing'); fingers.clear() }
   }
 }

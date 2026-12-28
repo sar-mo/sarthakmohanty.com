@@ -155,6 +155,8 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
     shot(hit) { if (heard()) play.fire({hit}) },
     /* A toe in the water. */
     dab(at, ground = 'water') { if (heard()) play.step({pan:pan(at),weight:1,ground,extra:ground === 'path' ? 11 : 5}) },
+    /* A hand through the grass. */
+    touch(at) { if (heard()) play.step({pan:pan(at),weight:.35,ground:under(at),extra:-4}) },
     /* Somebody very small. */
     tiny(what, at, force) { if (heard()) play.tiny(what,force,pan(at)) },
     /* Ran into a rock. */
