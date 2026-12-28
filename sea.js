@@ -244,6 +244,19 @@ export function sea(scene, sky, shore, sparks, coarse) {
       ${shoreShader}
       ${oceanShader}
       const vec3 view = vec3(.2723,.5083,.8170);
+      // How the small ripples lie: the same sea again, a fraction of the size,
+      // twice over and drifting apart so that it never sits still.
+      vec2 rippleAt(vec2 p) {
+        const float e = .035;
+        // Longer across than they are deep, so what they throw back is a dash.
+        p.x *= .55;
+        vec2 a = p*.47+vec2(seaTime*.045,seaTime*.02), b = mat2(.6,.8,-.8,.6)*p*.31-vec2(seaTime*.027,-seaTime*.038);
+        const mat2 back = mat2(.6,-.8,.8,.6);
+        float ha = swellIn(a).x, hb = swellIn(b).x;
+        vec2 one = vec2(swellIn(a+vec2(e*.47,0.)).x-ha,swellIn(a+vec2(0.,e*.47)).x-ha);
+        vec2 two = back*vec2(swellIn(b+vec2(e*.31,0.)).x-hb,swellIn(b+vec2(0.,e*.31)).x-hb);
+        return (one*.07+two*.1)/e;
+      }
       // The big waves alone: how high here, and how steep toward the beach.
       vec2 roller;
       // Slope and foam of the whole surface, open sea and breakers together.
@@ -332,6 +345,26 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color = mix(color,mix(ambient*vec3(.62,.78,.88),direct*vec3(.72,.64,.74)*(.4+.6*lit),east),dawn*smoothstep(.1,.8,d)*mix(.34,.5,east));
         color *= 1.-.3*squall;
 
+        // The sun on the water. Ripples too fine to draw tip every way at once,
+        // and wherever one is tipped just so it throws the sun straight back.
+        float glint = 0., shimmer = 0.;
+        float clear = lit*smoothstep(.2,1.4,s+edge);
+        if (clear > .02) {
+          vec2 fine = rippleAt(spot);
+          // Flatter than it ought to be, or a sea this calm would never catch it.
+          vec3 between = normalize(view+toSun);
+          vec2 want = -between.xz/between.y*.4;
+          vec2 off = slope*vec2(1.,.6)+fine-want;
+          glint = exp(-dot(off,off)*mix(60.,42.,shafts))*clear;
+          shimmer = exp(-dot(off,off)*11.)*clear;
+          // The breeze ruffles some stretches and leaves others smooth.
+          float breeze = smoothstep(.38,.62,textureLod(cloudMap,spot*.045+vec2(seaTime*.004,0.),0.).r);
+          glint *= .2+.8*breeze;
+          shimmer *= breeze;
+        }
+        glint = smoothstep(.12,1.,glint);
+        glint *= glint;
+
         // Foam rides on top, sliding up the sand with the sheet it lies on.
         float froth = memory.z;
         vec2 ride = spot+vec2(.12*sin(spot.y*1.7+seaTime*.4),.1*sin(spot.x*2.1-seaTime*.3));
@@ -352,6 +385,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         dab = floor(dab*5.+dice(floor(gl_FragCoord.xy))*.7)/5.;
         dab = clamp(dab,0.,1.);
         color = mix(color,white,dab*.94);
+        // Far brighter than white, which is what the lens has to work with.
+        color += mix(direct,vec3(1.,.31,.05),dusk)*(glint*mix(mix(15.,8.,dusk),3.5,night)+shimmer*.22)*(1.-dab);
 
         color += (color*2.1+.02)*vec3(.75,.85,.2)*flyLight(at);
         color += (color*1.6+.03)*vec3(1.,.62,.34)*lampLight(at)*(1.4+dab);
@@ -403,7 +438,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const pale = new THREE.Color()
   const shade = (light = 1) => pale.copy(sky.direct.value).multiplyScalar(.34).add(sky.ambient.value).multiplyScalar(light).clone()
   const between = (a,b) => a+Math.random()*(b-a)
-  let time = 40
+  // Never the same waves to begin with.
+  let time = 40+Math.random()*600
   function drops(x, z, amount, out, up, dx = 0, dz = 0) {
     const y = height(x,z)+Math.max(.03,water(x,z,time))
     for (let i = 0; i < amount; i++) {
