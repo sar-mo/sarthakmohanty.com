@@ -125,7 +125,7 @@ export function finch(zoo, sex) {
   neck.add(head,jaw)
   body.add(trunk,shut,tail,neck)
   const held = {twig:zoo.part(twig), grass:zoo.part(blade)}
-  for (const thing of Object.values(held)) { thing.position.set(0,.003,.088); thing.visible = false; thing.scale.setScalar(1.15); neck.add(thing) }
+  for (const thing of Object.values(held)) { thing.position.set(0,.003,.088); thing.visible = false; thing.scale.set(1.35,1.8,1.8); neck.add(thing) }
   const wings = [-1,1].map(side => {
     const shoulder = new THREE.Group(), arm = zoo.part(shape.arm), wrist = new THREE.Group(), hand = zoo.part(shape.hand)
     shoulder.position.set(side*.04,.034,.036)

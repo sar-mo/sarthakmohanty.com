@@ -9,7 +9,7 @@ import { skin } from './finch.js'
  */
 export const whole = 40
 // Where it rests, measured from the foot of the tree.
-export const fork = new THREE.Vector3(.26,4.32,.16)
+export const fork = new THREE.Vector3(.08,4.38,.32)
 const between = (a, b) => a+Math.random()*(b-a)
 
 // A stick bent round part of a circle, thinner at the ends and lying on y = 0.

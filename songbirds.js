@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import { bank, grove, height, path, pools, reclaimed, run, sand, shade, steps as fords, tread, verge, wet } from './terrain.js'
+import { bank, grove, height, path, pools, reclaimed, run, sand, shade, tread, verge, wet } from './terrain.js'
 import { posts, scarecrow, within } from './plot.js'
 import { recall, keep } from './keep.js'
-import { finch, relaxed, skin } from './finch.js'
-import { fork, nest, whole } from './nest.js'
+import { finch, skin } from './finch.js'
+import { nest } from './nest.js'
 import { worms } from './worms.js'
 
 const {clamp, smoothstep} = THREE.MathUtils
@@ -12,7 +12,6 @@ const chance = p => Math.random() < p
 const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
 // The way toward the viewer, on the ground.
 const front = .32
-const X = new THREE.Vector3(1,0,0)
 
 // What the body does when it does nothing else.
 const stand = {}
@@ -34,7 +33,7 @@ const braced = {pitch:.7, crouch:.45, nod:.35, tail:-.35, fan:.4}
 
 /* A pair of small birds, their nest, and the worms they live on. */
 export function songbirds(world) {
-  const {zoo, oak, life, robot, puddles, sparks, sky, plank, scene, obstacles, wind, coarse} = world
+  const {zoo, oak, life, robot, puddles, sparks, sky, plank, scene, obstacles, wind} = world
   const home = nest(world), bugs = worms(world)
   const sway = new THREE.Vector3(), spot = new THREE.Vector3(), ahead = new THREE.Vector3(), beak = new THREE.Vector3()
   const water = new THREE.Color(), ray = new THREE.Raycaster(), below = new THREE.Vector3(0,-1,0)
@@ -69,16 +68,16 @@ export function songbirds(world) {
     return {key, kind:'bough', high:true, at(out) { return oak.shift(y,out).add(oak.base).add(spot.set(x,y,z)) }}
   }
   for (const spur of spurs) places.push({key:spur.key, kind:'twig', high:true, spur, at(out) {
-    out.copy(spur.tip).applyAxisAngle(X,0).multiplyScalar(spur.long*.86).add(spur.base).add(oak.base)
+    out.copy(spur.tip).multiplyScalar(spur.long*.86).add(spur.base).add(oak.base)
     out.y += .02-spur.dip
     return out.add(oak.shift(spur.base.y+spur.tip.y,sway))
   }})
   const beside = [inTree('near',.62,-.17,4.9), inTree('nearer',.8,-.19,5)]
   places.push(...beside)
-  const cup = {key:'nest', kind:'nest', high:true, at:out => out.copy(home.at).setY(home.at.y+.0)}
-  // A place on the edge of the nest, on whichever side.
+  const cup = {key:'nest', kind:'nest', high:true, at:out => out.copy(home.at).setY(home.at.y+home.rim*1.2)}
+  // A place on the edge of the nest, on the side the leaves leave open to view.
   const rimmed = () => {
-    const side = front+between(1.3,5)
+    const side = front-1.57+between(-.4,.4)
     return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at:out => out.copy(home.at).add(sway.set(Math.sin(side)*.3,home.rim-.015,Math.cos(side)*.3))}
   }
   places.push({key:'swing', kind:'swing', at:out => out.copy(plank.seat).setY(plank.seat.y+.045)})
@@ -135,7 +134,7 @@ export function songbirds(world) {
       sex, body, at:body.root.position, from:new THREE.Vector3(), to:new THREE.Vector3(), speed:new THREE.Vector3(),
       yaw:0, face:0, steps:[], step:null, age:0, plan:'', last:'', place:null, doing:'', phase:0, t:0, n:0,
       open:0, tuck:0, sit:0, beatRate:0, reach:1, bounce:0, spring:0, flick:0, flying:false,
-      look:0, turn:0, nod:0, tilt:0, alert:0, nerve:0, flee:0, hop:-1, rest:0, u:0, gone:0, long:1, lift:0, side:0, fold:0, bob:0, rise:0, worm:null, food:false, bow:0, think:Math.random()*.2,
+      look:0, turn:0, nod:0, tilt:0, alert:0, nerve:0, flee:0, hop:-1, rest:0, u:0, gone:0, long:1, lift:0, side:0, fold:0, bob:0, rise:0, worm:null, bow:0, think:Math.random()*.2,
       need:{food:between(.3,.7), drink:between(.1,.5), wash:between(.2,.6), nest:sex === 'she' ? .8 : .5, rest:.2, sun:.2},
       // She is the builder and the careful one; he is bold and likes to be heard.
       bold:sex === 'he' ? 1 : .65
@@ -534,7 +533,7 @@ export function songbirds(world) {
         b.body.goal.turn = .35*Math.sin(b.age*2.3)
         if (b.age > .8 && !b.phase) {
           b.phase = 1
-          if (b.body.holding) { home.add(b.body.tip(beak)); b.body.hold(null); b.laid = clock; home.by = b.sex }
+          if (b.body.holding) { home.add(b.body.tip(beak)); b.body.hold(null);  }
         }
         if (chance(dt*4)) home.press(.16)
         return b.t < 0
@@ -790,9 +789,9 @@ export function songbirds(world) {
   /* A gull has no business near a nest. They go at it in turns from above. */
   function mob(b) {
     const {at} = gull, pass = side => ({kind:'air', at:out => out.set(at.x+side*1.3,Math.max(at.y+.7,over(at.x,at.z)-.1),at.z+.5*side)})
-    const over1 = {kind:'air', at:out => out.set(at.x,at.y+.42,at.z)}
+    const above = {kind:'air', at:out => out.set(at.x,at.y+.42,at.z)}
     call(b,'mob',[])
-    for (let i = 0; i < 3; i++) b.steps.push(fly(pass(i%2 ? 1 : -1),{air:true,hurry:true}),fly(over1,{air:true,hurry:true}),{act:'call',run:() => gull?.startled?.(b.at,.35,b.life)})
+    for (let i = 0; i < 3; i++) b.steps.push(fly(pass(i%2 ? 1 : -1),{air:true,hurry:true}),fly(above,{air:true,hurry:true}),{act:'call',run:() => gull?.startled?.(b.at,.35,b.life)})
     b.steps.push({act:'fly',pick:() => perch(b,p => p.high)},{act:'alarm',n:4},wait(2,4,upright))
   }
 
@@ -824,11 +823,12 @@ export function songbirds(world) {
     // Room for others on the ground.
     if (b.place?.kind === 'ground' && b.hop < 0 && (b.step?.act === 'wait' || b.step?.act === 'peck')) {
       const other = life.near(at,.55,null,b.life)
-      if (other && other.kind !== 'worm' && other !== b.mate.life && (other.size ?? 0) > .12) { b.face = Math.atan2(at.x-other.at.x,at.z-other.at.z); b.steps.unshift({act:'hop',x:at.x+Math.sin(b.face)*.7,z:at.z+Math.cos(b.face)*.7}); drop2(b) }
+      if (other && other.kind !== 'worm' && other !== b.mate.life && (other.size ?? 0) > .12) { b.face = Math.atan2(at.x-other.at.x,at.z-other.at.z); b.steps.unshift({act:'hop',x:at.x+Math.sin(b.face)*.7,z:at.z+Math.cos(b.face)*.7}); leaveOff(b) }
     }
     if (gull && b.plan !== 'mob' && b.plan !== 'roost' && !b.worm && !b.body.holding && clock > (b.mobbed ?? 0)) { b.mobbed = clock+between(40,70); mob(b) }
   }
-  const drop2 = b => { acts[b.step.act].end?.(b,b.step); b.step = null }
+  // Break off one step and go on with the next.
+  const leaveOff = b => { acts[b.step.act].end?.(b,b.step); b.step = null }
 
   function live(b, dt) {
     b.age += dt
