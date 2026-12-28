@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { coastShader, flood, floodShader, height, offshore, seaward, shoreline, tide } from './terrain.js'
+import { coastShader, flood, floodShader, height, offshore, seaward, shoreline, tide, waterline } from './terrain.js'
 import { breaker, breaking, shoreShader, wash, water } from './shore.js'
 import { ocean, oceanShader } from './ocean.js'
 import { skyShader } from './sky.js'
@@ -84,6 +84,8 @@ export function coast(coarse) {
         // Water leaves the sand soaked. It drains, then dries from the top down.
         float wet = covered ? 1. : here.w*exp(-dt*mix(.05,.34,smoothstep(-.7,-2.6,s)));
         wet = max(wet,smoothstep(-1.1,-.1,s)*.72);
+        // What a low tide has bared never quite dries.
+        wet = max(wet,smoothstep(-1.4,.9,b)*.5);
 
         // Foam is made where a wave goes over and along the front of the wash.
         // Thick foam lasts, and thin foam goes quickly.
@@ -237,9 +239,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
       varying float deep;
       ${skyShader}
       ${coastShader}
+      ${beachShader}
       ${shoreShader}
       ${oceanShader}
-      ${beachShader}
       const vec3 view = vec3(.2723,.5083,.8170);
       // Slope and foam of the whole surface, open sea and breakers together.
       vec3 slopeAt(vec2 p, float s, float open) {
@@ -344,6 +346,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color += vec3(.05,.55,.6)*night*smoothstep(.012,.12,abs(memory.x))*.55;
 
         float cover = mix(.18+.27*smoothstep(0.,1.4,s+edge),1.,smoothstep(.03,.6,d)*smoothstep(0.,.9,s));
+        // Nobody sees the bottom that far out, even with the tide gone.
+        cover = max(cover,smoothstep(7.,12.,s));
         cover = max(cover,dab*.96);
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
@@ -443,7 +447,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       shore.uniforms.seaTime.value = time
       swell.update(time)
       const {n,force} = breaking(player.z,time)
-      if (n !== count) { if (count !== null) this.broke?.(force,{x:shoreline(player.z)+flood.value*11-2.4,y:tide,z:player.z}); count = n }
+      if (n !== count) { if (count !== null) this.broke?.(force,{x:waterline(player.z)-2.4,y:tide+flood.value,z:player.z}); count = n }
       reached = Math.max(wash(player.z,time),reached-dt*.12)
 
       let made = 0

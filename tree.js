@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { height, grove, shade, tide } from './terrain.js'
+import { flood, height, grove, shade, tide } from './terrain.js'
 import { post } from './meadow.js'
 import { skyShader } from './sky.js'
 import { solid } from './stencil.js'
@@ -424,7 +424,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
           turn.z = .8*Math.sin(t)
           turn.y += dt*.9
           // Over the sea it is no longer this tree's.
-          if (speed.y < 0 && at.y < tide+.3 && this.adrift?.(at,turn,leaf.size,fallen.getColorAt(i,tint) ?? tint)) { leaf.stage = 'idle'; draw(leaf,i,0); return }
+          if (speed.y < 0 && at.y < tide+flood.value+.3 && this.adrift?.(at,turn,leaf.size,fallen.getColorAt(i,tint) ?? tint)) { leaf.stage = 'idle'; draw(leaf,i,0); return }
           const ground = floor(at.x,at.z)
           if (at.y < ground && speed.y < 0) {
             at.y = ground
