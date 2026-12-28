@@ -266,7 +266,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
 
   return {
     simplify(amount) { shared.simple.value = amount },
-    frame, materials:[gather,compose,lens],
+    frame, materials:[gather,compose,lens,soften],
     set waves(value) { compose.uniforms.waves.value = value },
     steady:true,
     /* The picture has a spare pixel on every side to slide into. */
