@@ -350,6 +350,8 @@ export function relics(scene, sky, coarse) {
     for (let z = -18.8; z < 18.8; z += coarse ? .1 : .04) {
       const thick = Math.sin(z*.62+1)+.6*Math.sin(z*1.7+2)
       if (random() > clamp(thick*.4-.02,0,.5) || buried(shoreline(z)+3.1,z)) continue
+      // Nothing behind the hibiscus, which has the sand to itself.
+      if (z > -1 && z < 7) continue
       // It lies along the line it was left on, tangled but never standing up.
       let x = shoreline(z)+3.1+.22*Math.sin(z*1.3)+.1*Math.sin(z*3.7)+(random()+random()-1)*.17*(1+Math.max(0,thick)*.7), at = z+span(-.2,.2), angle = Math.PI/2+span(-.5,.5)
       const wide = span(.018,.04), color = pick(wrack), list = []
