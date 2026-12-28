@@ -1,9 +1,48 @@
 // The mesh, grass, and feet sample the same trail.
 export const path = z => .85*Math.sin(z*.36) + .3*Math.sin(z*.83)
 
+const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
+
+// The hill runs down to the coast in the west instead of ending in a cliff.
 function hill(x, z) {
   const rise = Math.max(0, Math.min(1, (4 - z + .6 * Math.sin(x * .6)) / 13))
-  return 4.5 * rise * rise * (3 - 2 * rise) + .24 * Math.sin(x * .8) * Math.cos(z * .55)
+  return 4.5 * rise * rise * (3 - 2 * rise) * smooth(-14, -2.5, x) + .24 * Math.sin(x * .8) * Math.cos(z * .55)
+}
+
+/*
+ * The coast. The sea lies to the west, where the sun goes down. Everything
+ * about it is measured from the waterline: positive out to sea, negative up
+ * the beach.
+ */
+export const tide = -1.15
+export const shoreline = z => -20.6 + 1.15 * Math.sin(z * .17 + .6) + .5 * Math.sin(z * .43 + 2.1)
+export const offshore = (x, z) => shoreline(z) - x
+// As far out as it will wade.
+export const deep = 2.3
+
+// The bed, from the shallows up to where the meadow takes over.
+function beach(s, z) {
+  if (s > 0) return tide - .15 * s - .012 * s * s
+  return tide - .1 * s + .035 * smooth(0, 3, -s) * Math.sin(z * .7 + s * 1.3) + .016 * Math.max(0, -s - 3) ** 2
+}
+// How sandy the ground is, from 0 to 1. The meadow gives out unevenly.
+export function sand(x, z) {
+  const s = offshore(x, z)
+  return 1 - smooth(-.7, .6, -s - 5.1 - .75 * Math.sin(z * .83 + x * .4) - .4 * Math.sin(z * 2.1 - x * .7) - .2 * Math.sin(z * 4.7 + x * 1.9))
+}
+export const coastShader = `
+  float shoreline(float z) { return -20.6+1.15*sin(z*.17+.6)+.5*sin(z*.43+2.1); }
+  float offshore(vec2 p) { return shoreline(p.y)-p.x; }
+  float sandAt(vec2 p) {
+    float s = offshore(p);
+    return 1.-smoothstep(-.7,.6,-s-5.1-.75*sin(p.y*.83+p.x*.4)-.4*sin(p.y*2.1-p.x*.7)-.2*sin(p.y*4.7+p.x*1.9));
+  }
+`
+
+// How far out the world goes in each direction. It bulges over the water.
+export function bounds(x, z) {
+  const west = Math.abs(Math.atan2(z, -x))
+  return 27 + 8.5 * (1 - smooth(.35, .95, west))
 }
 
 // A low rise with one tree on it, and nothing else.
@@ -28,8 +67,12 @@ export function height(x, z) {
     const t = Math.max(0,Math.min(1,(1.8-q)/.7))
     y += (pool.level-y)*t*t*(3-2*t)
   }
+  const s = offshore(x,z)
+  if (s > -9.5) y += (beach(s,z)-y)*smooth(-9.5,-4.2,s)
   return y
 }
+// Where something falling would land: the ground, or the sea lying over it.
+export const surface = (x, z) => Math.max(height(x,z),tide)
 
 export const poolShader = `
   const vec4 pools[${pools.length}] = vec4[](${pools.map(p => `vec4(${[p.x,p.z,p.rx,p.rz].map(v => v.toFixed(3)).join(',')})`).join(',')});
