@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { coastShader, flood, floodShader, height, offshore, seaward, shoreline, tide, waterline } from './terrain.js'
-import { breaker, breaking, shoreShader, wash, water } from './shore.js'
+import { breaker, breaking, shoreShader, wash as washed, water as standing } from './shore.js'
 import { ocean, oceanShader } from './ocean.js'
+import { surge, surgeShader } from './surge.js'
 import { skyShader } from './sky.js'
 import { field } from './stencil.js'
 
@@ -10,6 +11,16 @@ import { field } from './stencil.js'
 const strip = {from:-10.4, to:18, along:48}
 const most = 8
 const clamp = THREE.MathUtils.clamp
+
+// The sea's own waves, and the ones a shot sends through them.
+const wash = (z, time) => washed(z,time)+surge.lap(z)
+function water(x, z, time) {
+  const over = standing(x,z,time)
+  if (!surge.awake) return over
+  const s = seaward(x,z)
+  if (s > 0) return Math.max(.02,over+surge.at(x,z))
+  return over || wash(z,time)+s <= 0 ? over : .03
+}
 
 /*
  * What the beach remembers. One picture holds ripples, foam and how wet the
@@ -27,7 +38,7 @@ export function coast(coarse) {
   }
   let old = page(), fresh = page()
   const uniforms = {
-    seaTime:{value:0}, flood, shoreMap:{value:null}, printMap:{value:null}
+    seaTime:{value:0}, flood, ...surge.uniforms, shoreMap:{value:null}, printMap:{value:null}
   }
   const hits = Array.from({length:most}, () => new THREE.Vector4(0,0,1,0))
   const soles = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
@@ -35,7 +46,7 @@ export function coast(coarse) {
   const stands = Array.from({length:most+4}, () => new THREE.Vector4(0,0,0,0))
   const material = new THREE.ShaderMaterial({
     depthTest:false, depthWrite:false, glslVersion:THREE.GLSL3,
-    uniforms:{seaTime:uniforms.seaTime, flood, was:{value:null}, marks:{value:null}, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, stands:{value:stands}},
+    uniforms:{seaTime:uniforms.seaTime, flood, ...surge.uniforms, was:{value:null}, marks:{value:null}, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, stands:{value:stands}},
     vertexShader:`out vec2 at; void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }`,
     fragmentShader:`
       layout(location = 0) out vec4 shore;
@@ -47,16 +58,23 @@ export function coast(coarse) {
       ${coastShader}
       ${floodShader}
       ${shoreShader}
+      ${surgeShader}
       void main() {
         const vec2 cell = vec2(${(1/wide).toFixed(8)},${(1/tall).toFixed(8)});
         // b is the place on the beach, s how far that is from the water's edge now.
         float b = mix(${strip.from.toFixed(2)},${strip.to.toFixed(2)},at.x), s = b+flood*11., z = (at.y*2.-1.)*${strip.along.toFixed(1)};
-        float edge = washAt(z,seaTime), before = washAt(z,seaTime-dt);
+        vec2 place = vec2(shoreline(z)-b,z);
+        vec3 surge = surgeAt(place);
+        float edge = washAt(z,seaTime)+surge.y, before = washAt(z,seaTime-dt)+surge.y-surge.z*dt;
         float over = s+edge, move = (edge-before)/max(dt,.001);
         bool covered = over > 0.;
         // The sheet carries its foam with it, up the sand and back down, and a
         // breaking wave shoves what is already there ahead of it.
         vec3 wave = breakerAt(s,z,seaTime);
+        // Where a wave from a shot meets one from the sea the two heights add up,
+        // and together they can go over where neither would alone.
+        float steep = length(surgeSlope(place));
+        wave.x += max(0.,surge.x)*smoothstep(0.,1.,s);
         float drag = move*(1.-smoothstep(-.4,1.8,s))*(covered ? 1. : 0.);
         drag += .5*smoothstep(.1,.35,wave.x)*smoothstep(-.4,1.8,s);
         vec4 here = texture(was,at);
@@ -95,6 +113,7 @@ export function coast(coarse) {
         foam = max(foam,broken*mix(.5,1.,patchy)*(covered ? 1. : 0.));
         // The crest whitens just before it goes over.
         foam = max(foam,smoothstep(.2,.36,wave.x)*(1.-smoothstep(2.2,3.6,s))*.8);
+        foam = max(foam,smoothstep(.8,1.5,steep)*smoothstep(.1,.25,surge.x)*smoothstep(0.,.6,s)*mix(.25,.6,patchy));
         float front = covered ? exp(-over*2.6) : 0.;
         foam = max(foam,front*(move > 0. ? mix(.62,1.,patchy) : .4*smoothstep(-1.2,-.05,move)));
         // A little froth clings to anything standing in it, more as it goes by.
@@ -213,6 +232,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       ${coastShader}
       ${floodShader}
       ${shoreShader}
+      ${surgeShader}
       ${oceanShader}
       void main() {
         vec2 p = position.xz;
@@ -220,8 +240,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
         float open = chopAt(s);
         vec4 swell = swellAt(p)*open;
         vec3 wave = breakerAt(s,p.y,seaTime);
-        float film = .025+.055*smoothstep(0.,1.2,washAt(p.y,seaTime)+s);
-        float y = max(${tide}+flood+wave.x+swell.x*.62,bed+film);
+        vec3 surge = surgeAt(p);
+        float film = .025+.055*smoothstep(0.,1.2,washAt(p.y,seaTime)+surge.y+s);
+        float y = max(${tide}+flood+wave.x+swell.x*.62+surge.x*smoothstep(0.,.8,s),bed+film);
         spot = p;
         deep = y-bed;
         // Crests lean the way they are going.
@@ -242,6 +263,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       ${coastShader}
       ${beachShader}
       ${shoreShader}
+      ${surgeShader}
       ${oceanShader}
       const vec3 view = vec3(.2723,.5083,.8170);
       // How the small ripples lie: the same sea again, a fraction of the size,
@@ -259,6 +281,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       }
       // The big waves alone: how high here, and how steep toward the beach.
       vec2 roller;
+      float raised;
       // Slope and foam of the whole surface, open sea and breakers together.
       vec3 slopeAt(vec2 p, float s, float open) {
         const float e = .16;
@@ -275,11 +298,20 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // Only the tallest crests out there blow over into white.
         froth *= smoothstep(.1,.26,here);
         slope.y += (breakerAt(s,p.y+.2,seaTime).x-here)/.2;
+        // A wave from a shot is as solid as the rest, whichever way it is going.
+        // Its near side is the one we see in shade.
+        // It lies across the strokes as often as along them, so it is read closer
+        // to the spot itself, or its crest would come out as a saw.
+        vec2 by = mix(p,spot,.8);
+        vec2 pushed = surgeSlope(by)*smoothstep(0.,.8,s);
+        slope += pushed;
+        raised = surgeAt(by).x;
+        roller += vec2(raised,dot(pushed,vec2(.55,.83)));
         return vec3(slope,froth);
       }
       void main() {
         float s = seaward(spot);
-        float edge = washAt(spot.y,seaTime);
+        float edge = washAt(spot.y,seaTime)+surgeAt(spot).y;
         if (s+edge < 0.) discard;
         float open = chopAt(s);
         // Painted in short strokes that lie along the waves. Each is one colour,
@@ -332,7 +364,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec3 above = mix(fogColor,ambient*mix(vec3(.95,1.3,1.75),vec3(1.5),night),.7);
         color = mix(color,above,sheen);
         // Along the top of each swell the sky lies flat: broken pale strokes.
-        float top = smoothstep(.1,.3,roller.x)*(1.-smoothstep(.02,.16,abs(roller.y-.02)));
+        float top = smoothstep(.1,.3,roller.x)*(1.-smoothstep(.02,.16,abs(roller.y-.02)))*(1.-.85*smoothstep(.02,.1,abs(raised)));
         color = mix(color,above*.8+direct*lit*.3,top*smoothstep(.3,.75,luck+.3*smoothstep(.2,.5,roller.x)-.15)*.42);
         // Low sun lies along the sea: strokes tipped toward it go copper, and the
         // ones tipped away keep the violet of the sky behind.
@@ -468,9 +500,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
       if (s > 1.8) return .16+.5*(breaker(s,z,time) > .1 ? 1 : 0)
       return (wash(z,time)-wash(z,time-.05))/.05*(1-THREE.MathUtils.smoothstep(s,-.2,1.8))
     },
-    push:shore.push, drops,
+    push:shore.push, drops, flow:surge.flow,
     /* Rocks and such, which stay where they are. */
-    around(things) { things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
+    around(things) { surge.rocks(things); things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true,pace:0})) },
 
     /* A shot out over the water: it tears a line of spray along the surface. */
@@ -482,6 +514,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       }
       if (!spots.length) return
       const first = spots[0].s
+      surge.strike(from,direction,first,spots.at(-1).s,time)
       boils.push({spots,age:0,due:0})
       for (const {x,z} of spots) leaves?.burst(x,z,3)
       for (const {x,z,s} of spots) falls.push({x,z,wait:(s-first)*.02,dx:direction.x,dz:direction.z,tall:.45+.55*Math.min(1,(s-first)*.6)})
@@ -495,6 +528,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       time += dt
       shore.uniforms.seaTime.value = time
       swell.update(time)
+      surge.update(dt,time)
       const {n,force} = breaking(player.z,time)
       if (n !== count) { if (count !== null) this.broke?.(force,{x:waterline(player.z)-2.4,y:tide+flood.value,z:player.z}); count = n }
       reached = Math.max(wash(player.z,time),reached-dt*.12)
@@ -506,7 +540,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         made++
         falls.splice(i,1)
         const {x,z,dx,dz,tall} = fall
-        shore.push(x,z,.24,2.4)
+        shore.push(x,z,.2,1)
         const y = height(x,z)+water(x,z,time)
         for (let n = 0; n < (coarse ? 6 : 10); n++) {
           const side = Math.random()+Math.random()-1, up = (6.4-3.8*Math.abs(side))*(.3+.7*Math.sqrt(Math.random()))*tall, slip = between(.5,1.4)
