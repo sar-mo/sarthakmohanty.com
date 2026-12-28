@@ -68,13 +68,13 @@ const web = (() => {
 const hen = {
   tall:.168, sat:.086, draft:.045, wide:.105, hip:[.05,-.055,-.015], neck:[0,.035,.15], head:[0,.135,.012], shoulder:[.088,.03,.1], tailAt:[0,.052,-.205], foot:1,
   body:loft([[-.225,.05,.05,.02],[-.165,.028,.085,.052],[-.06,.004,.115,.084],[.05,-.004,.116,.088],[.135,.008,.092,.078],[.19,.034,.045,.042],[.205,.045,0,0]],8,
-    (i,round,k) => [['#5f4430','#8a6440','#7a5638'],['#8f6b45','#6f4f35','#a07a4e'],['#a9824f','#8a6540','#b58f5f'],['#cfae80','#c2a071','#d6b88c']][Math.min(3,round)][(i*2+k)%3]),
+    (i,round,k) => [['#6b4c34','#9c7348','#875f3d'],['#a87d4f','#805b3b','#b98d58'],['#c49a62','#a1774a','#d0a870'],['#e6c897','#d8b783','#ecd1a3']][Math.min(3,round)][(i*2+k)%3]),
   tail:loft([[-.115,.024,.018,.003],[-.085,.024,.042,.008],[0,0,.052,.022]],5,(i,round) => round > 1 ? '#e0cba4' : i ? '#77553a' : '#c9ac7e'),
-  throat:loft([[-.03,-.004,.05,.05],[.035,.004,.052,.054],[.09,.002,.038,.04],[.15,0,.035,.036]],6,(i,round) => round > 1 ? '#cdaf82' : i > 1 ? '#a8855a' : '#8f6b45').rotateX(-Math.PI/2),
+  throat:loft([[-.03,-.004,.05,.05],[.035,.004,.052,.054],[.09,.002,.038,.04],[.15,0,.035,.036]],6,(i,round) => round > 1 ? '#cdaf82' : i > 1 ? '#a8855a' : '#a87d4f').rotateX(-Math.PI/2),
   skull:loft([[-.058,.012,0,0],[-.045,.012,.026,.028],[-.008,.016,.041,.043],[.034,.006,.031,.031],[.052,-.002,.018,.017],[.054,-.003,.019,.013],[.088,-.012,.02,.006],[.112,-.013,.015,.004],[.114,-.013,0,0]],8,
     (i,round) => i > 3 ? round < 1 && i < 6 ? '#8a5a30' : '#dc8434' : ['#4a3222','#cfae7e','#2e211b','#e2caa0'][Math.min(3,round)]),
   wings:[1,-1].map(side => wing([[0,0,.055,0,-.055],[.1,.006,.07,.005,-.075],[.125,.006,.07,-.03,-.075],[.185,.004,.062,-.03,-.07],[.29,-.006,.03,-.02,-.05],[.345,-.012,-.02,-.03,-.04]],side,
-    (i,j) => j ? ['#77553a','#e6d8bd','#55539e','#5f4430','#523a2a'][i] : ['#94703f','#a07a4e','#7d5a3a','#8a6540','#63452f'][i]))
+    (i,j) => j ? ['#77553a','#e6d8bd','#55539e','#6b4c34','#523a2a'][i] : ['#a87f4c','#b98d58','#8f6843','#a1774a','#63452f'][i]))
 }
 /* A few days old: yellow below, brown above, and a line through the eye. */
 const chick = {
@@ -85,6 +85,14 @@ const chick = {
   skull:loft([[-.034,.004,0,0],[-.026,.005,.02,.021],[.001,.009,.034,.034],[.026,.001,.02,.02],[.032,-.003,.013,.009],[.057,-.008,.012,.004],[.058,-.008,0,0]],8,
     (i,round) => i > 2 ? '#a3744c' : ['#77542e','#ffd55e','#3a2a1e','#ffe48a'][Math.min(3,round)]),
   wings:[1,-1].map(side => wing([[0,0,.018,0,-.02],[.03,.002,.02,0,-.022],[.062,0,.004,-.006,-.014]],side,(i,j) => j ? '#d9b04c' : '#8a6535'))
+}
+
+// Drawn a little over life size, or the grass and the big pixels swallow them.
+for (const [kind,size,stride] of [[hen,1.25,.15],[chick,1.4,.062]]) {
+  for (const name of ['tall','sat','draft','wide','foot']) kind[name] *= size
+  for (const name of ['hip','neck','head','shoulder','tailAt']) if (kind[name]) kind[name] = kind[name].map(v => v*size)
+  for (const shape of [kind.body,kind.throat,kind.skull,kind.tail,...kind.wings]) shape?.scale(size,size,size)
+  kind.stride = stride*size
 }
 
 const down = new THREE.Vector3(0,-1,0), hip = new THREE.Vector3(), leg = new THREE.Vector3()
@@ -222,6 +230,7 @@ const gaps = steps.slice(1).map((to,i) => {
   const from = steps[i], dx = to.x-from.x, dz = to.z-from.z, l = Math.hypot(dx,dz), s = (from.r+(l-from.r-to.r)/2)/l
   return {x:from.x+dx*s,z:from.z+dz*s,nx:dz/l,nz:-dx/l}
 })
+const ford = path(run(-.2))
 const lane = (x, side) => run(x)+side*breadth(x)
 const flat = (a, b) => Math.hypot(a.x-b.x,a.z-b.z)
 
@@ -271,7 +280,7 @@ export function ducks(world) {
   const round = [...steps.map(s => ({x:s.x,z:s.z,r:s.r,slab:s})),...boulders.filter(s => s.r > .08).map(s => ({x:s.x,z:s.z,r:s.r*.95}))].filter(s => s.x < 6)
   const legs = Array.from({length:4},() => ({x:0,z:0,r:.21}))
   function around(b, solid) {
-    if (solid.slab && solid.slab === b.on) return
+    if (solid.slab && (solid.slab === b.on || b.mode === 'slip')) return
     const dx = b.at.x-solid.x, dz = b.at.z-solid.z, reach = solid.r+b.kind.wide
     if (Math.abs(dx) > reach || Math.abs(dz) > reach) return
     const d = Math.hypot(dx,dz) || .001
@@ -351,14 +360,14 @@ export function ducks(world) {
     b.odo += b.v*dt
     if (!shown) return
     if (b.odo < (b.young ? .13 : .1)) {
-      if (Math.random() < dt*.5) ripple(b,b.young ? .06 : .1,b.act === 'dabble' ? .7 : .25)
+      if (Math.random() < dt*.5) ripple(b,b.young ? .08 : .13,b.act === 'dabble' || b.act === 'upend' ? 1.8 : .8)
       return
     }
     b.odo = 0
     const sin = Math.sin(b.yaw), cos = Math.cos(b.yaw), k = b.kind.wide
-    if (b.young) return puddles?.push(b.at.x+sin*.05,b.at.z+cos*.05,.07,Math.min(1.3,.5+b.v))
-    puddles?.push(b.at.x+sin*.18,b.at.z+cos*.18,.1,-Math.min(1.4,.3+b.v))
-    puddles?.push(b.at.x-sin*.2,b.at.z-cos*.2,.11,Math.min(1.4,.3+b.v))
+    if (b.young) return puddles?.push(b.at.x+sin*.05,b.at.z+cos*.05,.09,Math.min(2.6,1+2*b.v))
+    puddles?.push(b.at.x+sin*.18,b.at.z+cos*.18,.13,-Math.min(3.5,.6+4*b.v))
+    puddles?.push(b.at.x-sin*.2,b.at.z-cos*.2,.14,Math.min(3.5,.6+4*b.v))
     for (const side of [1,-1]) {
       const w = swells[next = (next+1)%swells.length], out = b.v*.42
       w.x = b.at.x+cos*side*k+sin*.08; w.z = b.at.z-sin*side*k+cos*.08; w.dx = cos*side*out; w.dz = -sin*side*out; w.left = 1.3; w.force = Math.min(1,b.v*1.3)
@@ -370,17 +379,17 @@ export function ducks(world) {
     if (push) swellIn = 0
     for (const w of swells) if (w.left > 0) {
       w.left -= dt; w.x += w.dx*dt; w.z += w.dz*dt
-      if (push && shown) puddles?.push(w.x,w.z,.07,-w.force*w.left*.55)
+      if (push && shown) puddles?.push(w.x,w.z,.1,-w.force*w.left*1.6)
     }
   }
 
   /* Feet stay where they are put until the body has left them behind. */
   function step(b, dt, sin, cos) {
     const {kind,at,young} = b, wet = b.afloat > .5, [hx,,hz] = kind.hip
-    const long = (young ? .062 : .15)*(.75+.5*Math.min(1.6,b.v/(young ? .5 : .4)))
+    const long = kind.stride*(.75+.5*Math.min(1.6,b.v/(young ? .5 : .4)))
     let up = 0
     for (const [i,leg] of b.legs.entries()) {
-      if (wet) {
+      if (wet || b.hop > 0) {
         // One foot after the other, webs shut on the way forward.
         const a = b.paddle+i*Math.PI, reach = Math.min(1,.25+b.v*2+Math.abs(b.spin)*.3+(b.act === 'upend' || b.act === 'rush' ? .8 : 0))
         foot.set(leg.side*hx*1.15,-kind.sat*.95+Math.max(0,Math.cos(a))*.3*kind.sat*reach,hz+Math.sin(a)*kind.tall*.42*reach)
@@ -597,7 +606,7 @@ export function ducks(world) {
       if (mother.pause <= 0) { act(mother,'idle',9); mother.waitIn = clock+between(9,20) }
       return
     }
-    if (mother.away && flat(late.at,mother.at) > 2 && clock > (mother.waitIn ?? 0) && Math.random() < dt*1.2) mother.pause = between(5,9)
+    if (mother.away && late.mode !== 'line' && flat(late.at,mother.at) > 1.9 && clock > (mother.waitIn ?? 0) && Math.random() < dt*1.2) mother.pause = between(5,9)
     const to = route(mother,s.x,s.z,mother.lane)
     go(mother,to.x,to.z,s.speed*(land() ? .8 : 1))
     if (d < .14 || s.age > 60) { mother.step = null; mother.away = false; stop(mother) }
@@ -757,14 +766,14 @@ export function ducks(world) {
   }
 
   // ---- them ----
-  const beds = [[.13,.05],[-.13,.02],[.12,-.12],[-.13,-.14],[.02,-.27]]
+  const beds = [[.165,.06],[-.165,.03],[.15,-.15],[-.165,-.17],[.03,-.34]]
   const flutter = (fly, b) => fly && !fly.fear && flat(fly.position,b.at) < 1.6 && fly.position.y-b.at.y < 1.2
   function follow(b, dt) {
     const {at} = b, front = b.i ? brood[b.i-1] : null
     // Each keeps behind the one ahead, but not behind one that has strayed.
     const inLine = front && front.mode === 'line' && flat(front.at,mother.at) < 2.2
-    const limit = inLine ? front.s-b.space/.06 : laid-(.34+.25*b.i*(1-b.cling*.4))/.06
-    if (Math.random() < dt*.25) b.space = between(.19,.42)*(1.2-.4*b.cling)
+    const limit = inLine ? front.s-b.space/.06 : laid-(.46+.3*b.i*(1-b.cling*.4))/.06
+    if (Math.random() < dt*.25) b.space = between(.25,.48)*(1.2-.4*b.cling)
     while (b.s < limit && flat(crumb(b.s,spot),at) < .16) b.s++
     crumb(b.s,spot)
     const gap = Math.max(0,limit-b.s)*.06+flat(spot,at), sway = .05*Math.sin(clock*1.3+b.seed)
@@ -786,7 +795,7 @@ export function ducks(world) {
     return {x:b.at.x+between(-.6,.6),z:lane(b.at.x,between(-.9,.9))}
   }
   function loose(b, dt) {
-    const {at} = b, away = flat(at,mother.at), reach = lerp(1.35,.4,b.cling)*(mother.brooding ? .7 : 1)
+    const {at} = b, away = flat(at,mother.at), reach = lerp(1.45,.5,b.cling)*(mother.brooding ? .7 : 1)
     b.rush = 0
     if (b.speed && Math.hypot(b.tx-at.x,b.tz-at.z) < .06) { stop(b); b.wait = 0 }
     if (away > reach+.6 && b.wait > .4 && !b.speed) b.wait = .3
@@ -804,7 +813,7 @@ export function ducks(world) {
       return
     }
     // Somewhere else near her, on her side of the water's edge.
-    const a = between(0,6.28), r = between(.28,reach), x = mother.at.x+Math.sin(a)*r, z = mother.at.z+Math.cos(a)*r, e = bank(x,z)
+    const a = between(0,6.28), r = between(.36,reach), x = mother.at.x+Math.sin(a)*r, z = mother.at.z+Math.cos(a)*r, e = bank(x,z)
     if (land() ? e > .8 : e > -.12) { b.wait = .1; return }
     act(b,'idle',9)
     go(b,x,z,Math.random() < .2 ? .7 : between(.2,.38))
@@ -819,14 +828,14 @@ export function ducks(world) {
     const travelling = mother.away && (mother.mood === 'calm' || mother.mood === 'lead')
     if (b.mode === 'near') {
       // They notice at different times that she has gone.
-      if (travelling && flat(at,mother.at) > .45) { if ((b.notice = (b.notice ?? between(.1,b === late ? 2.6 : 1.1))-dt) < 0) { b.notice = undefined; b.mode = 'line'; b.strayIn = clock+between(5,18); act(b,'idle',9); rejoin(b) } }
+      if (travelling && flat(at,mother.at) > .45) { if ((b.notice = (b.notice ?? between(.1,b === late ? 2.6 : 1.1))-dt) < 0) { b.notice = undefined; b.mode = 'line'; b.strayIn = clock+between(2,9); act(b,'idle',9); rejoin(b) } }
       else if (mother.brooding && mother.t > .5+b.i*.7) { b.mode = 'tuck'; act(b,'idle',9) }
       else if (b.cling > .9 && mother.afloat > .5 && !mother.away && mother.mood === 'calm' && mother.act === 'idle' && clock > b.rides && b.afloat > .5) { b.mode = 'board'; b.wait = 6 }
     }
     switch (b.mode) {
       case 'near': return loose(b,dt)
       case 'line':
-        if (!mother.away && flat(at,mother.at) < 1) { b.mode = 'near'; b.wait = 0; b.rush = 0; return }
+        if (!mother.away) { b.mode = 'near'; b.wait = 0; b.rush = 0; return }
         if (mother.mood === 'calm' && clock > b.strayIn && flat(at,mother.at) < 2) {
           b.strayIn = clock+between(12,30)
           if (b === late) { b.thing = distraction(b); b.mode = 'stray'; b.wait = between(4,8); b.rush = 0; act(b,'idle',9); return }
@@ -856,10 +865,10 @@ export function ducks(world) {
       case 'come':
       case 'cling': {
         // Straight to her, by water if it is far.
-        const d = flat(at,mother.at), to = route(b,mother.at.x+Math.sin(b.seed)*.25,mother.at.z+Math.cos(b.seed)*.25)
+        const d = flat(at,mother.at), to = route(b,mother.at.x+Math.sin(b.seed)*.34,mother.at.z+Math.cos(b.seed)*.34)
         b.rush = d > .8 ? 1 : 0
         go(b,to.x,to.z,clamp(d*1.3,.3,b.mode === 'cling' ? 1.4 : 1.15))
-        if (d < .42 && mother.mood !== 'rush') { b.rush = 0; stop(b); b.wait = .3; b.mode = travelling ? 'line' : 'near'; if (travelling) rejoin(b) }
+        if (d < .5 && mother.mood !== 'rush') { b.rush = 0; stop(b); b.wait = .3; b.mode = travelling ? 'line' : 'near'; if (travelling) rejoin(b) }
         return
       }
       case 'scatter':
@@ -873,10 +882,10 @@ export function ducks(world) {
         return
       case 'catch': {
         const fly = b.thing, d = flat(fly.position,at)
-        if ((b.wait -= dt) < 0 || d > 2 || bank(fly.position.x,fly.position.z) > .9) { b.mode = 'come'; b.thing = null; return }
+        if ((b.wait -= dt) < 0 || d > 2 || flat(at,mother.at) > 2.4 || bank(fly.position.x,fly.position.z) > .9) { b.mode = 'come'; b.thing = null; return }
         go(b,fly.position.x,fly.position.z,.75)
         watch(b,fly.position,.2)
-        if (d < .22 && !(b.hop > 0)) { jump(b,1.15); flock.shoo?.(fly,at); b.wait = .7 }
+        if (d < .22 && !(b.hop > 0)) { jump(b,1.15); flock.shoo?.(fly,at); b.mode = 'come'; b.thing = null }
         return
       }
       case 'inspect': {
@@ -928,7 +937,7 @@ export function ducks(world) {
   function carried(b, dt) {
     b.up = Math.min(1,b.up+dt*2.2)
     const s = b.up*b.up*(3-2*b.up)
-    back.set(0,.118,-.055).applyEuler(mother.body.rotation).add(mother.at)
+    back.set(0,.15,-.07).applyEuler(mother.body.rotation).add(mother.at)
     b.at.lerpVectors(b.from,back,s)
     b.at.y += Math.sin(b.up*Math.PI)*.09
     b.yaw += wrap(mother.yaw-b.yaw)*ease(6,dt)
@@ -941,7 +950,7 @@ export function ducks(world) {
     for (let i = 0; i < family.length; i++) for (let j = i+1; j < family.length; j++) {
       const a = family[i], b = family[j]
       if (a.mode === 'ride' || b.mode === 'ride' || b.mode === 'board' || b.mode === 'tuck' && !i) continue
-      const dx = b.at.x-a.at.x, dz = b.at.z-a.at.z, d = Math.hypot(dx,dz) || .01, reach = i ? .1 : .19
+      const dx = b.at.x-a.at.x, dz = b.at.z-a.at.z, d = Math.hypot(dx,dz) || .01, reach = i ? .14 : .24
       if (d >= reach) continue
       const push = (reach-d)*.2/d
       b.at.x += dx*push; b.at.z += dz*push
