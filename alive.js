@@ -1580,6 +1580,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.eye = 1.4
       intent.roll = either(.16)
       yield* rest(.35)
+      if (!inSight(friend)) return
       intent.roll = 0
       intent.height = -.16
       if (flat(at,player) > keep+.6) {
@@ -1589,21 +1590,22 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           const away = flat(at,player), go = Math.min(away-keep,2.4)
           stand.set(player.x+(at.x-player.x)/away*go,0,player.z+(at.z-player.z)/away*go)
           if (!free(stand)) break
-          yield* travel(stand,1.5,.12,() => flat(at,player) < keep,1.2)
+          yield* travel(stand,1.5,.12,() => !inSight(friend) || flat(at,player) < keep,1.2)
+          if (!inSight(friend)) return
           intent.height = -.26
           yield* rest(.25)
         }
       }
-      intent.face = Math.atan2(player.x-at.x,player.z-at.z)
-      intent.fuss = true
-      intent.fuss = false
       intent.height = -.4
       intent.neck = .06
-for (let t = 0; t < 2.6 && flat(at,player) < 8;) {
+      for (let t = 0; t < 2.6; ) {
+        if (!inSight(friend) || flat(at,player) >= 8) return
+        intent.face = Math.atan2(player.x-at.x,player.z-at.z)
         intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
         intent.roll = t < 1.1 ? .24 : -.22
         t += yield
       }
+      if (!inSight(friend)) return
       // It cannot help itself.
       intent.roll = 0
       intent.height = .05
@@ -1710,9 +1712,11 @@ for (let t = 0; t < 2.6 && flat(at,player) < 8;) {
   }
 
   // Someone to watch, who is on the ground and was not the last one either.
+  function inSight({at,hidden}) {
+    return !hidden && at.y > -1.4 && at.y-height(at.x,at.z) < 1.4
+  }
   function nearby() {
-    const friend = wild?.life.near(player,11,Object.keys(shy),watched)
-    return friend && !friend.hidden && friend.at.y-height(friend.at.x,friend.at.z) < 1.4 && friend.at.y > -1.4 ? friend : null
+    return wild?.life.near(player,11,Object.keys(shy),watched,inSight)
   }
   function blooming() {
     const bush = wild?.hibiscus, down = bush?.fallen?.[0]
