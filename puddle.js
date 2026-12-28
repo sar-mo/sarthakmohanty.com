@@ -7,14 +7,14 @@
 const between = (a,b) => a+Math.random()*(b-a)
 const around = () => Math.random()+Math.random()+Math.random()-1.5
 // Few large ones, many small ones, or the other way about.
-const sized = (small, big, law) => {
+export const sized = (small, big, law) => {
   const e = 1-law
   return (small**e+Math.random()*(big**e-small**e))**(1/e)
 }
 
 /* Radius in metres. Small ones are high and gone at once. The pitch climbs a
    little as each nears the surface. */
-function bubble(data, rate, at, radius, level) {
+export function bubble(data, rate, at, radius, level) {
   const pitch = 3/radius, fade = (.13/radius+.0072*radius**-1.5)/.75
   const from = Math.floor(at*rate), count = Math.min(data.length-from,Math.ceil(5/fade*rate))
   const soft = Math.max(1,.35/pitch*rate), hold = Math.exp(-fade/rate)
@@ -35,7 +35,7 @@ function bubble(data, rate, at, radius, level) {
 }
 
 /* One fleck of spray: a tick, too short to have a note. */
-function fleck(data, rate, at, level) {
+export function fleck(data, rate, at, level) {
   const long = .00113*between(.5,1.5)*rate, turn = 2*Math.PI*1000*5**Math.random()/rate
   const hold = Math.exp(-1/long), a = 2*hold*Math.cos(turn), b = hold*hold
   const from = Math.floor(at*rate), end = Math.min(data.length,from+Math.ceil(long*7))
