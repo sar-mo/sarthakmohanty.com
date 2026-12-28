@@ -4,6 +4,7 @@ import { burnShader } from './burn.js'
 import { trailShader } from './trail.js'
 import { skyShader } from './sky.js'
 import { beachShader } from './sea.js'
+import { plotShader } from './plot.js'
 import { field as open } from './stencil.js'
 
 /* The soil, the trail, scorch marks, and puddles. */
@@ -24,6 +25,7 @@ export function ground(scene, burn, sky, shore, trail, weather) {
       ${beachShader}
       ${streamShader}
       ${trailShader}
+      ${plotShader}
       uniform float soaked;
       // How black, how hot, how long a puddle stays boiled away here, and how
       // much soot is still afloat once the water has come back.
@@ -62,6 +64,9 @@ export function ground(scene, burn, sky, shore, trail, weather) {
         // Where the animals have made a way of their own.
         float way = wornAt(p);
         if (way > .02) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.4,.29,.17)*(.75+.36*n),smoothstep(.25,.9,way+.35*(n-.65))*.85);
+        // The old garden's beds, dark and crumbly, going back to grass in places.
+        float dug = tilledAt(p);
+        if (dug > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.175,.105)*(.62+.6*n),smoothstep(.1,.6,dug+.5*(n-.65)));
         // Leaf litter: overlapping flecks, thickest near the trunk.
         float litter = shadeOf(p);
         vec2 fleck = mat2(.8,.6,-.6,.8)*p*6.5;

@@ -12,7 +12,8 @@ const side = 14
  * They sway, lie down under feet, burn and grow back, all in the shader.
  *
  * A plant's geometry has position, normal and color, stands on y = 0, and may
- * have a `sway` attribute: 0 where it is stiff, 1 at a tip the wind can move.
+ * have a `sway` attribute: 0 where it is stiff, 1 at a tip the wind can move, and
+ * below 0 for wood and earth, which fire blackens but does not eat.
  */
 export function flora(scene, burn, sky, trail) {
   const squares = new Map()
@@ -29,10 +30,12 @@ export function flora(scene, burn, sky, trail) {
       ${trailShader}
     `+shader.vertexShader.replace('#include <begin_vertex>',`
       vec3 transformed = position;
-      vec2 fire = burnAt(root.xz);
+      bool solid = root.w < 0.;
+      vec2 fire = burnAt(solid ? position.xz : root.xz);
       charring = charred(fire.x)*smoothstep(.12,.5,fire.y);
-      float sway = root.w;
-      transformed = mix(transformed,root.xyz,charring*(.45+.5*sway));
+      float sway = max(root.w,0.);
+      if (solid) charring *= .72;
+      else transformed = mix(transformed,root.xyz,charring*(.45+.5*sway));
       float swell = textureLod(cloudMap,root.xz*.05-vec2(time*.045,-time*.016),0.).r;
       float squall = gustAt(root.xz), tall = position.y-root.y;
       vec2 breeze = vec2(.94,-.34)*(smoothstep(.35,.75,swell)*.17+.035*sin(time*2.6+root.x*3.1+root.z*2.3+tall*2.));
