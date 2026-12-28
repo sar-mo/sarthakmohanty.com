@@ -46,7 +46,7 @@ export async function wildlife(world) {
         kind.update?.(dt,time)
         if (import.meta.env.DEV) cost[name] = (cost[name] ?? 0)*.98+.02*(performance.now()-from)
       }
-      world.flora.update(time)
+      world.flora.update(time,dt,world)
       world.zoo.update(focus,reach)
     }
   }
