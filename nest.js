@@ -9,7 +9,7 @@ import { skin } from './finch.js'
  */
 export const whole = 40
 // Where it rests, measured from the foot of the tree.
-export const fork = new THREE.Vector3(.2,4.3,.03)
+export const fork = new THREE.Vector3(.26,4.32,.16)
 const between = (a, b) => a+Math.random()*(b-a)
 
 // A stick bent round part of a circle, thinner at the ends and lying on y = 0.
@@ -21,7 +21,7 @@ function bent(round, away, thick, links = 4) {
   }
   for (let i = 0; i < links; i++) for (let j = 0; j < 3; j++) {
     const a = i*3+j, b = i*3+(j+1)%3
-    index.push(a,b,a+3,b,b+3,a+3)
+    index.push(a,a+3,b,b,a+3,b+3)
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
@@ -34,11 +34,12 @@ function bent(round, away, thick, links = 4) {
 export function nest({zoo, oak}) {
   const root = new THREE.Group(), cup = new THREE.Group()
   root.add(cup)
-  const stick = bent(1.9,.2,.013), straw = bent(2.5,.19,.0095,5), spar = bent(.35,1.3,.014,2)
+  cup.scale.setScalar(1.5)
+  const stick = bent(1.9,.2,.017), straw = bent(2.5,.19,.013,5), spar = bent(.35,1.3,.018,2)
   // The same nest every visit, so its shape comes from its own dice.
   let seed = 77
   const dice = (a, b) => (seed = seed*16807%2147483647, a+(b-a)*seed/2147483647)
-  const woods = ['#5e4636','#7b5d46','#6b5140','#8d6d50'], hays = ['#cdb571','#b89a58','#d9c684','#a88a52']
+  const woods = ['#7d5d47','#a07a5b','#8e6b52','#b18d68'], hays = ['#f0d894','#dcbc74','#ffeab0','#cda868']
   const pieces = Array.from({length:whole}, (_, i) => {
     const t = i/(whole-1), hay = i > 9 && (i%3 !== 0 || i > 30)
     const node = i < 6 ? zoo.part(spar,woods[i%4]) : zoo.part(hay ? straw : stick,(hay ? hays : woods)[Math.floor(dice(0,4))])
@@ -53,14 +54,14 @@ export function nest({zoo, oak}) {
       const high = (i-6)/(whole-7), wide = .74+.42*Math.sqrt(high)
       node.scale.set(wide*dice(.92,1.08),1.15,wide*dice(.92,1.08))
       node.rotation.set(dice(-.13,.13),turn,dice(-.13,.13))
-      node.position.y = -.05+.15*high+dice(-.012,.012)
+      node.position.y = -.05+.19*high+dice(-.012,.012)
     }
     node.home = {at:node.position.clone(), turn:node.quaternion.clone()}
     node.visible = false
     cup.add(node)
     return node
   })
-  const floor = zoo.part(skin([[-.03,0,0,0],[-.024,0,.1,.1],[.012,0,.17,.17],[.02,0,0,0]],7,(x,y,z) => z > .014 ? '#8a6f45' : '#5b4534'))
+  const floor = zoo.part(skin([[-.03,0,0,0],[-.024,0,.1,.1],[.012,0,.17,.17],[.02,0,0,0]],7,(x,y,z) => z > .014 ? '#b8965c' : '#86664c'))
   floor.rotation.x = -Math.PI/2
   cup.add(floor)
   const egg = skin([[-.034,0,0,0],[-.024,0,.018,.018],[0,0,.026,.026],[.022,0,.018,.018],[.034,0,0,0]],6,'#c9dcdc')
@@ -96,7 +97,7 @@ export function nest({zoo, oak}) {
     root, at:root.position,
     get count() { return count }, get laid() { return laid }, get done() { return count >= whole },
     // How high the rim stands above the middle.
-    get rim() { return .02+.1*Math.max(0,(count-6)/(whole-7)) },
+    get rim() { return .03+.19*Math.max(0,(count-6)/(whole-7)) },
     /* A new piece, from the beak at `tip` to its place in the ring. */
     add(tip) {
       if (count >= whole) return

@@ -2,10 +2,10 @@ import * as THREE from 'three'
 import { gathered } from './flora.js'
 
 /*
- * The shape of a small bird, about a third of a unit from beak to tail, and the
+ * The shape of a small bird, about half a unit from beak to tail, and the
  * joints that move it. It looks along +z and stands on y = 0.
  */
-const size = .92
+const size = 1.4
 const hip = .096
 const coats = {
   he:{cap:'#6c8098', cheek:'#e09478', back:'#75493a', breast:'#e89c82', belly:'#f7e6d6', rump:'#7f8a68', wing:'#3f3a47', edge:'#8c7867', bar:'#fbf3e4', tail:'#37333f', beak:'#7e8ca0'},

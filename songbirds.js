@@ -41,11 +41,11 @@ export function songbirds(world) {
   let trust = recall('trust',0), clock = 0, still = 0, gull = null
 
   // Bare twigs that stand clear of the leaves, for whoever wants a view.
-  const bough = skin([[0,0,.03,.03],[.45,.03,.022,.022],[.85,.0,.016,.016],[1.25,.05,.0,.0]],4,'#6d5145')
-  const sprig = skin([[0,0,.014,.014],[.2,.02,.010,.010],[.36,.0,.0,.0]],3,'#7d6050')
+  const bough = skin([[0,0,.045,.045],[.45,.03,.036,.036],[.85,.0,.027,.027],[1.12,.05,.0,.0]],4,'#6d5145')
+  const sprig = skin([[0,0,.022,.022],[.2,.02,.018,.018],[.4,.0,.0,.0]],3,'#7d6050')
   const spurs = [
-    {key:'top', from:[-.05,5.9,-.1], to:[.12,7.12,.12]}, {key:'west', from:[-3.3,2.95,-.3], to:[-4.5,3.62,-.1]},
-    {key:'east', from:[3.35,3.15,.62], to:[4.55,3.78,.75]}, {key:'south', from:[1.35,3.35,2.5], to:[1.8,3.95,3.62]}
+    {key:'top', from:[-.05,5.9,-.1], to:[.2,7.65,.25]}, {key:'west', from:[-3.3,2.95,-.3], to:[-5.05,3.95,.1]},
+    {key:'east', from:[3.35,3.15,.62], to:[5.0,4.1,.8]}, {key:'south', from:[1.35,3.35,2.5], to:[2.0,4.35,4.0]}
   ].map(({key,from,to}) => {
     const root = new THREE.Group(), base = new THREE.Vector3(...from), tip = new THREE.Vector3(...to).sub(base)
     const long = tip.length(), side = zoo.part(sprig)
@@ -77,7 +77,7 @@ export function songbirds(world) {
   places.push(...beside)
   const cup = {key:'nest', kind:'nest', high:true, at:out => out.copy(home.at).setY(home.at.y+.0)}
   let rimSide = 0
-  const rim = {key:'rim', kind:'rim', high:true, at:out => out.copy(home.at).add(sway.set(Math.sin(rimSide)*.2,home.rim-.015,Math.cos(rimSide)*.2))}
+  const rim = {key:'rim', kind:'rim', high:true, at:out => out.copy(home.at).add(sway.set(Math.sin(rimSide)*.3,home.rim-.015,Math.cos(rimSide)*.3))}
   places.push({key:'swing', kind:'swing', at:out => out.copy(plank.seat).setY(plank.seat.y+.045)})
   const crown = {key:'robot', kind:'robot', at:out => { const head = robot.head; if (!head) return out.copy(robot.at); head.updateWorldMatrix(true,false); return out.set(.24,.925,.12).applyMatrix4(head.matrixWorld) }}
   // Rocks and posts are measured once everything that will stand there does.
@@ -95,7 +95,7 @@ export function songbirds(world) {
 
   const clear = (x, z, size = .16) => { for (const o of obstacles) if (o.gap(x,z)+.8 < size) return false; return true }
   // Ground low enough to see and be seen on.
-  const bare = (x, z) => wet(x,z) > 1.02 && sand(x,z) < .7 && clear(x,z) && (verge(x,z) < -.3 && reclaimed(x,z) < .55 || shade(x,z) > .5 && Math.hypot(x-grove.x,z-grove.z) > 1.5 || within(x,z) > .4)
+  const bare = (x, z) => wet(x,z) > 1.02 && sand(x,z) < .7 && clear(x,z) && (verge(x,z) < -.3 && reclaimed(x,z) < .55 || shade(x,z) > .5 && Math.abs(Math.hypot(x-grove.x,z-grove.z)-2) < .6 || within(x,z) > .4)
   /* A patch of ground around somewhere, or null. */
   function patch(around, reach, test = bare, tries = 40) {
     for (let i = 0; i < tries; i++) {
@@ -660,7 +660,7 @@ export function songbirds(world) {
       const to = patch(worm.hole,1.1,(x,z) => wet(x,z) > 1.02 && clear(x,z) && Math.hypot(x-worm.hole.x,z-worm.hole.z) > .5,12)
       if (!to) return null
       worm.who = b
-      return [fly(to),wait(.3,.9,low),{act:'hop',x:worm.hole.x,z:worm.hole.z,near:.27,max:9},{act:'tug',worm},{act:'call',run:prize}]
+      return [fly(to),wait(.3,.9,low),{act:'hop',x:worm.hole.x,z:worm.hole.z,near:.36,max:9},{act:'tug',worm},{act:'call',run:prize}]
     },
     drink(b) { const to = shore(about(b)); return to && [fly(to),wait(.3,1),{act:'drink',face:to.face},wait(.4,1.5)] },
     bathe(b) {
@@ -695,7 +695,7 @@ export function songbirds(world) {
     const {mate} = b, brooding = mate.place?.key === 'nest', on = mate.place
     if (b === he && !mate.flying && (brooding || chance(.5)) && (brooding || on?.kind === 'ground')) {
       const a = between(0,6.3)
-      const to = brooding ? rimmed() : ground(mate.at.x+Math.sin(a)*.24,mate.at.z+Math.cos(a)*.24)
+      const to = brooding ? rimmed() : ground(mate.at.x+Math.sin(a)*.36,mate.at.z+Math.cos(a)*.36)
       if (brooding || clear(to.x,to.z) && wet(to.x,to.z) > 1) { b.plan = 'court'; if (!brooding) call(mate,'waiting',[wait(6,8)]); b.steps.push(fly(to),{act:'give'},wait(.5,1.5)); return }
     }
     b.steps.push({act:'gulp'},{act:'wipe'},wait(.3,1.5))
