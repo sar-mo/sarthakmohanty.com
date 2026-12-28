@@ -18,6 +18,8 @@ export function embers(scene) {
     uniforms:{scale}, transparent:true, depthWrite:false,
     // Premultiplied: embers add light, smoke covers.
     blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
+    // Droplets cross water without painting holes in the reflection mask.
+    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
     vertexShader:`attribute vec4 shade; attribute float width; uniform float scale; varying vec4 tint; varying float soft, turn;
       void main(){ turn=fract(width*7.); tint=shade; soft=step(5.,width*scale); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=width*scale; }`,
     fragmentShader:`varying vec4 tint; varying float soft, turn;
