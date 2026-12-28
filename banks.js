@@ -290,7 +290,7 @@ export function banks(world) {
   // it feel the weight, from 0 to 1.
   const perches = heads.map(stalk => ({kind:'reed', at:stalk.top(new THREE.Vector3()), stalk, sit:(load, dx, dz) => stalk.sit(load,dx,dz), get free() { return stalk.health > .9 }}))
   return {
-    kinds, perches, loose:down.loose, fish,
+    kinds, perches, lilies:afloat, loose:down.loose,
     // Where something small can sit without being seen.
     shelter:[[-12.9,.1,.6],[-8.45,.15,.35],[6.3,.15,.4],[22.4,.15,.5]].map(([x,out,reach]) => ({x,z:beside(x,out),reach})),
     update(dt, time) {

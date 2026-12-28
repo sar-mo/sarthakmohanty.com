@@ -27,7 +27,6 @@ export function sprig() {
   const api = {
     // How much light comes through what is drawn next.
     thin:1,
-    get count() { return position.length/3 },
     put(p, c, n = open, closed) {
       position.push(p[0],p[1],p[2]); normal.push(n[0],n[1],n[2]); color.push(...tone(c)); thin.push(api.thin)
       const s = closed ? add(closed,p,-1) : none
@@ -61,13 +60,12 @@ export function sprig() {
       api.strip(points,wide,from,to,{belly,across:unit(add([-dz*facing,0,dx*facing],right,.8)),n:unit([dx*.35,.9,dz*.35+.2])})
     },
     /* A pointed leaf from p along v, widest at `at`. */
-    leaf(p, v, wide, from, to = from, {lift = 0, n, at = .42, middle, closed} = {}) {
+    leaf(p, v, wide, from, to = from, {lift = 0, n, at = .42} = {}) {
       const long = Math.hypot(v[0],v[1],v[2]) || 1
       const side = unit(cross(v,Math.abs(v[1]) > .9*long ? [.3,0,1] : [0,1,0]))
-      const m = add(p,v,at), up = n ?? unit(add([0,1,0],v,.25/long)), c = middle ?? mix(from,to,.5)
+      const m = add(p,v,at), up = n ?? unit(add([0,1,0],v,.25/long)), c = mix(from,to,.5)
       m[1] += lift
-      const shutting = q => closed && add(p,add([0,0,0],closed),q)
-      const a = api.put(p,from,up), l = api.put(add(m,side,-wide/2),c,up,shutting(at)), r = api.put(add(m,side,wide/2),c,up,shutting(at)), b = api.put(add(p,v),to,up,shutting(1))
+      const a = api.put(p,from,up), l = api.put(add(m,side,-wide/2),c,up), r = api.put(add(m,side,wide/2),c,up), b = api.put(add(p,v),to,up)
       index.push(a,l,r,l,b,r)
     },
     /* A flat flower: petals round a middle, facing n. `notch` is how far in the
@@ -85,7 +83,7 @@ export function sprig() {
     /* Something round, given as [height, radius] from the bottom up. */
     turned(p, profile, sides, colors, {turn = 0, lean = [0,0]} = {}) {
       const rings = profile.map(([y,r],k) => {
-        const c = Array.isArray(colors) ? colors[Math.min(k,colors.length-1)] : colors
+        const c = Array.isArray(colors) && typeof colors[0] !== 'number' ? colors[Math.min(k,colors.length-1)] : colors
         const [y0,r0] = profile[Math.max(0,k-1)], [y1,r1] = profile[Math.min(profile.length-1,k+1)]
         const slope = r0-r1, rise = Math.max(.001,y1-y0), x = p[0]+lean[0]*y, z = p[2]+lean[1]*y
         if (r < .001) return [api.put([x,p[1]+y,z],c,[0,k ? 1 : -1,0])]

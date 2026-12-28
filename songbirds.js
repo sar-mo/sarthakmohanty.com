@@ -80,6 +80,8 @@ export function songbirds(world) {
     const side = front-1.57+between(-.4,.4)
     return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at:out => out.copy(home.at).add(sway.set(Math.sin(side)*.3,home.rim-.015,Math.cos(side)*.3))}
   }
+  // Bulrush heads and the tops of bushes. A stalk dips when someone settles.
+  for (const [i,one] of [...world.banks?.perches ?? [],...world.plants?.perches ?? []].entries()) places.push({key:one.kind+i, kind:one.kind, sit:one.sit, at:out => out.copy(one.at)})
   places.push({key:'swing', kind:'swing', at:out => out.copy(plank.seat).setY(plank.seat.y+.045)})
   const crown = {key:'robot', kind:'robot', at:out => { const head = robot.head; if (!head) return out.copy(robot.at); head.updateWorldMatrix(true,false); return out.set(.24,.925,.12).applyMatrix4(head.matrixWorld) }}
   // Rocks and posts are measured once everything that will stand there does.
@@ -215,6 +217,7 @@ export function songbirds(world) {
           b.open = .5
           if (b.on?.kind === 'swing') plank.nudge(-.22)
           if (b.on?.spur) b.on.spur.fall -= .5
+          b.on?.sit?.(0)
         }
         s.to.at(b.to)
         const left = Math.max(0,b.long*(1-b.u)), done = b.gone
@@ -606,6 +609,7 @@ export function songbirds(world) {
     b.up = 0
     b.on = to
     if (to.spur) to.spur.fall += 1.1
+    to.sit?.(.3,b.at.x > b.from.x ? .7 : -.7,.2)
     if (to.kind === 'swing') plank.nudge(.42)
     if (to.kind === 'rim' || to.kind === 'nest') home.press(.5)
     // Side on is how a bird is best seen, and how it likes to sit.

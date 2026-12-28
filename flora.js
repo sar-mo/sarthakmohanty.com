@@ -8,7 +8,7 @@ import { solid } from './stencil.js'
 const side = 14
 // How many stalks can move on their own account, and how many things can be
 // pushing through the leaves at once.
-const most = 40, pushers = 4
+const most = 40, pushers = 2
 /*
  * Everything that grows and stays where it is. Plants are baked together, one
  * mesh to a square of ground, so a hundred kinds cost no more to draw than one.
