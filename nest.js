@@ -36,6 +36,10 @@ export function nest({zoo, oak}) {
   root.add(cup)
   cup.scale.setScalar(1.5)
   const stick = bent(1.9,.2,.017), straw = bent(2.5,.19,.013,5), spar = bent(.35,1.3,.018,2)
+  // Turn each stick about its middle while the beak lays it down.
+  spar.translate(0,0,-1.3)
+  stick.translate(0,0,-.2)
+  straw.translate(0,0,-.19)
   // The same nest every visit, so its shape comes from its own dice.
   let seed = 77
   const dice = (a, b) => (seed = seed*16807%2147483647, a+(b-a)*seed/2147483647)
@@ -56,6 +60,7 @@ export function nest({zoo, oak}) {
       node.rotation.set(dice(-.13,.13),turn,dice(-.13,.13))
       node.position.y = -.05+.19*high+dice(-.012,.012)
     }
+    node.translateZ(node.scale.z*(i < 6 ? 1.3 : hay ? .19 : .2))
     node.home = {at:node.position.clone(), turn:node.quaternion.clone()}
     node.visible = false
     cup.add(node)
