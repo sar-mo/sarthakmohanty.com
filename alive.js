@@ -308,6 +308,17 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // What a noseful of flower does to it. Mostly it is simply lovely; sometimes it
   // blows on them to see them move; and once in a while it gets up its nose.
   let whiff = 0
+  // Until when it is keeping its head still for somebody.
+  let hosting = -9
+  function invite(range) {
+    if (clock-(last.guest ?? -99) < 80) return null
+    let best = null
+    for (const fly of flock.flock) if (fly.state !== 'dance' && !fly.fear && !fly.guide && flat(fly.position,player) < range && (!best || flat(fly.position,player) < flat(best.position,player))) best = fly
+    if (!best) return null
+    hosting = clock+9
+    flock.visit(best,perch)
+    return best
+  }
   function* inhale(way, then) {
     if (clock-(last.sneeze ?? -60) > 200 && random() < .45) { last.sneeze = clock; return yield* sneeze(way,then) }
     const yaw = Math.atan2(-way.x,-way.z)
@@ -321,6 +332,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.height = -.2
       intent.pitch = -.12
       const spot = new THREE.Vector3(player.x+way.x*1.7,0,player.z+way.z*1.7)
+      spot.y = height(spot.x,spot.z)+.75
+      pollen?.puff(spot)
       for (let t = 0, stir = 0; t < .85;) {
         intent.shift = .34
         intent.squint = true
@@ -337,19 +350,36 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.pitch = .1
       intent.eye = 1.45
       intent.roll = either(.2)
-      yield* rest(.9)
+      yield* rest(.45)
+      // Look at that.
+      intent.roll = 0
+      intent.yaw = yaw+wrap(viewYaw-yaw)*.6
+      say?.('happy')
+      perk(1.6)
+      wiggle = .5
+      yield* rest(.5)
     } else {
-      // Up, eyes shut, and all the way down to its feet.
+      // Up, eyes shut, face to the sun, and then it sways a little to nobody's
+      // tune. That close to the flowers, still and smelling of them, it may well
+      // be taken for one.
+      const fly = invite(3.2)
+      const turned = yaw+wrap(viewYaw-yaw)*.6
       intent.shift = -.04
       intent.squint = true
-      yield* ease(.6,k => { intent.height = -.2+.28*k; intent.pitch = .34*k })
-      yield* rest(.35)
+      yield* ease(.5,k => { intent.height = -.2+.28*k; intent.pitch = .3*k; intent.yaw = yaw+(turned-yaw)*k })
       say?.('happy')
-      yield* ease(.5,k => { intent.height = .08-.2*k; intent.pitch = .34-.3*k; intent.roll = .1*Math.sin(k*6) })
+      for (let t = 0; t < 1.25 || fly?.seat && t < 4;) {
+        const k = Math.min(1,t/.3)
+        intent.roll = .32*k*Math.sin(t*5.2)
+        intent.height = .05-.07*k*Math.abs(Math.sin(t*5.2))
+        t += yield
+      }
       intent.squint = false
-      wiggle = .8
+      intent.pitch = .1
+      intent.roll = 0
+      intent.height = -.06
       blink(true)
-      yield* rest(.55)
+      yield* rest(.3)
     }
     intent.roll = intent.shift = 0
     intent.height = 0
@@ -518,6 +548,33 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
     *chase(fly) {
       if (!fly) return
+      // Where the two of them can run: open ground with nothing in the way, and
+      // never off behind something or straight away from us.
+      const front = Math.atan2(view.x,view.z)
+      const legs = []
+      const clear = (from, to) => {
+        for (let k = .25; k <= 1; k += .25) {
+          const x = from.x+(to.x-from.x)*k, z = from.z+(to.z-from.z)*k
+          for (const rock of obstacles) if (rock.gap(x,z) < .35) return false
+        }
+        return true
+      }
+      let from = fly.position, side = either(1)
+      for (const turn of [1.35,.55]) {
+        const to = new THREE.Vector3()
+        let found = false
+        for (let i = 0; i < 14 && !found; i++) {
+          const angle = front+side*(turn+between(-.3,.3)), far = between(3,4.2)
+          to.set(from.x+Math.sin(angle)*far,0,from.z+Math.cos(angle)*far)
+          found = Math.hypot(to.x,to.z) < home-1 && to.z < 13 && free(to,.5) && visible(to) && clear(from,to)
+          if (!found && i%2) side = -side
+        }
+        if (!found) break
+        to.y = height(to.x,to.z)+1.25
+        legs.push(from = to)
+        side = -side
+      }
+      if (!legs.length) return
       intent.gaze = fly.position
       intent.neck = .12
       intent.roll = either(.2)
@@ -530,106 +587,105 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.height = -.24
       intent.lean = .08
       intent.fuss = true
-      wiggle = .6
-      yield* rest(.4)
-      intent.height = 0
+      wiggle = .5
+      yield* rest(.35)
+      intent.height = intent.lean = 0
       intent.fuss = false
+      intent.neck = .08
       perk(1.7)
-      let left = between(4.5,7)
-      let poised = 0
-      let hop = .6
-      let unseen = 0
-      {
-        while (left > 0) {
-          const distance = flat(fly.position,player)
-          // It is off somewhere, or round the back of the tree where nobody
-          // could see either of them. Let it go.
-          if (distance > 8 || fly.fear > 1.2 || tree?.covers(fly.position,.9) || unseen > .4 || Math.hypot(fly.position.x,fly.position.z) > home+.5) break
-          const landed = fly.state === 'perch'
+      let hop = .35
+      for (const spot of legs) {
+        // It is up and off the moment it sees what is coming.
+        if (fly.fear || !flock.lead(fly,spot,5)) break
+        fly.timer = 0
+        for (let left = 3.4; left > 0 && (fly.guide || fly.state === 'perch') && !fly.fear;) {
+          const away = flat(fly.position,player)
+          if (away > 8) return
           intent.goal = fly.position
-          // Bound after it in the air; stalk it on a flower.
-          intent.reach = landed ? 1.8 : 1.45
-          intent.speed = landed ? 1.35 : distance > 3 ? 3.6 : 2.7
-          intent.height = landed ? -.27 : 0
-          intent.lean = landed ? .1 : 0
-          intent.neck = landed ? .02 : .08
+          intent.reach = 1.35
+          intent.speed = away > 2.4 ? 3.7 : 3
           const dt = yield
           left -= dt
-          hop -= dt
-          unseen = tree?.covers(player) ? unseen+dt : 0
-          // Waiting, or stuck behind something: either way it makes its move.
-          poised = landed && distance < 2.4 || velocity.length() < .2 ? poised+dt : 0
-          // Close enough. It jumps, and the butterfly is already gone.
-          if (poised > .85) {
-            intent.height = -.34
-            yield* rest(.2)
-            intent.height = .12
-            body.shift.velocity += 3.4
-            perk(3)
-            yield* rest(.12)
-            flock.shoo(fly,player)
-            break
-          }
-          if (!landed && distance < 2.1 && hop < 0) {
-            perk(2.3)
-            hop = between(.7,1.5)
-          }
+          if ((hop -= dt) < 0 && away < 3) { perk(2.4); hop = between(.5,.9) }
         }
       }
       intent.goal = null
-      intent.height = intent.lean = 0
-      intent.neck = .1
-      if (flat(fly.position,player) < 2.6 && fly.state !== 'perch') {
-        // Up on three feet for one last swipe.
-        const swipe = new THREE.Vector3()
-        intent.height = .1
-        intent.shift = .12
-        for (let t = 0; t < .9;) {
-          before(1.25,.3*Math.cos(t*9),1.1+.3*Math.sin(t*9),swipe)
-          intent.paw = swipe
-          t += yield
-        }
-        intent.paw = null
-        intent.height = intent.shift = 0
+      if (fly.guide) fly.guide = null
+      // Now. Down, and up at it with a foot out, and it is not there any more.
+      const near = flat(fly.position,player) < 3.4
+      intent.neck = 0
+      intent.height = -.36
+      intent.lean = .1
+      yield* rest(.24)
+      intent.lean = 0
+      intent.height = .16
+      perk(3.4)
+      body.shift.velocity += 2.6
+      if (near) flock.shoo(fly,player)
+      const swipe = new THREE.Vector3()
+      for (let t = 0; t < .6;) {
+        before(1.25,.34*Math.cos(t*10),1.15+.34*Math.sin(t*10),swipe)
+        intent.paw = swipe
+        t += yield
       }
-      intent.roll = either(.16)
-      yield* rest(.45)
-      intent.roll = 0
-      intent.height = -.07
+      intent.paw = null
+      // Up there it goes. Oh well.
+      intent.height = 0
+      intent.neck = .12
+      yield* rest(.5)
+      intent.gaze = null
+      intent.yaw = viewYaw+clamp(wrap(look.yaw.value-viewYaw),-.5,.5)
+      intent.pitch = -.12
+      intent.neck = 0
+      intent.height = -.16
+      intent.roll = either(.14)
+      intent.eye = 1
       blink()
-      yield* rest(.2)
+      yield* rest(.65)
     },
 
     // A butterfly has decided its head is as good a place as any.
     *guest(fly) {
+      hosting = clock+9
       intent.goal = null
       intent.gaze = fly.position
       intent.height = -.05
-      {
-        let wait = 7
-        while (fly.seat && fly.state !== 'perch' && wait > 0) {
-          // Hold still for the final approach.
-          if (fly.position.distanceTo(pivot) < 1.3) { intent.gaze = null; intent.still = true }
-          wait -= yield
-        }
-        if (fly.state !== 'perch' || !fly.seat) return
-        intent.gaze = null
-        intent.still = true
-        intent.pitch = .3
-        intent.eye = 1.6
-        yield* rest(1.1)
-        intent.slow = true
-        intent.pitch = .1
-        intent.roll = .1
-        for (let t = 0; t < 3.2 && fly.seat && fly.state === 'perch';) t += yield
-        intent.slow = intent.still = false
-        intent.gaze = fly.position
-        intent.neck = .14
-        perk(1.4)
-        yield* rest(.7)
-        wiggle = .5
-        yield* rest(.6)
+      for (let wait = 6; fly.seat && fly.state !== 'perch' && wait > 0;) {
+        // Hold still for the final approach.
+        if (fly.position.distanceTo(pivot) < 1.3) { intent.gaze = null; intent.still = true }
+        wait -= yield
       }
+      if (fly.state !== 'perch' || !fly.seat) { hosting = -9; return }
+      // Nobody move. Round to us, very slowly, to show what it has there.
+      intent.gaze = null
+      intent.still = intent.slow = true
+      intent.yaw = look.yaw.value+clamp(wrap(viewYaw-look.yaw.value),-1.2,1.2)
+      intent.pitch = .26
+      intent.eye = 1.6
+      yield* rest(.9)
+      say?.('happy')
+      // One way and then the other: it stays on.
+      for (const tip of [.15,-.15]) {
+        intent.roll = tip
+        intent.pitch = .14
+        for (let t = 0; t < .8 && fly.seat && fly.state === 'perch';) t += yield
+      }
+      intent.roll = 0
+      hosting = -9
+      // And it is off again, out in front where both can be seen.
+      if (fly.seat) {
+        const way = viewYaw+either(.5)
+        flock.lead(fly,new THREE.Vector3(player.x-Math.sin(way)*4,height(player.x,player.z)+2.2,player.z-Math.cos(way)*4),4)
+        fly.timer = 0
+      }
+      intent.slow = intent.still = false
+      intent.gaze = fly.position
+      intent.neck = .14
+      perk(1.4)
+      yield* rest(1)
+      intent.neck = 0
+      wiggle = .5
+      yield* rest(.45)
     },
 
     // Walk up, and get its nose right in.
@@ -664,6 +720,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       yield* ease(.35,k => { intent.height = -.42*k; intent.shift = .38*k })
       for (let i = 0; i < 2; i++) {
         flower.nudge(-facing.x*1.5,-facing.z*1.5)
+        if (i) pollen?.puff(intent.gaze)
         intent.shift = .46
         yield* rest(.16)
         intent.shift = .36
@@ -1143,71 +1200,81 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       const {x,z,radius} = clearing
       const spot = new THREE.Vector3()
       const middle = new THREE.Vector3(x,height(x,z)+.6,z)
-      let angle = Math.atan2(player.x-x,player.z-z)
+      const front = Math.atan2(view.x,view.z)
       const at = (angle,away) => spot.set(x+Math.sin(angle)*away,0,z+Math.cos(angle)*away)
-      const edge = away => {
-        for (let i = 0; i < 15; i++) {
-          const next = angle+Math.ceil(i/2)*.35*(i%2 ? 1 : -1)
-          if (free(at(next,away),.1)) { angle = next; return true }
-        }
+      const edge = (angle, away) => {
+        for (let i = 0; i < 15; i++) if (free(at(angle+Math.ceil(i/2)*.3*(i%2 ? 1 : -1),away),.45)) return true
         return false
       }
-      if (!edge(radius+.7)) return
+      if (!edge(Math.atan2(player.x-x,player.z-z),radius+.5)) return
+      // It has seen them, and it knows what they do.
       intent.gaze = middle
-      intent.eye = 1.25
-      if (!(yield* travel(spot.clone(),2.3,.2))) return
+      intent.eye = 1.45
+      perk(1.6)
+      const bound = function* (point, speed, reach) {
+        let hop = .25
+        yield* during(travel(point,speed,reach),dt => {
+          if ((hop -= dt) < 0) { perk(2.4); hop = between(.45,.75) }
+        })
+      }
+      yield* bound(spot.clone(),3.4,.3)
+      if (flat(player,middle) > radius+1.6) return
       intent.face = Math.atan2(player.x-x,player.z-z)
-      intent.eye = 1.5
-      intent.roll = either(.2)
-      yield* rest(.35)
-      intent.roll = 0
       intent.height = -.28
       intent.lean = .1
       intent.fuss = true
-      wiggle = .75
-      yield* rest(.45)
+      wiggle = .6
+      yield* rest(.5)
       intent.gaze = null
       intent.height = intent.lean = 0
       intent.fuss = false
       perk(2.4)
-      const legs = 3+Math.floor(random()*2)
-      for (let i = 0; i < legs; i++) {
-        angle += Math.PI+either(between(.35,.95))
-        if (!edge(i === legs-1 ? radius*.35 : radius*.85)) continue
-        const run = travel(spot.clone(),between(3.3,3.9),.35)
-        let step = run.next()
-        for (let hop = .3; !step.done;) {
-          const dt = yield
-          hop -= dt
-          if (hop < 0) { perk(2.5); hop = between(.45,.8) }
-          step = run.next(dt)
-        }
+      // Across and back as we see it, and then to the far side of what is left.
+      const side = Math.sin(Math.atan2(player.x-x,player.z-z)-front) > 0 ? 1 : -1
+      for (const [angle,away] of [[front-side*1.7,.8],[front+side*1.75,.75],[front+Math.PI,.35]]) {
+        if (!edge(angle,radius*away)) continue
+        yield* bound(spot.clone(),3.8,.35)
         // Pull up short: weight pitches forward, then settles.
         body.shift.velocity += 1.6
         body.height.velocity -= 1.5
         body.lean.velocity += 1.1
-        yield* rest(between(.12,.3))
+        yield* rest(.12)
       }
-      // Stand in the middle of it and watch them go.
-      const drifting = new THREE.Vector3()
-      intent.face = viewYaw+.35
-      intent.eye = 1.5
-      intent.neck = .1
-      intent.gaze = drifting
-      const bat = new THREE.Vector3()
-      for (let t = 0; t < 2.2;) {
-        drifting.set(player.x+.5+t*.75,height(player.x,player.z)+1.7+t*.5,player.z+1.3-t*.3)
-        intent.roll = .14*Math.sin(t*1.3)
-        // A slow reach for one, and a couple of pats at the air.
-        intent.paw = t > .4 && t < 2 ? before(1.15,.45,1.05+.16*Math.sin((t-.4)*8),bat) : null
+      // The ones still standing are between it and us. A great big breath...
+      intent.yaw = intent.face = viewYaw
+      yield* rest(.3)
+      intent.shift = -.2
+      intent.height = .1
+      intent.pitch = .34
+      intent.eye = 1.3
+      yield* rest(.5)
+      // ...and out, from one side to the other.
+      intent.squint = true
+      intent.shift = .36
+      intent.height = -.24
+      intent.pitch = -.2
+      const way = either(.5)
+      for (let t = 0, puffs = 0; t < .8;) {
+        intent.yaw = viewYaw+way*(1-t/.4)
         t += yield
+        if (t < puffs*.2+.12) continue
+        puffs++
+        const s = -Math.sin(look.yaw.value), c = -Math.cos(look.yaw.value)
+        clocks.puff(spot.set(player.x+s*1.9,0,player.z+c*1.9),1.4,s*2.6,c*2.6)
       }
-      intent.paw = null
+      intent.squint = false
+      intent.shift = -.06
+      intent.height = .06
+      intent.eye = 1.6
+      say?.('happy')
+      // Up they go, and its head goes up after them.
+      yield* ease(.9,k => { intent.pitch = -.2+.6*k; intent.yaw = viewYaw-.45*k; intent.roll = .16*Math.sin(k*5) })
       intent.roll = 0
-      intent.gaze = null
-      intent.yaw = look.yaw.value
+      intent.yaw = viewYaw
+      intent.pitch = .1
       wiggle = .6
-      yield* rest(.35)
+      perk(1.6)
+      yield* rest(.5)
     },
 
     // The sea keeps coming at it and then thinking better of it.
@@ -1435,12 +1502,16 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.height = .05
       perk(2.4)
       yield* rest(.6)
+      // Did you see that?
       say?.('happy')
-      intent.roll = 0
-      intent.height = -.05
-      wiggle = .8
-      perk(1.3)
-      yield* rest(.4)
+      intent.gaze = null
+      intent.yaw = facing
+      intent.pitch = .16
+      intent.shift = 0
+      intent.height = .02
+      wiggle = .7
+      perk(1.6)
+      yield* rest(.7)
     },
 
     // Shake something loose.
@@ -1522,7 +1593,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         return free(spot.set(base.x+Math.sin(angle)*2,0,base.z+Math.cos(angle)*2),.05)
       })
       if (!side) return
-            if (!(yield* travel(spot,2.4,.1))) return
+      if (!(yield* travel(spot,2.9,.1))) return
       const facing = viewYaw-side*.45
       intent.face = intent.yaw = facing
       intent.pitch = .1
@@ -1553,33 +1624,47 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.eye = .5
       intent.roll = side*.13
       intent.still = true
-      const asleep = between(3.6,4.6)
-      let leaf = 2.4
+      // Long enough to be sure of it, and then something lands on its head.
+      let fly = null, leaves = -1, woken = 9
       dreaming = true
-      for (let t = 0; t < asleep;) {
-        intent.height = -.75+.035*Math.sin(t*1.35)
-        const dt = yield
-        t += dt
-        if (leaf > 0 && (leaf -= dt) <= 0) tree.over(pivot,2.2)
+      for (let t = 0; t < Math.min(woken,6);) {
+        intent.height = -.75+.05*Math.sin(t*2.1)
+        const before = t
+        t += yield
+        if (before < .4 && t >= .4) fly = invite(4.5)
+        if (t >= 1.7 && leaves < 0 && !fly?.seat) { leaves = tree.riders; tree.over(pivot,1) }
+        // A moment to feel it. A leaf that misses is still a leaf going by.
+        if (woken === 9 && (fly?.seat && fly.state === 'perch' || leaves >= 0 && (tree.riders > leaves || t > 3.4))) woken = Math.max(2.4,t+.35)
       }
       dreaming = false
-      // Awake at once, for no clear reason.
       intent.slow = false
+      intent.roll = 0
+      if (fly?.seat && fly.state === 'perch') {
+        // One eye, then up, as gently as it can.
+        last.guest = clock
+        intent.lid = .5
+        yield* rest(.45)
+        intent.lid = 1
+        intent.low = false
+        yield* ease(.7,k => { intent.height = -.75+.7*k; intent.pitch = -.2+.4*k })
+        yield* behaviors.guest(fly)
+        return
+      }
+      // Awake at once, and what was that?
       intent.lid = 1
       intent.eye = 1.6
-      intent.roll = 0
       intent.height = 0
-      intent.pitch = .1
+      intent.pitch = .3
       perk(1.9)
-      yield* rest(.5)
-      intent.yaw = facing+.9
-      yield* rest(.55)
-      intent.yaw = facing-.8
-      yield* rest(.6)
+      yield* rest(.45)
+      intent.yaw = facing+.8
+      yield* rest(.4)
+      intent.yaw = facing-.5
+      yield* rest(.45)
       intent.yaw = facing
       intent.pitch = 0
       intent.eye = 1
-      yield* rest(.2)
+      yield* rest(.15)
       yield* shake()
     },
 
@@ -1833,14 +1918,14 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     *blossom(flower = blooming()) {
       if (!flower) return
       const {at, near} = flower
-      // Beside it as we see it, never behind it.
+      // Beside it and a little back, so that it looks our way over the flowers.
       const front = Math.atan2(view.x,view.z), stand = new THREE.Vector3(), spot = new THREE.Vector3()
       let best = Infinity
-      for (const side of [-1,1]) for (const turn of [1.25,1.05,1.45,.8]) {
+      for (const side of [-1,1]) for (const turn of [2.2,2.05,2.35,1.9,1.6,1.3]) {
         const angle = front+side*turn
         spot.set(at.x+Math.sin(angle)*near,0,at.z+Math.cos(angle)*near)
-        const cost = flat(spot,player)+Math.abs(turn-1.25)*4
-        if (cost < best && free(spot,.05)) { best = cost; stand.copy(spot) }
+        const cost = flat(spot,player)+Math.abs(turn-2.2)*5
+        if (cost < best && free(spot,.05) && visible(spot)) { best = cost; stand.copy(spot) }
       }
       if (best === Infinity) return
       if (!(yield* travel(stand,2.6,.15))) return
@@ -2193,7 +2278,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   return {
     pose, velocity, attention, play:start, reflecting,
     /* A place to land, once it has been standing still for a moment. */
-    get seat() { return quiet > 1.2 && (current?.name === 'guest' || clock-(last.guest ?? -99) > 45) ? perch : null },
+    get seat() { return !controlled && clock < hosting ? perch : quiet > 1.2 && (current?.name === 'guest' || clock-(last.guest ?? -99) > 45) ? perch : null },
     heading:yaw,
     lantern:1,
     get asleep() { return dreaming && !controlled && current?.name === 'nap' },
