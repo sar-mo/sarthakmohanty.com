@@ -213,8 +213,8 @@ export function songbirds(world) {
       // She is the builder and the careful one; he is bold and likes to be heard.
       bold:sex === 'he' ? 1 : .65
     }
-    b.life = life.add({kind:'bird', at:b.at, size:.18, pace:0, doing:'', asleep:false, mood:'calm', sex, reply() {
-      if (b.flying || b.flee || b.asleep || !idling(b)) return 0
+    b.life = life.add({kind:'bird', at:b.at, size:.18, pace:0, doing:'', asleep:false, mood:'calm', sex, get game() { return !(b.flying || b.flee || b.asleep || !idling(b)) }, reply() {
+      if (!b.life.game) return 0
       // From the ground, up onto something first, to be seen. Then it stays put
       // for a while, in case there is more.
       const to = b.plan === 'answer' ? null : lookout(b), up = to ? airtime(b.at.distanceTo(to.at(spot))) : 0
