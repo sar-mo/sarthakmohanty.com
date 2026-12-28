@@ -11,7 +11,7 @@ const {lerp, clamp, smoothstep} = THREE.MathUtils
 const vec = (x, y, z) => new THREE.Vector3(x,y,z)
 const upright = vec(0,1,0)
 // Dry sand, the same as the ground's, for whatever has blown up against things.
-export const dune = new THREE.Color(.68,.53,.34)
+export const dune = new THREE.Color(.755,.56,.32)
 
 // A spot on the beach: so far along it, and so far up from the waterline.
 const spot = (z, up) => { const x = shoreline(z)+up; return vec(x,height(x,z),z) }
