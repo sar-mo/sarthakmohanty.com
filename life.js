@@ -23,12 +23,12 @@ export function living() {
     add(thing) { all.push(thing); return thing },
     remove(thing) { const i = all.indexOf(thing); if (i >= 0) all.splice(i,1) },
     /* The closest thing of some kinds, or null. */
-    near(at, reach, kinds, except) {
+    near(at, reach, kinds, except, accepts) {
       let best = null, far = reach
       for (const thing of all) {
         if (thing === except || kinds && !kinds.includes(thing.kind)) continue
         const d = Math.hypot(thing.at.x-at.x,thing.at.z-at.z)
-        if (d < far) { far = d; best = thing }
+        if (d < far && (!accepts || accepts(thing))) { far = d; best = thing }
       }
       return best
     },
