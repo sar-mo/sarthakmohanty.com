@@ -1,6 +1,7 @@
 import { atmosphere } from './atmosphere.js'
 import { effects } from './effects.js'
-import { height, reclaimed, shade, verge, wet } from './terrain.js'
+import { surf } from './surf.js'
+import { height, offshore, reclaimed, sand, shade, shoreline, tide, verge, wet } from './terrain.js'
 
 /*
  * Listens to the world and gives it a voice. Browsers stay silent until the
@@ -10,13 +11,13 @@ import { height, reclaimed, shade, verge, wet } from './terrain.js'
 // How loud everything is together.
 const volume = 1
 // What it says when it takes to something.
-const moods = {watch:'curious', follow:'curious', romp:'happy', chase:'happy', guilt:'startled', mirror:'curious'}
+const moods = {watch:'curious', follow:'curious', romp:'happy', chase:'happy', guilt:'startled', mirror:'curious', comb:'curious'}
 
-export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, puddles}) {
+export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, puddles, sea}) {
   const button = document.querySelector('#sound')
   let wanted = true
   try { wanted = localStorage.getItem('sound') !== 'off' } catch {}
-  let ctx = null, master, air, play, broken = false, woken = false, hello = Infinity, loosed = 0, worn = 0, heavy = false, where = null
+  let ctx = null, master, air, play, swell, broken = false, woken = false, hello = Infinity, loosed = 0, worn = 0, heavy = false, where = null
   let spoke = -9, clock = 0, doing = null, dozing = false, standing = 0, swung = -9, way = 1, still = null
   const down = []
   const pan = point => Math.max(-1,Math.min(1,side(point)))*.7
@@ -64,8 +65,9 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
     master.connect(guard).connect(ctx.destination)
     air = atmosphere(ctx,master)
     play = effects(ctx,master)
+    swell = surf(ctx,master)
     if (ctx.state === 'running') ctx.suspend()
-    const ready = safely(() => { if (ctx && play.ready()) setTimeout(ready,250) })
+    const ready = safely(() => { if (ctx && (play.ready() || swell.ready())) setTimeout(ready,200) })
     setTimeout(ready,600)
   })
   const begin = safely(() => {
@@ -110,7 +112,14 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
   puddles.torn = safely(pool => { if (heard()) play.splash(pan(pool)) })
   blaze.stamped = safely(() => { if (heard()) play.stamp() })
 
+  // How near the water is, and where: all of it at the waterline, none of it
+  // from the middle of the meadow.
+  let near = 0
+  sea.broke = safely((force,at) => { if (heard() && near > 0) swell.wave(force,pan(at),near) })
+
   const under = foot => {
+    if (sea.water(foot.x,foot.z) > .015) return 'wade'
+    if (sand(foot.x,foot.z) > .5) return offshore(foot.x,foot.z) > -sea.reached-.3 ? 'damp' : 'sand'
     if (wet(foot.x,foot.z) < 1) return 'water'
     if (verge(foot.x,foot.z) < 0 && reclaimed(foot.x,foot.z) < .6) return 'path'
     return shade(foot.x,foot.z) > .35 ? 'litter' : 'grass'
@@ -139,6 +148,9 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
       clock += dt
       if (!heard()) return
       air.update(dt,{night,wind:Math.min(1,wind),fire:Math.min(1,fires.reduce((sum,fire) => sum+fire.w,0)*.4)})
+      near = Math.max(0,Math.min(1,1+(offshore(player.x,player.z)+1)/13))
+      const coast = shoreline(player.z)-1.5
+      swell.update(dt,{near,side:Math.max(-1,Math.min(1,side({x:coast,y:tide,z:player.z}))),night,wind:Math.min(1,wind)})
       play.charge(charge)
 
       if (clock > hello) {
@@ -161,14 +173,14 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
       if (landed.length) {
         const foot = landed.reduce((sum,foot) => ({x:sum.x+foot.x/landed.length,z:sum.z+foot.z/landed.length}),{x:0,z:0})
         const grounds = landed.map(under)
-        const ground = grounds.includes('water') ? 'water' : grounds[0]
+        const ground = grounds.includes('wade') ? 'wade' : grounds.includes('water') ? 'water' : grounds[0]
         const from = Math.max(-1,Math.min(1,side({x:foot.x,y:height(foot.x,foot.z),z:foot.z})))*.7
         const push = Math.min(1,pace/6)
         if (ground === 'water') {
           // One pair splashes, the other only follows through.
           heavy = !heavy
           play.plish(push,from,heavy ? 0 : -5)
-        } else if (ground === 'path') {
+        } else if (ground === 'path' || ground === 'wade') {
           // Left, right: the second of each pair is lighter.
           heavy = !heavy
           play.step({pan:from,weight:push,ground,extra:heavy ? 0 : -4})

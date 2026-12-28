@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { coastShader, deep, height, offshore, shoreline, tide } from './terrain.js'
-import { breaker, shoreShader, wash, water } from './shore.js'
+import { breaker, breaking, shoreShader, wash, water } from './shore.js'
 import { ocean, oceanShader } from './ocean.js'
 import { skyShader } from './sky.js'
 import { field } from './stencil.js'
@@ -355,12 +355,14 @@ export function sea(scene, sky, shore, sparks, coarse) {
   }
   const landed = sparks.landed
   sparks.landed = (x,z) => { landed?.(x,z); if (water(x,z,time) > .01) shore.push(x,z,.09,.5) }
-  let feet = []
+  let feet = [], count = null, reached = 1
   const falls = []
   const boils = []
 
   return {
     get time() { return time },
+    /* How far up the last wave got, which is how far the sand is still wet. */
+    get reached() { return reached },
     water:(x,z) => water(x,z,time),
     wash:z => wash(z,time),
     /* Which way the wash is carrying things here, up the sand or back. */
@@ -394,6 +396,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
       time += dt
       shore.uniforms.seaTime.value = time
       swell.update(time)
+      const {n,force} = breaking(player.z,time)
+      if (n !== count) { if (count !== null) this.broke?.(force,{x:shoreline(player.z)-2.4,y:tide,z:player.z}); count = n }
+      reached = Math.max(wash(player.z,time),reached-dt*.12)
 
       let made = 0
       for (let i = falls.length-1; i >= 0; i--) {
