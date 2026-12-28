@@ -415,11 +415,13 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       let left = between(4.5,7)
       let poised = 0
       let hop = .6
+      let unseen = 0
       {
         while (left > 0) {
           const distance = flat(fly.position,player)
-          // It is off somewhere. Let it go.
-          if (distance > 8 || fly.fear > 1.2 || Math.hypot(fly.position.x,fly.position.z) > home+.5) break
+          // It is off somewhere, or round the back of the tree where nobody
+          // could see either of them. Let it go.
+          if (distance > 8 || fly.fear > 1.2 || tree?.covers(fly.position,.9) || unseen > .4 || Math.hypot(fly.position.x,fly.position.z) > home+.5) break
           const landed = fly.state === 'perch'
           intent.goal = fly.position
           // Bound after it in the air; stalk it on a flower.
@@ -431,6 +433,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           const dt = yield
           left -= dt
           hop -= dt
+          unseen = tree?.covers(player) ? unseen+dt : 0
           // Waiting, or stuck behind something: either way it makes its move.
           poised = landed && distance < 2.4 || velocity.length() < .2 ? poised+dt : 0
           // Close enough. It jumps, and the butterfly is already gone.
@@ -1811,7 +1814,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     const stone = clock > 12 && pebbles?.next(player)
     const water = reflecting()
     const flies = flock.flock
-      .filter(fly => !['dance'].includes(fly.state) && !fly.fear && !fly.seat && flat(fly.position,player) < 6 && Math.hypot(fly.position.x,fly.position.z) < home-1)
+      .filter(fly => !['dance'].includes(fly.state) && !fly.fear && !fly.seat && !tree?.covers(fly.position,1.2) && flat(fly.position,player) < 6 && Math.hypot(fly.position.x,fly.position.z) < home-1)
       .sort((a,b) => flat(a.position,player)-flat(b.position,player))
     const fly = flies[0]
     const flower = flowers.filter(option => option.length > .66 && option.health === 1 && smelled.every(old => flat(old,option) > 3) && flat(option,player) > 1.5 && flat(option,player) < 7 &&
