@@ -8,8 +8,8 @@ const screen = `
   void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }`
 
 /*
- * The finishing pass: light shafts, bloom, puddle reflections, and the
- * slightest softness away from the robot. The scene is drawn at half size
+ * The finishing pass: light shafts, bloom, puddle reflections, and a lens that
+ * is sharp where the robot is and goes soft toward the edges. The scene is drawn at half size
  * and the shafts at a quarter, so all of it stays cheap.
  *
  * The camera only ever sits on whole pixels of that half-size picture, so the
@@ -23,7 +23,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   frame.depthTexture = new THREE.DepthTexture(4,4,THREE.UnsignedInt248Type)
   frame.depthTexture.format = THREE.DepthStencilFormat
   frame.samples = coarse ? 2 : 4
-  const finished = target(false)
+  const finished = target(false), focused = target(false)
   const glows = [target(false),target(false)]
 
   const shared = {
@@ -164,13 +164,6 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       float d = texture2D(depth,at).r;
       vec4 here = seen(at);
       vec3 color = here.rgb;
-      // Focus falls away gently in front of and behind the robot.
-      float blur = smoothstep(.055,.14,abs(d-focus))*(1.-simple);
-      if (blur > .01) {
-        vec2 r = texel*blur*1.15;
-        color = color*.36+.16*(seen(at+r*vec2(.9,.4)).rgb+seen(at+r*vec2(-.4,.9)).rgb
-          +seen(at+r*vec2(-.9,-.4)).rgb+seen(at+r*vec2(.4,-.9)).rgb);
-      }
       float wet = 1.-clamp(here.a,0.,1.);
       if (wet > .02) {
         vec3 p = worldAt(at,d);
@@ -204,9 +197,45 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       gl_FragColor = vec4(color+(weave(gl_FragCoord.xy+7.)-.5)*.004,1.);
     }`)
 
+  // Out of focus, every point of light becomes a disc the shape of the opening
+  // it came through. Dull things only go soft; anything bright enough shows its
+  // disc, and that is all there is to it.
+  const lens = pass({image:{value:finished.texture},depth:shared.depth,texel:shared.texel,focus:shared.focus,simple:shared.simple},`
+    varying vec2 at;
+    uniform sampler2D image, depth;
+    uniform vec2 texel;
+    uniform float focus, simple;
+    // How far out of focus: by distance from the robot, and toward the rim.
+    float softness(vec2 uv) {
+      vec2 out2 = (uv-.5)*2.;
+      float rim = smoothstep(.62,1.25,length(out2*vec2(.92,1.)));
+      float far = smoothstep(.04,.12,abs(texture2D(depth,uv).r-focus));
+      return max(rim,far*.6);
+    }
+    void main() {
+      vec3 here = texture2D(image,at).rgb;
+      float wide = softness(at)*${coarse ? '4.' : '5.'}*(1.-simple);
+      gl_FragColor = vec4(here,1.);
+      if (wide < .6) return;
+      const int taps = ${coarse ? 36 : 64};
+      vec3 sum = here;
+      float all = 1.;
+      for (int i = 0; i < taps; i++) {
+        float r = sqrt((float(i)+.5)/float(taps)), a = float(i)*2.3999632;
+        vec2 uv = at+vec2(cos(a),sin(a))*r*wide*texel;
+        vec3 c = min(texture2D(image,uv).rgb,vec3(12.));
+        // Something in focus does not spill over what is behind it.
+        float weight = smoothstep(r*wide-1.,r*wide,softness(uv)*${coarse ? '4.' : '5.'}+.5);
+        weight *= 1.+4.*smoothstep(1.1,3.5,max(c.r,max(c.g,c.b)));
+        sum += c*weight;
+        all += weight;
+      }
+      gl_FragColor = vec4(mix(here,sum/all,smoothstep(.6,1.4,wide)),1.);
+    }`)
+
   // Enlarge with crisp pixels whose edges blend over one screen pixel, which
   // lets the picture slide by any fraction without a jump.
-  const enlarge = pass({image:{value:finished.texture},size:{value:new THREE.Vector2()},screen:{value:new THREE.Vector2()},slide:{value:new THREE.Vector2()}},`
+  const enlarge = pass({image:{value:focused.texture},size:{value:new THREE.Vector2()},screen:{value:new THREE.Vector2()},slide:{value:new THREE.Vector2()}},`
     varying vec2 at;
     uniform sampler2D image;
     uniform vec2 size, screen, slide;
@@ -233,7 +262,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
 
   return {
     simplify(amount) { shared.simple.value = amount },
-    frame, materials:[gather,compose],
+    frame, materials:[gather,compose,lens],
     set waves(value) { compose.uniforms.waves.value = value },
     steady:true,
     /* The picture has a spare pixel on every side to slide into. */
@@ -243,6 +272,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       height += 2
       frame.setSize(width,height)
       finished.setSize(width,height)
+      focused.setSize(width,height)
       enlarge.uniforms.size.value.set(width,height)
       enlarge.uniforms.screen.value.set(across,down)
       shared.texel.value.set(1/width,1/height)
@@ -282,6 +312,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         run(soften,glows[0])
       }
       run(compose,finished)
+      run(lens,focused)
       run(enlarge,null)
       renderer.shadowMap.autoUpdate = shadows
     }

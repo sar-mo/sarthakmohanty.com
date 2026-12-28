@@ -18,7 +18,6 @@ import { pace } from './pace.js'
 import { water } from './water.js'
 import { coast, sea as ocean } from './sea.js'
 import { flotsam } from './flotsam.js'
-import { glitter } from './glitter.js'
 import { dew } from './dew.js'
 import { relics } from './relics.js'
 import { embers } from './embers.js'
@@ -73,7 +72,7 @@ function resize() {
   scene.fog.near = 45 - 7 * wide
   scene.fog.far = 45 + 37 * wide
   camera.updateProjectionMatrix()
-  sparks.scale.value = glowing.scale.value = glints.scale.value = drops.scale.value = 1 / pixel
+  sparks.scale.value = glowing.scale.value = drops.scale.value = 1 / pixel
   const sharp = Math.min(2, devicePixelRatio)
   const across = Math.round(innerWidth * sharp)
   const down = Math.round(innerHeight * sharp)
@@ -121,7 +120,6 @@ const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
 const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
 sea.around(buried.wet)
-const glints = glitter(scene,light.uniforms,sea.uniforms,coarse)
 
 // Everything a shot does to the world around it.
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -627,7 +625,6 @@ renderer.setAnimationLoop(now => {
   moon.update(dt)
   sea.update(dt,player,walk?.yaw ?? 0)
   buried.update(dt,time)
-  glints.update(focus,light.uniforms)
   drops.update(time,focus)
   adrift.update(dt,time,walk?.feet ?? [],{x:player.x,pace:pacing},gusts)
   burn.uniforms.clock.value = time
