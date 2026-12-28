@@ -1715,7 +1715,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       for (const [i,stone] of ahead.entries()) {
         const next = ahead[i+1]
         eyes.set(next?.x ?? stone.x,stone.top,next?.z ?? stone.z+way*2)
-        yield* travel(toward.set(stone.x,0,stone.z),1.05,.12,undefined,1.4)
+        yield* travel(toward.set(path(stone.z),0,stone.z),1.05,.12,undefined,1.4)
         yield* rest(between(.1,.35))
         if (i === 1) {
           // Something went by under there.

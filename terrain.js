@@ -106,11 +106,11 @@ export const streamShader = `
   }
 `
 
-// Flat stones across the ford, a stride apart. Feet use them; the ground mesh
-// is too coarse to, so they are drawn on their own.
-export const steps = [[-1.5,.16,.33],[-.52,-.2,.4],[.5,.17,.36],[1.46,-.12,.31]].map(([along,off,r],i) => {
-  const z = run(-.2)+along, x = path(z)+off
-  return {x, z, r, turn:i*1.7, top:level(x)+[.12,.09,.11,.13][i]}
+// Flat stones across the ford, in two loose lines a stride apart. Feet use them;
+// the ground mesh is too coarse to, so they are drawn on their own.
+export const steps = [[-1.62,-.72,.35],[-1.05,.7,.4],[-.2,-.62,.44],[.42,.74,.37],[1.12,-.74,.4],[1.74,.6,.33]].map(([along,off,r],i) => {
+  const z = run(path(15.6)+off)+along, x = path(z)+off
+  return {x, z, r, turn:i*1.7, top:level(x)+[.12,.09,.13,.1,.12,.09][i]}
 })
 export const stepped = (x, z) => steps.find(s => Math.hypot(x-s.x,z-s.z) < s.r)
 // What a foot comes down on.

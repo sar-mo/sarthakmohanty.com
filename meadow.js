@@ -292,6 +292,18 @@ export function rockCollision(rocks) {
   /* Draw a foothold in toward the body until it is clear of the rocks. */
   const lumps = []
   function footing(foot, body) {
+    // Over the ford it reaches for a stone, if there is one near enough.
+    if (foot.z > 13 && Math.abs(foot.x) < 3) {
+      let best = null, near = .66
+      for (const step of steps) {
+        const d = Math.hypot(foot.x-step.x,foot.z-step.z)
+        if (d < near) { near = d; best = step }
+      }
+      if (best && near > best.r*.45) {
+        foot.x = best.x+(foot.x-best.x)*best.r*.45/near
+        foot.z = best.z+(foot.z-best.z)*best.r*.45/near
+      }
+    }
     for (const {x,z,r} of lumps) {
       const dx = foot.x-x, dz = foot.z-z, d = Math.hypot(dx,dz), clear = r+.17
       if (d >= clear) continue
