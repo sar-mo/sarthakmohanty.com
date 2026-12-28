@@ -260,7 +260,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   }
 
   // Up, up, and out: whatever is in front of it goes flying.
-  function* sneeze(way) {
+  function* sneeze(way, then) {
     intent.gaze = null
     intent.yaw = Math.atan2(-way.x,-way.z)
     intent.squint = true
@@ -278,6 +278,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     const spot = new THREE.Vector3(player.x+way.x*1.55,0,player.z+way.z*1.55)
     spot.y = height(spot.x,spot.z)+.55
     burst?.(spot,way)
+    then?.()
     for (const fly of flock.flock) if (flat(fly.position,spot) < 3.5) flock.shoo(fly,player)
     jolt.x.velocity -= way.x*4
     jolt.z.velocity -= way.z*4
@@ -1643,12 +1644,16 @@ for (let t = 0; t < 2.6 && flat(at,player) < 8;) {
     *blossom(flower = blooming()) {
       if (!flower) return
       const {at, near} = flower
-      const away = Math.atan2(player.x-at.x,player.z-at.z), stand = new THREE.Vector3()
-      for (let i = 0; i < 14; i++) {
-        const angle = away+Math.ceil(i/2)*.35*(i%2 ? 1 : -1)
-        stand.set(at.x+Math.sin(angle)*near,0,at.z+Math.cos(angle)*near)
-        if (free(stand,.05)) break
+      // Beside it as we see it, never behind it.
+      const front = Math.atan2(view.x,view.z), stand = new THREE.Vector3(), spot = new THREE.Vector3()
+      let best = Infinity
+      for (const side of [-1,1]) for (const turn of [1.25,1.05,1.45,.8]) {
+        const angle = front+side*turn
+        spot.set(at.x+Math.sin(angle)*near,0,at.z+Math.cos(angle)*near)
+        const cost = flat(spot,player)+Math.abs(turn-1.25)*4
+        if (cost < best && free(spot,.05)) { best = cost; stand.copy(spot) }
       }
+      if (best === Infinity) return
       if (!(yield* travel(stand,2.6,.15))) return
       const low = at.y-height(at.x,at.z) < .5
       intent.gaze = at
@@ -1656,15 +1661,14 @@ for (let t = 0; t < 2.6 && flat(at,player) < 8;) {
       intent.lean = low ? .16 : .08
       intent.height = low ? -.34 : .02
       intent.neck = .12
-yield* rest(.4)
+      yield* rest(.4)
       for (let i = 0; i < 2; i++) {
         intent.shift = .2
         yield* rest(.16)
         intent.shift = .06
         yield* rest(.14)
       }
-      yield* sneeze(new THREE.Vector3(at.x-player.x,0,at.z-player.z).normalize())
-      wild?.hibiscus?.tremble?.(player,1)
+      yield* sneeze(new THREE.Vector3(at.x-player.x,0,at.z-player.z).normalize(),() => wild?.hibiscus?.tremble?.(player,1))
     },
 
     *settle() {
