@@ -272,6 +272,9 @@ function aim(dt) {
   mind.aim(dt,angle,watching ? 30 : 9)
 }
 window.addEventListener('keydown', event => {
+  // Shortcuts belong to the browser. A Mac never says when their letter comes
+  // back up, so it would be held down for good.
+  if (event.metaKey || event.ctrlKey || event.altKey) return keys.clear()
   const key = event.key.toLowerCase()
   // Runs. Nobody is told; people try it anyway.
   if (key === 'shift') keys.add(key)
