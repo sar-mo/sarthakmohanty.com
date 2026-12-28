@@ -57,7 +57,7 @@ export const coastShader = `
  * once for the shaders, like the rest of the land.
  */
 export const run = x => 15.8+1.3*Math.sin(x*.28)+.5*Math.sin(x*.61)
-const heading = x => .364*Math.cos(x*.28)+.305*Math.cos(x*.61)
+export const heading = x => .364*Math.cos(x*.28)+.305*Math.cos(x*.61)
 const bell = (x, middle, wide) => Math.exp(-(((x-middle)/wide)**2))
 export const pond = {x:-11, z:run(-11), rx:2.3, rz:2.2}
 // Half its width, how deep it is in the middle, and where its surface lies.

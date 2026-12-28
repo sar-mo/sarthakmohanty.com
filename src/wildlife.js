@@ -12,6 +12,7 @@ import { seaside } from './animals/seaside.js'
 import { rabbits } from './animals/rabbits.js'
 import { spider } from './animals/spider.js'
 import { crawlers } from './animals/crawlers.js'
+import { boat } from './world/boat.js'
 
 /*
  * Everything that lives here besides the robot. It is put together a piece at a
@@ -32,7 +33,8 @@ const makers = {
   seaside:{make:seaside},
   rabbits:{make:rabbits, uses:['garden']},
   spider:{make:spider},
-  crawlers:{make:crawlers}
+  crawlers:{make:crawlers},
+  boat:{make:boat}
 }
 /* The world as one of them sees it. While developing, using another without
    saying so above is reported, or nobody would know that they are connected. */
