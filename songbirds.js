@@ -126,27 +126,31 @@ export function songbirds(world) {
   // The wrecked boat is shared with the gulls, so it goes by the name they use.
   for (const one of world.buried?.perches ?? []) if (one.kind === 'boat') places.push({key:one, kind:'boat', at:out => out.copy(one.at)})
   // The boulders, and the bigger stones along the stream.
-  let surveyed = false
-  function survey() {
-    surveyed = true
+  // One frame for how high they are, and the next for which can be seen.
+  const surveys = [cover,tops]
+  function tops() {
     const rocks = scene.getObjectByName('rocks')
     if (!rocks) return
     const spots = [...obstacles.filter(o => o.radius > 1.5).map(o => ({x:o.center.x,y:0,z:o.center.z,o})),
       ...boulders.filter(({r}) => r > .42).map(({x,z}) => ({x,y:0,z}))]
-    const tops = extent(rocks,spots,east,south,up)
+    const high = extent(rocks,spots,east,south,up)
     spots.forEach(({x,z,o}, i) => {
-      const y = tops[i]
+      const y = high[i]
       if (y < height(x,z)+.3) return
       if (o) o.top = y
       places.push({key:'rock'+i, kind:'rock', at:out => out.set(x,y,z)})
     })
-    // Which of them a boulder stands in front of, even by half. Nobody would see
-    // who sat there. What is under its feet does not count.
+  }
+  // Which of them a boulder stands in front of, even by half. Nobody would see
+  // who sat there. What is under its feet does not count.
+  function cover() {
+    const rocks = scene.getObjectByName('rocks')
+    if (!rocks) return
     const still = places.filter(p => !p.high && p.kind !== 'swing')
     const right = new THREE.Vector3().crossVectors(up,view).normalize(), above = new THREE.Vector3().crossVectors(view,right)
     const seen = still.flatMap(p => { const at = p.at(new THREE.Vector3()); return [[0,.05],[-.16,.2],[.16,.2]].map(([x,y]) => at.clone().addScaledVector(right,x).addScaledVector(up,y)) })
-    const cover = extent(rocks,seen,right,above,view)
-    still.forEach((p, i) => { p.hidden = [0,1,2].some(k => cover[i*3+k] > seen[i*3+k].dot(view)+.25) })
+    const nearest = extent(rocks,seen,right,above,view)
+    still.forEach((p, i) => { p.hidden = [0,1,2].some(k => nearest[i*3+k] > seen[i*3+k].dot(view)+.25) })
   }
   const shown = new THREE.Vector3()
   /* Is a spot in the picture just now, with neither a rock nor the robot in front? */
@@ -1051,7 +1055,7 @@ export function songbirds(world) {
       if (!dt) return
       clock += dt
       if (!started) begin()
-      if (!surveyed) survey()
+      surveys.pop()?.()
       still = robot.pace < .08 && !robot.driven ? still+dt : 0
       if (Math.floor(clock*2) !== Math.floor((clock-dt)*2)) {
         gull = life.near(home.at,7,['gull']) ?? life.near(he.at,4,['gull'])
