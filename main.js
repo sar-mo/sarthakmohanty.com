@@ -18,6 +18,7 @@ import { pace } from './pace.js'
 import { water } from './water.js'
 import { coast, sea as ocean } from './sea.js'
 import { flotsam } from './flotsam.js'
+import { relics } from './relics.js'
 import { embers } from './embers.js'
 import { dandelions } from './dandelions.js'
 import { tree } from './tree.js'
@@ -76,6 +77,7 @@ const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)
 const burn = burnField()
 const shore = coast(coarse)
+const buried = relics(scene,light.uniforms,coarse)
 ground(scene,burn,light.uniforms,shore.uniforms)
 const {rocks, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing} = rockCollision(rocks)
@@ -88,7 +90,7 @@ const edge = barrier(scene,light.uniforms)
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
 const stones = pebbles(scene,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
-obstacles.push(plank.core,depths)
+obstacles.push(plank.core,depths,...buried.obstacles)
 const flock = butterflies(scene,flowers,obstacles,new THREE.Vector3(0,0,4))
 const glowing = fireflies(scene,light.uniforms,flock.flock,coarse)
 const dust = pollen(scene)
@@ -105,6 +107,7 @@ post.waves = puddles.map
 const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
 const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
+sea.around(buried.wet)
 
 // Everything a shot does to the world around it.
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -119,7 +122,7 @@ const listen = sound({
 })
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
-const fire = laser(scene,[...rocks,...oak.trunk],{dust:sparks, reach:wallAt, onFire({origin,direction,length,hit,barred}) {
+const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, onFire({origin,direction,length,hit,barred}) {
   burn.line(origin,direction,length)
   sparks.smoulder(origin,direction,length)
   burn.uniforms.blast.value.set(origin.x,origin.z,origin.x+direction.x*length,origin.z+direction.z*length)
@@ -343,8 +346,8 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
-  mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
-  if (import.meta.env.DEV) window.robot = {blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
+  if (import.meta.env.DEV) window.robot = {blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, undefined, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
 
 // Whatever is loose goes with the wind, and flowers bow as the front passes.
@@ -596,6 +599,7 @@ renderer.setAnimationLoop(now => {
   wasAt.copy(player)
   puddles.update(dt,time,pacing)
   sea.update(dt,player,walk?.yaw ?? 0)
+  buried.update(dt,time,player,light.night)
   adrift.update(dt,time,walk?.feet ?? [],{x:player.x,pace:pacing},gusts)
   burn.uniforms.clock.value = time
   burn.uniforms.blastAge.value += dt
