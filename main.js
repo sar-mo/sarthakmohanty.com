@@ -391,7 +391,10 @@ const arrival = loadRobot().then(({scene: robot}) => {
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst, jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
   if (import.meta.env.DEV) window.robot = {life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
-}, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
+}, () => {
+  document.querySelector('#error').textContent = 'Could not load the robot.'
+  door.failed()
+})
 
 // A sneeze. Flowers bow away from it and some of their petals go with it.
 function burst(at, way) {
