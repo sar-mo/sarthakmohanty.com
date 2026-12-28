@@ -20,6 +20,11 @@ export const posts = [[-w,-d],[-w/3,-d],[w/3,-d,'open'],[w,-d],[w,0],[w,d],[w/3,
   .map(([u,v,open]) => ({...inPlot(u,v),open:Boolean(open),tall:.95}))
 // The spider's corner: the span nearest the viewer, in full sun.
 export const webSpan = [posts[6],posts[7]]
+// Grass keeps low on this side of it, or nobody would see the web. 0 to 1.
+export function beforeWeb(x, z) {
+  const from = inPlot(-w/3+.6,d), dx = x-from.x, dz = z-from.z, u = Math.abs(dx*c-dz*s), v = dx*s+dz*c
+  return Math.max(0,Math.min(1,(1.2-u)*3))*Math.max(0,Math.min(1,(1.15-Math.abs(v-.55))*2.5))
+}
 export const scarecrow = inPlot(.9,-.5)
 export const rows = [-1.5,-.5,.55,1.5].map(v => ({from:inPlot(-3,v),to:inPlot(3,v)}))
 // Ways into the warren, in the bank north-east of the garden.
