@@ -311,7 +311,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     if (phase === 'out' && force > .12 && !['hatch','trick'].includes(kind)) scared = 1
   }})
   let kind = ''
-  const run = (name, generator) => { leaving = false; kind = name; doing = generator; doing.next() }
+  const run = (name, generator) => { leaving = false; sunk = 0; kind = name; doing = generator; doing.next() }
   const api = {
     at, eye, egg, being,
     get phase() { return phase },
