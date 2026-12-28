@@ -9,6 +9,7 @@ const smooth = (a, b, v) => { v = clamp((v-a)/(b-a)); return v*v*(3-2*v) }
 
 // Both within reach of the trail, and both a good way from the oak.
 const spots = [[-3.9,1.6,1],[-4.3,12,-1]]
+// Folded along the rib, so one half of it is always the paler.
 const blade = ['#4c8a4c','#5fa056'], rib = '#c3d694', stem = '#7d9a58'
 // How a leaf lies: along it from the stalk to the tip, and how wide it is there.
 const rows = [[.55,.54],[.3,.85],[-.1,.96],[-.55,.88],[-.98,.64],[-1.32,.34],[-1.5,.03]]
@@ -50,7 +51,7 @@ export function docks(world) {
   for (let i = 0; i+1 < rows.length; i++) for (let k = 0; k+1 < across.length; k++) {
     const a = [i,k], b = [i,k+1], c = [i+1,k+1], d = [i+1,k]
     for (const face of [[a,b,c],[a,c,d]]) {
-      tone.set(k === 2 ? rib : blade[(i+(k === 1 || k === 3 ? 1 : 0))%2]).multiplyScalar(.95+.1*dice())
+      tone.set(k === 2 ? rib : blade[k < 2 ? 0 : 1]).multiplyScalar(.95+.1*dice())
       for (const corner of face) { corners.push(corner); paint.push(tone.r,tone.g,tone.b) }
     }
   }
@@ -69,7 +70,7 @@ export function docks(world) {
     }
     clump.paint(stem,{sway:.1}).beam([[0,0,0],[c*out*.6,lift*.8,s*out*.6],[c*out,lift,s*out]],[.035,.03,.025],{sides:3,caps:[false,false]})
     for (let i = 0; i+1 < rows.length; i++) for (let k = 0; k+1 < across.length; k++) {
-      clump.paint(k === 2 ? rib : blade[(i+(k === 1 || k === 3 ? 1 : 0))%2],{sway:.25,up:.45,vary:.05})
+      clump.paint(k === 2 ? rib : blade[k < 2 ? 0 : 1],{sway:.25,up:.45,vary:.05})
       const [e,f,g,h] = [at(i,k,p[0]),at(i,k+1,p[1]),at(i+1,k+1,p[2]),at(i+1,k,p[3])].map(v => v.toArray())
       clump.quad(e,f,g,h)
     }
