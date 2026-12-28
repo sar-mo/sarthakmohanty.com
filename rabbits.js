@@ -9,7 +9,7 @@ const {clamp, lerp, smoothstep} = THREE.MathUtils
 const between = (a,b) => a+Math.random()*(b-a)
 const wrap = a => Math.atan2(sin(a),cos(a))
 const away = (a,b) => hypot(a.x-b.x,a.z-b.z)
-const down = new THREE.Vector3(0,-1,0), axis = new THREE.Vector3()
+const down = new THREE.Vector3(0,-1,0), axis = new THREE.Vector3(), slack = new THREE.Vector3(), upright = new THREE.Quaternion()
 
 // One body between two points, the hips and the shoulders. Everything it does is
 // where those two go and how fast, so a jump runs through it from end to end.
@@ -111,8 +111,14 @@ function model(zoo, i) {
       const over = air ? sin(smoothstep(u,.16,.97)*PI) : 0
       foot.position.set(side*.088,lerp(.004,p[I.hindY],back)+over*.07+(side === 1 ? thump*.08 : 0),lerp(-.135,p[I.hindZ],back)-stay-kick*.14+(air ? 0 : .012*turned*sin(time*19+side)))
       foot.rotation.x = p[I.hindP]*back+kick*1.35+over*.25
-      axis.copy(foot.position)
-      axis.y += .012-trunk.position.y; axis.z += .03-trunk.position.z
+      // The leg hangs from the body and the foot does not, so the ankle has to be
+      // found from the body's side, and the foot never gets further than the leg.
+      const up = sin(foot.rotation.x), level = cos(foot.rotation.x)
+      axis.set(foot.position.x,foot.position.y+.012*level-.03*up,foot.position.z+.012*up+.03*level)
+      axis.sub(trunk.position).applyQuaternion(upright.copy(trunk.quaternion).invert()).sub(leg.position)
+      const reached = axis.length(), short = Math.max(0,1-.2/(reached || 1))
+      foot.position.addScaledVector(slack.copy(axis).applyQuaternion(trunk.quaternion),-short)
+      axis.multiplyScalar(1-short).add(leg.position)
       aim(leg,.155)
     }
   }
