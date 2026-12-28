@@ -1929,7 +1929,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     things.ford = Math.abs(player.x) < 13 && player.z > 3 && {at:new THREE.Vector3(path(13),0,player.z < 15.7 ? 13 : 18.4), want:.8*wants('ford',26,170), far:8}
     if (wild) {
       const friend = nearby(), flower = blooming()
-      if (friend) things.company = {at:friend.at, want:2.2*wants('company',6,58), with:friend, far:10}
+      if (friend) things.company = {at:friend.at, want:2.2*wants('company',6,76), with:friend, far:10}
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
