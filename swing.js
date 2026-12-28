@@ -121,6 +121,8 @@ export function swing(scene, tree) {
     /* How far out it is along a direction, and how fast it is going that way. */
     along:direction => (seat.x-rest.x)*direction.x+(seat.z-rest.z)*direction.z,
     pace:direction => speed.x*direction.x+speed.z*direction.z,
+    /* Something small landing on it, or leaving. */
+    nudge(force) { for (const {velocity} of ends) velocity.addScaledVector(way,force) },
     update(dt, time, shapes, gusts) {
       const steps = Math.ceil(dt*120), h = dt/steps
       const wind = gusts.at(rest)

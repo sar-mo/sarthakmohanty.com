@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { height } from './terrain.js'
+import { menagerie } from './zoo.js'
 
 const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -15,6 +16,13 @@ function wing(points) {
 const fore = wing([[0,.02],[.1,.25],[.27,.33],[.33,.22],[.24,.02],[0,-.03]])
 const hind = wing([[0,.01],[.22,-.01],[.25,-.13],[.15,-.25],[.05,-.16],[0,-.05]])
 const spot = wing([[.19,.17],[.25,.26],[.3,.22],[.25,.13]]).translate(0,.004,0)
+// The left side is drawn, not scaled over, so that its faces point the right way.
+const mirrored = shape => {
+  const other = shape.clone().scale(-1,1,1), {array} = other.index
+  for (let i = 0; i < array.length; i += 3) [array[i],array[i+1]] = [array[i+1],array[i]]
+  return other
+}
+const sides = [[fore,hind,spot],[fore,hind,spot].map(mirrored)]
 const abdomen = new THREE.BoxGeometry(.045,.045,.3)
 
 /*
@@ -33,28 +41,24 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
   // Mostly whites and yellows, the way a real field is.
   const coats = [['#fff6dc','#e9c89a'],['#fff6dc','#f0b27a'],['#ffd34f','#fff1c4'],['#ffd34f','#ef9a3c'],
     ['#ff9440','#5a2f2b'],['#ff9440','#5a2f2b'],['#8fb4ff','#e8f1ff'],['#fff6dc','#e9c89a'],['#ffd34f','#fff1c4'],['#8fb4ff','#e8f1ff'],['#ff9440','#5a2f2b']]
-  const dark = new THREE.MeshStandardMaterial({color:'#33263a'})
+  // Light comes through the wings, so they are never quite in shadow.
+  const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9})
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*.24;')
+  }
+  const zoo = menagerie(scene,{parts:coats.length*7,vertices:400,material})
   const flock = coats.map(([main,accent]) => {
     const group = new THREE.Group()
-    const paint = color => new THREE.MeshStandardMaterial({
-      color, emissive:color, emissiveIntensity:.24, side:THREE.DoubleSide, roughness:.9
-    })
-    const [base,tips] = [paint(main),paint(accent)]
-    const wings = [1,-1].map(side => {
+    const wings = sides.map(shapes => {
       const hinge = new THREE.Group()
-      for (const [shape,material] of [[fore,base],[hind,base],[spot,tips]]) {
-        const mesh = new THREE.Mesh(shape,material)
-        mesh.castShadow = material === base
-        hinge.add(mesh)
-      }
-      hinge.scale.x = side
+      shapes.forEach((shape,i) => hinge.add(zoo.part(shape,i < 2 ? main : accent)))
       group.add(hinge)
       return hinge
     })
-    group.add(new THREE.Mesh(abdomen,dark))
+    group.add(zoo.part(abdomen,'#33263a'))
     const size = between(.82,1.12)
     group.scale.setScalar(size)
-    scene.add(group)
+    zoo.add(group)
     return {
       size,
       group, wings, position:group.position, velocity:new THREE.Vector3(),
@@ -236,6 +240,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
         }
       }
     }
+    zoo.update(robot.position,22)
   }
 
   // Already out there when you arrive, going about it all over the field.

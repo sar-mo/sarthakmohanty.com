@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from './terrain.js'
 import { solid } from './stencil.js'
 import { charred, regrow } from './burn.js'
+import { within } from './plot.js'
 
 export function meadow(scene, sky) {
   let seed = 35
@@ -12,7 +13,7 @@ export function meadow(scene, sky) {
   // Clumps further out, so the edges of the field are not bare.
   const wild = 104
   const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({flatShading:true}), 220)
-  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.014,.018,1,5), new THREE.MeshStandardMaterial({color:'#4a692c',...solid}), 960+wild*6)
+  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.014,.018,1,4,1,true), new THREE.MeshStandardMaterial({color:'#4a692c',...solid}), 960+wild*6)
   const petals = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshStandardMaterial(solid), 960+wild*6)
   // Petals hold a little of the day's light after dark.
   if (sky) petals.material.onBeforeCompile = shader => {
@@ -47,8 +48,8 @@ export function meadow(scene, sky) {
       const px = x + random() - .5
       const pz = z + random() - .5
       const y = height(px,pz)
-      // Nothing this bright grows in the tree's shade, or in a puddle.
-      const length = (.38 + random() * .46)*(shade(px,pz) > .3 || wet(px,pz) < 1.25 || sand(px,pz) > .15 ? .01 : 1)
+      // Nothing this bright grows in the tree's shade, in a puddle, or in the garden.
+      const length = (.38 + random() * .46)*(shade(px,pz) > .3 || wet(px,pz) < 1.25 || sand(px,pz) > .15 || within(px,pz) > -.15 ? .01 : 1)
       place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff')
       const wide = length > .1 ? 1 : .001
       place(petals,index,px,y+length,pz,.108*wide,.078*wide,.108*wide,color)
@@ -69,6 +70,7 @@ export function meadow(scene, sky) {
     const color = palette[Math.floor(dice()*palette.length)]
     for (let j = 0; j < 6; j++) {
       const px = x+dice()-.5, pz = z+dice()-.5, y = height(px,pz), length = .38+dice()*.46
+      if (within(px,pz) > -.15) { index++; continue }
       place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff',0)
       place(petals,index,px,y+length,pz,.108,.078,.108,color,0)
       flowers.push(flower(index,px,y,pz,length,color))
@@ -180,6 +182,7 @@ export function meadow(scene, sky) {
     transform.scale.set(r*(.9+.35*dice()),r*flat,r)
     transform.updateMatrix()
     pieces.push(painted(stone,transform.matrix,new THREE.Color(color)))
+    boulders.push({x,z,r})
   }
   for (let i = 0; i < 46; i++) {
     const x = -15+dice()*42, side = dice() < .5 ? -1 : 1, near = dice()**1.6
@@ -202,6 +205,9 @@ export function meadow(scene, sky) {
   transform.rotation.set(0,0,0)
   return {rocks, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
 }
+
+// The loose stones along the stream, for whoever is small enough to walk into one.
+export const boulders = []
 
 // Half the width of the body. The feet look after themselves.
 export const hull = .8
@@ -292,6 +298,18 @@ export function rockCollision(rocks) {
   /* Draw a foothold in toward the body until it is clear of the rocks. */
   const lumps = []
   function footing(foot, body) {
+    // Over the ford it reaches for a stone, if there is one near enough.
+    if (foot.z > 13 && Math.abs(foot.x) < 3) {
+      let best = null, near = .66
+      for (const step of steps) {
+        const d = Math.hypot(foot.x-step.x,foot.z-step.z)
+        if (d < near) { near = d; best = step }
+      }
+      if (best && near > best.r*.45) {
+        foot.x = best.x+(foot.x-best.x)*best.r*.45/near
+        foot.z = best.z+(foot.z-best.z)*best.r*.45/near
+      }
+    }
     for (const {x,z,r} of lumps) {
       const dx = foot.x-x, dz = foot.z-z, d = Math.hypot(dx,dz), clear = r+.17
       if (d >= clear) continue

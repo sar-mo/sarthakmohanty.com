@@ -151,7 +151,7 @@ export function spider(world) {
   const U = new THREE.Vector3(right.x-left.x,0,right.z-left.z).normalize()
   const N = new THREE.Vector3(-U.z,0,U.x)
   // Out from the wood by the thickness of a rail.
-  const origin = new THREE.Vector3(left.x,left.y,left.z).addScaledVector(N,.085)
+  const origin = new THREE.Vector3(left.x,left.y,left.z).addScaledVector(N,.15)
   const rise = (right.y-left.y)/span
   const inWorld = (u, v, target, out = 0) => target.set(origin.x+U.x*u+N.x*out,origin.y+v+rise*u,origin.z+U.z*u+N.z*out)
 
@@ -159,7 +159,7 @@ export function spider(world) {
   const plan = new Float32Array(knots*2)
   const lay = (i, u, v) => { plan[i*2] = u; plan[i*2+1] = v }
   const heart = [.585,.55]
-  const pins = [[1.2,.8],[.045,.93],[.045,.13],[1.17,.1]]
+  const pins = [[1.2,.8],[.045,.9],[.045,.13],[1.17,.1]], set = [-.16,-.09,-.09,0]
   const corners = [[1.06,.83],[.13,.88],[.12,.17],[1.03,.16]]
   const angles = new Array(radii).fill(0)
   let threads, spoke, collar, winding, sides, guys
@@ -226,7 +226,7 @@ export function spider(world) {
   const spot = new THREE.Vector3(), other = new THREE.Vector3(), push = new THREE.Vector3()
   function put(i, x, y, z) { P[i*3] = Q[i*3] = x; P[i*3+1] = Q[i*3+1] = y; P[i*3+2] = Q[i*3+2] = z }
   function planned(i, lift) {
-    inWorld(plan[i*2],plan[i*2+1],spot)
+    inWorld(plan[i*2],plan[i*2+1],spot,set[i])
     if (lift && i > 3) spot.add(lift)
     put(i,spot.x,spot.y,spot.z)
   }
@@ -936,12 +936,6 @@ export function spider(world) {
       f[i*3] = t[i*3] = bead.at.x; f[i*3+1] = t[i*3+1] = bead.at.y; f[i*3+2] = t[i*3+2] = bead.at.z
     }
     from.needsUpdate = to.needsUpdate = trait.needsUpdate = true
-  }
-
-  if (import.meta.env.DEV && !world.garden?.perches) {
-    const bar = (x,y,z,w,h,d) => { const root = new THREE.Group(); root.add(zoo.part(patterned(new THREE.BoxGeometry(w,h,d),() => '#8b7458'))); root.position.set(x,y,z); root.rotation.y = -.1; zoo.add(root) }
-    for (const p of webSpan) bar(p.x,p.y+.4,p.z,.12,1.1,.12)
-    for (const v of [.38,.76]) bar((left.x+right.x)/2,(left.y+right.y)/2+v,(left.z+right.z)/2,span,.08,.05)
   }
 
   return {

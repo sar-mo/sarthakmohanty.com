@@ -29,3 +29,31 @@ export const scarecrow = inPlot(.9,-.5)
 export const rows = [-1.5,-.5,.55,1.5].map(v => ({from:inPlot(-3,v),to:inPlot(3,v)}))
 // Ways into the warren, in the bank north-east of the garden.
 export const burrows = [{x:19.4,z:2.3},{x:21.6,z:2.0},{x:23.2,z:1.1}].map(at => ({...at,y:height(at.x,at.z)}))
+
+// The rows were never straight. How far across the plot each one is, by how far
+// along, and how much bare earth is left at a spot, from 0 to 1.
+export const dugTo = .95
+const beds = [-1.5,-.5,.55,1.5]
+export const crook = (row, u) => beds[row]+.12*Math.sin(u*1.05+row*2.1)+.05*Math.sin(u*2.6+row)
+export const inRow = (row, u, off = 0) => inPlot(u,crook(row,u)+off)
+const smooth = (a, b, x) => { x = Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*(3-2*x) }
+export function tilled(x, z) {
+  const dx = x-plot.x, dz = z-plot.z
+  if (Math.abs(dx) > 4.6 || Math.abs(dz) > 3.6) return 0
+  const u = dx*c-dz*s, v = dx*s+dz*c
+  let d = 9
+  // The last row was never finished.
+  for (let row = 0; row < 4; row++) d = Math.min(d,Math.abs(v-crook(row,u))+(row === 3 ? Math.max(0,u-dugTo) : 0))
+  return (1-smooth(.26,.5,d))*(1-smooth(2.9,3.4,Math.abs(u)))
+}
+export const plotShader = `
+  float tilledAt(vec2 p) {
+    vec2 o = p-vec2(${plot.x.toFixed(2)},${plot.z.toFixed(2)});
+    if (abs(o.x) > 4.6 || abs(o.y) > 3.6) return 0.;
+    float u = o.x*${c.toFixed(5)}-o.y*${s.toFixed(5)}, v = o.x*${s.toFixed(5)}+o.y*${c.toFixed(5)};
+    vec4 row = vec4(0.,1.,2.,3.);
+    vec4 d = abs(v-(vec4(${beds.map(v => v.toFixed(2)).join(',')})+.12*sin(u*1.05+row*2.1)+.05*sin(u*2.6+row)));
+    d.w += max(0.,u-${dugTo});
+    return (1.-smoothstep(.26,.5,min(min(d.x,d.y),min(d.z,d.w))))*(1.-smoothstep(2.9,3.4,abs(u)));
+  }
+`
