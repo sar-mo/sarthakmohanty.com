@@ -6,7 +6,7 @@ import { height, surface } from '../world/terrain.js'
  * and he carries on. But the grass shivers, water rings, clocks come apart, and whoever
  * was sitting there finds somewhere else to sit.
  */
-export function poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen}) {
+export function poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips, wetness}) {
   const from = new THREE.Vector3(), way = new THREE.Vector3(), at = new THREE.Vector3(), across = new THREE.Vector3()
   const near = (thing, reach) => Math.hypot(thing.x-at.x,thing.z-at.z) < reach
   // Down along the line of sight until there is ground, or water, in the way.
@@ -48,6 +48,8 @@ export function poking({camera, burn, flowers, clocks, flock, life, oak, plank, 
       listen.dab(at)
     } else {
       burn.breathe(at.x,at.z)
+      // Everything that was hanging on to a drop lets go of it.
+      if (wetness.value > .25) drips.burst(at,Math.round(9*wetness.value))
       stones.disturb(at,.45,Math.random()-.5,Math.random()-.5,1.3)
       listen.touch(at)
     }

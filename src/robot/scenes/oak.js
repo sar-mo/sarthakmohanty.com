@@ -4,8 +4,8 @@ import { flat } from '../range.js'
 /*
  * The oak, and the swing that hangs from it.
  */
-export function oak({blink, body, either, free, intent, jolt, now, perk, pivot, player, random, rest, shake, swing,
-  travel, tree, view, viewYaw}) {
+export function oak({blink, body, either, free, intent, jolt, now, perk, drips, pivot, player, random, rest, shake, soak, swing,
+  travel, tree, view, viewYaw, weather}) {
   return {
     // Shake something loose.
     *bump() {
@@ -36,6 +36,8 @@ export function oak({blink, body, either, free, intent, jolt, now, perk, pivot, 
       intent.neck = 0
       intent.yaw = intent.face
       intent.fuss = true
+      // After rain it is not only leaves that come down.
+      const full = weather?.crown > .12, under = new THREE.Vector3()
       const knocks = 2
       for (let i = 0; i < knocks; i++) {
         intent.pitch = -.22
@@ -64,6 +66,10 @@ export function oak({blink, body, either, free, intent, jolt, now, perk, pivot, 
       intent.pitch = .34
       for (let i = 0; i < 40; i++) {
         tree.over(pivot,1.3+random()*1.1,i%3 ? .75 : .2,-2.2)
+        if (full) {
+          drips.over(under.copy(pivot).add({x:random()-.5,y:.35,z:random()-.5}),1.6+random())
+          if (i%4 === 3) { drips.burst(under,4); soak.douse(.05) }
+        }
         if (i%2) yield* rest(.05)
       }
       // Buried.
