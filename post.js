@@ -128,7 +128,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     uniform sampler2D glow;
     ${poolShader}
     ${waterShader}
-    vec3 mirror(vec3 p, vec2 slope) {
+    // Damp sand only shows what stands right on it; open water shows it all.
+    vec3 mirror(vec3 p, vec2 slope, float far) {
       // Barely moving water, ruffled when a gust goes over it.
       float ruffle = .012+.09*gustAt(p.xz);
       vec3 normal = normalize(vec3(sin(p.x*9.+clock*1.3+sin(p.z*7.))*ruffle,1.,cos(p.z*11.-clock*1.1)*ruffle)-vec3(slope.x,0.,slope.y)*.75);
@@ -144,12 +145,13 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       float t = .1;
       for (int i = 0; i < 30; i++) {
         t += .17;
+        if (t > far) break;
         vec4 q = toScreen*vec4(p+ray*t,1.);
         vec3 s = q.xyz/q.w*.5+.5;
         if (s.x < 0. || s.x > 1. || s.y > 1.) break;
         float behind = s.z-texture2D(depth,s.xy).r;
         // Depth covers 120 units; only count things that are close behind.
-        if (behind > .0006 && behind < .0055) return mix(texture2D(image,s.xy).rgb,sky,smoothstep(3.,5.,t));
+        if (behind > .0006 && behind < .0055) return mix(texture2D(image,s.xy).rgb,sky,smoothstep(far > 3. ? 3. : .2,min(far,5.),t));
       }
       return sky;
     }
@@ -168,7 +170,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       if (wet > .02) {
         vec3 p = worldAt(at,d);
         vec2 slope = slopeAt(p.xz);
-        color = mix(color,mirror(p,slope),wet*.62);
+        color = mix(color,mirror(p,slope,wet < .36 ? 1.9 : 5.4),wet*.62);
         // Waves are shaded like any surface: brighter toward the light.
         float facing = -dot(slope,normalize(toSun.xz));
         color *= 1.+wet*clamp(facing*1.5,-.36,.6);

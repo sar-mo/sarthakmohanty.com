@@ -257,7 +257,16 @@ export function rockCollision(rocks) {
     return pressed
   }
   /* Draw a foothold in toward the body until it is clear of the rocks. */
+  const lumps = []
   function footing(foot, body) {
+    for (const {x,z,r} of lumps) {
+      const dx = foot.x-x, dz = foot.z-z, d = Math.hypot(dx,dz), clear = r+.17
+      if (d >= clear) continue
+      // Round things turn it aside instead, toward whichever way the body is.
+      const bx = dx/(d || 1)+.8*(body.x-x)/Math.hypot(body.x-x,body.z-z), bz = dz/(d || 1)+.8*(body.z-z)/Math.hypot(body.x-x,body.z-z), l = Math.hypot(bx,bz) || 1
+      foot.x = x+bx/l*clear
+      foot.z = z+bz/l*clear
+    }
     for (const {center,far,edge} of outlines) {
       if (Math.hypot(foot.x-center.x,foot.z-center.z) > far+.3) continue
       for (let i = 0; i < 12 && edge(foot.x,foot.z) < .23; i++) {
@@ -266,5 +275,5 @@ export function rockCollision(rocks) {
       }
     }
   }
-  return {move, obstacles, footing}
+  return {move, obstacles, footing, lumps}
 }

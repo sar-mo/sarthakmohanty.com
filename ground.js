@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height, poolShader, vergeShader, shadeShader, coastShader, cairn } from './terrain.js'
+import { height, offshore, poolShader, vergeShader, shadeShader, coastShader, cairn } from './terrain.js'
 import { burnShader } from './burn.js'
 import { skyShader } from './sky.js'
 import { beachShader } from './sea.js'
@@ -46,21 +46,24 @@ export function ground(scene, burn, sky, shore) {
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       vec2 p = field.xz;
       float n = grain(p*1.3) + .3*grain(p*8.);
-      float edge = vergeAt(p)+.75*(n-.65);
-      float moss = reclaimedAt(p)*smoothstep(.35,.95,n+.25*reclaimedAt(p));
-      vec3 lawn = mix(vec3(.075,.13,.04),vec3(.25,.31,.085),n*.7);
-      diffuseColor.rgb = mix(vec3(.48,.33,.19)*(.75+.36*n),lawn,max(smoothstep(-.5,.3,edge),moss*.7));
-      // A patch it has worn bare around the tower.
-      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.46,.33,.2)*(.75+.36*n),1.-smoothstep(.6,1.35,length(p-vec2(${cairn.x.toFixed(3)},${cairn.z.toFixed(3)}))+.5*(n-.6)));
-      // Leaf litter: overlapping flecks, thickest near the trunk.
-      float litter = shadeOf(p);
-      vec2 fleck = mat2(.8,.6,-.6,.8)*p*6.5;
-      float pick = hash(floor(fleck)), pick2 = hash(floor(fleck.yx*.83+4.));
-      vec3 leaves = mix(vec3(.2,.105,.045),vec3(.6,.3,.075),pick*pick2);
-      leaves = mix(leaves,vec3(.74,.47,.12),step(.86,pick));
-      diffuseColor.rgb = mix(diffuseColor.rgb,leaves,smoothstep(.15,.95,litter+.5*(n-.65)+.35*(pick2-.5)));
-      // Sand: pale and plain, darker where the sea has just been.
+      // Each kind of ground is only worked out where some of it shows.
       float sandy = sandAt(p), froth = 0., damp = 0.;
+      if (sandy < .9) {
+        float edge = vergeAt(p)+.75*(n-.65);
+        float moss = reclaimedAt(p)*smoothstep(.35,.95,n+.25*reclaimedAt(p));
+        vec3 lawn = mix(vec3(.075,.13,.04),vec3(.25,.31,.085),n*.7);
+        diffuseColor.rgb = mix(vec3(.48,.33,.19)*(.75+.36*n),lawn,max(smoothstep(-.5,.3,edge),moss*.7));
+        // A patch it has worn bare around the tower.
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.46,.33,.2)*(.75+.36*n),1.-smoothstep(.6,1.35,length(p-vec2(${cairn.x.toFixed(3)},${cairn.z.toFixed(3)}))+.5*(n-.6)));
+        // Leaf litter: overlapping flecks, thickest near the trunk.
+        float litter = shadeOf(p);
+        vec2 fleck = mat2(.8,.6,-.6,.8)*p*6.5;
+        float pick = hash(floor(fleck)), pick2 = hash(floor(fleck.yx*.83+4.));
+        vec3 leaves = mix(vec3(.2,.105,.045),vec3(.6,.3,.075),pick*pick2);
+        leaves = mix(leaves,vec3(.74,.47,.12),step(.86,pick));
+        diffuseColor.rgb = mix(diffuseColor.rgb,leaves,smoothstep(.15,.95,litter+.5*(n-.65)+.35*(pick2-.5)));
+      }
+      // Sand: pale and plain, darker where the sea has just been.
       if (sandy > .001) {
         float s = offshore(p);
         float ripple = sin(s*7.+1.6*sin(p.y*1.3+s*.7)+n*3.)*smoothstep(-1.6,-2.6,s);
@@ -82,21 +85,24 @@ export function ground(scene, burn, sky, shore) {
         // Soaked sand is dark and cool, then goes pale in patches as it dries.
         float soaked = smoothstep(.16,.62,damp+.16*(n-.65));
         grit = mix(grit,grit*vec3(.55,.5,.46),soaked);
+        // Pale sand would burn out under its eye at night.
+        grit /= 1.+1.3*lampLight(field);
         diffuseColor.rgb = mix(diffuseColor.rgb,grit,smoothstep(.3,.62,sandy+.35*(n-.65)));
         damp = smoothstep(.55,1.,damp)*sandy;
       }
       vec4 fire = smoothSoot(p+.12*vec2(grain(p*5.)-.5,grain(p*5.+9.)-.5));
       float black = smoothstep(.1,.6,fire.x+.35*(n-.65));
-      diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p*11.)*.55),black*.9);
+      if (black > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p*11.)*.55),black*.9);
       // Cloud shadow drifts over; puddles darken the mud around them.
       diffuseColor.rgb *= mix(.68,1.06,cloudLight(field));
-      float q = poolAt(p)+.32*(grain(p*2.6)-.5)+.08*(grain(p*9.)-.5);
+      float q = poolAt(p);
+      if (q < 1.7) q += .32*(grain(p*2.6)-.5)+.08*(grain(p*9.)-.5);
       diffuseColor.rgb *= mix(.52,1.,smoothstep(.95,1.4,q));
       wet = max(smoothstep(1.,.93,q),damp*.34);
       float puddle = smoothstep(1.,.93,q);
       // A shot boils its way through a puddle. The burnt bed shows until the
       // water closes over it from both sides, and leaves its soot on top.
-      wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));
+      if (fire.z > 0.) wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));
       diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.055,.05,.042),min(wet,puddle)*.8);
       // What the wash leaves behind on the sand.
       if (froth > .02 && offshore(p) < .3) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.93,.94,.9),dabs(p,froth*.95-.05,.13)*.85);
@@ -107,9 +113,12 @@ export function ground(scene, burn, sky, shore) {
         diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.045,.036,.038),vec3(.24,.22,.21),ash*ash),scum*wet*.92);
         wet *= 1.-.82*scum;
       }
-      float veins = pow(1.-abs(2.*grain(p*4.5+vec2(0.,clock*.25))-1.),5.);
-      float patches = smoothstep(.35,.85,grain(p*1.7+3.)+.3*fire.y);
-      smolder = vec3(1.,.2,.02)*fire.y*(veins*1.9*patches+.3*fire.y*patches+.08)*(1.-wet);
+      smolder = vec3(0.);
+      if (fire.y > 0.) {
+        float veins = pow(1.-abs(2.*grain(p*4.5+vec2(0.,clock*.25))-1.),5.);
+        float patches = smoothstep(.35,.85,grain(p*1.7+3.)+.3*fire.y);
+        smolder = vec3(1.,.2,.02)*fire.y*(veins*1.9*patches+.3*fire.y*patches+.08)*(1.-wet);
+      }
       smolder += diffuseColor.rgb*vec3(.75,.85,.2)*flyLight(field)*1.6;
       smolder += (diffuseColor.rgb+.015)*vec3(1.,.4,.12)*fireLight(field)*mix(.9,1.3,night);
       vec2 away;
@@ -119,14 +128,40 @@ export function ground(scene, burn, sky, shore) {
       // The final pass reads this to know where to put reflections.
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet;')
   }
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(96,96,480,480), soil)
-  const points = mesh.geometry.attributes.position
+  // One surface, cut into tiles so that only the ones in view are drawn.
+  const whole = new THREE.PlaneGeometry(96,96,480,480)
+  const points = whole.attributes.position
   for (let i = 0; i < points.count; i++) {
     points.setZ(i, height(points.getX(i), -points.getY(i)))
   }
-  mesh.geometry.computeVertexNormals()
-  mesh.rotation.x = -Math.PI / 2
-  mesh.updateMatrixWorld()
-  mesh.receiveShadow = true
-  scene.add(mesh)
+  whole.computeVertexNormals()
+  const side = 481, tiles = 12, step = 480/tiles, wide = step+1
+  const index = []
+  for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {
+    const a = j*wide+i, b = a+wide
+    index.push(a,b,a+1,b,b+1,a+1)
+  }
+  const shared = new THREE.BufferAttribute(new Uint16Array(index),1)
+  for (let v = 0; v < tiles; v++) for (let u = 0; u < tiles; u++) {
+    // Far enough out the sea hides the bottom completely.
+    let near = Infinity
+    const tile = new THREE.BufferGeometry()
+    for (const name of ['position','normal']) {
+      const from = whole.attributes[name].array, to = new Float32Array(wide*wide*3)
+      for (let j = 0; j < wide; j++) {
+        const start = ((v*step+j)*side+u*step)*3
+        to.set(from.subarray(start,start+wide*3),j*wide*3)
+      }
+      tile.setAttribute(name,new THREE.BufferAttribute(to,3))
+    }
+    const at = tile.attributes.position
+    for (let i = 0; i < at.count; i++) near = Math.min(near,offshore(at.getX(i),-at.getY(i)))
+    if (near > 7) continue
+    tile.setIndex(shared)
+    const mesh = new THREE.Mesh(tile,soil)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.updateMatrixWorld()
+    mesh.receiveShadow = true
+    scene.add(mesh)
+  }
 }
