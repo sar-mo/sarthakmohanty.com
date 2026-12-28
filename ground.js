@@ -1,15 +1,16 @@
 import * as THREE from 'three'
-import { height, offshore, poolShader, vergeShader, shadeShader, coastShader, cairn } from './terrain.js'
+import { height, offshore, poolShader, streamShader, vergeShader, shadeShader, coastShader, cairn } from './terrain.js'
 import { burnShader } from './burn.js'
+import { trailShader } from './trail.js'
 import { skyShader } from './sky.js'
 import { beachShader } from './sea.js'
 import { field as open } from './stencil.js'
 
 /* The soil, the trail, scorch marks, and puddles. */
-export function ground(scene, burn, sky, shore) {
+export function ground(scene, burn, sky, shore, trail, weather) {
   const soil = new THREE.MeshStandardMaterial(open)
   soil.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,burn.uniforms,sky,shore)
+    Object.assign(shader.uniforms,burn.uniforms,sky,shore,{trailMap:{value:trail.map},wearMap:{value:trail.wear},soaked:weather.wet})
     shader.vertexShader = 'varying vec3 field;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nfield = vec3(position.x,position.z,-position.y);')
     shader.fragmentShader = `
@@ -21,6 +22,9 @@ export function ground(scene, burn, sky, shore) {
       ${shadeShader}
       ${coastShader}
       ${beachShader}
+      ${streamShader}
+      ${trailShader}
+      uniform float soaked;
       // How black, how hot, how long a puddle stays boiled away here, and how
       // much soot is still afloat once the water has come back.
       vec4 soot(vec2 p) {
@@ -55,6 +59,9 @@ export function ground(scene, burn, sky, shore) {
         diffuseColor.rgb = mix(vec3(.48,.33,.19)*(.75+.36*n),lawn,max(smoothstep(-.5,.3,edge),moss*.7));
         // A patch it has worn bare around the tower.
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.46,.33,.2)*(.75+.36*n),1.-smoothstep(.6,1.35,length(p-vec2(${cairn.x.toFixed(3)},${cairn.z.toFixed(3)}))+.5*(n-.6)));
+        // Where the animals have made a way of their own.
+        float way = wornAt(p);
+        if (way > .02) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.4,.29,.17)*(.75+.36*n),smoothstep(.25,.9,way+.35*(n-.65))*.85);
         // Leaf litter: overlapping flecks, thickest near the trunk.
         float litter = shadeOf(p);
         vec2 fleck = mat2(.8,.6,-.6,.8)*p*6.5;
@@ -83,8 +90,8 @@ export function ground(scene, burn, sky, shore) {
           grit *= clamp(1.-dot(lean,normalize(toSun.xz+vec2(.0001)))*mix(.75,.35,night)+min(print,0.)*.2,.5,1.35);
         }
         // Soaked sand is dark and cool, then goes pale in patches as it dries.
-        float soaked = smoothstep(.16,.62,damp+.16*(n-.65));
-        grit = mix(grit,grit*vec3(.55,.5,.46),soaked);
+        float drying = smoothstep(.16,.62,damp+.16*(n-.65));
+        grit = mix(grit,grit*vec3(.55,.5,.46),drying);
         // Pale sand would burn out under its eye at night.
         grit /= 1.+1.3*lampLight(field);
         diffuseColor.rgb = mix(diffuseColor.rgb,grit,smoothstep(.3,.62,sandy+.35*(n-.65)));
@@ -93,6 +100,22 @@ export function ground(scene, burn, sky, shore) {
       vec4 fire = smoothSoot(p+.12*vec2(grain(p*5.)-.5,grain(p*5.+9.)-.5));
       float black = smoothstep(.1,.6,fire.x+.35*(n-.65));
       if (black > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p*11.)*.55),black*.9);
+      // Mud along the stream, and under it a bed of silt and small stones.
+      float side = bankAt(p);
+      if (side < 1.) {
+        float muddy = smoothstep(.62,.02,side+.5*(n-.65))*(1.-.75*sandy);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.3,.21,.125)*(.7+.4*n),muddy*.85);
+        if (side < .12) {
+          vec2 lie = p*vec2(5.2,6.4)+.7*vec2(grain(p*3.),grain(p*3.+7.));
+          float pick = hash(floor(lie)), round = length(fract(lie)-.5);
+          vec3 stone = mix(vec3(.24,.21,.16),vec3(.52,.48,.4),pick);
+          vec3 bed = mix(vec3(.2,.16,.095)*(.7+.5*n),stone,smoothstep(.5,.36,round)*step(.45,pick));
+          diffuseColor.rgb = mix(diffuseColor.rgb,bed,smoothstep(.12,-.06,side+.12*(n-.65))*(1.-.5*sandy));
+        }
+        diffuseColor.rgb *= mix(1.,.72,smoothstep(.34,.02,side+.2*(n-.65)));
+      }
+      // Rain darkens everything. There is none yet.
+      diffuseColor.rgb *= 1.-.32*soaked;
       // Cloud shadow drifts over; puddles darken the mud around them.
       diffuseColor.rgb *= mix(.68,1.06,cloudLight(field));
       float q = poolAt(p);

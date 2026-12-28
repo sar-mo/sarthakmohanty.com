@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { skyShader } from './sky.js'
 import { coastShader, hillShader, poolShader } from './terrain.js'
 import { waterShader } from './water.js'
+import { currentShader } from './stream.js'
 
 const screen = `
   varying vec2 at;
@@ -133,6 +134,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${hillShader}
     ${poolShader}
     ${waterShader}
+    ${currentShader}
     // Damp sand only shows what stands right on it; open water shows it all.
     vec3 mirror(vec3 p, vec2 slope, float far) {
       // Barely moving water, ruffled when a gust goes over it.
@@ -156,7 +158,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         if (s.x < 0. || s.x > 1. || s.y > 1.) break;
         float behind = s.z-texture2D(depth,s.xy).r;
         // Depth covers 120 units; only count things that are close behind.
-        if (behind > .0006 && behind < .0055) return mix(texture2D(image,s.xy).rgb,sky,smoothstep(far > 3. ? 3. : .2,min(far,5.),t));
+        if (behind > .0006 && behind < .0055) return mix(texture2D(image,s.xy).rgb,sky,smoothstep(far > 6. ? .9 : far > 3. ? 3. : .2,min(far,far > 6. ? 3.4 : 5.),t));
       }
       return sky;
     }
@@ -168,7 +170,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       if (wet > .02) {
         vec3 p = worldAt(at,d);
         vec2 slope = slopeAt(p.xz);
-        color = mix(color,mirror(p,slope,wet < .36 ? 1.9 : 5.4),wet*.62);
+        if (bankAt(p.xz) < .1) slope += currentAt(p.xz);
+        color = mix(color,mirror(p,slope,bankAt(p.xz) < .1 ? 6.4 : wet < .36 ? 1.9 : 5.4),wet*.62);
         // Waves are shaded like any surface: brighter toward the light.
         float facing = -dot(slope,normalize(toSun.xz));
         color *= 1.+wet*clamp(facing*1.5,-.36,.6);

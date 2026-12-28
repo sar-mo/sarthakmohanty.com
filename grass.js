@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height, cairn, pools, reclaimed, sand, verge, glade, shade } from './terrain.js'
+import { height, cairn, pools, bank, reclaimed, sand, verge, glade, shade } from './terrain.js'
 import { burnShader, regrow } from './burn.js'
 import { skyShader } from './sky.js'
 import { field } from './stencil.js'
@@ -44,7 +44,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   const uniforms = {
     ...burn.uniforms, ...sky,
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-    density:{value:1}, time:{value:0}, trailMap:{value:trail.map}
+    density:{value:1}, time:{value:0}, trailMap:{value:trail.map}, wearMap:{value:trail.wear}
   }
   const material = new THREE.ShaderMaterial({
     uniforms, fog:true, side:THREE.DoubleSide, ...field,
@@ -68,6 +68,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         float seedling = step(.977,luck)*step(.3,trait.y);
         // Tufts past the density limit shrink away rather than vanish.
         float size = spot.w*(.8+.4*luck)*(1.+.75*seedling)*(1.-smoothstep(density,density+.15,rank));
+        // Short and sparse where animals keep passing.
+        size *= 1.-smoothstep(.25,.95,wornAt(root.xz)+.3*(luck-.5))*.85;
         vec3 p = root+vec3(turn*position.xz*size*(1.-.5*seedling),position.y*size).xzy;
         float weight = t*t*size*.8;
 
@@ -167,6 +169,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const bare = Math.hypot(x-cairn.x,z-cairn.z)
     if (bare < .75 || random() > bare-.55) continue
     if (obstacles.some(rock => Math.hypot(rock.center.x-x,rock.center.z-z) < (rock.radius-1.26)*.72)) continue
+    if (bank(x,z) < .06) continue
     if (pools.some(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz) < 1.15)) continue
     const broad = .5+.28*Math.sin(x*.55+z*.31+1.2)+.22*Math.sin(z*.73-x*.4)
     const small = .5+.25*Math.sin(x*1.3+z)+.25*Math.cos(z*1.8-x)

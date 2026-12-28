@@ -9,6 +9,10 @@ import { alive } from './alive.js'
 import { butterflies, pollen } from './butterflies.js'
 import { burnField } from './burn.js'
 import { ground } from './ground.js'
+import { living } from './life.js'
+import { menagerie } from './zoo.js'
+import { flora } from './flora.js'
+import { stream } from './stream.js'
 import { daylight } from './sky.js'
 import { wind } from './wind.js'
 import { pebbles } from './pebbles.js'
@@ -88,13 +92,17 @@ const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)
 const burn = burnField()
 const shore = coast(coarse)
 const buried = relics(scene,light.uniforms,coarse)
-ground(scene,burn,light.uniforms,shore.uniforms)
+const trail = trails()
+const life = living()
+ground(scene,burn,light.uniforms,shore.uniforms,trail,life.weather)
 const {rocks, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing, lumps} = rockCollision(rocks)
 const oak = tree(scene,light.uniforms,offset.clone().normalize(),coarse)
 obstacles.push(oak.obstacle)
 const plank = ropeSwing(scene,oak)
-const trail = trails()
+stream(scene,light.uniforms,burn.uniforms.clock)
+const plants = flora(scene,burn,light.uniforms,trail)
+const zoo = menagerie(scene)
 const strokes = streaks(scene,light.uniforms,offset.clone().normalize())
 const edge = barrier(scene,light.uniforms)
 const drops = dew(scene,light.uniforms,trail,coarse)
@@ -359,7 +367,7 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
-  if (import.meta.env.DEV) window.robot = {moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {life, zoo, plants, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, undefined, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
 
 // Whatever is loose goes with the wind, and flowers bow as the front passes.

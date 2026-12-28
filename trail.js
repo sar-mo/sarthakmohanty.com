@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { keep, recall } from './keep.js'
 
 // Reaches well past the edge of the meadow, in cells of a fifth of a unit.
 const cells = 290
@@ -14,6 +15,17 @@ export function trails() {
   const map = new THREE.DataTexture(data,cells,cells)
   map.magFilter = map.minFilter = THREE.LinearFilter
   map.needsUpdate = true
+  // Where so many feet have gone the same way that the grass gives up. Nobody
+  // draws these: they appear, and fade again if nothing uses them.
+  const worn = new Float32Array(cells*cells)
+  const paths = new Uint8Array(cells*cells)
+  const wear = new THREE.DataTexture(paths,cells,cells,THREE.RedFormat)
+  wear.magFilter = wear.minFilter = THREE.LinearFilter
+  wear.unpackAlignment = 1
+  const old = recall('trails',[])
+  for (let i = 0; i+1 < old.length; i += 2) if (old[i] < worn.length) paths[old[i]] = 255*(worn[old[i]] = Math.min(1,old[i+1]/99))
+  wear.needsUpdate = true
+  let healing = 0, saving = 0, trodden = false
   const live = new Set()
   let due = 0
   // Dew that has been knocked off takes the rest of the morning to settle again.
@@ -44,9 +56,37 @@ export function trails() {
     }
   }
   return {
-    map, stamp,
+    map, wear, stamp,
+    /* An animal's foot, or a whole small animal. Heavier ones wear more. */
+    walk(x, z, amount) {
+      const i = Math.floor((x+size/2)/cell), j = Math.floor((z+size/2)/cell)
+      if (i < 1 || j < 1 || i > cells-2 || j > cells-2) return
+      for (const [di,dj,share] of [[0,0,1],[1,0,.5],[-1,0,.5],[0,1,.5],[0,-1,.5]]) {
+        const k = (j+dj)*cells+i+di
+        worn[k] = Math.min(1,worn[k]+amount*share)
+        paths[k] = 255*worn[k]
+      }
+      trodden = true
+    },
+    wornAt(x, z) {
+      const i = Math.floor((x+size/2)/cell), j = Math.floor((z+size/2)/cell)
+      return i < 0 || j < 0 || i >= cells || j >= cells ? 0 : worn[j*cells+i]
+    },
     update(dt) {
       due += dt
+      if ((healing += dt) > 2) {
+        // Half an hour without a visitor and it has grown over.
+        for (let k = 0; k < worn.length; k++) if (worn[k] > 0) paths[k] = 255*(worn[k] = Math.max(0,worn[k]-healing/1800))
+        if (trodden && (saving += healing) > 30) {
+          const list = []
+          for (let k = 0; k < worn.length && list.length < 8000; k++) if (worn[k] > .2) list.push(k,Math.round(worn[k]*99))
+          keep('trails',list)
+          saving = 0
+          trodden = false
+        }
+        healing = 0
+        wear.needsUpdate = true
+      }
       if ((settling += dt) > 1) {
         for (let k = 0; k < shaken.length; k++) if (shaken[k] > 0) {
           shaken[k] = Math.max(0,shaken[k]-settling/150)
@@ -73,7 +113,8 @@ export function trails() {
 }
 
 export const trailShader = `
-  uniform sampler2D trailMap;
+  uniform sampler2D trailMap, wearMap;
+  float wornAt(vec2 p) { return textureLod(wearMap,p/${size}.+.5,0.).r; }
   float shakenAt(vec2 p) { return textureLod(trailMap,p/${size}.+.5,0.).a; }
   // xy: which way it lies, z: how flat.
   vec3 trailAt(vec2 p) {

@@ -23,7 +23,7 @@ export function dew(scene, sky, trail, coarse) {
   geometry.setAttribute('luck',new THREE.BufferAttribute(luck,2))
   const scale = {value:36}, middle = {value:new THREE.Vector3()}, time = {value:0}
   const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
-    uniforms:{...sky,scale,middle,time,trailMap:{value:trail.map}}, ...glowing,
+    uniforms:{...sky,scale,middle,time,trailMap:{value:trail.map}, wearMap:{value:trail.wear}}, ...glowing,
     vertexShader:`
       attribute vec2 luck;
       uniform float scale, time;
@@ -42,7 +42,7 @@ export function dew(scene, sky, trail, coarse) {
         // The same drops go round and round with the viewer, out of sight.
         vec2 corner = middle.xz-${box/2}.;
         vec2 p = corner+mod(position.xz-corner,${box}.);
-        if (vergeAt(p) < .25 || sandAt(p) > .3 || poolAt(p) < 1.25) return;
+        if (vergeAt(p) < .25 || sandAt(p) > .3 || poolAt(p) < 1.25 || bankAt(p) < .1) return;
         float stir = textureLod(cloudMap,p*.05-vec2(time*.045,-time*.016),0.).r;
         float turn = sin(time*(.5+.7*luck.x)+luck.y*44.+stir*16.);
         float bright = smoothstep(.84,1.,turn)*dawn*(1.-shakenAt(p));

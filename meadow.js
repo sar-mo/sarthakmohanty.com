@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { height, shade, path, sand, wet, bounds } from './terrain.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from './terrain.js'
 import { solid } from './stencil.js'
 import { charred, regrow } from './burn.js'
 
@@ -32,7 +33,7 @@ export function meadow(scene, sky) {
   for (let i = 0; i < stones.count; i++) {
     const z = random() * 38 - 19
     const x = (random() < .5 ? -1 : 1) * (1.7 + random() ** 3 * 12)
-    const radius = (.055 + random() ** 3 * .26)*(shade(x,z) > 0 || sand(x,z) > .4 ? .001 : 1)
+    const radius = (.055 + random() ** 3 * .26)*(shade(x,z) > 0 || sand(x,z) > .4 || bank(x,z) < .1 ? .001 : 1)
     place(stones,i,x,height(x,z),z,radius,radius*.7,radius*.8,'#ada690')
   }
   const flowers = []
@@ -64,7 +65,7 @@ export function meadow(scene, sky) {
       const angle = dice()*2*Math.PI, away = 17+17*Math.sqrt(dice())
       x = Math.sin(angle)*away
       z = Math.cos(angle)*away
-    } while (Math.abs(x-path(z)) < 2.4 || Math.abs(x) < 16.5 && Math.abs(z) < 19 || sand(x-1,z) > .05)
+    } while (Math.abs(x-path(z)) < 2.4 || Math.abs(x) < 16.5 && Math.abs(z) < 19 || sand(x-1,z) > .05 || bank(x,z) < .8)
     const color = palette[Math.floor(dice()*palette.length)]
     for (let j = 0; j < 6; j++) {
       const px = x+dice()-.5, pz = z+dice()-.5, y = height(px,pz), length = .38+dice()*.46
@@ -147,19 +148,58 @@ export function meadow(scene, sky) {
     const cluster = new THREE.Group()
     cluster.position.set(x,height(x,z),z)
     cluster.rotation.y = random()*Math.PI
-    scene.add(cluster)
     for (let i=0;i<3;i++) {
       const rock = new THREE.Mesh(stone,new THREE.MeshStandardMaterial({color:colors[i],flatShading:true,...solid}))
       const radius = size * [1,.56,.36][i]
       rock.position.set([0,.8,-.85][i]*size, radius*.54, [0,.4,.26][i]*size)
       rock.scale.set(radius, radius*1.38, radius*.86)
       rock.rotation.set(.24,random()*Math.PI,.13)
-      rock.castShadow = rock.receiveShadow = true
       cluster.add(rock)
       rocks.push(rock)
     }
     cluster.updateMatrixWorld()
   }
+  // Stones along the stream, some with their feet in it, and the ones across
+  // the ford. All the rock there is gets drawn as a single piece.
+  const pieces = rocks.map(rock => painted(rock.geometry,rock.matrixWorld,rock.material.color))
+  function painted(shape,matrix,color) {
+    const piece = shape.clone().applyMatrix4(matrix)
+    const at = piece.attributes.position, tone = new Float32Array(at.count*3)
+    for (let i = 0; i < at.count; i++) {
+      // Dark where the water keeps it wet.
+      const damp = bank(at.getX(i),at.getZ(i)) < .3 && at.getY(i) < height(at.getX(i),at.getZ(i))+.16 ? .62 : 1
+      color.clone().multiplyScalar(damp).toArray(tone,i*3)
+    }
+    piece.setAttribute('color',new THREE.BufferAttribute(tone,3))
+    piece.deleteAttribute('uv')
+    return piece
+  }
+  const boulder = (x,z,r,flat,color) => {
+    transform.position.set(x,height(x,z)+r*flat*.3,z)
+    transform.rotation.set(dice()*.4-.2,dice()*Math.PI*2,dice()*.4-.2)
+    transform.scale.set(r*(.9+.35*dice()),r*flat,r)
+    transform.updateMatrix()
+    pieces.push(painted(stone,transform.matrix,new THREE.Color(color)))
+  }
+  for (let i = 0; i < 46; i++) {
+    const x = -15+dice()*42, side = dice() < .5 ? -1 : 1, near = dice()**1.6
+    const z = run(x)+side*(breadth(x)+near*1.5-.12)*1.05, r = .09+.3*dice()**2.2
+    if (Math.abs(x-path(z)) < 1.5 || i%3 === 0 && Math.abs(x+11) < 3) continue
+    boulder(x,z,r,.62+.3*dice(),colors[i%3])
+    // Rocks lie in company.
+    if (r > .2) for (let k = 0; k < 2; k++) boulder(x+(dice()-.5)*r*4,z+(dice()-.5)*r*3,r*(.25+.25*dice()),.7,colors[(i+k)%3])
+  }
+  for (const {x,z,r,top,turn} of steps) {
+    transform.position.set(x,top-.17,z)
+    transform.rotation.set(0,turn,0)
+    transform.scale.set(r*1.12,.17,r*1.12)
+    transform.updateMatrix()
+    pieces.push(painted(new THREE.CylinderGeometry(.92,1.08,2,9).toNonIndexed(),transform.matrix,new THREE.Color('#a59d90')))
+  }
+  const rockery = new THREE.Mesh(mergeGeometries(pieces),new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}))
+  rockery.castShadow = rockery.receiveShadow = true
+  scene.add(rockery)
+  transform.rotation.set(0,0,0)
   return {rocks, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
 }
 

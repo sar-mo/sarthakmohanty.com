@@ -1,0 +1,48 @@
+/*
+ * What the animals know about each other. Everything alive is on one list, and
+ * anything sudden is told to whoever is close enough to notice.
+ *
+ * A living thing: {kind, at:{x,y,z}, size, pace?, startled?(from, force, by)}.
+ */
+export function living() {
+  const all = []
+  const holds = new Map()
+  // No rain yet. Everything that would care already asks: `rain` is how hard it
+  // is coming down and `wet` is how soaked the ground is, both from 0 to 1.
+  const weather = {rain:{value:0}, wet:{value:0}}
+  return {
+    all, weather,
+    // Hours since midnight, how dark it is from 0 to 1, and how dewy.
+    now:{hour:13, night:0, dawn:0},
+    add(thing) { all.push(thing); return thing },
+    remove(thing) { const i = all.indexOf(thing); if (i >= 0) all.splice(i,1) },
+    /* The closest thing of some kinds, or null. */
+    near(at, reach, kinds, except) {
+      let best = null, far = reach
+      for (const thing of all) {
+        if (thing === except || kinds && !kinds.includes(thing.kind)) continue
+        const d = Math.hypot(thing.at.x-at.x,thing.at.z-at.z)
+        if (d < far) { far = d; best = thing }
+      }
+      return best
+    },
+    /* Something sudden: a shot, a gallop, a thump, a flapping of wings. */
+    startle(at, reach, by, force = 1) {
+      for (const thing of [...all]) {
+        if (thing === by || !thing.startled) continue
+        const d = Math.hypot(thing.at.x-at.x,thing.at.z-at.z)
+        if (d < reach) thing.startled(at,force*(1-d/reach),by)
+      }
+    },
+    /* Perches, puddles and the like hold only so many. claim() is false if it
+       is taken; the same animal may ask again. */
+    claim(place, who) {
+      const has = holds.get(place)
+      if (has && has !== who) return false
+      holds.set(place,who)
+      return true
+    },
+    leave(place, who) { if (holds.get(place) === who) holds.delete(place) },
+    holder(place) { return holds.get(place) ?? null }
+  }
+}
