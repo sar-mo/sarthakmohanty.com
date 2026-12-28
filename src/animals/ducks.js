@@ -669,7 +669,6 @@ export function ducks(world) {
     mood('blind')
     return true
   }
-  function disown() { if (!troop.on) return; troop.on = false; mother.rush = 0; for (const b of brood) if (b.mode === 'adopt') { b.mode = 'come'; b.rush = 0; b.wait = 0; act(b,'idle',9) } }
   function parade(dt) {
     troop.t += dt
     troop.middle.set(0,0,0)
@@ -1154,8 +1153,8 @@ export function ducks(world) {
     family:{mother,late,brood,get tame() { return tame }},
     /* The game of following him. */
     troop:{
-      state:troop, get on() { return troop.on }, get ready() { return willing() }, get middle() { return troop.middle }, get mood() { return mother.mood },
-      begin:adopt, end:disown, wait:visited,
+      get on() { return troop.on }, get ready() { return willing() }, get middle() { return troop.middle }, get mood() { return mother.mood },
+      begin:adopt, wait:visited,
       /* She looks up. */
       call() { troop.until = Math.min(troop.until,troop.t) },
       /* Round him, on whichever side they are. */

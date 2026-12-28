@@ -6,7 +6,7 @@ import { flat, wrap } from '../range.js'
  * What rain does to him. The first drop is news. After that he either goes looking for
  * puddles or for a roof, and neither turns out quite as he had it planned.
  */
-export function rain({before_, between, blink, body, dab, drips, during, ease, either, free, head, intent, jolt, now,
+export function rain({before_, blink, body, dab, drips, ease, either, free, head, intent, jolt, now,
   perk, player, puddles, random, rest, say, shake, soak, travel, tree, view, viewYaw, visible, weather}) {
   const crown = new THREE.Vector3()
   const top = (side = 0) => head.localToWorld(crown.set(side,.93,-.15))

@@ -48,11 +48,11 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
       // An egg. It moved. It moved again.
       *hatch() {
         if (!birds()) return
-        const {young} = birds(), side = 1
+        const {young} = birds()
         if (!(yield* peer())) return
-        intent.roll = .16*side
+        intent.roll = .16
         yield* rest(.7)
-        intent.roll = -.12*side
+        intent.roll = -.12
         blink()
         yield* rest(.6)
         intent.roll = 0
@@ -69,7 +69,7 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
         // Right up to it, eye narrowed, not breathing.
         intent.still = true
         intent.eye = 1.35
-        intent.roll = .1*side
+        intent.roll = .1
         yield* until(() => young.phase !== 'cracking',3)
         intent.shift = 0
         intent.eye = 1.75
@@ -142,7 +142,7 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
       *chick() {
         if (!birds()) return
         const {young} = birds()
-        now.calls = (now.calls ?? 0)+1
+        now.calls++
         if (!(yield* peer())) return
         intent.gaze = young.eye
         young.play('peep')
