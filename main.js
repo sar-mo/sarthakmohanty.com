@@ -197,7 +197,7 @@ const pointer = new THREE.Vector2()
 let aiming = false
 let aimed = 0
 let head
-let mind
+let mind, avoided
 const pivot = new THREE.Vector3()
 const touch = new THREE.Vector2()
 function track(event) {
@@ -364,7 +364,8 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
-  mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
+  avoided = [...obstacles,roundPost(stones.pile,1.05),plank.obstacle]
+  mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:avoided, tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
   if (import.meta.env.DEV) window.robot = {life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, undefined, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
 
@@ -485,11 +486,13 @@ function rehearse() {
 
 // The animals and the taller plants come once the meadow itself is up.
 let wild = null
+// Something new to walk round, for whoever is driving and for its own mind.
+const block = (center, radius) => { const thing = roundPost(center,radius); obstacles.push(thing); avoided?.push(thing) }
 async function populate() {
   const {wildlife} = await import('./wildlife.js')
   const made = await wildlife({
     scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
-    wind:gusts, detail:() => keepUp.level, say:listen, view:offset.clone().normalize(), obstacles,
+    wind:gusts, detail:() => keepUp.level, say:listen, view:offset.clone().normalize(), obstacles, block,
     robot:{at:player, get feet() { return walk?.feet ?? [] }, get head() { return head }, get pace() { return pacing }, get driven() { return shownDriven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
   })
   // Have the graphics card ready for them before they are first drawn.

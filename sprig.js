@@ -85,7 +85,7 @@ export function sprig() {
     /* Something round, given as [height, radius] from the bottom up. */
     turned(p, profile, sides, colors, {turn = 0, lean = [0,0]} = {}) {
       const rings = profile.map(([y,r],k) => {
-        const c = Array.isArray(colors) ? colors[Math.min(k,colors.length-1)] : colors
+        const c = Array.isArray(colors) && typeof colors[0] !== 'number' ? colors[Math.min(k,colors.length-1)] : colors
         const [y0,r0] = profile[Math.max(0,k-1)], [y1,r1] = profile[Math.min(profile.length-1,k+1)]
         const slope = r0-r1, rise = Math.max(.001,y1-y0), x = p[0]+lean[0]*y, z = p[2]+lean[1]*y
         if (r < .001) return [api.put([x,p[1]+y,z],c,[0,k ? 1 : -1,0])]
