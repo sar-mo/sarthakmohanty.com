@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { deep, height, seaward, waterline } from './terrain.js'
 
+const shove = {x:0, z:0}
+
 /*
  * Leaves that have ended up in the sea. The wash picks them up, carries them in
  * and out and leaves some of them behind on the sand until it next gets that
@@ -75,6 +77,10 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
             const s = seaward(at.x,at.z)
             speed.x += (sea.drag(at.x,at.z)*(s < 1.8 ? 1 : .55)+.05*Math.sin(time*.3+leaf.phase)-speed.x)*(1-Math.exp(-5*dt))
             speed.z += (.1*Math.sin(time*.23+leaf.phase*2)+.12*speed.x*Math.sin(at.z*1.3)-speed.z)*(1-Math.exp(-2*dt))
+            // A passing wave carries it to and fro.
+            sea.flow(at.x,at.z,shove)
+            speed.x += shove.x*dt*5
+            speed.z += shove.z*dt*2
             if (s > deep+2.5) speed.x += dt*.5
             leaf.spin += (speed.x*.9-leaf.spin)*dt*1.5
             turn.y += leaf.spin*dt
