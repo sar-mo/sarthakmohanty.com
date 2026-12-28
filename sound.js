@@ -1,7 +1,7 @@
 import { atmosphere } from './atmosphere.js'
 import { effects } from './effects.js'
 import { surf } from './surf.js'
-import { flood, height, reclaimed, sand, seaward, shade, tide, verge, waterline, wet } from './terrain.js'
+import { flood, stepped, tread as height, reclaimed, sand, seaward, shade, tide, verge, waterline, wet } from './terrain.js'
 
 /*
  * Listens to the world and gives it a voice. Browsers stay silent until the
@@ -120,6 +120,7 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
   const under = foot => {
     if (sea.water(foot.x,foot.z) > .015) return 'wade'
     if (sand(foot.x,foot.z) > .5) return seaward(foot.x,foot.z) > -sea.reached-.3 ? 'damp' : 'sand'
+    if (stepped(foot.x,foot.z)) return 'path'
     if (wet(foot.x,foot.z) < 1) return 'water'
     if (verge(foot.x,foot.z) < 0 && reclaimed(foot.x,foot.z) < .6) return 'path'
     return shade(foot.x,foot.z) > .35 ? 'litter' : 'grass'
