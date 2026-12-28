@@ -74,7 +74,8 @@ export async function browser({size = 'desk', before = ''} = {}) {
       const gone = new Promise(done => child.on('exit',done))
       child.kill()
       await gone
-      rmSync(profile,{recursive:true,force:true,maxRetries:20,retryDelay:100})
+      // Some of it may still be writing in there. What is left behind does no harm.
+      try { rmSync(profile,{recursive:true,force:true,maxRetries:5}) } catch {}
     }
   }
 }
