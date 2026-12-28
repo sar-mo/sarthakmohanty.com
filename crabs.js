@@ -104,9 +104,14 @@ export function crabs(world, beach) {
       meet(match, side) { start(duel(match,side)); me.foe = side ? match.a : match.b },
       /* Somebody is on the doorstep. */
       roused() { if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) } },
+      // Only on dry sand and right out of its hole: in the wash it has to hold on.
+      get game() { return me.doing === 'out' && last !== 'home' && !me.foe && !depth && sunk < .1 && water(at.x,at.z) < .005 },
+      visited(near) {
+        guest = 1
+        if (near && !watching && (me.game || me.doing === 'dig' && !depth && sunk < .1)) start(attend())
+      },
       reply() {
-        // Only on dry sand and right out of its hole: in the wash it has to hold on.
-        if (me.doing !== 'out' || me.foe || depth || sunk > .1 || water(at.x,at.z) > .005) return 0
+        if (!me.game) return 0
         start(wave())
         return 1.6
       },
@@ -117,10 +122,11 @@ export function crabs(world, beach) {
     let goal = null, face = null, chaser = null, last = '', shown = false
     // How far down its hole it is and is going, which side first, and how it is held.
     let sunk = 1, depth = 1, rate = 1, lead = 1, low = 0, lift = 0, eyes = 0, stalk = 0, quick = 9, crouch = 0, soaked = 0
+    let guest = 0, watching = false
     const pose = [holds.tuck,holds.tuck]
     let plan = under(between(1,9))
 
-    const start = next => { plan = next; me.foe = goal = face = null; lift = crouch = 0; quick = 9 }
+    const start = next => { plan = next; watching = false; me.foe = goal = face = null; lift = crouch = 0; quick = 9 }
     const both = hold => { pose[0] = pose[1] = hold }
     function* wait(s) { for (let t = 0; t < s; t += dt) yield }
     function* to(x, z, pace, near = .05, limit = 6) {
@@ -212,6 +218,22 @@ export function crabs(world, beach) {
       }
       both(holds.rest)
       yield* wait(.4)
+    }
+    /* Somebody big has sat down over there. Side on to him, eyes right up. */
+    function* attend() {
+      me.doing = 'out'
+      last = 'rest'
+      watching = true
+      eyes = 1
+      both(holds.rest)
+      face = Math.atan2(robot.at.x-at.x,robot.at.z-at.z)
+      yield* wait(between(.8,1.6))
+      while (guest > 0) {
+        if (Math.random() < .3) yield* groom()
+        face = Math.atan2(robot.at.x-at.x,robot.at.z-at.z)+between(-.3,.3)
+        yield* wait(between(.7,1.5))
+      }
+      watching = false
     }
     function* groom() {
       const i = Math.random() < .5 ? 0 : 1
@@ -425,6 +447,7 @@ export function crabs(world, beach) {
       me.doing = 'out'
       eyes = 1
       both(holds.rest)
+      if (guest > 0) return yield* attend()
       const {shell} = beach, wet = home.x-waterline(home.z)
       if (me.tired > 1 || life.weather.rain.value > .3) last = 'home'
       else if (home.open < .25) last = Math.random() < .4 ? 'covet' : 'settle'
@@ -477,6 +500,7 @@ export function crabs(world, beach) {
     function update(step, seen) {
       dt = step; clock += dt
       me.fear = me.mood = Math.max(0,me.fear-dt*.25)
+      guest -= dt
       if ((think += dt) > .2) { mind(think); think = 0 }
       if (me.doing === 'flee' && chaser?.chasing && sunk < .25 && away(at,chaser.at.x,chaser.at.z) < .62) start(defend(chaser))
       // A wave goes over it: down flat, and hold on.

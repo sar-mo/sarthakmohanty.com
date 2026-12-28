@@ -587,6 +587,7 @@ export function ducks(world) {
     }
   }
   function choose() {
+    if (clock < guest) return plan(doIt(land() ? 'peck' : 'dabble',1.2,2.2),doIt('peer',.8,1.6),doIt('wag',.7))
     let best = 'forage', most = -1
     for (const [name,worth] of Object.entries(options)) {
       const v = worth()*(name === mother.last && name !== 'sleep' ? .35 : 1)*between(.7,1.3)
@@ -608,7 +609,9 @@ export function ducks(world) {
   function carryOn(dt) {
     let s = mother.step
     if (!s) {
-      s = mother.step = mother.queue.shift()
+      s = mother.queue.shift()
+      while (s && clock < guest && (!s.act || s.brood)) s = mother.queue.shift()
+      mother.step = s ??= null
       if (!s) { mother.brooding = false; return choose() }
       s.age = 0
       if (s.act) { act(mother,s.act,s.left); stop(mother,['preen','flap','rest','shake','upend','dabble','drink'].includes(s.act) ? sideOn() : null) } else act(mother,'idle',9)
@@ -675,8 +678,12 @@ export function ducks(world) {
     else if (force > .12 && mother.mood === 'calm') { mood('alarm'); mother.alarmFor = between(.8,1.6) }
   }
   // One flaps, and then they all have to.
+  const game = () => mother.mood === 'calm' && !mother.brooding && mother.act !== 'sleep' && !mother.away
+  // Somebody is on his way over. No going anywhere, and no sitting down, just now.
+  let guest = -9
+  const visited = () => { guest = clock+1 }
   function reply() {
-    if (mother.mood !== 'calm' || mother.brooding || mother.act === 'sleep' || mother.away) return 0
+    if (!game()) return 0
     plan(doIt('flap',1.3),doIt('wag',.8),doIt('peer',1,1.6))
     brood.forEach((b,i) => { if (b.mode === 'near') { b.mimic = 'flap'; b.mimicFor = 1.1; b.wait = .25+i*.16 } })
     return 1.7
@@ -1024,7 +1031,8 @@ export function ducks(world) {
     b.at.y = support(b,b.at.x,b.at.z,b.kind.tall)
     b.gust = 0
     for (const leg of b.legs) leg.at.copy(b.at)
-    life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,reply,
+    life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,visited,reply,
+      get game() { return game() && (!b.young || b.mode === 'near') },
       get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood }})
   }
 

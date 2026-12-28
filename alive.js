@@ -18,7 +18,9 @@ const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 &&
 const shy = {rabbit:3.5, bird:3.6, gull:4, crab:3.5, duck:4.1, duckling:4, snail:2}
 const kinds = Object.keys(shy)
 // What they are up to, or the mood they are in, when they will not play.
-const busy = new Set(['flying','flee','defend','under','peek','dive','bound','alarm','lure','lead','rush','chase','travelling','resting','sleeping'])
+const busy = new Set(['flying','flee','defend','under','peek','dive','bound','alarm','lure','lead','rush','chase','travelling','resting','sleeping','gather','recover',
+  // A bird with something in its beak, or in the bath, or at the nest.
+  'bathe','shake','give','tug','weave','mould','brood','guard','fly','call'])
 
 // A damped spring. Damping below one leaves a little overshoot.
 function spring(value, frequency, damping) {
@@ -415,6 +417,113 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     wiggle = .5
     blink()
     yield* rest(.3)
+  }
+
+  // Where to stand to talk to somebody: to one side of them, from which both
+  // faces can be seen. Nothing if there is no getting there.
+  function stance({kind,at}) {
+    const keep = shy[kind] ?? 3.5
+    const stand = new THREE.Vector3(), spot = new THREE.Vector3(), front = Math.atan2(view.x,view.z)
+    let best = 12
+    for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
+      const angle = front+side*turn, x = at.x-Math.sin(angle)*keep, z = at.z-Math.cos(angle)*keep
+      const cost = Math.hypot(x-player.x,z-player.z)*.7+2.4*Math.abs(turn-.9)+(visible(spot.set(x,0,z)) ? 0 : 2.5)
+      if (within(x,z) > -.6) continue
+      // Not through the middle of them.
+      const dx = x-player.x, dz = z-player.z, t = clamp(((at.x-player.x)*dx+(at.z-player.z)*dz)/(dx*dx+dz*dz || 1),0,1)
+      if (cost >= best || Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) < keep*.72 || !free(spot.set(x,0,z),.05)) continue
+      best = cost; stand.set(x,0,z)
+    }
+    return best < 12 ? stand : null
+  }
+  function* visit(friend) {
+    const {at} = friend, keep = shy[friend.kind] ?? 3.5
+    intent.gaze = at
+    intent.eye = 1.4
+    intent.roll = either(.16)
+    yield* rest(.35)
+    if (!inSight(friend)) return yield* missed(friend)
+    intent.roll = 0
+    intent.height = -.16
+    const stand = stance(friend)
+    // Quick while it is far off, and on tiptoe for the last of it: they mind the
+    // hurry more than they mind him.
+    let crept = 0
+    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > 2.6 && flat(at,player) < keep+.8,1.4),dt => {
+      const near = flat(at,player) < keep+2
+      if (near) crept += dt
+      intent.speed = near ? 1 : 2.4
+      intent.height = near ? -.24 : -.05
+    })
+    else if (flat(at,player) > keep+.6) {
+      const away = flat(at,player), go = away-keep
+      const spot = new THREE.Vector3(player.x+(at.x-player.x)/away*go,0,player.z+(at.z-player.z)/away*go)
+      if (free(spot)) yield* travel(spot,1.6,.12,() => !inSight(friend) || flat(at,player) < keep,1.2)
+    }
+    if (!inSight(friend)) return yield* missed(friend)
+    intent.height = -.4
+    intent.neck = .06
+    for (let t = 0; t < 1.1; ) {
+      if (!inSight(friend) || flat(at,player) >= 8) return yield* missed(friend)
+      intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+      intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
+      intent.roll = t < .55 ? .24 : -.22
+      t += yield
+    }
+    if (!inSight(friend)) return yield* missed(friend)
+    // It cannot help itself.
+    intent.roll = 0
+    intent.height = .05
+    say?.('happy')
+    wiggle = .9
+    perk(2.6)
+    yield* rest(.45)
+    // It was heard. Up comes a head, and now somebody is looking back.
+    wild.life.startle(player,8,'hello',.3)
+    intent.height = -.3
+    intent.eye = 1.7
+    yield* rest(.5)
+    if (!inSight(friend)) return yield* missed(friend)
+    // Its turn, then theirs: it does what they do, as well as something that
+    // shape can, and they show it how that really goes.
+    const {kind} = friend
+    let answered = false
+    for (let round = 0; round < 3; round++) {
+      yield* mimic(kind,round)
+      intent.roll = intent.shift = intent.lean = 0
+      intent.height = -.14
+      const long = inSight(friend) ? friend.reply?.() ?? 0 : 0
+      if (!long) {
+        if (round === 1 && !answered) return yield* missed(friend)
+        if (round) break
+        yield* rest(.3)
+        continue
+      }
+      answered = true
+      intent.eye = 1.55
+      for (let t = 0; t < long;) {
+        intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+        t += yield
+      }
+      if (!inSight(friend)) break
+      // Delighted, every time.
+      say?.('happy')
+      perk(1.8)
+      wiggle = .7
+      yield* rest(.35)
+      if (round < 2) continue
+      // Did you see that?
+      intent.gaze = null
+      intent.yaw = viewYaw
+      intent.pitch = .25
+      intent.roll = either(.2)
+      yield* rest(.8)
+    }
+    intent.roll = intent.shift = intent.lean = 0
+    intent.height = 0
+    intent.eye = 1.3
+    blink()
+    yield* rest(.35)
   }
 
   const behaviors = {
@@ -1701,105 +1810,15 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     // the last time it did not, they left.
     *company(friend = nearby()) {
       if (!friend) return
-      const {at} = friend, keep = shy[friend.kind] ?? 3.5
       watched = friend
-      intent.gaze = at
-      intent.eye = 1.4
-      intent.roll = either(.16)
-      yield* rest(.35)
-      if (!inSight(friend)) return yield* missed(friend)
-      intent.roll = 0
-      intent.height = -.16
-      // Round to a side of them from which both faces can be seen.
-      const stand = new THREE.Vector3(), spot = new THREE.Vector3(), front = Math.atan2(view.x,view.z)
-      let best = Infinity
-      for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
-        const angle = front+side*turn, x = at.x-Math.sin(angle)*keep, z = at.z-Math.cos(angle)*keep
-        const cost = Math.hypot(x-player.x,z-player.z)*.7+2.4*Math.abs(turn-.9)+(visible(spot.set(x,0,z)) ? 0 : 2.5)
-        if (within(x,z) > -.6) continue
-        // Not through the middle of them.
-        const dx = x-player.x, dz = z-player.z, t = clamp(((at.x-player.x)*dx+(at.z-player.z)*dz)/(dx*dx+dz*dz || 1),0,1)
-        if (cost >= best || Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) < keep*.72 || !free(spot.set(x,0,z),.05)) continue
-        best = cost; stand.set(x,0,z)
-      }
-      // Quick while it is far off, and on tiptoe for the last of it: they mind the
-      // hurry more than they mind him.
-      let crept = 0
-      if (best < 9) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > 2.6 && flat(at,player) < keep+.8,1.4),dt => {
-        const near = flat(at,player) < keep+2
-        if (near) crept += dt
-        intent.speed = near ? 1 : 2.4
-        intent.height = near ? -.24 : -.05
+      // Everybody can see him coming. They stay for it, if they were only pottering.
+      let tell = 0
+      yield* during(visit(friend),dt => {
+        if ((tell -= dt) > 0 || !inSight(friend)) return
+        tell = .25
+        if (friend.visited) friend.visited(flat(friend.at,player) < (shy[friend.kind] ?? 3.5)+2.5)
+        else friend.startled?.(player,0,'hello')
       })
-      else if (flat(at,player) > keep+.6) {
-        const away = flat(at,player), go = away-keep
-        stand.set(player.x+(at.x-player.x)/away*go,0,player.z+(at.z-player.z)/away*go)
-        if (free(stand)) yield* travel(stand,1.6,.12,() => !inSight(friend) || flat(at,player) < keep,1.2)
-      }
-      if (!inSight(friend)) return yield* missed(friend)
-      intent.height = -.4
-      intent.neck = .06
-      for (let t = 0; t < 1.1; ) {
-        if (!inSight(friend) || flat(at,player) >= 8) return yield* missed(friend)
-        intent.face = Math.atan2(player.x-at.x,player.z-at.z)
-        intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
-        intent.roll = t < .55 ? .24 : -.22
-        t += yield
-      }
-      if (!inSight(friend)) return yield* missed(friend)
-      // It cannot help itself.
-      intent.roll = 0
-      intent.height = .05
-      say?.('happy')
-      wiggle = .9
-      perk(2.6)
-      yield* rest(.45)
-      // It was heard. Up comes a head, and now somebody is looking back.
-      wild.life.startle(player,8,'hello',.3)
-      intent.height = -.3
-      intent.eye = 1.7
-      yield* rest(.5)
-      if (!inSight(friend)) return yield* missed(friend)
-      // Its turn, then theirs: it does what they do, as well as something that
-      // shape can, and they show it how that really goes.
-      const {kind} = friend
-      let answered = false
-      for (let round = 0; round < 3; round++) {
-        yield* mimic(kind,round)
-        intent.roll = intent.shift = intent.lean = 0
-        intent.height = -.14
-        const long = inSight(friend) ? friend.reply?.() ?? 0 : 0
-        if (!long) {
-          if (round === 1 && !answered) return yield* missed(friend)
-          if (round) break
-          yield* rest(.3)
-          continue
-        }
-        answered = true
-        intent.eye = 1.55
-        for (let t = 0; t < long;) {
-          intent.face = Math.atan2(player.x-at.x,player.z-at.z)
-          t += yield
-        }
-        if (!inSight(friend)) break
-        // Delighted, every time.
-        say?.('happy')
-        perk(1.8)
-        wiggle = .7
-        yield* rest(.35)
-        if (round < 2) continue
-        // Did you see that?
-        intent.gaze = null
-        intent.yaw = viewYaw
-        intent.pitch = .25
-        intent.roll = either(.2)
-        yield* rest(.8)
-      }
-      intent.roll = intent.shift = intent.lean = 0
-      intent.height = 0
-      intent.eye = 1.3
-      blink()
-      yield* rest(.35)
     },
 
     // Over the stream, one stone at a time, with a look at the water halfway.
@@ -1957,7 +1976,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     // The ducks answer together, and not while their mother has gone ahead.
     if (friend.kind.startsWith('duck') && wild.ducks?.family.mother.away) return false
     return friend.reply && !friend.asleep && !friend.flying && !friend.panic &&
-      !(friend.mood > .5) && !busy.has(friend.mood) && !busy.has(friend.doing) && within(friend.at.x,friend.at.z) < -.6 && inSight(friend)
+      !(friend.mood > .5) && !busy.has(friend.mood) && !busy.has(friend.doing) && within(friend.at.x,friend.at.z) < -.6 && inSight(friend) &&
+      friend.game !== false && (flat(friend.at,player) < 6 || !!stance(friend))
   }
   function nearby() {
     return wild?.life.near(player,11,kinds,watched,willing)
