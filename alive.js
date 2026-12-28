@@ -1945,7 +1945,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           if (current && clock-last[current.name] < 8) delete last[current.name]
           start('brace')
         } else if (attention.on && current?.name !== 'watch') start('watch')
-        else if (!['guest','nap','stack'].includes(current?.name) && !attention.on && clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
+        else if (!['guest','nap','stack','brace'].includes(current?.name) && !attention.on && clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
         else if (!current) {
           // The first thing it does is notice the visitor.
           if (last.greet === undefined) start('greet')
