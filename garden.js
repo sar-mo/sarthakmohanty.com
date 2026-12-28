@@ -258,7 +258,7 @@ export function garden(world) {
   zoo.add(vines)
 
   /* ---- Sunflowers, gone to seed and bowed ---- */
-  const seedheads = [[3.18,-.95,1.95,.35],[-3.3,-1.9,1.55,.5]].map(([u,v,tall,spin]) => {
+  const seedheads = [[-.5,-2.1,1.8,.35],[-3.3,-1.9,1.55,.5]].map(([u,v,tall,spin]) => {
     const p = inPlot(u,v), group = new THREE.Group(), stalk = shape().paint('#9a8a56',{vary:.06})
     stalk.beam([[0,0,0],[.03,tall*.5,.02],[0,tall*.9,.02],[0,tall,.07]],[.038,.034,.028,.024],{sides:4,caps:[false,false]})
     for (const [t,turn] of [[.34,.4],[.5,3.3],[.68,1.9]]) {

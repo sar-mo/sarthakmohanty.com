@@ -4,7 +4,7 @@ import { burnShader, regrow } from './burn.js'
 import { skyShader } from './sky.js'
 import { field } from './stencil.js'
 import { trailShader } from './trail.js'
-import { beforeWeb, tilled, within } from './plot.js'
+import { burrows, beforeWeb, tilled, within } from './plot.js'
 
 const half = 41
 const blades = 9
@@ -177,6 +177,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     if (bare < .75 || random() > bare-.55) continue
     if (onRock(x,z)) continue
     if (bank(x,z) < .06) continue
+    // Worn bare on the doorstep of a burrow.
+    if (burrows.some(hole => Math.hypot((x-hole.x)/.42,(z-hole.z-.28)/.55) < 1)) continue
     if (pools.some(pool => ((x-pool.x)/pool.rx)**2+((z-pool.z)/pool.rz)**2 < 1.15**2)) continue
     const broad = .5+.28*Math.sin(x*.55+z*.31+1.2)+.22*Math.sin(z*.73-x*.4)
     const small = .5+.25*Math.sin(x*1.3+z)+.25*Math.cos(z*1.8-x)

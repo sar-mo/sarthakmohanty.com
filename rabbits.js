@@ -96,7 +96,7 @@ export function rabbits(world) {
   const {zoo,life,robot,trail,garden,obstacles} = world
   const shapes = anatomy()
   for (const [i,home] of burrows.entries()) {
-    const {mouth,spill} = warren(home,0,319+i*41)
+    const {mouth,spill} = warren(home,[.12,-.2,.3][i],319+i*41,[1,.88,.76][i])
     const earth = new THREE.Group()
     earth.position.copy(home)
     earth.add(zoo.part(mouth),zoo.part(spill))
@@ -223,13 +223,15 @@ export function rabbits(world) {
       case 'carry': {
         const patch = {x:20.7,z:3.65}
         if (away(robot.at,patch)>2 && away(pair[1-b.i].at,patch)>1) return go(b,patch,'supper')
+        b.heading = .85
         return wait(b,'eat','hold',1.85)
       }
       case 'watch':
         b.heading = Math.atan2(outside.x-b.at.x,outside.z-b.at.z)
         return wait(b,'listen','stand',1.6)
       case 'supper':
-        b.heading = -1.04
+        // Turned to the viewer, so the carrot can be seen going down.
+        b.heading = .85
         return wait(b,'eat','hold',1.85)
       case 'return': return go(b,b.home,'hide')
       case 'hide':

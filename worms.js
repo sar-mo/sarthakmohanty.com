@@ -49,7 +49,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
       if (pick < .5) {
         const pool = pools[Math.floor(Math.random()*pools.length)], a = between(0,6.3), q = between(1.05,1.4)
         out.set(pool.x+Math.cos(a)*pool.rx*q,0,pool.z+Math.sin(a)*pool.rz*q)
-        if (q > 1.15 && verge(out.x,out.z) > -.35) continue
+        // Never in the long grass: nobody would see the tug.
+        if (verge(out.x,out.z) > -.35) continue
       } else if (pick < .72) {
         const z = between(12.4,14.6)
         out.set(path(z)+between(-.8,.8),0,z)

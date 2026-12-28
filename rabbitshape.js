@@ -120,27 +120,29 @@ export const poses = {
  * The mouth of a burrow: a dark hole under a lip of thrown up earth. It follows
  * the bank it is dug into. The spill in front is apart, because it grows.
  */
-export function warren(at, facing, seed) {
+export function warren(at, facing, seed, size = 1) {
   const random = () => (seed = seed*16807%2147483647)/2147483647
   const c = Math.cos(facing), s = Math.sin(facing)
   const point = (x, z, tall) => {
-    const wx = x*c+z*s, wz = -x*s+z*c
-    return new THREE.Vector3(wx,height(at.x+wx,at.z+wz)-at.y+tall,wz)
+    const wx = (x*c+z*s)*size, wz = (-x*s+z*c)*size
+    return new THREE.Vector3(wx,height(at.x+wx,at.z+wz)-at.y+tall*size,wz)
   }
   const shape = facets(), steps = 9
-  const soil = ['#7b563a','#8d6646','#694730','#9a7350']
+  const soil = ['#6b5138','#7a6044','#5c4530','#84694c']
   const earth = () => soil[Math.floor(random()*soil.length)]
   const ring = (wide, tall, back, sink, rough) => Array.from({length:steps+1}, (_,i) => {
     const a = i/steps*Math.PI, k = 1+(random()-.5)*rough, up = Math.sin(a)
     return point(Math.cos(a)*wide*k,sink-back*up,tall*up*k-.03)
   })
-  const inner = ring(.31,.47,.1,.05,.1), lip = ring(.45,.62,.12,.1,.22), crest = ring(.62,.5,.5,-.02,.25), skirt = ring(.98,-.02,1.05,-.1,.2)
+  // Only a rim of earth. Behind it the bank is as it was, with its own grass.
+  const inner = ring(.34,.36,.1,.05,.12), lip = ring(.43,.43,.1,.1,.3), crest = ring(.52,.3,.22,.04,.3), skirt = ring(.6,-.08,.42,0,.2)
   const deep = point(0,-.42,.02), under = point(0,-.4,-.6)
   for (let i = 0; i < steps; i++) {
     shape.tri(inner[i],inner[i+1],deep,point(0,-.9,.2),'#130d0b')
     for (const [a,b,dark] of [[inner,lip,true],[lip,crest],[crest,skirt]]) {
-      shape.tri(a[i],a[i+1],b[i+1],under,dark ? '#4d3424' : earth())
-      shape.tri(a[i],b[i+1],b[i],under,dark ? '#5a3e2a' : earth())
+      const tone = () => dark ? '#3d2d20' : earth()
+      shape.tri(a[i],a[i+1],b[i+1],under,tone())
+      shape.tri(a[i],b[i+1],b[i],under,tone())
     }
   }
   const spill = facets()
