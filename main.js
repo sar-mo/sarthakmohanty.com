@@ -291,6 +291,7 @@ const direction = new THREE.Vector3()
 const wanted = new THREE.Vector3()
 const drive = new THREE.Vector3()
 const lead = new THREE.Vector3()
+const aside = new THREE.Vector3()
 // It has a speed and a course, and the keys change both. Corners are curves
 // taken a little slower, and going back the way it came means braking first.
 function steer(dt, going, limit) {
@@ -738,7 +739,10 @@ function frame(now) {
   focusTarget.copy(player).add(lead).setY(groundY + .82)
   // In company the picture is of both of them.
   const friend = driven ? null : mind?.beside
-  if (friend) { focusTarget.x += clampTo((friend.x-player.x)*.42,1.7); focusTarget.z += clampTo((friend.z-player.z)*.42,1.7) }
+  // It is eased into and out of, or the camera would set off with a lurch.
+  wanted.set(0,0,0)
+  if (friend) wanted.set(clampTo((friend.x-player.x)*.42,1.7),0,clampTo((friend.z-player.z)*.42,1.7))
+  focusTarget.add(aside.lerp(wanted,1-Math.exp(-2.5*dt)))
   // Let it move around the frame by itself; lock on when someone is driving.
   follow += ((driven ? 9 : 2.6) - follow) * (1 - Math.exp(-5*dt))
   focus.lerp(focusTarget,1 - Math.exp(-follow*dt))
