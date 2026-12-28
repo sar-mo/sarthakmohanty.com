@@ -74,10 +74,12 @@ export function bank(x, z) {
 // Banks are steeper in some places than others, and low where it meets sand.
 const reach = (x, z) => 2.3+.7*Math.sin(x*.7+(z > run(x) ? 2 : 0))-1.1*smooth(-14,-17,x)
 function carve(x, z, y) {
+  // run stays in [14,17.6]. Outside this strip even its widest bend is clear.
+  if (z < 4.9 || z > 26.7) return y
   const far = Math.abs(z-run(x))
   if (far > 9) return y
-  const e = bank(x,z), top = level(x)
-  if (e < 0) { const d = 1+e/breadth(x); return top-depth(x)*(1-d*d) }
+  const width = breadth(x), e = far/Math.hypot(1,heading(x))-width, top = level(x)
+  if (e < 0) { const d = 1+e/width; return top-depth(x)*(1-d*d) }
   const t = smooth(0,reach(x,z),e)
   return (top+.3*e)*(1-t)+y*t
 }
@@ -166,17 +168,21 @@ export const wet = (x, z) => Math.min(1+bank(x,z)/.6,...pools.map(pool => Math.h
 
 export function height(x, z) {
   let y = hill(x,z)
-  for (const [cx,cz,wide,tall] of knolls) {
-    const k = 1-((x-cx)**2+(z-cz)**2)/wide
-    if (k > 0) y += tall*k*k*(3-2*k)
+  for (const mound of knolls) {
+    const d2 = (x-mound[0])**2+(z-mound[1])**2
+    if (d2 >= mound[2]) continue
+    const k = 1-d2/mound[2]
+    y += mound[3]*k*k*(3-2*k)
   }
   for (const pool of pools) {
+    if (Math.abs(x-pool.x) > 1.8*pool.rx || Math.abs(z-pool.z) > 1.8*pool.rz) continue
     const q = Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)
     if (q > 1.8) continue
     const t = Math.max(0,Math.min(1,(1.8-q)/.7))
     y += (pool.level-y)*t*t*(3-2*t)
   }
-  const s = offshore(x,z)
+  // Even at the easternmost shoreline (-18.95) the beach ends before -9.4.
+  const s = x < -9.4 ? offshore(x,z) : -10
   if (s > -9.5) y += (beach(s,z)-y)*smooth(-9.5,-4.2,s)
   return carve(x,z,y)
 }

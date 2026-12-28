@@ -183,7 +183,8 @@ export function ground(scene, burn, sky, shore, trail, weather) {
       tile.setAttribute(name,new THREE.BufferAttribute(to,3))
     }
     const at = tile.attributes.position
-    for (let i = 0; i < at.count; i++) near = Math.min(near,offshore(at.getX(i),-at.getY(i)))
+    // The easternmost vertex is closest to shore on each horizontal row.
+    for (let i = wide-1; i < at.count; i += wide) near = Math.min(near,offshore(at.getX(i),-at.getY(i)))
     if (near > 17) continue
     tile.setIndex(shared)
     const mesh = new THREE.Mesh(tile,soil)
