@@ -195,7 +195,7 @@ export function spider(world) {
     }
     spoke = angles.map((_,r) => {
       const line = [hub,ring+r,...Array.from({length:turns},(_,k) => coil+r*turns+k),rim+r]
-      return line.slice(1).map((b,i) => thread(line[i],b,RADIUS,r,.982))
+      return line.slice(1).map((b,i) => thread(line[i],b,RADIUS,r,1.004))
     })
     collar = angles.map((_,r) => thread(ring+r,ring+(r+1)%radii,COLLAR,r,1))
     // From the outside in, the way it is spun.
@@ -208,7 +208,7 @@ export function spider(world) {
     // The frame, a side at a time: corner, the ends of its radii, corner.
     sides = corners.map((_,i) => {
       const line = [corner+i,...meets.filter(m => m.side === i).sort((a,b) => a.s-b.s).map(m => rim+m.r),corner+(i+1)%4]
-      return {line, ids:line.slice(1).map((b,j) => thread(line[j],b,FRAME,-1,.985))}
+      return {line, ids:line.slice(1).map((b,j) => thread(line[j],b,FRAME,-1,1.002))}
     })
     guys = pins.map((_,i) => thread(i,corner+i,FRAME,-1,.98))
   }
@@ -250,6 +250,8 @@ export function spider(world) {
   mesh.instanceCount = all
   const stout = [1.1,1.02,1,.85]
   for (let i = 0; i < all; i++) { trait.array[i*4+2] = Math.random(); trait.array[i*4+3] = i < count ? stout[kind[i]]*between(.92,1.08) : -1 }
+  // The line it hangs by has to be seen.
+  trait.array[drawn*4+3] = 1.9
   const clock = {value:0}, grain = {value:.03}
   const net = new THREE.Mesh(mesh,new THREE.ShaderMaterial({
     uniforms:{...sky,clock,grain,eye:{value:world.view.clone()}}, vertexShader:silk,
@@ -269,7 +271,7 @@ export function spider(world) {
     // The same air the grass is in, near enough: long swells and a shiver.
     const squall = wind.at(middle)
     const breath = .5+.5*Math.sin(time*.43+Math.sin(time*.171)*2.3)
-    blown += (.25+.75*breath*breath+squall*5-blown)*.05
+    blown += (.25+.75*breath*breath+squall*9-blown)*.05
     quiver *= .985
     const h2 = 1/3600, wet = life.weather.rain.value
     for (let i = 4; i < knots; i++) {
@@ -424,7 +426,7 @@ export function spider(world) {
   const place = [...heart], pace = [0,0], nook = [.075,.8]
   // What it needs: food, and to be left alone. Both change slowly.
   const mood = {hunger:between(.3,.7), nerves:.2}
-  let facing = -Math.PI/2, wantFacing = facing, speed = 0, tuck = 0, dip = 0, calm = 0, resting = between(8,20), looking = between(4,9), renewal = between(150,330)
+  let facing = -Math.PI/2, wantFacing = facing, speed = 0, tuck = 0, dip = 0, calm = 0, resting = between(8,20), looking = between(1.5,3), renewal = between(150,330)
   let state = 'hub', resume = false, pause = 0, jobs = [], done = 0, trailing = -1, out = 0, threat = 0, spared = 0, ripping = 0, gusted = false
   const lift = new THREE.Vector3(), spin = new THREE.Vector3(), pluck = {leg:null,t:1}
   const setOff = next => { state = next; speed = 0 }
@@ -492,10 +494,11 @@ export function spider(world) {
     jobs = []
     done = 0
     broken = false
-    const add = (to, more) => jobs.push({to,quick:.42,wait:0,...more})
+    // Brisker than life: something new to see every second or two.
+    const add = (to, {quick = .42, wait = 0, ...more} = {}) => jobs.push({to,quick:quick*1.75,wait:wait*.55,...more})
     // Eats the old one first, a mouthful at each stop. Silk is dear.
     const mouthfuls = [[.34,[3,4]],[.2,[1,2]],[.1,[0]]]
-    for (let r = 0; r < radii; r++) for (const [s,ks] of r%2 ? [...mouthfuls].reverse() : mouthfuls) add(onSpoke(r,s),{eat:r,ks,quick:.4,wait:between(.1,.3)})
+    for (let r = 0; r < radii; r++) for (const [s,ks] of r%2 ? [...mouthfuls].reverse() : mouthfuls) add(onSpoke(r,s),{eat:r,ks,quick:.55,wait:between(.05,.15)})
     add(at2(corner+1),{eat:-1,wait:.8})
     // The bridge goes across the top, along the rail.
     const chain = (line, ids, more) => line.slice(1).forEach((b,i) => add(at2(b),{from:line[i],lay:[ids[i]],...more}))
@@ -596,7 +599,7 @@ export function spider(world) {
     for (const [name,part] of Object.entries(guest.bodies)) part.visible = name === what
     const wide = what === 'beetle' ? 1.7 : 1
     guest.wings.forEach((part,i) => { part.visible = what === 'fly' || what === 'beetle'; part.scale.set((i ? -1 : 1)*wide,wide,wide) })
-    guest.root.scale.setScalar(size)
+    guest.root.scale.setScalar(size*1.35)
   }
   function invite(what) {
     // Something sticky has to be there to hold it.
@@ -627,7 +630,7 @@ export function spider(world) {
     if (g.phase === 'away') {
       if ((g.wait -= dt) > 0 || !near) return
       const windy = wind.at(middle) > .3
-      g.wait = between(55,130)
+      g.wait = between(28,70)
       if (windy) invite('leaf')
       else if (life.weather.rain.value < .1 && life.now.night < .7) invite(Math.random() < .27 ? 'beetle' : 'fly')
       return
@@ -700,7 +703,7 @@ export function spider(world) {
   // --- what it does ---
   /* Off to the corner under the rail, or straight down on a line. */
   function flee(sudden) {
-    calm = between(4,9)+mood.nerves*9
+    calm = between(2.5,5)+mood.nerves*6
     if (state === 'nook' || state === 'flee' || state === 'drop') return
     mood.nerves = Math.min(1,mood.nerves+.18)
     if (guest.phase === 'carried' || guest.phase === 'eaten') letFall()
@@ -735,7 +738,7 @@ export function spider(world) {
       rattle(dt*.6)
       if (!gusted) { gusted = true; if (Math.random() < .55) ripping = between(.5,2) }
     } else if (!wind.blowing) gusted = false
-    if (ripping > 0 && (ripping -= dt) <= 0) tear(null,between(.4,.75))
+    if (ripping > 0 && (ripping -= dt) <= 0) tear(null,between(.6,.95))
   }
   function act(dt, time) {
     if (state === 'drop') {
@@ -785,10 +788,10 @@ export function spider(world) {
       if (guest.kind === 'leaf') {
         // Not food. It tugs, cuts it out, and lets it go.
         if ((resting += dt)%1.3 < dt) { dip = 1; jolt(n,N.x*.008,0,N.z*.008) }
-        if (resting > 5) { letFall(); setOff('home') }
+        if (resting > 3) { letFall(); setOff('home') }
         return
       }
-      guest.wrapped += dt/6
+      guest.wrapped += dt/3.5
       guest.until = 999
       dip = .5+.5*Math.sin(time*11)
       if (guest.wrapped > .45) dress('parcel')
@@ -799,12 +802,12 @@ export function spider(world) {
     } else if (state === 'carry') {
       if (walk(dt,...heart,.3)) { setOff('eat'); guest.phase = 'eaten'; guest.timer = 0; wantFacing = -Math.PI/2 }
     } else if (state === 'eat') {
-      mood.hunger = Math.max(0,mood.hunger-dt/60)
-      dress('parcel',1-.45*Math.min(1,guest.timer/50))
-      if (guest.timer > 50) { letFall(); setOff('hub'); resting = between(20,60) }
+      mood.hunger = Math.max(0,mood.hunger-dt/40)
+      dress('parcel',1-.45*Math.min(1,guest.timer/30))
+      if (guest.timer > 30) { letFall(); setOff('hub'); resting = between(20,60) }
     } else if (torn > .1 || sprung) {
       if ((looking -= dt) > 0) { if (looking%2.4 < dt) strum(facing+between(-1,1),.006); return }
-      looking = between(4,9)
+      looking = between(1.5,3)
       schedule()
       pause = 0
       setOff('spin')
@@ -825,7 +828,7 @@ export function spider(world) {
       setOff('spin')
     } else if ((resting -= dt) < 0) {
       // Head down at the hub, a foot on every thread. Now and then it checks one.
-      resting = between(6,34)
+      resting = between(4,14)
       if (Math.random() < .55) strum(-Math.PI/2+between(-1.1,1.1),.008)
       else wantFacing = -Math.PI/2+between(-.3,.3)
     }
