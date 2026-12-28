@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { flood, height, surface, tide } from './terrain.js'
 import { glowing } from './stencil.js'
+import { above } from './burn.js'
 
 const limit = 1000
 
@@ -96,7 +97,7 @@ export function embers(scene) {
     },
     /* Leave a line of ground smouldering for a few seconds. */
     smoulder(from, direction, length) {
-      fires.push({x:from.x,z:from.z,dx:direction.x,dz:direction.z,length,age:0,hot:0,grey:0})
+      fires.push({from:from.clone(),direction:direction.clone(),length,age:0,hot:0,grey:0})
     },
     burst(point, direction, count) {
       for (let i = 0; i < count; i++) {
@@ -117,10 +118,10 @@ export function embers(scene) {
         const somewhere = spawn => {
           const s = .6+Math.random()*(fire.length-.6)
           const w = between(-.5,.5)
-          const x = fire.x+fire.dx*s-fire.dz*w
-          const z = fire.z+fire.dz*s+fire.dx*w
-          // Water does not smoulder.
-          if (height(x,z) > tide+flood.value+.05) spawn(x,height(x,z)+between(.05,.3),z)
+          const x = fire.from.x+fire.direction.x*s-fire.direction.z*w
+          const z = fire.from.z+fire.direction.z*s+fire.direction.x*w
+          // Water does not smoulder, nor ground it passed high over.
+          if (above(fire.from,fire.direction,s) < 3 && height(x,z) > tide+flood.value+.05) spawn(x,height(x,z)+between(.05,.3),z)
         }
         for (; fire.hot > 1; fire.hot--) somewhere((x,y,z) => ember(x,y,z,between(-.3,.4),between(.5,1.8),between(-.3,.3)))
         for (; fire.grey > 1; fire.grey--) somewhere((x,y,z) => smoke(x,y,z))

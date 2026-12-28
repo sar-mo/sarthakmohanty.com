@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { height, sand, wet } from './terrain.js'
 import { glowing, solid } from './stencil.js'
+import { above } from './burn.js'
 
 const limit = 64
 const ash = new THREE.Color(.09,.08,.085)
@@ -250,7 +251,9 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
     },
     /* Set light to everything under a beam, sooner near the robot. */
     trail(from, direction, length, open = () => true) {
-      const reach = Math.min(length,15)
+      let reach = Math.min(length,15)
+      // Nothing catches where it has climbed too high to scorch.
+      for (let s = 0; s < reach; s += .5) if (above(from,direction,s) > 3) reach = s
       const spot = (along,aside) => [from.x+direction.x*along-direction.z*aside,from.z+direction.z*along+direction.x*aside]
       // It takes hold in two to four places, somewhere different every time.
       const most = Math.min(reach-.7,7.5)
