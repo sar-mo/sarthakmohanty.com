@@ -91,7 +91,7 @@ export function crabs(world, beach) {
     const strong = claws.findIndex(claw => claw.hand.scale.x > 1), weak = 1-strong
     const me = {
       kind:'crab', at, size:.3, pace:0, doing:'under', mood:0, den:home, might:bold*size, out:false, foe:null,
-      hunger:between(.2,.8), tired:0, fear:0, calm:0,
+      hunger:between(.2,.8), sore:0, tired:0, fear:0, calm:0,
       /* A gull is after it. */
       hunted(gull) { chaser = gull; if (me.out && !scared()) start(flee()) },
       startled(from, force, by) {
@@ -350,6 +350,8 @@ export function crabs(world, beach) {
       // A gull or a sudden footstep can end the contest without a winner.
       if (!match.over && other.foe !== me) { both(holds.rest); return }
       match.over = true
+      // Enough of that for a while.
+      me.sore = between(35,70)
       if (side ? match.lean < 0 : match.lean > 0) {
         pose[weak] = holds.rest
         for (let i = 0; i < 2; i++) { pose[strong] = holds.high; lift = .4; yield* wait(.4); pose[strong] = holds.low; lift = 0; yield* wait(.35) }
@@ -408,7 +410,7 @@ export function crabs(world, beach) {
       else if (shell.on && shell.meat > 0 && !shell.by && away(at,shell.x,shell.z) < 5) last = 'scavenge'
       else last = pick({
         rest:.5+me.tired, sift:wet > 2.6 ? .5+2*me.hunger : 0, forage:.35+1.3*me.hunger+.3*life.now.night,
-        dig:home.heap < .5 ? 1.6 : .25, visit:.55*bold, home:.2+me.tired
+        dig:home.heap < .5 ? 1.6 : .25, visit:me.sore > 0 ? 0 : 1.1*bold, home:.2+me.tired
       },last)
       if (last === 'home') {
         yield* stroll(home.x,home.z)
@@ -425,6 +427,9 @@ export function crabs(world, beach) {
       else {
         const other = list.find(c => c !== me && c.out && away(c.at,at.x,at.z) < 9)
         yield* stroll(other ? other.at.x : home.x+between(-.4,.6),other ? other.at.z : home.z+between(-1.3,1.3))
+        // It came to pick a quarrel, and the other may have wandered on a little.
+        for (let i = 0; i < 2 && other?.out && !other.foe && away(other.at,at.x,at.z) > 1.1; i++) yield* stroll(other.at.x,other.at.z)
+        if (other?.out && !other.foe && me.sore <= 0 && other.doing === 'out' && away(other.at,at.x,at.z) < 1.3) challenge(other)
       }
     }
     function mind(dt) {
@@ -432,11 +437,12 @@ export function crabs(world, beach) {
       // It gets used to something big that keeps still.
       if (away(at,robot.at.x,robot.at.z) < 6) me.calm = clamp(me.calm+dt*(pace < .25 ? 1/22 : -pace/5),0,1)
       me.hunger = Math.min(1,me.hunger+dt*.01)
+      me.sore -= dt
       me.tired = clamp(me.tired+dt*(me.out ? 1/75 : -1/22),0,2)
       if (!me.out || scared()) return
       if (chaser && !chaser.chasing) chaser = null
       if (danger(1)) start(flee())
-      else if (!me.foe && me.doing === 'out' && Math.random() < .35) {
+      else if (!me.foe && me.sore <= 0 && me.doing === 'out' && Math.random() < .35) {
         const other = list.find(c => c !== me && c.out && !c.foe && c.doing === 'out' && away(c.at,at.x,at.z) < .95)
         if (other) challenge(other)
       }

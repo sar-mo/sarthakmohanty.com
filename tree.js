@@ -136,7 +136,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   const zenith = new THREE.Vector3(0,1,0)
   const right = new THREE.Vector3(view.z,0,-view.x).normalize()
   const up = new THREE.Vector3().crossVectors(view,right)
-  const fork = new THREE.Vector3(.08,4.56,.32)
+  const fork = new THREE.Vector3(-1.15,3,.38)
   const weight = pads.reduce((sum,pad) => sum+pad[3]**2,0)
   for (let i = 0; i < amount; i++) {
     let pick = fixed()*weight
@@ -161,8 +161,8 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     // Shorter shoots on the near side of the nesting fork. Project along
     // the fixed view so the far side still gives the nest a leafy backdrop.
     local.subVectors(spot,fork)
-    const gap = Math.hypot(local.dot(right),local.dot(up))
-    const growth = local.dot(view) > -.12 ? THREE.MathUtils.smoothstep(gap,.46,.93) : 1
+    const gap = Math.hypot(local.dot(right),local.dot(up))+.15*Math.sin(i*2.4)
+    const growth = local.dot(view) > -.12 ? THREE.MathUtils.smoothstep(gap,.45,.85) : 1
     transform.scale.setScalar(span(.6,1)*growth)
     transform.updateMatrix()
     leaves.setMatrixAt(i,transform.matrix)
