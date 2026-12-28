@@ -6,7 +6,7 @@ import { charred, regrow } from './burn.js'
 import { cropped, within } from './plot.js'
 
 // The big rocks, and how big.
-const boulderSpots = [[4.1,-7.8,1.88],[-5.5,5.8,1.46],[-3.3,-7.9,1.32],
+export const boulderSpots = [[4.1,-7.8,1.88],[-5.5,5.8,1.46],[-3.3,-7.9,1.32],
   [-7,-3,1.9],[6,-10,1.68],[-6,-12,1.45],[8,8,1.75],[-9,0,1.24],[8,13,1.52]]
 
 /*
@@ -107,6 +107,10 @@ export function meadow(scene, sky) {
   // Not in the tree's shade, in water, in the sand, or in the garden.
   const free = (x, z) => shade(x,z) < .3 && wet(x,z) > 1.25 && bank(x,z) > .3 && sand(x,z) < .15 && within(x,z) < -.15 && cropped(x,z) < .1 && Math.abs(x-path(z)) > 1.75 &&
     boulderSpots.every(([a,b,r]) => Math.hypot(x-a,z-b) > r*1.05)
+  // Places the bushes and stones already fill. A flower thrown there is left out only after
+  // its dice are spent, so that the stones thrown later stay where they are.
+  const filled = [[-13.1,2.95,.7],[-11.75,3.75,.5],[-14.4,5,1.5],[12.1,4.3,.85],[11.2,5.5,.65],[-10.6,-6.3,.8],[22.9,-.55,.75],[-3.4,-9.3,.2],
+    [7.4,17.8,.4],[6.9,18,.15],[24.6,15.7,.5],[25.7,15.4,.15]]
   function drift(x, z, long, wide, turn, tone, count) {
     const c = Math.cos(turn), s = Math.sin(turn), taken = []
     for (let i = 0; i < count; i++) {
@@ -121,6 +125,7 @@ export function meadow(scene, sky) {
       // Tallest in the thick of it, and now and then a stray from next door.
       const y = height(px,pz), edge = Math.min(1,Math.hypot(px-x,pz-z)/long), length = (.42+dice()*.34+.14*(1-edge))*(.62+.38*Math.min(1,Math.max(0,(bank(px,pz)-.3)/2.2)))
       const color = palette[dice() < .07 ? (tone+1+Math.floor(dice()*2))%3 : tone], size = .92+.3*dice()
+      if (filled.some(([a,b,r]) => Math.hypot(px-a,pz-b) < r)) continue
       place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff',0)
       place(petals,index,px,y+length,pz,.108*size,.078*size,.108*size,color,0)
       flowers.push(flower(index,px,y,pz,length,color,size))

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { height, clearing, glade, wet } from './terrain.js'
 import { burnShader } from './burn.js'
 import { skyShader } from './sky.js'
+import { boulderSpots } from './meadow.js'
 
 const seeds = 26
 // Seconds after losing its seeds: bare, then a yellow flower, then a clock.
@@ -22,7 +23,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
     const x = clearing.x+Math.cos(angle)*clearing.radius*away
     const z = clearing.z+Math.sin(angle)*clearing.radius*away
     if (i%6 && glade(x,z) < .4) continue
-    if (wet(x,z) < 1.5) continue
+    if (wet(x,z) < 1.5 || boulderSpots.some(([a,b,r]) => Math.hypot(x-a,z-b) < r*1.15)) continue
     if (heads.some(head => Math.hypot(head.x-x,head.z-z) < .3)) continue
     heads.push({x,y:height(x,z),z,length:between(.4,.86),size:between(.13,.185),luck:random(),
       blown:random() < .2 ? -between(22,46) : -200})
