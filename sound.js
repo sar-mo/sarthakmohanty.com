@@ -144,6 +144,8 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
     /* Ran into a rock. */
     knock(force, at) { if (heard()) play.knock('rock',force,pan(at)) },
     say,
+    /* Old wood turning somewhere. */
+    creak(at) { if (heard()) play.creak(pan(at)) },
     update(dt, {pace, night, wind, fires, charge, mind, player}) {
       clock += dt
       if (!heard()) return
