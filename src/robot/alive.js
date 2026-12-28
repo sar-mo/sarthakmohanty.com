@@ -173,7 +173,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         else if (young.idle) things.chick = {at:nest.at, want:1.2*wants('chick',0,190)*THREE.MathUtils.smoothstep(since('hatch'),50,90), far:9}
       }
       const troop = now.wild.ducks?.troop
-      if (troop?.ready && now.clock > 40 && wants('parade',55,420) > 0 && march.course()) things.parade = {at:now.wild.ducks.family.mother.at, want:1.6*wants('parade',55,420), far:11}
+      // Not straight after a rainbow. There is no hurry.
+      if (troop?.ready && now.clock > 40 && (last.rainbow === undefined || since('rainbow') > 400) && wants('parade',55,420) > 0 && march.course()) things.parade = {at:now.wild.ducks.family.mother.at, want:1.6*wants('parade',55,420), far:11}
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
@@ -194,7 +195,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     }
     if (falling > .1) {
       if (weather.pouring && weather.age < 24 && wet.roof()) things.shelter = {at:tree.base, want:4*wants('shelter',0,200), far:14}
-      for (const name of ['nap','chase','stack','romp','twin']) things[name] = false
+      for (const name of ['nap','chase','stack','romp','twin','mirror']) things[name] = false
     }
     // It will not be there for long.
     if (bow?.ready) things.rainbow = {at:bow.foot, want:9*wants('rainbow',0,300), far:16}
@@ -252,7 +253,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     guest:{chase:4, sniff:1.4},
     company:{mirror:1.5, chase:.8, bump:.4},
     ford:{company:1.6, mirror:.5, stomp:.3},
-    stomp:{romp:1.8, dare:.4, ford:.4, mirror:1.4},
+    stomp:{romp:1.8, dare:.4, ford:.4, mirror:.2},
     rainbow:{romp:1.8, mirror:2, parade:0, hatch:0},
     parade:{company:0, mirror:.4, ford:.3},
     hatch:{bump:0, play:.4, romp:1.5},

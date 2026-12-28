@@ -94,6 +94,7 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
         yield* ease(.7,k => { intent.height = -.34+.5*k; intent.neck = .2*k; intent.shift = -.24+.3*k })
         intent.eye = 1.5
         yield* rest(.55)
+        birds().fetch()
         // One tilts its head. So does the other.
         intent.roll = .3
         yield* rest(.35)
@@ -111,7 +112,6 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
         now.wiggle = .8
         yield* rest(.8)
         // Wings. Somebody has been told. He gives them room.
-        birds().fetch()
         intent.gaze = tree.crown
         intent.eye = 1.4
         yield* rest(.5)
@@ -121,9 +121,8 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
         intent.height = 0
         intent.neck = .15
         const mother = birds().pair[1]
-        yield* until(() => mother.place?.key === 'rim' && !mother.flying,5)
-        intent.roll = -.14
-        yield* rest(1.7)
+        yield* until(() => mother.place?.key === 'rim' && !mother.flying,2.6)
+        if (mother.place?.key === 'rim') { intent.roll = -.14; yield* rest(1.6) }
         // He saw it first.
         intent.gaze = null
         intent.roll = 0
@@ -197,7 +196,19 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
     now.wiggle = .9
     intent.shift = .06
     perk(2)
-    yield* rest(1)
+    yield* rest(.8)
+    // Did you see that? It can do that already.
+    intent.gaze = null
+    intent.neck = 0
+    intent.shift = 0
+    intent.yaw = intent.face = viewYaw
+    intent.pitch = .1
+    intent.eye = 1.4
+    yield* rest(.45)
+    young.play('bounce')
+    now.wiggle = .8
+    perk(2.2)
+    yield* rest(.9)
   }
 
   // Off the edge and down onto his head. Neither of them dares to move.
@@ -218,6 +229,8 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
     intent.eye = 1.6
     yield* until(() => young.aboard,2.4)
     if (!young.aboard) return
+    // Closer: there is not much of it.
+    if (intent.frame) intent.frame.close = 2.5
     intent.still = true
     intent.height = -.2
     intent.eye = 1.9

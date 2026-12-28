@@ -164,6 +164,7 @@ export function rain({before_, between, blink, body, dab, drips, during, ease, e
         intent.pitch = .12
         intent.roll = .16*side
         now.wiggle = .9
+        intent.frame = {at:new THREE.Vector3(player.x,height(player.x,player.z)+1.6,player.z), close:1.5, share:1}
         yield* rest(.65)
         intent.roll = 0
         intent.fuss = true
@@ -232,7 +233,9 @@ export function rain({before_, between, blink, body, dab, drips, during, ease, e
         for (let t = 0; t < 1.5;) { intent.roll = .13*side*Math.cos(t*4.2); intent.height = .03*Math.sin(t*8.4); t += yield }
         intent.lid = .3
         intent.roll = 0
-        // Nobody told the tree.
+        // Nobody told the tree. The viewer had better come closer for this.
+        intent.frame = {at:new THREE.Vector3(player.x,height(player.x,player.z)+2.2,player.z), close:1.55, share:1}
+        yield* rest(.5)
         yield* plop(0,2.4)
         drips.burst(top(),12)
         soak.douse(.2)
@@ -249,10 +252,7 @@ export function rain({before_, between, blink, body, dab, drips, during, ease, e
         intent.pitch = .04
         intent.lid = .6
         yield* rest(.65)
-        // A little to the left, then. That will do it.
         intent.lid = 1
-        const next = [-.55,.55].map(k => new THREE.Vector3(player.x+Math.cos(viewYaw)*k,0,player.z-Math.sin(viewYaw)*k)).find(spot => tree.roof(spot.x,spot.z,.15) && free(spot,.02))
-        if (next) yield* travel(next,1.2,.08,undefined,1)
         intent.face = viewYaw+.2*side
         intent.pitch = .12
         intent.height = .02
