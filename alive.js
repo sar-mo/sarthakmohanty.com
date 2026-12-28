@@ -450,9 +450,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     // hurry more than they mind him. Near enough will do, but not with his back
     // to the viewer: then he goes the rest of the way round.
     const slow = /bird|rabbit/.test(friend.kind) ? 1.35 : 1
-    const seen = () => (at.x-player.x)*view.x+(at.z-player.z)*view.z > .2*flat(at,player)*Math.hypot(view.x,view.z)
+    const seen = () => (at.x-player.x)*view.x+(at.z-player.z)*view.z > .5*flat(at,player)*Math.hypot(view.x,view.z)
     let crept = 0
-    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > (seen() ? 2 : 6) && flat(at,player) < keep+.8,1.4),dt => {
+    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > (seen() ? 2 : 5) && flat(at,player) < keep+.8,1.4),dt => {
       const near = flat(at,player) < keep+2
       if (near) crept += dt
       intent.speed = near ? slow : 2.4
@@ -514,8 +514,13 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       say?.('happy')
       perk(1.8)
       wiggle = .7
+      if (round < rounds-1) {
+        // With his back to the viewer nobody would know: round he comes to show it.
+        if (!seen()) { intent.gaze = null; intent.yaw = viewYaw; yield* rest(.75); intent.gaze = at; intent.yaw = null }
+        yield* rest(.35)
+        continue
+      }
       yield* rest(.35)
-      if (round < rounds-1) continue
       // Did you see that?
       intent.gaze = null
       intent.yaw = viewYaw
@@ -2024,7 +2029,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     if (wild) {
       const friend = nearby(), flower = blooming()
       // Coming out of the garden he is on top of the rabbits before they can get used to him.
-      if (friend && !(lately === 'twin' && friend.kind === 'rabbit')) things.company = {at:friend.at, want:2.2*wants('company',6,76), with:friend, far:10}
+      if (friend && !(lately === 'twin' && friend.kind === 'rabbit')) things.company = {at:friend.at, want:2.2*wants('company',6,86), with:friend, far:10}
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
