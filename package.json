@@ -1,20 +1,19 @@
 {
-  "name": "sarthak-website-archive",
-  "type": "module",
-  "version": "0.0.1",
-  "scripts": {
-    "dev": "astro dev",
-    "start": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview",
-    "astro": "astro"
-  },
-  "private": true,
-  "engines": {
-    "node": "24.x"
-  },
-  "packageManager": "pnpm@9.9.0",
-  "devDependencies": {
-    "astro": "7.5.3"
-  }
+	"name": "sarthakmohanty.com",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": "24.x"
+	},
+	"packageManager": "pnpm@9.9.0",
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"build:archive": "pnpm --dir archive build && cp -R archive/dist dist/archive",
+		"preview": "vite preview"
+	},
+	"dependencies": {
+		"three": "^0.188.0",
+		"vite": "^8.4.6"
+	}
 }

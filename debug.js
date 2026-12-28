@@ -1,0 +1,109 @@
+const style = `
+#debug{position:fixed;top:84px;left:20px;z-index:9;width:236px;max-height:calc(100dvh - 104px);overflow:auto;padding:10px 12px 12px;border-radius:10px;background:#17151fe0;color:#e9e6f5;font:12px/1.5 ui-monospace,Menlo,monospace;user-select:none;-webkit-user-select:none}
+#debug .fps{display:flex;align-items:baseline;gap:8px;cursor:pointer}
+#debug .fps b{font-size:26px;line-height:1.1}
+#debug .graph{display:block;position:static;width:100%;height:36px;margin:6px 0;touch-action:auto;image-rendering:auto}
+#debug dl{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin:0}
+#debug dt{opacity:.6}#debug dd{margin:0;text-align:right;white-space:nowrap}
+#debug h2{margin:10px 0 4px;font:inherit;opacity:.6}
+#debug .row{display:flex;flex-wrap:wrap;gap:4px}
+#debug button{min-height:28px;padding:3px 8px;border:0;border-radius:6px;background:#ffffff1c;color:inherit;font:inherit;cursor:pointer}
+#debug button:hover{background:#ffffff33}#debug button[aria-pressed=true]{background:#c4213a}
+#debug.small{width:auto}#debug.small>:not(.fps){display:none}
+@media(max-width:720px),(max-height:600px){#debug{top:calc(76px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:210px;max-height:calc(55dvh)}}`
+
+/*
+ * Numbers and switches for whoever is building this. Opens with #debug in the
+ * address, and is only downloaded then. Click the frame rate to fold it away.
+ */
+export function debug({renderer, state, acts, act, tools}) {
+  const sheet = document.createElement('style')
+  sheet.textContent = style
+  const panel = document.createElement('section')
+  panel.id = 'debug'
+  panel.setAttribute('aria-label','Debug panel')
+  panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div>
+    <canvas class="graph" width="424" height="72"></canvas><dl></dl>
+    <h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>World</h2><div class="row tools"></div>`
+  document.head.append(sheet)
+  document.body.append(panel)
+  const find = name => panel.querySelector(name)
+  const button = (row, name, run) => {
+    const made = document.createElement('button')
+    made.type = 'button'
+    made.textContent = name
+    // Lets go of the focus, so the keyboard still drives the robot.
+    made.addEventListener('click',() => { run(made); made.blur() })
+    find(row).append(made)
+    return made
+  }
+  // Starts folded where it would cover the robot.
+  panel.classList.toggle('small',Math.min(innerWidth,innerHeight) < 600)
+  find('.fps').addEventListener('click',() => panel.classList.toggle('small'))
+  const speeds = [1,.5,.25,.1].map(rate => [rate,button('.speed',rate === 1 ? 'normal' : `${rate}×`,() => { api.rate = rate; mark() })])
+  const mark = () => speeds.forEach(([rate,made]) => made.setAttribute('aria-pressed',rate === api.rate))
+  for (const name of acts) button('.acts',name,() => act(name))
+  for (const [name,run] of Object.entries(tools)) button('.tools',name,run)
+
+  const values = {}
+  function show(name, value) {
+    if (!values[name]) {
+      const label = document.createElement('dt')
+      label.textContent = name
+      values[name] = document.createElement('dd')
+      find('dl').append(label,values[name])
+    }
+    if (values[name].textContent !== value) values[name].textContent = value
+  }
+  const graph = find('.graph'), pen = graph.getContext('2d')
+  const history = []
+  let began = 0, last = 0, since = 0, frames = 0, worst = 0, work = 0
+  renderer.info.autoReset = false
+
+  const api = {
+    rate:1,
+    begin(now) {
+      began = performance.now()
+      renderer.info.reset()
+      const took = now-last
+      last = now
+      // The first frame, and the gap after a hidden tab comes back.
+      if (took > 1000 || took <= 0) { since = now; frames = worst = work = 0; return }
+      history.push(took)
+      if (history.length > 106) history.shift()
+      frames++
+      worst = Math.max(worst,took)
+    },
+    end() {
+      work += performance.now()-began
+      const span = last-since
+      if (span < 500 || !frames) return
+      find('b').textContent = Math.round(frames*1000/span)
+      find('.worst').textContent = `slowest ${worst.toFixed(0)} ms`
+      const {calls,triangles} = renderer.info.render
+      show('script per frame',`${(work/frames).toFixed(1)} ms`)
+      show('draws',`${calls}`)
+      show('triangles',`${(triangles/1000).toFixed(0)}k`)
+      for (const [name,value] of Object.entries(state())) show(name,value)
+      since = last
+      frames = worst = work = 0
+      if (panel.classList.contains('small')) return
+      // One bar a frame; the lines are 60 and 30 frames a second.
+      pen.clearRect(0,0,graph.width,graph.height)
+      history.forEach((took,i) => {
+        pen.fillStyle = took < 20 ? '#7fd08a' : took < 36 ? '#f0c356' : '#ee5a5a'
+        const tall = Math.min(72,took*1.44)
+        pen.fillRect(i*4,72-tall,3,tall)
+      })
+      pen.fillStyle = '#ffffff50'
+      for (const mark of [16.7,33.3]) pen.fillRect(0,72-mark*1.44,graph.width,1)
+    },
+    close() {
+      renderer.info.autoReset = true
+      panel.remove()
+      sheet.remove()
+    }
+  }
+  mark()
+  return api
+}
