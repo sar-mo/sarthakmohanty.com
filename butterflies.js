@@ -262,9 +262,22 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
     /* This one is off that way, unhurried, for as long as it takes. */
     lead(fly, point, left = 12) {
       if (fly.state === 'dance') return false
+      // Off his head: it has no flower of its own to go back to.
+      if (fly.seat) {
+        fly.state = 'fly'
+        fly.flower = pick(blooms)
+        fly.velocity.set(0,1.3,0)
+      }
       fly.seat = null
       fly.guide = {point:point.clone(),left}
       return true
+    },
+    /* This one has seen somewhere better to sit. */
+    visit(fly, seat) {
+      if (fly.state === 'perch') fly.velocity.set(0,1.3,0)
+      fly.state = 'fly'
+      fly.flower = fly.guide = null
+      fly.seat = seat
     },
     /* Something jumped at this one. */
     shoo(fly, from) { frighten(fly,from,between(1.5,2.2),0) },
