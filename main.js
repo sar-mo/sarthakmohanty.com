@@ -143,6 +143,11 @@ const listen = sound({
 })
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
+// Where something is in the picture, in metres.
+const seen = (point, lift = .3) => {
+  const [a,b,c,,d,e,f] = camera.matrixWorld.elements
+  return new THREE.Vector2(point.x*a+(point.y+lift)*b+point.z*c,point.x*d+(point.y+lift)*e+point.z*f)
+}
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height, onFire({origin,direction,length,hit,barred}) {
   burn.line(origin,direction,length)
   sparks.smoulder(origin,direction,length)
@@ -176,7 +181,11 @@ const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks,
   sea.shock(origin,direction,length,adrift)
   clocks.shock(origin,direction,length)
   if (hit && Math.hypot(hit.x-oak.base.x,hit.z-oak.base.z) < 1) oak.bump(direction.x,direction.z,2.2)
-  if (hit && Math.hypot(hit.x-buried.board.at.x,hit.z-buried.board.at.z) < 1.2) buried.board.knock(direction.x,direction.z,4.5)
+  // The skateboard is lower than the beam, which goes well over it when it is
+  // aimed right at it. So this goes by whether the two cross in the picture.
+  const board = seen(buried.board.at).sub(seen(origin,0)), way = seen(direction,0)
+  const along = board.dot(way)/way.lengthSq()
+  if (along > .3 && along < length+.5 && board.addScaledVector(way,-along).length() < .8) buried.board.knock(direction.x,direction.z,4.5)
   if (hit) stones.disturb(hit,2,direction.x,direction.z,5)
   for (const {position} of stones.stones) {
     const along = (position.x-origin.x)*direction.x+(position.z-origin.z)*direction.z
