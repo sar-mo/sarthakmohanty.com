@@ -51,8 +51,10 @@ const offset = new THREE.Vector3(3, 5.6, 9).setLength(45)
 camera.position.copy(offset)
 camera.lookAt(0, 0, 0)
 let struggling = false
+// How many times more of the world is in view than usual. Only #debug asks.
+let wide = 1
 function resize() {
-  const half = Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth))
+  const half = wide * Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth))
   // A phone fits more of the field on a smaller screen, so its pixels are finer
   // and the robot is drawn with as many as it gets anywhere else.
   const block = Math.min(innerWidth,innerHeight) < 600 && !struggling ? 1 : 2
@@ -64,6 +66,11 @@ function resize() {
   camera.bottom = -camera.top
   camera.right = pixel * (width / 2 + 1)
   camera.left = -camera.right
+  // Depth and haze stretch with it, or the far side would be lost in fog.
+  camera.near = 45 - 44.9 * wide
+  camera.far = 45 + 75 * wide
+  scene.fog.near = 45 - 7 * wide
+  scene.fog.far = 45 + 37 * wide
   camera.updateProjectionMatrix()
   sparks.scale.value = glowing.scale.value = glints.scale.value = drops.scale.value = 1 / pixel
   const sharp = Math.min(2, devicePixelRatio)
@@ -493,8 +500,12 @@ async function debugging() {
   const {debug} = await import('./debug.js')
   if (panel || location.hash !== '#debug') return
   panel = debug({
-    light,
-    renderer,
+    light, renderer, canvas,
+    zoom(value) {
+      wide = 1/value
+      sea.always = wide > 1.05
+      resize()
+    },
     state:() => ({
       picture:post.size,
       detail:['full','reduced','low'][keepUp.level],
@@ -508,6 +519,9 @@ async function debugging() {
     tools:{
       'day / night':() => toggle.click(),
       gust:() => gusts.blow()
+    },
+    switches:{
+      barrier:on => { edge.shown = on }
     }
   })
 }
@@ -664,7 +678,7 @@ renderer.setAnimationLoop(now => {
   listen.update(dt,{pace:pacing, night:light.night, wind:gusts.at(player), fires:light.uniforms.fires.value, charge:fire.locked ? 0 : fire.charge, mind, player})
   if (head && !rehearsed) { rehearse(); listen.prepare() }
   // How much of the coast the camera takes in, looking down it at a slant.
-  if (player.x < -4 || !rehearsed) shore.render(renderer,dt,focus.z,camera.top*1.87+camera.right*.32+1)
+  if (sea.always || player.x < -4 || !rehearsed) shore.render(renderer,dt,focus.z,camera.top*1.87+camera.right*.32+1)
   post.render(time,focus)
   if (rehearsed) door.ready()
   panel?.end()

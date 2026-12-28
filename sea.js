@@ -413,6 +413,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
   return {
     uniforms,
+    // Running even when nobody is close enough to the water to see it.
+    always:false,
     get time() { return time },
     /* How far up the last wave got, which is how far the sand is still wet. */
     get reached() { return reached },
@@ -445,7 +447,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     },
 
     update(dt, player, yaw) {
-      const near = player.x < -4
+      const near = this.always || player.x < -4
       for (const mesh of meshes) mesh.visible = near
       if (!near) return
       time += dt
