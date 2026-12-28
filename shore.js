@@ -32,6 +32,11 @@ export function breaker(s, z, time) {
   const crest = strength(n,z)*Math.exp(-f*1.15)+strength(n+1,z)*Math.exp(-(period-f)*lead)
   return .5*crest*smooth(15,3.2,s)*(.22+.78*smooth(-.2,2.3,s))
 }
+/* The wave now going over, counted as it starts to break. */
+export function breaking(z, time) {
+  const n = Math.floor((time+slant(z)+travel(2.4))/period)
+  return {n, force:strength(n,z)}
+}
 /* How much water stands over the ground here. Nought on dry sand. */
 export function water(x, z, time) {
   const s = offshore(x,z)

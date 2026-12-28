@@ -115,7 +115,7 @@ const across = new THREE.Vector3()
 const listen = sound({
   feet:() => walk?.feet ?? [],
   side:point => across.subVectors(point,focus).dot(screenRight.setFromMatrixColumn(camera.matrixWorld,0))/camera.right,
-  oak, plank, edge, blaze, stones, clocks, puddles
+  oak, plank, edge, blaze, stones, clocks, puddles, sea
 })
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})

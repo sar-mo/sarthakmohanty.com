@@ -1,4 +1,5 @@
 import { puddle } from './puddle.js'
+import { damp, sandy, share as shore, wade } from './surf.js'
 /* The sounds things make. All of it is worked out here: noise, damped
    resonances and a few soft tones. Nothing is loaded. */
 
@@ -157,6 +158,7 @@ const drawings = {
     }
   }],
   plish: [.6,puddle],
+  sand: sandy, damp, wade,
   stone: [.09,(data,rate) => {
     const size = between(.88,1.14)
     const knock = (at,level) => {
@@ -225,7 +227,7 @@ const drawings = {
     ring(data,rate,{pitch:between(1650,1800),decay:.003,level:.35,attack:.0008})
   }]
 }
-const takes = {litter:5, trunk:3, rock:4, board:4, grass:14, path:9, water:6, plish:9, stone:6, crown:3, creak:4, glass:2, tick:2}
+const takes = {litter:5, trunk:3, rock:4, board:4, grass:14, path:9, water:6, plish:9, sand:12, damp:9, wade:8, stone:6, crown:3, creak:4, glass:2, tick:2}
 
 // Notes of the robot's voice: when, how long, the pitches passed through, how
 // open the mouth is, how loud. Hertz and seconds.
@@ -501,7 +503,7 @@ export function effects(ctx, out) {
   return {
     /* Work out the big one before it is needed. Returns whether more is left. */
     ready() {
-      for (const name of ['crown','plish']) {
+      for (const name of ['crown','plish','wade']) {
         const {buffers} = kept[name] ??= {buffers:[], last:-1}
         if (buffers.length === takes[name]) continue
         buffers.push(draw(...drawings[name]))
@@ -512,7 +514,7 @@ export function effects(ctx, out) {
 
     /* Soft, but there, once for every time feet come down. */
     step({pan = 0, weight = 0, ground = 'grass', extra = 0, also = null} = {}) {
-      const share = {grass:-36.5, path:-30, water:-33, litter:-36.5}[ground] ?? -36.5
+      const share = {grass:-36.5, path:-30, water:-33, litter:-36.5, ...shore}[ground] ?? -36.5
       const one = sound('step',{pan,level:decibels(share+extra+3*clamp(weight,0,1)+between(-1.5,.5))})
       if (!one) return
       one.through(strike(one,ground === 'water' ? 'plish' : ground,one.start,between(.94,1.06)),filter('highpass',ground === 'path' ? 38 : 90,.5))
