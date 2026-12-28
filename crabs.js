@@ -106,6 +106,8 @@ export function crabs(world, beach) {
       roused() { if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) } },
       // Only on dry sand and right out of its hole: in the wash it has to hold on.
       get game() { return me.doing === 'out' && last !== 'home' && !me.foe && !depth && sunk < .1 && water(at.x,at.z) < .005 },
+      // A crab with a gull over it is about to be somewhere else.
+      get free() { return me.game && !life.near(at,4.5,['gull']) },
       visited(near) {
         guest = 1
         if (near && !watching && (me.game || me.doing === 'dig' && !depth && sunk < .1)) start(attend())

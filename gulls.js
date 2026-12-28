@@ -74,6 +74,7 @@ export function gulls(world, beach) {
       /* Somebody wants this perch. */
       crowded(other) { if (me.doing !== 'argue' && !me.flying) start(argue(other)) },
       get game() { return me.here && !me.flying && !me.asleep && me.fear <= .5 && ['stand','rest','preen','stretch','call','forage','paddle','float'].includes(me.doing) },
+      get free() { return me.game && me.doing !== 'call' },
       visited(near) {
         guest = 1
         if (near && (me.doing === 'forage' || me.doing === 'paddle')) start(stand())

@@ -17,10 +17,6 @@ const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 &&
 // Who it likes to watch, and how close it dares to come.
 const shy = {rabbit:3.5, bird:3.6, gull:4, crab:3.5, duck:4.1, duckling:4, snail:2}
 const kinds = Object.keys(shy)
-// What they are up to, or the mood they are in, when they will not play.
-const busy = new Set(['flying','flee','defend','under','peek','dive','bound','alarm','lure','lead','rush','chase','travelling','resting','sleeping','gather','recover',
-  // A bird with something in its beak, or in the bath, or at the nest.
-  'bathe','shake','give','tug','weave','mould','brood','guard','fly','call'])
 
 // A damped spring. Damping below one leaves a little overshoot.
 function spring(value, frequency, damping) {
@@ -2169,13 +2165,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // Worth walking up to: someone who is up, about, able to answer, and not
   // already leaving. A crab down its hole and a gull out at sea are on the list too.
   function willing(friend) {
-    // The ducks answer together, and not while their mother has gone ahead.
-    if (friend.kind.startsWith('duck') && wild.ducks?.family.mother.away) return false
-    // A crab with a gull over it is about to be somewhere else.
-    if (friend.kind === 'crab' && wild.life.near(friend.at,4.5,['gull'])) return false
-    return friend.reply && !friend.asleep && !friend.flying && !friend.panic &&
-      !(friend.mood > .5) && !busy.has(friend.mood) && !busy.has(friend.doing) && within(friend.at.x,friend.at.z) < -.6 && inSight(friend) &&
-      friend.game !== false && (flat(friend.at,player) < 6 && !leafy(player.x,player.z,friend.at) || !!stance(friend))
+    return friend.free && within(friend.at.x,friend.at.z) < -.6 && inSight(friend) &&
+      (flat(friend.at,player) < 6 && !leafy(player.x,player.z,friend.at) || !!stance(friend))
   }
   function nearby() {
     return wild?.life.near(player,11,kinds,watched,willing)

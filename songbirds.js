@@ -64,6 +64,9 @@ function extent(mesh, spots, u, v, w, most) {
 const braced = {pitch:.7, crouch:.45, nod:.35, tail:-.35, fan:.4}
 
 /* A pair of small birds, their nest, and the worms they live on. */
+// Too busy for company: startled, bathing, or with something in the beak.
+const occupied = new Set(['fly','call','guard','alarm','bathe','shake','give','tug','weave','mould','brood','flee'])
+
 export function songbirds(world) {
   const {zoo, oak, life, robot, puddles, sparks, sky, plank, scene, obstacles, wind, camera, view} = world
   const home = nest(world), bugs = worms(world)
@@ -213,7 +216,7 @@ export function songbirds(world) {
       // She is the builder and the careful one; he is bold and likes to be heard.
       bold:sex === 'he' ? 1 : .65
     }
-    b.life = life.add({kind:'bird', at:b.at, size:.18, pace:0, doing:'', asleep:false, mood:'calm', sex, get game() { return !(b.flying || b.flee || b.asleep || !idling(b)) }, reply() {
+    b.life = life.add({kind:'bird', at:b.at, size:.18, pace:0, doing:'', asleep:false, mood:'calm', sex, get game() { return !(b.flying || b.flee || b.asleep || !idling(b)) }, get free() { return this.game && !occupied.has(this.doing) }, reply() {
       if (!b.life.game) return 0
       // From the ground, up onto something first, to be seen. Then it stays put
       // for a while, in case there is more.
