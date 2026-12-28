@@ -655,7 +655,8 @@ renderer.setAnimationLoop(now => {
   glowing.update(dt,time,focus,gusts)
   listen.update(dt,{pace:pacing, night:light.night, wind:gusts.at(player), fires:light.uniforms.fires.value, charge:fire.locked ? 0 : fire.charge, mind, player})
   if (head && !rehearsed) { rehearse(); listen.prepare() }
-  if (player.x < -4 || !rehearsed) shore.render(renderer,dt)
+  // How much of the coast the camera takes in, looking down it at a slant.
+  if (player.x < -4 || !rehearsed) shore.render(renderer,dt,focus.z,camera.top*1.87+camera.right*.32+1)
   post.render(time,focus)
   if (rehearsed) door.ready()
   panel?.end()

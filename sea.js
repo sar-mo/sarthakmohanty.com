@@ -73,7 +73,7 @@ export function coast(coarse) {
         rise = clamp(rise*alive,-9.,9.);
 
         // Water leaves the sand soaked. It drains, then dries from the top down.
-        float wet = covered ? 1. : here.w*exp(-dt*mix(.05,.13,smoothstep(-.6,-3.2,s)));
+        float wet = covered ? 1. : here.w*exp(-dt*mix(.05,.34,smoothstep(-.7,-2.6,s)));
         wet = max(wet,smoothstep(-1.1,-.1,s)*.72);
 
         // Foam is made where a wave breaks and along the front of the wash.
@@ -128,7 +128,7 @@ export function coast(coarse) {
       if (s < strip.from || s > strip.to || used >= most) return
       hits[used++].set(s,z,Math.max(radius,cell*1.6),force)
     },
-    render(renderer, dt) {
+    render(renderer, dt, middle = 0, reach = strip.along) {
       if (!started) {
         started = true
         for (const page of [old,fresh]) { renderer.setRenderTarget(page); renderer.clear() }
@@ -139,6 +139,9 @@ export function coast(coarse) {
       u.dt.value = dt
       const target = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate
       renderer.shadowMap.autoUpdate = false
+      // Only the stretch in view is worth working out. The rest waits.
+      const from = clamp(Math.floor((middle-reach+strip.along)/cell),0,tall), to = clamp(Math.ceil((middle+reach+strip.along)/cell),0,tall)
+      for (const page of [old,fresh]) { page.scissorTest = true; page.scissor.set(0,from,wide,Math.max(1,to-from)) }
       renderer.setRenderTarget(fresh)
       renderer.render(scene,flat)
       renderer.setRenderTarget(target)
@@ -172,6 +175,28 @@ export const beachShader = `
       near = max(near,wide*wide-dot(d,d*vec2(1.25,.8)));
     }
     return step(.0001,near);
+  }
+  // Foam on the water is a net: solid where it is thick, then holes open in it
+  // and it thins to threads, and the threads come apart.
+  float lace(vec2 p, float amount) {
+    if (amount < .03) return 0.;
+    vec2 g = p*vec2(3.1,2.);
+    g += .55*vec2(sin(g.y*.9+.6*g.x),sin(g.x*.8-.5*g.y))+.2*vec2(sin(g.y*2.7),sin(g.x*3.1));
+    vec2 a = floor(g);
+    float first = 9., second = 9., luck = 0.;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 c = a+vec2(i,j);
+      float r = dice(c), q = dice(c+31.7);
+      vec2 d = g-c-.5-.4*(vec2(r,q)*2.-1.);
+      float away = dot(d,d);
+      if (away < first) { second = first; first = away; luck = r; } else second = min(second,away);
+    }
+    float thread = sqrt(second)-sqrt(first);
+    float worn = .5+.5*sin(p.x*5.3+2.*sin(p.y*3.1))*sin(p.y*4.3+1.7*sin(p.x*2.7));
+    // Bubbles are round and no two the same, so foam gathers where they meet.
+    float hole = (1.08-amount*.95)*(.42+.72*luck)+.12*worn;
+    float web = amount*(.2+.14*luck)-.2*worn*(1.-amount*.7);
+    return max(step(hole,sqrt(first)),step(thread,web));
   }
 `
 
@@ -231,12 +256,19 @@ export function sea(scene, sky, shore, sparks, coarse) {
       // Slope and foam of the whole surface, open sea and breakers together.
       vec3 slopeAt(vec2 p, float s, float open) {
         const float e = .16;
-        vec4 here = swellAt(p);
-        vec2 slope = vec2(swellAt(p+vec2(e,0.)).x-here.x,swellAt(p+vec2(0.,e)).x-here.x)/e*.62*open;
+        vec2 slope = vec2(0.);
+        float froth = 0.;
+        // Swell far out, breakers close in: most places have only one of them.
+        if (open > .004) {
+          vec4 here = swellAt(p);
+          slope = vec2(swellAt(p+vec2(e,0.)).x-here.x,swellAt(p+vec2(0.,e)).x-here.x)/e*.62*open;
+          froth = here.w*open;
+        }
+        if (s > 15.2) return vec3(slope,froth);
         float t = seaTime;
         slope.x -= (breakerAt(s+.07,p.y,t).x-breakerAt(s-.07,p.y,t).x)/.14;
         slope.y += (breakerAt(s,p.y+.15,t).x-breakerAt(s,p.y-.15,t).x)/.3;
-        return vec3(slope,here.w*open);
+        return vec3(slope,froth);
       }
       void main() {
         float s = offshore(spot);
@@ -298,7 +330,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // Foam rides on top.
         float froth = max(memory.z,smoothstep(.35,.95,lie.z)*.62);
         vec2 ride = spot+vec2(.12*sin(spot.y*1.7+seaTime*.4),.1*sin(spot.x*2.1-seaTime*.3));
-        float dab = max(dabs(ride,froth,.17),dabs(ride*1.02+5.,froth*.8-.12,.3));
+        // In the shallows the net slides up the sand with the sheet it lies on.
+        ride.x -= edge*(1.-smoothstep(-.4,6.,s));
+        float dab = lace(ride,froth);
         // A bright bead where the water ends: it holds itself up there.
         float rim = s < .4 ? smoothstep(.085,.03,s+edge) : 0.;
         dab = max(dab,rim*step(.12,edge));
