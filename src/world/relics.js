@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { height, offshore, sand, shoreline, tide } from './terrain.js'
+import { height, sand, shoreline, tide } from './terrain.js'
 import { post } from '../plants/meadow.js'
 import { skyShader } from './sky.js'
 import { solid, field } from '../drawing/stencil.js'

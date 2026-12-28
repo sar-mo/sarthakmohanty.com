@@ -3,7 +3,7 @@ import packedRobot from 'virtual:robot'
 import { laser } from './robot/laser.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { flood, height, sand, surface } from './world/terrain.js'
+import { flood, height, sand } from './world/terrain.js'
 import { meadow, post as roundPost, rockCollision } from './plants/meadow.js'
 import { grass } from './plants/grass.js'
 import { gait } from './robot/gait.js'
@@ -411,7 +411,7 @@ const arrival = loadRobot().then(({scene: robot}) => {
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
-  mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst, jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
+  mind = alive({player, cursor, blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst, jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
   if (import.meta.env.DEV) window.robot = {life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
@@ -684,7 +684,7 @@ function frame(now) {
   if (driven !== shownDriven) document.body.classList.toggle('driven',shownDriven = driven)
   if (mind) {
     if (!driven) locateCursor(dt)
-    mind.update(dt,player,cursor,driven,fire.charge)
+    mind.update(dt,driven,fire.charge)
     if (request) perform()
     cursor.travel = 0
     const pace = mind.velocity.length()
