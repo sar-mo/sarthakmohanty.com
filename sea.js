@@ -78,7 +78,10 @@ export function coast(coarse) {
         vec3 wave = breakerAt(s,z,seaTime);
         float broken = (1.-smoothstep(1.9,3.1,s))*smoothstep(.36,.7,wave.z)*exp(-wave.y*.95)*smoothstep(0.,.1,wave.y);
         foam *= exp(-dt*(covered ? .5 : .62));
-        foam = max(foam,broken*(covered ? 1. : 0.));
+        // It comes apart into lace as it spreads, never a plain sheet.
+        float lace = .5+.5*sin(z*2.9+1.7*sin(s*2.3+z*.6)+wave.y*.9)*sin(s*3.7+1.3*sin(z*1.9)-wave.y*.7);
+        broken *= mix(1.,.28+.72*lace,smoothstep(.12,.9,wave.y));
+        foam = max(foam,broken*(covered ? .92 : 0.));
         // A lip of white runs along the crest just before it goes over.
         float lip = smoothstep(.17,.34,wave.x)*(1.-smoothstep(2.4,3.6,s));
         foam = max(foam,lip*.8);
@@ -263,7 +266,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
         // Green over sand, teal further out, ink in the troughs.
         float d = max(0.,deep);
-        vec3 body = mix(vec3(.2,.5,.38),vec3(.02,.27,.27),smoothstep(.12,1.1,d));
+        vec3 body = mix(vec3(.17,.55,.4),vec3(.02,.27,.27),smoothstep(.12,1.1,d));
         body = mix(body,vec3(.006,.115,.17),smoothstep(.8,4.2,d));
         float lift = at.y-(${tide.toFixed(2)});
         body *= (.86+1.7*clamp(lift,-.3,.4))*(.91+.18*luck);
@@ -279,7 +282,11 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // And the sun, broken up: whole strokes catch it or do not.
         vec3 low = normalize(mix(reflect(-view,vec3(0.,1.,0.)),toSun,.3));
         float glint = pow(max(0.,dot(reflect(-view,normal),low)),30.);
-        color += direct*lit*1.7*smoothstep(.55,.8,glint*(.35+luck*.75))*smoothstep(.2,1.,d);
+        vec2 dash = (fract(lay)-.5)*vec2(1.,.62/.15);
+        dash.y -= (dice(cell+4.)-.5)*2.4;
+        // Each a short fleck that swells and closes, not a whole stroke.
+        float fleck = smoothstep(.5,.8,glint*(.4+luck*.7));
+        color += direct*lit*mix(.75,1.5,shafts)*step(length(dash*vec2(1.1,.62)),fleck*.5)*smoothstep(.2,1.,d);
         color *= 1.-.3*squall;
 
         // Foam rides on top.
@@ -298,7 +305,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // On the darkest nights something in the water answers a footstep.
         color += vec3(.05,.55,.6)*night*smoothstep(.05,.22,abs(memory.x))*.5;
 
-        float cover = s < 0. ? .16+.2*smoothstep(0.,1.4,s+edge) : mix(.36,1.,smoothstep(.02,.62,d));
+        float cover = s < 0. ? .18+.27*smoothstep(0.,1.4,s+edge) : mix(.45,1.,smoothstep(.02,.62,d));
         cover = max(cover,dab*.96);
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
@@ -366,7 +373,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true,pace:0})) },
 
     /* A shot out over the water: it tears a line of spray along the surface. */
-    shock(from, direction, length) {
+    shock(from, direction, length, leaves) {
       const spots = []
       for (let s = .5; s < Math.min(length,26); s += .17) {
         const x = from.x+direction.x*s, z = from.z+direction.z*s
@@ -375,6 +382,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       if (!spots.length) return
       const first = spots[0].s
       boils.push({spots,age:0,due:0})
+      for (const {x,z} of spots) leaves?.burst(x,z,3)
       for (const {x,z,s} of spots) falls.push({x,z,wait:(s-first)*.02,dx:direction.x,dz:direction.z,tall:.45+.55*Math.min(1,(s-first)*.6)})
       return spots
     },
