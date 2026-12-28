@@ -512,10 +512,13 @@ async function debugging() {
       picture:post.size,
       moon:moon.moon,
       detail:['full','reduced','low'][keepUp.level],
-      doing:mind?.asleep ? 'asleep' : mind?.activity ?? 'loading',
       speed:`${pacing.toFixed(1)} m/s`,
       at:`${player.x.toFixed(1)}, ${player.z.toFixed(1)}`
     }),
+    doing() {
+      const now = mind?.activity ?? 'loading'
+      return now === 'controlled' ? 'manual' : now
+    },
     acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','horizon','comb'],
     // Hands back the controls first, then asks once it has them.
     act(name) { if (still) return; idle = Infinity; request = name },
