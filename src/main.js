@@ -33,6 +33,7 @@ import { sound } from './sound/sound.js'
 import { barrier, wallAt } from './world/barrier.js'
 import { burnField } from './world/burn.js'
 import { dew } from './world/dew.js'
+import { prints } from './world/prints.js'
 import { drips } from './world/drips.js'
 import { embers } from './world/embers.js'
 import { flames } from './world/flames.js'
@@ -121,6 +122,7 @@ const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
 const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
 sea.around(buried.wet)
+const mud = prints(scene,light.uniforms)
 const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
 const bow = rainbow(scene,camera,light.uniforms,weather,obstacles)
 const blow = gusty({gusts,flowers,sparks,focus})
@@ -281,6 +283,7 @@ function frame(now) {
   wetness.update(dt,player,head)
   dripping.update(dt)
   marks.tread(dt,feet(),body)
+  mud.update(dt,feet(),walk?.yaw ?? 0)
   puddles.update(dt,time,robot.pacing)
   moon.update(dt)
   sea.update(dt,player,walk?.yaw ?? 0)

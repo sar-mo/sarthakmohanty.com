@@ -50,6 +50,12 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),
                    mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
       }
+      // Round, each in its own time, and wider the more has fallen.
+      float dabs(vec2 p) {
+        vec2 home = floor(p);
+        float luck = hash(home);
+        return .3+.62*luck+.75*smoothstep(.12,.62,length(p-home-.5-.3*(vec2(luck,hash(home+7.3))-.5)));
+      }
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       vec2 p = field.xz;
       float n = grain(p*1.3) + .3*grain(p*8.);
@@ -59,7 +65,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       // dries in patches. Under the oak little of it ever gets this far.
       float roof = shadeOf(p), wetted = 0.;
       if (soaked > 0.) {
-        float spots = mix(hash(floor(p*7.)+.5*floor(p.yx*3.)),grain(p*.8)*.7+.3*grain(p*4.),max(smoothstep(.0,.02,.02-rain),smoothstep(.45,.8,soaked)));
+        float spots = mix(min(dabs(p*4.6),dabs(p.yx*6.3+3.7)),grain(p*.8)*.7+.3*grain(p*4.),max(smoothstep(.0,.02,.02-rain),smoothstep(.45,.8,soaked)));
         wetted = smoothstep(0.,.2,soaked*1.35*(1.-.78*roof)-spots*.95);
       }
       if (sandy < .9) {

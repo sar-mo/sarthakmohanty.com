@@ -5,7 +5,7 @@
 const horizon = .5
 // Half the usual rate is plenty for anything here but sparks and crickets, at half the work.
 const coarse = 24000
-const level = {air:.047, grass:.016, bird:.044, cricket:.008, owl:.016, rumble:.062, roar:.03, spark:.1, note:.095, pad:.0045, rain:.05, patter:.03, leaf:.05, plip:.032}
+const level = {air:.047, grass:.016, bird:.044, cricket:.008, owl:.016, rumble:.062, roar:.03, spark:.1, note:.095, pad:.0045, rain:.02, patter:.024, leaf:.1, plip:.05}
 
 const between = (a,b) => a+Math.random()*(b-a)
 const pick = list => list[Math.floor(Math.random()*list.length)]
@@ -249,9 +249,12 @@ export function atmosphere(ctx, out) {
         glide(veil.frequency,5200-3100*roof,.5)
       }
       // How many of each there are in a second. Only the first few can be counted.
-      const leaves = 1.2*Math.min(1,rain*12)+9*rain+(5+9*roof)*crown*(.35+.65*roof), water = (1+8*rain)*pond*Math.min(1,rain*8+.4*crown)
+      const leaves = 1.2*Math.min(1,rain*12)+16*rain+(5+9*roof)*crown*(.35+.65*roof), water = (1+8*rain)*pond*Math.min(1,rain*8+.4*crown)
+      // After a stall they do not all come down at once.
+      if (leafAt < now-.1) leafAt = now
+      if (waterAt < now-.1) waterAt = now
       while (leafAt < now+.15) {
-        if (leaves > .05) play(pick(ticks),Math.max(now,leafAt),level.leaf*(.12+.88*Math.random()**2.6)*(.7+.5*roof),pick(sides),between(.7,1.35))
+        if (leaves > .05) play(pick(ticks),Math.max(now,leafAt),level.leaf*(.12+.88*Math.random()**2.6)*(.8-.3*roof),pick(sides),between(.7,1.35))
         leafAt += leaves > .05 ? Math.min(2,-Math.log(1-Math.random())/leaves) : .3
       }
       while (waterAt < now+.15) {

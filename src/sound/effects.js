@@ -5,9 +5,9 @@ import { damp, sandy, share as shore, wade } from './surf.js'
 
 const limit = 24
 // What gives way first when too much is going on.
-const rank = {tiny:2, plish:2, step:0, litter:0, puff:1, knock:2, splash:3, creak:1, rustle:1, pebble:1, barrier:2, tumble:2, stamp:2, press:3, voice:3, dusk:3, begin:4, fire:4}
+const rank = {douse:0, tiny:2, plish:2, step:0, litter:0, puff:1, knock:2, splash:3, creak:1, rustle:1, pebble:1, barrier:2, tumble:2, stamp:2, press:3, voice:3, dusk:3, begin:4, fire:4}
 // The least time between two of a kind, in case one is asked for every frame.
-const rest = {tiny:.05, plish:.12, litter:1.1, puff:.16, knock:.18, splash:.4, step:.03, creak:.3, rustle:.12, pebble:.03, barrier:.35, tumble:.3, stamp:.08, press:.04, dusk:.3, begin:1, fire:.1}
+const rest = {douse:.25, tiny:.05, plish:.12, litter:1.1, puff:.16, knock:.18, splash:.4, step:.03, creak:.3, rustle:.12, pebble:.03, barrier:.35, tumble:.3, stamp:.08, press:.04, dusk:.3, begin:1, fire:.1}
 
 const between = (a,b) => a+Math.random()*(b-a)
 const clamp = (value,low,high) => Math.min(high,Math.max(low,Number(value) || 0))
@@ -544,7 +544,7 @@ export function effects(ctx, out) {
     /* Someone very small: `peep` and `beg`, a `tap` from inside a shell, the `crack` of it, and a `flap`.
        Or next to nothing: the `shimmer` of a rainbow moving off, and of it coming to `settle`. */
     tiny(what = 'peep', force = 1, pan = 0) {
-      const share = {peep:-31, beg:-33, tap:-30, crack:-25, flap:-34, shimmer:-33, settle:-30}[what] ?? -31
+      const share = {peep:-31, beg:-33, tap:-23, crack:-25, flap:-22, shimmer:-33, settle:-33}[what] ?? -31
       const one = sound('tiny',{pan,level:decibels(share+5*(clamp(force,0,1.3)-1))})
       if (!one) return
       const at = one.start
@@ -696,6 +696,15 @@ export function effects(ctx, out) {
       const steam = filter('bandpass',4200,.6)
       fall(steam.frequency,damp,between(4600,5400),2700,.16)
       one.through(hiss(one,white,damp,damp+.9),steam,level(damp,.035,.75,between(.09,.13)))
+    },
+
+    /* Rain getting the better of a fire. Only the steam of it. */
+    douse(pan = 0) {
+      const one = sound('douse',{pan,level:decibels(-32+between(-3,0))})
+      if (!one) return
+      const at = one.start, steam = filter('bandpass',3200,.6)
+      fall(steam.frequency,at,between(2900,3500),1800,.25)
+      one.through(hiss(one,white,at,at+1.2),steam,level(at,.04,.75,between(.15,.25)))
     },
 
     voice(mood = 'hello', pan = 0) {

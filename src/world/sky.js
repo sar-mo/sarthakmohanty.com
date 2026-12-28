@@ -160,6 +160,8 @@ export function daylight(scene, coarse) {
         scene.fog.color.copy(scene.background)
         uniforms.shafts.value *= 1-.9*veil
       }
+      // Falling water shows the light where it comes through.
+      uniforms.shafts.value *= 1+1.6*Math.min(1,uniforms.rain.value*2)*(1-veil)
       blend(from,'from').normalize()
       uniforms.toSun.value.copy(from)
       uniforms.cloudDrift.value.set(time*.0035,time*.0016)
