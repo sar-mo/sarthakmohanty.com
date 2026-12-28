@@ -1651,7 +1651,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
     // Somebody else lives here. It gets down low and keeps very still, because
     // the last time it did not, they left.
-    *company(friend) {
+    *company(friend = nearby()) {
       if (!friend) return
       const {at} = friend, keep = shy[friend.kind] ?? 3.5
       watched = friend
@@ -1740,7 +1740,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     },
 
     // The hibiscus, or one of yesterday's flowers on the ground beneath it.
-    *blossom({at, near}) {
+    *blossom(flower = blooming()) {
+      if (!flower) return
+      const {at, near} = flower
       const away = Math.atan2(player.x-at.x,player.z-at.z), stand = new THREE.Vector3()
       for (let i = 0; i < 14; i++) {
         const angle = away+Math.ceil(i/2)*.35*(i%2 ? 1 : -1)
@@ -1811,6 +1813,18 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     }).filter(({stand}) => flat(stand,player) < 9 && free(stand,.02)).sort((a,b) => flat(a.stand,player)-flat(b.stand,player))[0]
   }
 
+  // Someone to watch, who is on the ground and was not the last one either.
+  function nearby() {
+    const friend = wild?.life.near(player,11,Object.keys(shy),watched)
+    return friend && !friend.hidden && friend.at.y-height(friend.at.x,friend.at.z) < 1.4 && friend.at.y > -1.4 ? friend : null
+  }
+  function blooming() {
+    const bush = wild?.hibiscus, down = bush?.fallen?.[0]
+    if (!bush?.at) return null
+    return down && random() < .6 ? {at:down.at,near:1.45}
+      : {at:new THREE.Vector3(bush.at.x,bush.at.y+1.1,bush.at.z),near:(bush.radius ?? 1.3)+1.25}
+  }
+
   function choose() {
     if (Math.hypot(player.x,player.z) > home+.6 && !roams(player)) return start('home')
     const since = name => clock-(last[name] ?? -99)
@@ -1838,10 +1852,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     }
     things.ford = Math.abs(player.x) < 13 && player.z > 3 && {at:new THREE.Vector3(path(13),0,player.z < 15.7 ? 13 : 18.4), want:.8*wants('ford',26,170), far:8}
     if (wild) {
-      const friend = wild.life.near(player,11,Object.keys(shy),watched)
-      if (friend && friend.at.y-height(friend.at.x,friend.at.z) < 1.4 && friend.at.y > -1.4) things.company = {at:friend.at, want:1.5*wants('company',8,80), with:friend, far:10}
-      const bush = wild.hibiscus, down = bush?.fallen?.[0]
-      if (bush?.at) things.blossom = {at:bush.at, want:.8*wants('blossom',0,190), far:7, with:down && random() < .6 ? {at:down.at,near:1.45} : {at:new THREE.Vector3(bush.at.x,bush.at.y+1.1,bush.at.z),near:(bush.radius ?? 1.3)+1.25}}
+      const friend = nearby(), flower = blooming()
+      if (friend) things.company = {at:friend.at, want:1.5*wants('company',8,80), with:friend, far:10}
+      if (flower) things.blossom = {at:flower.at, want:.8*wants('blossom',0,190), far:7, with:flower}
     }
     if (sea) {
       const z = clamp(player.z,...open), shore = new THREE.Vector3(waterline(z)+3.6,0,z)

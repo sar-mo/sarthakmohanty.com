@@ -18,7 +18,7 @@ const style = `
  * Numbers and switches for whoever is building this. Opens with #debug in the
  * address, and is only downloaded then. Click the frame rate to fold it away.
  */
-export function debug({renderer, state, doing, acts, act, tools, switches, light, moon, zoom, canvas}) {
+export function debug({renderer, state, doing, acts, act, tools, places, visit, animals, switches, light, moon, zoom, canvas}) {
   const sheet = document.createElement('style')
   sheet.textContent = style
   const panel = document.createElement('section')
@@ -26,7 +26,7 @@ export function debug({renderer, state, doing, acts, act, tools, switches, light
   panel.setAttribute('aria-label','Debug panel')
   panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div><div class="doing" title="What the robot is doing"></div>
     <canvas class="graph" width="424" height="72"></canvas><dl></dl>
-    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>World</h2><div class="row tools"></div>`
+    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>Take him to</h2><div class="row places"></div><h2>World</h2><div class="row tools"></div><h2>Who is about</h2><dl class="wild"></dl>`
   document.head.append(sheet)
   document.body.append(panel)
   const find = name => panel.querySelector(name)
@@ -55,6 +55,7 @@ export function debug({renderer, state, doing, acts, act, tools, switches, light
     find('.doing').classList.toggle('manual',now === 'manual')
     for (const [name,made] of buttons) made.setAttribute('aria-pressed',name === now)
   }
+  for (const name of places) button('.places',name,() => visit(name))
   for (const [name,run] of Object.entries(tools)) button('.tools',name,run)
 
   // Drag through the day. `auto` lets it follow the clock again.
@@ -102,12 +103,12 @@ export function debug({renderer, state, doing, acts, act, tools, switches, light
   }
 
   const values = {}
-  function show(name, value) {
+  function show(name, value, list = 'dl') {
     if (!values[name]) {
       const label = document.createElement('dt')
       label.textContent = name
       values[name] = document.createElement('dd')
-      find('dl').append(label,values[name])
+      find(list).append(label,values[name])
     }
     if (values[name].textContent !== value) values[name].textContent = value
   }
@@ -142,6 +143,7 @@ export function debug({renderer, state, doing, acts, act, tools, switches, light
       show('draws',`${calls}`)
       show('triangles',`${(triangles/1000).toFixed(0)}k`)
       for (const [name,value] of Object.entries(state())) show(name,value)
+      for (const [name,value] of Object.entries(animals())) show(name,value,'.wild')
       if (document.activeElement !== slider) slider.value = light.hour
       tell()
       if (document.activeElement !== float && !moon.held) float.value = moon.level

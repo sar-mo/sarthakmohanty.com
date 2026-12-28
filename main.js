@@ -519,6 +519,7 @@ function settleDetail(dt) {
   post.simplify(detail.simple = ease(detail.simple,keepUp.level > 1 ? 1 : 0))
 }
 // Add #debug to the address for frame rate, numbers and switches.
+const places = {start:[0,4], ford:[.2,13], pond:[-8.2,12.8], beach:[-17.2,3], hibiscus:[-11.8,6.6], garden:[13.4,10.2], burrows:[18.4,4.6], tree:[4.6,2.8], hill:[1,-8]}
 let panel = null
 let request = null
 async function debugging() {
@@ -545,7 +546,15 @@ async function debugging() {
       const now = mind?.activity ?? 'loading'
       return now === 'controlled' ? 'manual' : now
     },
-    acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','horizon','comb'],
+    acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','horizon','comb','ford','company','blossom'],
+    places:Object.keys(places),
+    visit(name) { const [x,z] = places[name]; player.set(x,0,z); previous.copy(player); drive.set(0,0,0); idle = Infinity; mind?.play('pause') },
+    // One line for each kind: how many, and what the nearest one is doing.
+    animals() {
+      const kinds = {}
+      for (const {kind} of life.all) kinds[kind] = (kinds[kind] ?? 0)+1
+      return Object.fromEntries(Object.entries(kinds).map(([kind,count]) => [kind,`${count}${count > 1 ? ',' : ''} ${life.near(player,Infinity,[kind])?.doing ?? ''}`]))
+    },
     // Hands back the controls first, then asks once it has them.
     act(name) { if (still) return; idle = Infinity; request = name },
     tools:{
