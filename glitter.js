@@ -54,7 +54,7 @@ export function glitter(scene, sky, sea, coarse) {
         float along = dot(from,way), across = dot(from,vec2(-way.y,way.x))+.9;
         float path = exp(-pow(across/(1.3+.2*max(0.,along)),2.));
         if (path < .03) return;
-        float late = smoothstep(.2,.52,shafts);
+        float late = smoothstep(.1,.9,dusk);
         const float e = .22;
         float here = level(p,s);
         vec2 slope = vec2(level(p+vec2(e,0.),s-e)-here,level(p+vec2(0.,e),offshore(p+vec2(0.,e)))-here)/e;
@@ -64,7 +64,7 @@ export function glitter(scene, sky, sea, coarse) {
         float tip = slope.x+.25*slope.y+.2*ripple+(luck.x-.5)*.1;
         float flare = smoothstep(.03,.2,tip)*step(luck.y,.05+.95*path);
         flare *= .6+.4*sin(seaTime*(2.+3.*luck.z)+luck.x*40.);
-        flare *= path*mix(.5,1.,cloudLight(vec3(p.x,${tide.toFixed(2)},p.y)))*smoothstep(.9,1.6,s)*mix(.16,1.,late)*(1.-night);
+        flare *= path*mix(.5,1.,cloudLight(vec3(p.x,${tide.toFixed(2)},p.y)))*smoothstep(.9,1.6,s)*mix(.16,1.,late)*(1.-night)*(1.-dawn);
         if (flare < .02) return;
         float far = smoothstep(2.,15.,length(from));
         float wide = mix(.1,.19,far)*(.7+2.1*luck.z*luck.z*luck.z*luck.z*(.4+.6*far))*(.6+.4*flare);
@@ -83,10 +83,10 @@ export function glitter(scene, sky, sea, coarse) {
         float disc = (1.-smoothstep(.42,.52,r))*mix(1.,.72+.4*smoothstep(.18,.45,r),shine.w);
         float halo = pow(max(0.,1.-r),2.)*.34;
         vec3 fire = mix(vec3(1.,.17,.02),vec3(1.,.42,.06),smoothstep(.1,.6,shine.x));
-        fire = mix(fire,vec3(1.,.74,.3),smoothstep(.55,1.,shine.x)*.8);
+        fire = mix(fire,vec3(1.,.7,.34),smoothstep(.55,1.,shine.x)*.8);
         fire = mix(vec3(1.,.96,.86),fire,shine.z);
         float bright = min(1.,shine.x*1.15);
-        gl_FragColor = vec4(fire*mix(2.4,1.6,shine.w)*disc+vec3(1.,.27,.05)*halo*shine.z,disc)*bright;
+        gl_FragColor = vec4(fire*mix(2.1,1.45,shine.w)*disc+vec3(1.,.27,.05)*halo*shine.z,disc)*bright;
       }`
   }))
   points.frustumCulled = false

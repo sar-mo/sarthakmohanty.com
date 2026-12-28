@@ -4,7 +4,7 @@ import { shadowLookup } from './shadows.js'
 const mix = THREE.MathUtils.lerp
 const smooth = THREE.MathUtils.smoothstep
 
-// Three looks to blend between. `ambient` and `direct` light the grass, which
+// Four looks to blend between. `ambient` and `direct` light the grass, which
 // has its own shader; the rest drive the ordinary lights.
 const color = hex => new THREE.Color(hex)
 const looks = {
@@ -14,6 +14,11 @@ const looks = {
   golden:{sun:color('#ffb277'),power:3.1,above:color('#cdb6df'),below:color('#80607c'),fill:1.35,
     ambient:new THREE.Color(.5,.42,.5),direct:new THREE.Color(1.02,.58,.22),haze:color('#f0c6a2'),
     from:new THREE.Vector3(-9,4.6,1.2),shafts:.55,mist:.0},
+  // The sun comes up over the hill, on the other side from where it goes down:
+  // shell pink on whatever it reaches, and the cool of the night still in the shade.
+  dawn:{sun:color('#ffc9b4'),power:2.5,above:color('#b9c9f0'),below:color('#8d86b0'),fill:1.5,
+    ambient:new THREE.Color(.42,.48,.66),direct:new THREE.Color(1.06,.62,.5),haze:color('#e8d2dc'),
+    from:new THREE.Vector3(8.5,4.2,-2.8),shafts:.3,mist:.0},
   night:{sun:color('#a9c0ff'),power:.95,above:color('#5d7cc9'),below:color('#2d2a5c'),fill:.92,
     ambient:new THREE.Color(.13,.19,.34),direct:new THREE.Color(.17,.24,.38),haze:color('#1a2444'),
     from:new THREE.Vector3(-5,7.5,-5.5),shafts:.11,mist:.006}
@@ -49,7 +54,7 @@ function clouds() {
 /* Light for the visitor's own time of day, or whichever one they ask for. */
 export function daylight(scene, coarse) {
   const uniforms = {
-    night:{value:0}, ambient:{value:new THREE.Color()}, direct:{value:new THREE.Color()},
+    night:{value:0}, dusk:{value:0}, dawn:{value:0}, ambient:{value:new THREE.Color()}, direct:{value:new THREE.Color()},
     toSun:{value:new THREE.Vector3(0,1,0)}, shafts:{value:0}, mist:{value:0},
     cloudMap:{value:clouds()}, cloudDrift:{value:new THREE.Vector2()},
     shadowMap:{value:null}, shadowMatrix:{value:new THREE.Matrix4()}, shadowReady:{value:0},
@@ -74,6 +79,7 @@ export function daylight(scene, coarse) {
   let forced = null
   let day = null
   let golden = 0
+  let early = 0
   const from = new THREE.Vector3()
   const side = new THREE.Vector3()
   const rise = new THREE.Vector3()
@@ -89,12 +95,13 @@ export function daylight(scene, coarse) {
     const set = 18.2-1.2*season
     return {
       day:smooth(hour,rise-.7,rise+.9)*(1-smooth(hour,set-.7,set+.9)),
-      golden:Math.max(Math.exp(-(((hour-rise-.5)/.9)**2)),Math.exp(-(((hour-set+.4)/.9)**2)))
+      dawn:Math.exp(-(((hour-rise-.4)/.95)**2)),
+      golden:Math.exp(-(((hour-set+.4)/.9)**2))
     }
   }
 
-  const blend = (target,key) => target.copy(looks.night[key]).lerp(looks.day[key],day).lerp(looks.golden[key],golden)
-  const number = key => mix(mix(looks.night[key],looks.day[key],day),looks.golden[key],golden)
+  const blend = (target,key) => target.copy(looks.night[key]).lerp(looks.day[key],day).lerp(looks.golden[key],golden).lerp(looks.dawn[key],early)
+  const number = key => mix(mix(mix(looks.night[key],looks.day[key],day),looks.golden[key],golden),looks.dawn[key],early)
 
   return {
     uniforms, sun,
@@ -112,7 +119,10 @@ export function daylight(scene, coarse) {
       const ease = day === null ? 1 : 1-Math.exp(-1.6*dt)
       day = mix(day ?? 0,next.day,ease)
       golden = mix(golden,next.golden,ease)
-      uniforms.night.value = (1-day)*(1-golden*.75)
+      early = mix(early,next.dawn,ease)
+      uniforms.dusk.value = golden
+      uniforms.dawn.value = early
+      uniforms.night.value = (1-day)*(1-Math.max(golden,early)*.75)
       blend(sun.color,'sun')
       blend(fill.color,'above')
       blend(fill.groundColor,'below')
@@ -154,7 +164,7 @@ export function daylight(scene, coarse) {
 }
 
 export const skyShader = `
-  uniform float night, shafts, mist, shadowReady, lamp;
+  uniform float night, dusk, dawn, shafts, mist, shadowReady, lamp;
   uniform vec3 ambient, direct, toSun, lampAt, lampTo;
   uniform sampler2D cloudMap;
   uniform vec2 cloudDrift;

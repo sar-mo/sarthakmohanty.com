@@ -106,6 +106,10 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         color *= .9+.2*luck;
         color *= 1.+.3*smoothstep(.5,.8,swell)*t+.45*squall*t+.16*laid*t;
 
+        // Dew turns it silver, except where something has been through.
+        float dewy = dawn > .02 ? dawn*(1.-shakenAt(root.xz)) : 0.;
+        color = mix(color,vec3(.4,.52,.46)*(.5+.5*t)+.35*color,dewy*(.16+.36*t)*(.7+.6*luck));
+
         vec3 at = root+vec3(0.,.12+.2*t*size,0.);
         float lit = shadowAt(at)*mix(.3,1.,cloudLight(root));
         // Blades glow a little when the light is behind them.

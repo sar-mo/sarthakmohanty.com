@@ -19,6 +19,7 @@ import { water } from './water.js'
 import { coast, sea as ocean } from './sea.js'
 import { flotsam } from './flotsam.js'
 import { glitter } from './glitter.js'
+import { dew } from './dew.js'
 import { relics } from './relics.js'
 import { embers } from './embers.js'
 import { dandelions } from './dandelions.js'
@@ -64,7 +65,7 @@ function resize() {
   camera.right = pixel * (width / 2 + 1)
   camera.left = -camera.right
   camera.updateProjectionMatrix()
-  sparks.scale.value = glowing.scale.value = glints.scale.value = 1 / pixel
+  sparks.scale.value = glowing.scale.value = glints.scale.value = drops.scale.value = 1 / pixel
   const sharp = Math.min(2, devicePixelRatio)
   const across = Math.round(innerWidth * sharp)
   const down = Math.round(innerHeight * sharp)
@@ -88,6 +89,7 @@ const plank = ropeSwing(scene,oak)
 const trail = trails()
 const strokes = streaks(scene,light.uniforms,offset.clone().normalize())
 const edge = barrier(scene,light.uniforms)
+const drops = dew(scene,light.uniforms,trail,coarse)
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
 const stones = pebbles(scene,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
@@ -604,6 +606,7 @@ renderer.setAnimationLoop(now => {
   sea.update(dt,player,walk?.yaw ?? 0)
   buried.update(dt,time)
   glints.update(focus,light.uniforms,camera)
+  drops.update(time,focus)
   adrift.update(dt,time,walk?.feet ?? [],{x:player.x,pace:pacing},gusts)
   burn.uniforms.clock.value = time
   burn.uniforms.blastAge.value += dt

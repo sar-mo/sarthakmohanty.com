@@ -39,6 +39,17 @@ export const coastShader = `
   }
 `
 
+// The lie of the land without its small dips, for whatever has to follow it.
+export const hillShader = `
+  float hillAt(vec2 p) {
+    float rise = clamp((4.-p.y+.6*sin(p.x*.6))/13.,0.,1.);
+    float y = 4.5*rise*rise*(3.-2.*rise)*smoothstep(-14.,-2.5,p.x)+.24*sin(p.x*.8)*cos(p.y*.55);
+    float knoll = max(0.,1.-dot(p-vec2(7.3,-.6),p-vec2(7.3,-.6))/27.);
+    y += .72*knoll*knoll*(3.-2.*knoll);
+    return mix(y,${tide.toFixed(2)},smoothstep(-9.5,-4.2,offshore(p)));
+  }
+`
+
 // How far out the world goes in each direction. It bulges over the water.
 export function bounds(x, z) {
   const west = Math.abs(Math.atan2(z, -x))
