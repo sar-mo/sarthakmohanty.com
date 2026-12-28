@@ -196,7 +196,7 @@ export const beachShader = `
     // Bubbles are round and no two the same, so foam gathers where they meet.
     float hole = (1.08-amount*.95)*(.42+.72*luck)+.12*worn;
     float web = amount*(.2+.14*luck)-.2*worn*(1.-amount*.7);
-    return max(step(hole,sqrt(first)),step(thread,web));
+    return max(step(hole,sqrt(first)),step(thread,web)*step(.09,web));
   }
 `
 
