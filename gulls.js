@@ -73,7 +73,13 @@ export function gulls(world, beach) {
       pinched(crab) { if (!me.flying) start(smart(crab)) },
       /* Somebody wants this perch. */
       crowded(other) { if (me.doing !== 'argue' && !me.flying) start(argue(other)) },
-      reply() { if (me.flying || !me.here || me.fear > .5 || me.doing === 'argue') return 0; start(Math.random() < .6 ? call() : stretch()); return 1.9 },
+      reply() {
+        if (me.flying || !me.here || me.asleep || me.fear > .5 || ['argue','drop','eat','pinched','hunt','rise','land'].includes(me.doing)) return 0
+        // Or it might pick the very same thing to do next.
+        last = Math.random() < .6 ? 'call' : 'stretch'
+        start(acts[last]())
+        return 1.9
+      },
       /* The tip of its bill. */
       bill:out => head.localToWorld(out.set(0,-.02,.15)),
       settled, act:(name, ...how) => start(acts[name](...how)), update

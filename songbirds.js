@@ -150,7 +150,8 @@ export function songbirds(world) {
       bold:sex === 'he' ? 1 : .65
     }
     b.life = life.add({kind:'bird', at:b.at, size:.18, pace:0, doing:'', asleep:false, mood:'calm', sex, reply() {
-      if (b.flying || b.flee || b.asleep || b.place?.key === 'robot') return 0
+      // Not with its beak full, or in the middle of a bath or the nest.
+      if (b.flying || b.flee || b.asleep || busy(b) || ['build','brood','guard'].includes(b.plan) || ['robot','nest'].includes(b.place?.key)) return 0
       call(b,'answer',[{act:'sing',n:1},wait(.5,1.2)])
       return 2.6
     }, startled(from, force, by) {
