@@ -87,7 +87,7 @@ export function garden(world) {
     const made = shape().paint('#aaa69c',{sway:-1,vary:.1}), wide = 1.16
     for (const y of [.2,.72]) made.beam([[0,y,0],[wide,y-.035,0]],[.036],{rough:.2,flat:1.5})
     made.beam([[.05,.2,.03],[wide-.05,.68,.03]],[.03],{rough:.2})
-    for (let k = 0; k < 5; k++) { const x = .06+(wide-.12)*k/4; made.beam([[x,.08,-.05],[x+between(-.02,.02),.82+.06*sin(k*2),-.05]],[.042,.036],{rough:.2,flat:.5}) }
+    for (let k = 0; k < 5; k++) { const x = .06+(wide-.12)*k/4; made.beam([[x,.08,-.05],[x+between(-.02,.02),.92+.06*sin(k*2),-.05]],[.042,.036],{rough:.2,flat:.5}) }
     return mossy(made.done(),.6)
   }
   const hinge = posts[8], leafing = new THREE.Group()
@@ -169,14 +169,14 @@ export function garden(world) {
     flora.add(shape().paint('#7f9a55',{sway:0,up:.4}).beam([[0,.05,0],[(b.x-a.x)/2,(b.y-a.y)/2+.1,(b.z-a.z)/2],[b.x-a.x,b.y-a.y+.05,b.z-a.z]],[.024],{sides:3,caps:[false,false]}).done(),{x:a.x,z:a.z})
     for (let k = 0; k < (coarse ? 1 : 2+(i > 2 && i < 6)); k++) {
       const t = dice(), off = between(.08,.24)*(k%2 ? 1 : -1)
-      pad(a.x+(b.x-a.x)*t+off,a.z+(b.z-a.z)*t+off*.8,between(.21,.31)*(i > 6 ? .7 : 1),between(.2,.32)+(i > 1 ? .12 : 0),i+k)
+      pad(a.x+(b.x-a.x)*t+off,a.z+(b.z-a.z)*t+off*.8,between(.24,.35)*(i > 6 ? .75 : 1),between(.2,.32)+(i > 1 ? .2 : 0),i+k)
     }
   }
   for (const [u,v] of [[1.5,1.32],[2.95,1.95],[2.5,1.02],[2.3,1.72]]) { const p = inPlot(u,v); pad(p.x,p.z,between(.24,.33),between(.2,.32),u*10|0) }
 
   // They swell and colour from one visit to the next, each in its own time.
-  const gourd = shape().paint('#ffffff',{vary:.05}).turned([[.12,.02],[.31,.09],[.37,.22],[.29,.36],[.08,.35]],14,{wave:k => k%2 ? .9 : 1.02,caps:[false,true]}).done()
-  const stub = shape().paint('#8b8a55').beam([[0,.33,0],[.02,.43,.01],[.08,.47,.02]],[.045,.03,.035],{sides:4}).done()
+  const gourd = shape().paint('#ffffff',{vary:.05}).turned([[.12,.02],[.31,.08],[.38,.21],[.31,.35],[.15,.4],[.05,.36]],16,{wave:(k,i) => k%2 ? (i > 3 ? .8 : .85) : 1.02,caps:[false,true]}).done()
+  const stub = shape().paint('#8b8a55').beam([[0,.33,0],[.02,.46,.01],[.08,.5,.02]],[.045,.03,.035],{sides:4}).done()
   const skins = ['#7f9a52','#c2ae4c','#dd9a42','#d8803a'].map(c => new THREE.Color(c)), skin = new THREE.Color()
   const pumpkins = [[2.02,1.22,.66,1.3],[2.86,1.5,.38,1.05],[3.5,3.02,.12,.95]].map(([u,v,start,most],i) => {
     const p = inPlot(u,v), group = new THREE.Group(), ripe = min(1,start+season*.95), body = zoo.part(gourd)
@@ -199,7 +199,7 @@ export function garden(world) {
   const trumpet = petal.done()
   const blossoms = [[2.42,2.12],[3.1,2.85],[3.95,3.0]].map(([u,v],i) => {
     const p = inPlot(u,v), group = new THREE.Group(), node = zoo.part(trumpet)
-    group.position.set(p.x,p.y+.42,p.z)
+    group.position.set(p.x,p.y+.52,p.z)
     group.rotation.set(.45,i*2,.1)
     group.scale.setScalar(1.25)
     group.add(node)
@@ -270,8 +270,8 @@ export function garden(world) {
     const face = shape().paint('#9a8a56').beam([[0,0,0],[0,.04,.09],[0,-.02,.16]],[.024,.024,.04],{sides:4,caps:[false,false]})
     const on = (r, a, d = 0) => [cos(a)*r,-.03+.97*sin(a)*r-.24*d,.19+.24*sin(a)*r+.97*d]
     for (let i = 0; i < 12; i++) {
-      const a = i/12*2*PI, b = (i+1)/12*2*PI, m = (a+b)/2+between(-.1,.1), l = between(.29,.38)
-      face.paint(i%3 ? '#c9963f' : '#a97c3c',{vary:.1}).quad(on(.16,a-.04),on(l*.72,a-.02,.03),on(l,m,between(-.02,.12)),on(.16,b),{both:true})
+      const a = i/12*2*PI, b = (i+1)/12*2*PI, m = (a+b)/2+between(-.1,.1), l = between(.31,.41)
+      face.paint(i%3 ? '#ecb94c' : '#c99440',{vary:.1}).quad(on(.16,a-.04),on(l*.72,a-.02,.03),on(l,m,between(-.02,.12)),on(.16,b),{both:true})
       face.paint('#5a4130',{vary:.12}).tri(on(.172,a,.02),on(.172,b,.02),on(0,0,.07),{from:on(0,0,-.3)})
       face.paint('#8b8750').tri(on(.185,a,.01),on(.185,b,.01),on(0,0,-.07),{from:on(0,0,.3)})
     }

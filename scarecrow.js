@@ -79,7 +79,7 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
     for (const [y,angle] of [[.08,.5],[.13,3.4],[.18,1.9]]) { const at = spoke(angle); shoot.paint('#9cc25f',{vary:.08}).tri(at(0,y),at(.07,y+.05,-.035),at(.14,y+.03),{both:true}).tri(at(0,y),at(.14,y+.03),at(.07,y+.05,.035),{both:true}) }
     if (grown > .7) for (let k = 0; k < 8; k++) {
       const p = a => [-.01+cos(a)*.075,.25+sin(a)*.065,.05+sin(a)*.03], a = k/8*2*PI
-      shoot.paint('#e8c25a',{vary:.08}).tri([-.01,.25,.04],p(a-.3),p(a+.3),{both:true})
+      shoot.paint('#f6d778',{vary:.05}).tri([-.01,.25,.04],p(a-.3),p(a+.3),{both:true})
     }
     hang(shoot.done(),.17,1.13,.2).scale.setScalar(.5+.6*grown)
   }

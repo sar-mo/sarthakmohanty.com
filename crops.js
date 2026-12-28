@@ -18,8 +18,9 @@ export function vegetables({zoo, sparks, sky}, dice) {
   const between = (a, b) => a+(b-a)*dice()
   const shape = () => facets(dice)
 
-  /* A leaf with a pale rib, hollowed like a hand. Rows are [out, up, half
-     width, how far the edges rise, how far they lean back in]. */
+  /* A leaf with a pale rib, hollowed like a hand; `both` if it lies open and
+     the underside of its tip shows. Rows are [out, up, half width, how far the
+     edges rise, how far they lean back in]. */
   const cupped = (made, angle, rows, [rib,mid,edge], both) => {
     const at = spoke(angle), wave = dice()*6
     const lines = rows.map(([r,y,w,lift,back = 0],i) => {
@@ -28,7 +29,7 @@ export function vegetables({zoo, sparks, sky}, dice) {
     })
     const tone = (i,k) => k === 2 ? rib : k%4 ? i === rows.length-1 ? edge : mid : edge
     for (let i = 0; i+1 < lines.length; i++) for (let k = 0; k < 4; k++)
-      made.quad(lines[i][k],lines[i+1][k],lines[i+1][k+1],lines[i][k+1],{both,from:both ? undefined : at(-.1,.12),colors:[tone(i,k),tone(i+1,k),tone(i+1,k+1),tone(i,k+1)]})
+      made.quad(lines[i][k],lines[i+1][k],lines[i+1][k+1],lines[i][k+1],{both:both && i > 1,from:both ? i > 1 ? undefined : at(.2,-1) : at(-.1,.12),colors:[tone(i,k),tone(i+1,k),tone(i+1,k+1),tone(i,k+1)]})
   }
   const blue = ['#d3dfbf','#84a98f','#a6c4a6'], cool = ['#d8e2ba','#92b88e','#b2cfa2']
   const skirt = first => {
@@ -46,7 +47,7 @@ export function vegetables({zoo, sparks, sky}, dice) {
     for (let i = 0; i < amount; i++) {
       const at = spoke((i+between(-.15,.15))/amount*2*PI), w = reach*between(.5,.62), h = tall*between(.85,1.15), both = true
       const root = at(.02,.02), waist = [at(reach*.5,h*.6,-w*.72),at(reach*.58,h*.45),at(reach*.5,h*.6,w*.72)]
-      const rim = [-1,-.62,-.25,.1,.45,.75,1].map((s,k) => at(reach*(1.02-.3*s*s),h*(k%2 ? 1.12 : .74),w*s))
+      const rim = [-1,-.62,-.25,.1,.45,.75,1].map((s,k) => at(reach*(1.02-.34*s*s),h*(k%2 ? 1.08 : .86)*(1-.12*s*s),w*s*1.12))
       made.tri(root,waist[0],waist[1],{both,colors:[low,mid,low]}).tri(root,waist[1],waist[2],{both,colors:[low,low,mid]})
       for (let k = 0; k < 6; k++) made.tri(waist[k < 2 ? 0 : k < 4 ? 1 : 2],rim[k],rim[k+1],{both,colors:[mid,edge,edge]})
       made.tri(waist[0],rim[2],waist[1],{both,colors:[mid,edge,low]}).tri(waist[1],rim[4],waist[2],{both,colors:[low,edge,mid]})
