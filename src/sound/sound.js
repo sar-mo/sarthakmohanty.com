@@ -122,7 +122,7 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
   stones.kicked = safely(at => { if (heard()) play.pebble(pan(at),true) })
   puddles.torn = safely(pool => { if (heard()) play.splash(pan(pool)) })
   overhear(puddles,'heave',(x,z,force = 1) => play.splash(pan({x,y:0,z}),.35+.5*force))
-  blaze.hissed = safely(at => { if (heard()) play.stamp(pan(at)) })
+  blaze.hissed = safely(at => { if (heard()) play.douse(pan(at)) })
   blaze.stamped = safely(() => { if (heard()) play.stamp() })
 
   // How near the water is, and where: all of it at the waterline, none of it

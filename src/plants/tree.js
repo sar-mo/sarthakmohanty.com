@@ -271,9 +271,29 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   plant(mergeGeometries(bell),swaying(new THREE.MeshStandardMaterial({vertexColors:true,...solid}),1.1),
     clumps.flatMap(([x,z]) => Array.from({length:9}, () => [x+span(-.42,.42),z+span(-.42,.42),span(.75,1.25)])))
   const cap = new THREE.SphereGeometry(.1,8,4,0,Math.PI*2,0,Math.PI*.55).scale(1,.72,1).translate(0,.12,0)
-  plant(mergeGeometries([paint(new THREE.CylinderGeometry(.026,.036,.15,6).translate(0,.07,0),'#eadcc0'),paint(cap,'#b8442f')]),
+  // Toadstools. A few are always there; after rain they swell, and others come up between them.
+  const caps = [[1.05,.98],[1.25,1.12],[1.16,1.3],[2.25,1.05],[2.4,1.22],[.2,1.15],[.05,1.32],[.3,1.4],[1.4,1.36],[1.02,1.24],[2.12,1.3],[2.52,1.42],[.42,1.18],[-.08,1.12]]
+    .map(([a,r],i) => [...ring(a,r),[1.7,1.15,.8,1.5,.95,1.35,.9,.65,1.05,.7,.75,1.1,.8,.6][i]])
+  const early = 8
+  let risen = 0, shownAt = -1
+  const swell = dt => {
+    const {value:damp} = sky.soaked
+    risen = Math.min(1,Math.max(0,risen+(damp > .35 ? dt/45 : -dt/420)))
+    if (Math.abs(risen-shownAt) < .004) return
+    shownAt = risen
+    caps.forEach(([x,z,size],i) => {
+      const k = Math.min(1,Math.max(0,risen*1.7-(i%5)*.16)), up = k*k*(3-2*k)
+      transform.position.set(x,height(x,z)-.02,z)
+      transform.rotation.set(0,i*1.9,0)
+      transform.scale.setScalar(Math.max(.0001,size*(i < early ? 1+.4*up : 1.15*up)))
+      transform.updateMatrix()
+      toadstools.setMatrixAt(i,transform.matrix)
+    })
+    toadstools.instanceMatrix.needsUpdate = true
+  }
+  const toadstools = plant(mergeGeometries([paint(new THREE.CylinderGeometry(.026,.036,.15,6).translate(0,.07,0),'#eadcc0'),paint(cap,'#b8442f')]),
     new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}),
-    [[1.05,.98],[1.25,1.12],[1.16,1.3],[2.25,1.05],[2.4,1.22],[.2,1.15],[.05,1.32],[.3,1.4]].map(([a,r],i) => [...ring(a,r),[1.7,1.15,.8,1.5,.95,1.35,.9,.65][i]]))
+    caps)
 
   // Every fallen leaf, whether it is on the ground, in the air, or on a robot.
   const carpet = coarse ? 260 : 460
@@ -372,6 +392,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     },
     get riders() { return loose.filter(leaf => leaf.stage === 'stuck').length },
     update(dt, time, player, head, gusts, feet = [player]) {
+      swell(dt)
       uniforms.time.value = time
       uniforms.rattle.value *= Math.exp(-1.5*dt)
       const squall = gusts.at(base)

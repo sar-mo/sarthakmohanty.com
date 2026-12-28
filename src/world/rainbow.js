@@ -112,7 +112,7 @@ export function rainbow(scene, camera, sky, weather, obstacles, random = Math.ra
     },
     update(dt, player, pace, moved) {
       age += dt
-      if (weather.count !== seen) { seen = weather.count; chance = random() < .5; due = between(5,8) }
+      if (weather.count !== seen) { seen = weather.count; chance = random() < (weather.kind === 'sunshower' ? .85 : .4); due = between(5,8) }
       if (chance && weather.phase === 'clearing' && weather.age > due) { chance = false; this.begin(player) }
       const {value:at} = foot
       const ease = (goal, seconds) => { strength.value += THREE.MathUtils.clamp(goal-strength.value,-dt/seconds,dt/seconds) }

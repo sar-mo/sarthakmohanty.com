@@ -19,7 +19,7 @@ export function showers(sky, gusts, random = Math.random) {
   const {rain, soaked, brim, cover} = sky, between = (a, b) => a+random()*(b-a)
   // One visit in five has a shower almost at once. The rest have to wait for theirs.
   let wait = random() < .2 ? between(35,100) : between(240,480)
-  let phase = 'clear', kind = null, age = 0, dry = Infinity, crown = 0, count = 0, blown = false, from = 0, veil = 0
+  let phase = 'clear', kind = null, age = 0, dry = Infinity, crown = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
   const set = next => { phase = next; age = 0 }
   return {
     rain, wet:soaked, brim, cover,
@@ -40,6 +40,8 @@ export function showers(sky, gusts, random = Math.random) {
       kind = name ?? (draw < .24 && sky.night.value < .3 ? 'sunshower' : draw < .4 ? 'drizzle' : draw < .7 ? 'shower' : 'downpour')
       veil = cover.value
       blown = false
+      // Now and then the clouds part in the middle of it, and the sun comes down through the rain.
+      parts = kind === 'sunshower' || random() < .4 ? 999 : between(9,18)
       count++
       set('gathering')
     },
@@ -64,8 +66,8 @@ export function showers(sky, gusts, random = Math.random) {
           // It comes on in a few seconds, and then harder and softer by turns.
           const surge = 1-.2*(.5+.5*Math.sin(age*.55+count))
           rain.value = .06+(hard*surge-.06)*smooth(0,5,age)
-          cover.value = thick
-          if (age > lasts) { from = rain.value; veil = thick; set('clearing') }
+          cover.value = thick*(1-.88*smooth(parts,parts+3,age)*(1-smooth(parts+8,parts+12,age)))
+          if (age > lasts) { from = rain.value; veil = cover.value; set('clearing') }
         } else {
           rain.value = from*(1-smooth(0,8,age))**1.6
           cover.value = veil*(1-smooth(3,clears-2,age))

@@ -908,8 +908,11 @@ export function songbirds(world) {
     const wary = 1-b.nerve*.85
     w.forage = (.7+need.food)*wary
     w.worm = (.8+2.4*need.food)*wary
+    // Rain brings the worms up, and leaves a bath in every hollow.
+    const after = rain < .05 ? life.weather.wet.value : 0
+    w.worm *= 1+2.5*after
     w.drink = need.drink > .5 ? 2.2*need.drink*wary : 0
-    w.bathe = need.wash > .6 && b.mate.plan !== 'bathe' && hour > 7 && hour < 19.5 ? 2*need.wash*wary : 0
+    w.bathe = need.wash > .6-.35*after && b.mate.plan !== 'bathe' && hour > 7 && hour < 19.5 ? (2+2*after)*need.wash*wary : 0
     w.perch = 1.1+b.nerve*3
     w.ride = still > 25 ? .5+trust+b.bold*.4 : 0
     w.sun = need.sun > .6 && hour > 8.5 && hour < 17 ? 1.2*need.sun*wary : 0
