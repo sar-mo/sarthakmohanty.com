@@ -212,7 +212,7 @@ const poses = {
   sleep(b, t, w) { w.sit = 1; w.turn = 2.75*b.side; w.neck = .92; w.crane = .68; w.nod = .85; w.puff = .06+.014*Math.sin(t*1.5+b.seed); w.quick = 2.2 },
   // A wing that only seems broken, and a body that can hardly drag it.
   lure(b, t, w) {
-    w.sit = .55; w.limp = b.side*(.8+.12*Math.sin(t*5.3)); w.beat = .28*Math.sin(t*19)*(.5+.5*Math.sin(t*3.7)); w.roll -= b.side*(.2+.1*Math.sin(t*6.1)); w.fan = 1
+    w.sit = .55; w.limp = b.side; w.beat = .1+.55*Math.sin(t*19)*Math.max(.15,Math.sin(t*4.3)); w.roll -= b.side*(.2+.1*Math.sin(t*6.1)); w.fan = 1
     w.neck = .75; w.crane = 1.1; w.look = b.glance; w.quick = 10
   },
   rush(b, t, w) { w.open = 1; w.beat = .12+.8*Math.sin(t*31+b.seed); w.neck = .85; w.crane = 1.12; w.pitch -= .24; w.rise = .22*b.kind.tall; w.fan = .7; w.quick = 22 },
@@ -252,8 +252,8 @@ export function ducks(world) {
     seed:Math.random()*9, afloat:0, soaked:0, drop:0, odo:0, paddle:Math.random()*6, tilt:0, on:null, slope:0, lean:0, mode:'near', wait:0, rush:0
   })
   const mother = bird(false)
-  Object.assign(mother,{hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,away:false,last:'',lured:-99,crossed:-99,pause:0,gap:gaps[1],lane:0})
-  const brood = natures.map((nature,i) => Object.assign(bird(true),nature,{i,s:0,space:.27,slot:i,hush:0,tired:Math.random()*.5,thing:null,rides:between(120,400)}))
+  Object.assign(mother,{hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,away:false,last:'',lured:-99,pause:0,gap:gaps[1],lane:-.8})
+  const brood = natures.map((nature,i) => Object.assign(bird(true),nature,{i,s:0,space:.27,hush:0,tired:Math.random()*.5,thing:null,rides:between(120,400)}))
   const late = brood.at(-1), family = [mother,...brood]
 
   function act(b, name, left = 1) {
@@ -280,13 +280,13 @@ export function ducks(world) {
 
   // ---- getting about ----
   const round = [...steps.map(s => ({x:s.x,z:s.z,r:s.r,slab:s})),...boulders.filter(s => s.r > .08).map(s => ({x:s.x,z:s.z,r:s.r*.95}))].filter(s => s.x < 6)
-  const legs = Array.from({length:4},() => ({x:0,z:0,r:.21}))
+  const legs = Array.from({length:4},() => ({x:0,z:0,r:.27}))
   function around(b, solid) {
     if (solid.slab && (solid.slab === b.on || b.mode === 'slip')) return
     const dx = b.at.x-solid.x, dz = b.at.z-solid.z, reach = solid.r+b.kind.wide
     if (Math.abs(dx) > reach || Math.abs(dz) > reach) return
     const d = Math.hypot(dx,dz) || .001
-    if (d < reach) { b.at.x += dx/d*(reach-d); b.at.z += dz/d*(reach-d); b.bumped = .3 }
+    if (d < reach) { b.at.x += dx/d*(reach-d); b.at.z += dz/d*(reach-d); }
   }
   // Which way to head so as not to swim into what lies ahead.
   function clear(b, way, far) {
@@ -301,7 +301,7 @@ export function ducks(world) {
     round.forEach(look); legs.forEach(look)
     return way+turn
   }
-  const ground = (b, x, z) => b.on && Math.hypot(x-b.on.x,z-b.on.z) < b.on.r ? b.on.top : height(x,z)
+  const ground = (b, x, z) => b.on && Math.hypot(x-b.on.x,z-b.on.z) < b.on.r+.07 ? b.on.top : height(x,z)
   function support(b, x, z, tall) {
     const stand = ground(b,x,z)+tall, float = bank(x,z) < .5 ? level(x)+b.kind.draft : -9, k = .03
     const h = Math.max(k-Math.abs(stand-float),0)/k
@@ -330,7 +330,6 @@ export function ducks(world) {
     const gust = wind?.at(at) ?? 0
     b.gust = gust
     if (gust > .1 && wet) { at.x += wind.direction.x*gust*.12*dt; at.z += wind.direction.z*gust*.12*dt }
-    b.bumped = Math.max(0,(b.bumped ?? 0)-dt)
     for (const solid of round) around(b,solid)
     for (const leg of legs) around(b,leg)
 
@@ -623,8 +622,8 @@ export function ducks(world) {
   function refuge() {
     let most = -99
     for (let x = -16.5; x < 3.6; x += .8) {
-      const z = lane(x,0), between_ = (danger.x-mother.at.x)*(x-danger.x) > 0 && Math.abs(bank(danger.x,danger.z)) < 2
-      const v = Math.min(7,Math.hypot(x-danger.x,z-danger.z))-.55*Math.abs(x-mother.at.x)-(between_ ? 4 : 0)-(Math.abs(x+11) < 2 ? 0 : .6)
+      const z = lane(x,0), blocked = (danger.x-mother.at.x)*(x-danger.x) > 0 && Math.abs(bank(danger.x,danger.z)) < 2
+      const v = Math.min(7,Math.hypot(x-danger.x,z-danger.z))-.55*Math.abs(x-mother.at.x)-(blocked ? 4 : 0)-(Math.abs(x+11) < 2 ? 0 : .6)
       if (v > most) { most = v; haven.x = x; haven.z = z }
     }
   }
@@ -735,10 +734,13 @@ export function ducks(world) {
         // Off to the side away from the brood, always just out of reach.
         let bx = 0
         for (const b of brood) bx += b.at.x/brood.length
-        const dir = danger.x > bx ? 1 : -1, x = clamp(danger.x+dir*1.7,-16.8,3.5), z = lane(x,-1)-.18
-        go(mother,x,z,flat(at,robot.at) < 1.3 ? .75 : .38)
+        const x = clamp(at.x+(at.x > bx ? 1 : -1)*1.2,-16.8,3.5), surge = Math.max(0,Math.sin(t*4.3))
+        go(mother,x,lane(x,-.45),.25+.5*surge+(flat(at,robot.at) < 1.3 ? .3 : 0))
+        // The wing on the side that shows.
+        mother.side = Math.sin(mother.yaw) > 0 ? -1 : 1
+        if (mother.afloat > .5 && Math.random() < dt*14*surge) { spray(mother,2,.7,1); ripple(mother,.13,1.4) }
         watch(mother,danger,.2)
-        if (t > 8 || flat(at,danger) > 4.5 || t > 4 && Math.hypot(x-at.x,z-at.z) < .3) { act(mother,'shake',.9); stop(mother); mood('recover') }
+        if (t > 8 || flat(at,danger) > 5 || t > 3 && Math.abs(x-at.x) < .3) { act(mother,'shake',.9); stop(mother); mood('recover') }
         return
       }
       case 'recover':
