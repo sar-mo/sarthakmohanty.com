@@ -1,0 +1,66 @@
+# How this is put together
+
+For whoever changes it next. Keep it short, and change it when it stops being true.
+
+## The pieces
+
+- `src/main.js` makes everything, introduces the pieces to each other, and says in what order things happen in a frame. Nothing else belongs in it.
+- `src/world/` is the place: ground, sea, wind, light, fire, and whatever lies about.
+- `src/plants/` and `src/animals/` are what lives there. `src/wildlife.js` makes them, except the grass, the flowers, the oak and the butterflies, which are there from the start.
+- `src/robot/` is him. `alive.js` decides what to do next, `scenes/` are the things he does, `moves.js` is how he gets about while doing them, and `drive.js` is a visitor moving him.
+- `src/sound/`, `src/interface/` and `src/drawing/` are what is heard, touched and seen.
+
+Something new gets a file of its own. If it only needs a place in `main.js` or `wildlife.js`, that is a good sign.
+
+## Adding an animal or a plant
+
+1. Write `src/animals/newt.js` with `export function newts(world)`. It returns `{update(dt, time), obstacles?}`.
+2. Add a line to `makers` in `wildlife.js`. If it looks at another kind, say so in `uses`, and ask with `?.`, because the other one may be missing.
+3. Tell the others about each one with `life.add({kind, at, size, …})`. The top of `life.js` says what can be on it. Then shots, thumps and fires reach it by themselves.
+4. If he should visit it, add it to the lists at the top of `robot/company.js`, and give it:
+   - `free`: whether it is worth walking over to. Only the animal knows, so nobody guesses from outside.
+   - `reply()`: does something back, and says for how many seconds. 0 if it would rather not.
+   - `visited(near)`: told again and again while he comes over and stays.
+5. Two animals never share a perch or a puddle: `life.claim()` and `life.leave()`.
+
+## Adding something for him to do
+
+1. Write it as a generator in `robot/scenes/`. Each `yield` is a frame and hands back `dt`. It can be stopped at any of them, so clean up in `finally`.
+2. It says what he means to do in `intent` (where to go, where to look, how to stand). That is wiped before each scene. What outlasts a scene goes in `now`. Do not name anything else `now`.
+3. In `alive.js`, put it in `choose()` with where it is and how much he wants to, and in `leads` if something tends to turn into it.
+4. Add it to `acts` in `interface/panel.js`, so that `#debug` can ask for it.
+
+A good scene has a cause anybody can see, and an ending. Something happens every second or two, he faces the camera, and he never stands about waiting.
+
+## Style
+
+- Few colours, flat facets, chunky pixels, soft light. Nothing glossy, nothing downloaded.
+- No path that an animal follows every time. It wants something, and gets there itself.
+- Everything touches something else. A fence nobody sits on does not belong here.
+- The beach stays nearly empty.
+- Clicking is for the visitor. It never pulls him out of what he is doing.
+- Everything appears at once, when all of it is ready.
+- Comments say why, in plain words. Two spaces, single quotes, no semicolons.
+- `terrain.js` has the ground twice, for the page and for the graphics card. Change both.
+
+## Speed
+
+Phones should hold 60 frames a second. Measured in December 2026, in the meadow by day: about 190 draw calls and 590,000 triangles a frame, and a quarter of a millisecond of thinking on a laptop. Before adding to that:
+
+- Many of one thing are one instanced draw. Small moving parts go through `zoo.js`, small plants through `flora.js`.
+- Make vectors once, outside the frame.
+- Anything that shows up later has to be in the scene from the start, hidden, or the first sight of it stutters.
+- `renderer.info` counts draws, and `robot.wild.cost` in the console says what each kind takes while developing.
+
+## Checking
+
+- `pnpm check` takes a second and finds names and imports that do not exist.
+- `pnpm test` opens the site as a visitor would, and lives through some minutes of it. It takes about half a minute, and GitHub runs both on every push.
+
+**Do not add a test for each feature.** These are broad on purpose, so that changing how he behaves does not mean changing tests. Add one only for something that broke, would break again, and that nobody would notice. If they ever take longer than a minute, take something out.
+
+For moving code around without changing what it does, there is something stricter. `pnpm replay save` writes down an hour of his life, second by second, and `pnpm replay` afterwards says where it first went differently. After a change that is meant to change something it will differ, and that is fine: do not keep it up to date.
+
+- `?seed=7` gives the same life every time, and `?hour=21` starts in the evening.
+- `#debug` shows the frame rate, and can ask for any scene.
+- An hour does not contain everything. Replays never move the mouse, and seldom show his guilt after a fire or the swing knocking him over. Look at those by hand if you touched them.

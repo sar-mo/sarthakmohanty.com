@@ -101,7 +101,7 @@ export function gait(scene, model, footing) {
   let yawing = 0
   const smooth = new THREE.Vector3()
   const push = new THREE.Vector3()
-  const now = new THREE.Vector3()
+  const slip = new THREE.Vector3()
 
   function update(dt, position, heading, pose = neutral) {
     const {calm} = pose
@@ -116,12 +116,12 @@ export function gait(scene, model, footing) {
     yawing += (THREE.MathUtils.clamp(change * 11, -most, most) - yawing) * (1 - Math.exp(-16 * dt))
     yaw += yawing * dt
     heading = yaw
-    now.subVectors(position, previous).divideScalar(dt).setY(0)
-    velocity.lerp(now, 1 - Math.exp(-30 * dt))
+    slip.subVectors(position, previous).divideScalar(dt).setY(0)
+    velocity.lerp(slip, 1 - Math.exp(-30 * dt))
     // Weight shifts with acceleration, so starts, stops and turns all show.
-    now.subVectors(velocity, smooth)
+    slip.subVectors(velocity, smooth)
     smooth.lerp(velocity, 1 - Math.exp(-7 * dt))
-    push.lerp(now, 1 - Math.exp(-14 * dt))
+    push.lerp(slip, 1 - Math.exp(-14 * dt))
     previous.copy(position)
     const speed = velocity.length()
     const rush = Math.min(1, speed / 6.5)
@@ -157,7 +157,7 @@ export function gait(scene, model, footing) {
     // Start a step only when a planted foot leaves its permitted radius.
     if (legs.every(leg => leg.progress === 1)) {
       // Measured from where the foot should be right after landing.
-      const error = leg => leg === paw ? 0 : now.copy(leg.target).addScaledVector(velocity, lead).distanceTo(leg.ankle.position)
+      const error = leg => leg === paw ? 0 : slip.copy(leg.target).addScaledVector(velocity, lead).distanceTo(leg.ankle.position)
       const a = Math.max(error(legs[0]), error(legs[1]))
       const b = Math.max(error(legs[2]), error(legs[3]))
       let stepping = []
@@ -190,9 +190,9 @@ export function gait(scene, model, footing) {
       const foot = leg.ankle.position
       // Still in the air, so there is time to change where it comes down.
       if (t < .8 && speed > .3) {
-        now.copy(leg.target).addScaledVector(velocity, leg.duration * (1 - t) + lead)
-        footing?.(now, position)
-        leg.end.lerp(now, 1 - Math.exp(-22 * dt))
+        slip.copy(leg.target).addScaledVector(velocity, leg.duration * (1 - t) + lead)
+        footing?.(slip, position)
+        leg.end.lerp(slip, 1 - Math.exp(-22 * dt))
         leg.end.y = height(leg.end.x, leg.end.z) + .185
       }
       foot.lerpVectors(leg.start, leg.end, t * t * (3 - 2 * t))
@@ -223,19 +223,19 @@ export function gait(scene, model, footing) {
     lastGoal.copy(goal)
     // It may lean into a corner, but not leave its feet behind.
     if (calm < 1) {
-      now.subVectors(model.position, goal).setY(0)
-      const out = now.length()
+      slip.subVectors(model.position, goal).setY(0)
+      const out = slip.length()
       const most = .34
-      if (out > .001) model.position.addScaledVector(now, (most * Math.tanh(out / most) / out - 1) * (1 - calm))
+      if (out > .001) model.position.addScaledVector(slip, (most * Math.tanh(out / most) / out - 1) * (1 - calm))
     }
 
     local.copy(velocity).applyAxisAngle(up, -heading)
-    now.copy(push).applyAxisAngle(up, -heading).multiplyScalar(.05).clampLength(0, .16)
+    slip.copy(push).applyAxisAngle(up, -heading).multiplyScalar(.05).clampLength(0, .16)
     const tilt = .012
     const slope = (a,b) => Math.atan2(legs[a].target.y - legs[b].target.y, 2.26)
     const pitch = .5 * (slope(0,3) + slope(2,1))
     const roll = Math.atan2(legs[2].target.y + legs[1].target.y - legs[0].target.y - legs[3].target.y, 4.84)
-    model.rotation.set(pitch * .65 + tilt * local.z + now.z, heading + pose.twist, roll * .65 - tilt * local.x - now.x, 'YXZ')
+    model.rotation.set(pitch * .65 + tilt * local.z + slip.z, heading + pose.twist, roll * .65 - tilt * local.x - slip.x, 'YXZ')
     const angle = pose.tilt.length()
     if (angle > .0001) model.quaternion.premultiply(lean.setFromAxisAngle(axis.copy(pose.tilt).divideScalar(angle), angle))
 
