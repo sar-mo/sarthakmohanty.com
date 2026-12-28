@@ -10,20 +10,21 @@ const style = `
 #debug button{min-height:28px;padding:3px 8px;border:0;border-radius:6px;background:#ffffff1c;color:inherit;font:inherit;cursor:pointer}
 #debug button:hover{background:#ffffff33}#debug button[aria-pressed=true]{background:#c4213a}
 #debug .slide{display:flex;align-items:center;gap:8px}#debug .slide input{flex:1;min-width:0;height:28px;margin:0;accent-color:#c4213a;cursor:pointer}
-#debug.small{width:auto}#debug.small>:not(.fps){display:none}
+#debug.small{width:auto}#debug.small>:not(.fps,.doing){display:none}
+#debug .doing{display:flex;align-items:center;gap:7px;font-size:15px}#debug .doing::before{content:'';width:8px;height:8px;border-radius:50%;background:#7fd08a}#debug .doing.manual::before{background:#f0c356}
 @media(max-width:720px),(max-height:600px){#debug{top:calc(76px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:210px;max-height:calc(55dvh)}}`
 
 /*
  * Numbers and switches for whoever is building this. Opens with #debug in the
  * address, and is only downloaded then. Click the frame rate to fold it away.
  */
-export function debug({renderer, state, acts, act, tools, switches, light, moon, zoom, canvas}) {
+export function debug({renderer, state, doing, acts, act, tools, switches, light, moon, zoom, canvas}) {
   const sheet = document.createElement('style')
   sheet.textContent = style
   const panel = document.createElement('section')
   panel.id = 'debug'
   panel.setAttribute('aria-label','Debug panel')
-  panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div>
+  panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div><div class="doing" title="What the robot is doing"></div>
     <canvas class="graph" width="424" height="72"></canvas><dl></dl>
     <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>World</h2><div class="row tools"></div>`
   document.head.append(sheet)
@@ -43,7 +44,17 @@ export function debug({renderer, state, acts, act, tools, switches, light, moon,
   find('.fps').addEventListener('click',() => panel.classList.toggle('small'))
   const speeds = [1,.5,.25,.1].map(rate => [rate,button('.speed',rate === 1 ? 'normal' : `${rate}×`,() => { api.rate = rate; mark() })])
   const mark = () => speeds.forEach(([rate,made]) => made.setAttribute('aria-pressed',rate === api.rate))
-  for (const name of acts) button('.acts',name,() => act(name))
+  const buttons = acts.map(name => [name,button('.acts',name,() => act(name))])
+  // What it is up to, and which button that is.
+  let said
+  const say = () => {
+    const now = doing()
+    if (now === said) return
+    said = now
+    find('.doing').textContent = now
+    find('.doing').classList.toggle('manual',now === 'manual')
+    for (const [name,made] of buttons) made.setAttribute('aria-pressed',name === now)
+  }
   for (const [name,run] of Object.entries(tools)) button('.tools',name,run)
 
   // Drag through the day. `auto` lets it follow the clock again.
@@ -121,6 +132,7 @@ export function debug({renderer, state, acts, act, tools, switches, light, moon,
     },
     end() {
       work += performance.now()-began
+      say()
       const span = last-since
       if (span < 500 || !frames) return
       find('b').textContent = Math.round(frames*1000/span)
