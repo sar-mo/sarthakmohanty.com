@@ -1176,13 +1176,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       wiggle = 1
       perk(1.6)
       yield* rest(.5)
-      // A few steps through it, just to feel it go round its legs.
+      // Out again, and shakes itself dry.
       intent.face = null
       intent.gaze = null
-      const way = player.z > 2.2 ? -1 : 1
-      const far = player.z+way*between(2.4,3.4)
-      yield* travel(spot.set(waterline(far)+.1,0,far),1.5,.3)
-      yield* travel(spot.set(waterline(far)+4.3,0,far+way),1.9,.3)
+      yield* travel(place(3.4),2.8,.3)
       yield* shake()
     },
 
