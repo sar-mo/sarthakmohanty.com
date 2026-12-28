@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { height, shoreline, waterline } from './terrain.js'
 import { crab, holds } from './crab.js'
-import { between, ease, foothold, pick, skin, solid, tread, turned } from './facets.js'
+import { between, ease, foothold, pick, skin, solid, tread, turned } from './shellwork.js'
 
 const {clamp, smoothstep} = THREE.MathUtils
 const up = new THREE.Vector3(0,1,0), normal = new THREE.Vector3()
@@ -29,10 +29,8 @@ function shapes() {
 
 export function crabs(world, beach) {
   const {zoo, life, sea, sparks, robot, coarse} = world
-  const things = (world.obstacles ?? []).filter(thing => (thing.center?.x ?? 0) < -12)
-  const made = shapes(), list = []
+  const made = shapes(), list = [], {free} = beach
   const water = (x, z) => sea?.water(x,z) ?? 0
-  const free = (x, z, size = .15) => things.every(thing => thing.gap(x,z)+.8 > size)
 
   /* Where a crab lives: a hole, what it threw out, and the sand it has been
      through for food, in rows of little balls. The sea smooths it all away. */
@@ -409,7 +407,7 @@ export function crabs(world, beach) {
       else if (shell.on && shell.meat > 0 && !shell.by && away(at,shell.x,shell.z) < 5) last = 'scavenge'
       else last = pick({
         rest:.5+me.tired, sift:wet > 2.6 ? .5+2*me.hunger : 0, forage:.35+1.3*me.hunger+.3*life.now.night,
-        dig:home.heap < .5 ? 1.6 : .25, visit:.3*bold, home:.2+me.tired
+        dig:home.heap < .5 ? 1.6 : .25, visit:.55*bold, home:.2+me.tired
       },last)
       if (last === 'home') {
         yield* stroll(home.x,home.z)
@@ -424,7 +422,7 @@ export function crabs(world, beach) {
       else if (last === 'forage') yield* forage()
       else if (last === 'dig') yield* dig(Math.ceil(between(1,3)))
       else {
-        const other = list.find(c => c !== me && c.out && away(c.at,at.x,at.z) < 5)
+        const other = list.find(c => c !== me && c.out && away(c.at,at.x,at.z) < 9)
         yield* stroll(other ? other.at.x : home.x+between(-.4,.6),other ? other.at.z : home.z+between(-1.3,1.3))
       }
     }

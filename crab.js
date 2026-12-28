@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { hoop, limb, skin, stick } from './facets.js'
+import { hoop, limb, skin, stick } from './shellwork.js'
 
 /* One crab: its shell, and how it is held. It faces +z and walks along x. */
 const thigh = .152, shin = .205
