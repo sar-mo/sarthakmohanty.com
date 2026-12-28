@@ -493,6 +493,7 @@ async function debugging() {
   const {debug} = await import('./debug.js')
   if (panel || location.hash !== '#debug') return
   panel = debug({
+    light,
     renderer,
     state:() => ({
       picture:post.size,
@@ -641,7 +642,7 @@ renderer.setAnimationLoop(now => {
   camera.updateProjectionMatrix()
   light.update(dt,time,focus)
   const dark = light.night > .5
-  if (dark !== shownDark) document.body.classList.toggle('night',shownDark = dark)
+  if (dark !== shownDark) { document.body.classList.toggle('night',shownDark = dark); nameToggle() }
   camera.updateMatrixWorld()
   if (mind) {
     if (driven && !fire.locked) aim(dt)
