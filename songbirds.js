@@ -981,7 +981,7 @@ export function songbirds(world) {
       const other = life.near(at,.55,null,b.life)
       if (other && other.kind !== 'worm' && other !== b.mate.life && (other.size ?? 0) > .12) { b.face = Math.atan2(at.x-other.at.x,at.z-other.at.z); b.steps.unshift({act:'hop',x:at.x+Math.sin(b.face)*.7,z:at.z+Math.cos(b.face)*.7}); leaveOff(b) }
     }
-    if (gull && b.plan !== 'mob' && b.plan !== 'roost' && !b.worm && !b.body.holding && clock > (b.mobbed ?? 0)) { b.mobbed = clock+between(40,70); mob(b) }
+    if (gull && robot.mind?.beside !== at && b.plan !== 'mob' && b.plan !== 'roost' && !b.worm && !b.body.holding && clock > (b.mobbed ?? 0)) { b.mobbed = clock+between(40,70); mob(b) }
   }
   // Break off one step and go on with the next.
   const leaveOff = b => { acts[b.step.act].end?.(b,b.step); b.step = null }
