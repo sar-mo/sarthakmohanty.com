@@ -146,6 +146,9 @@ export function relics(scene, sky, coarse) {
   // Sand banked around something: thick at the middle, gone at the rim.
   const bank = (x, z, wide, long, turn, high, share = .35) => drifts.push({x,z,wide,long,turn,high,share})
 
+  // Which way the skateboard leans, and how fast that is changing.
+  const board = {x:0, z:0, vx:0, vz:0, knock(dx, dz, force) { board.vx += dx*force; board.vz += dz*force }}
+
   boat()
   rocks()
   finds()
@@ -296,7 +299,8 @@ export function relics(scene, sky, coarse) {
   /* ---- Small things, each on its own stretch of sand. ---- */
   function finds() {
     const parts = [], glass = []
-    const put = (m, shape, at, color, uneven) => parts.push(bake(shape,at ? chain(m,at) : m,color,uneven))
+    const deck = []
+    const put = (m, shape, at, color, uneven, into = parts) => into.push(bake(shape,at ? chain(m,at) : m,color,uneven))
 
     // A skateboard that stopped dead.
     {
@@ -311,15 +315,21 @@ export function relics(scene, sky, coarse) {
           put(m,facets(plank(end(y1,wide[i+1]),end(y0,wide[i]))),null,(p,n) => {
             const under = n.dot(vec(.5,.25,1).normalize())
             tint.set(under > .6 ? k === 1 ? '#ecdcb6' : '#d7704f' : under < -.6 ? '#3f3c48' : '#c99c70')
-          },.05)
+          },.05,deck)
         }
       }
       // Only the back truck shows. The other one is why it stopped.
-      put(m,box(.16,.2,.06),move(0,.52,-.04),'#8f8d99')
-      put(m,box(.4,.07,.07),move(0,.52,-.11),'#a9a7b2')
-      for (const side of [-1,1]) put(m,rod(.13,.13,.14,9).rotateZ(Math.PI/2),move(side*.235,.52,-.12),'#86b8a6')
+      put(m,box(.16,.2,.06),move(0,.52,-.04),'#8f8d99',.06,deck)
+      put(m,box(.4,.07,.07),move(0,.52,-.11),'#a9a7b2',.06,deck)
+      for (const side of [-1,1]) put(m,rod(.13,.13,.14,9).rotateZ(Math.PI/2),move(side*.235,.52,-.12),'#86b8a6',.06,deck)
       notice('skateboard',vec(at.x-.5,0,at.z+1.2),vec(at.x+.1,at.y+.7,at.z),1.4)
       bank(at.x-.2,at.z+.05,.85,.75,.3,.2)
+      // Stuck by the nose, so it rocks about that point when something hits it.
+      const mesh = settle(deck)
+      mesh.geometry.translate(-at.x,-at.y,-at.z)
+      mesh.position.copy(at)
+      block(at.x+.12,at.z-.04,.34)
+      Object.assign(board,{at,mesh,obstacle:obstacles.at(-1)})
     }
 
     // A letter that has not arrived.
@@ -510,6 +520,18 @@ export function relics(scene, sky, coarse) {
     group.add(mesh)
   }
 
-  const update = (dt, time) => { clock.value = time }
-  return {things,obstacles,targets,wet,perches,update}
+  const update = (dt, time) => {
+    clock.value = time
+    if (Math.abs(board.x)+Math.abs(board.z)+Math.abs(board.vx)+Math.abs(board.vz) < .0005) return
+    // In small steps: it is stiff, and the sand soon stops it.
+    for (let left = dt; left > 0; left -= .008) {
+      const step = Math.min(.008,left)
+      board.vx += (-150*board.x-5.5*board.vx)*step
+      board.vz += (-150*board.z-5.5*board.vz)*step
+      board.x = clamp(board.x+board.vx*step,-.34,.34)
+      board.z = clamp(board.z+board.vz*step,-.34,.34)
+    }
+    board.mesh.rotation.set(board.z,0,-board.x)
+  }
+  return {board,things,obstacles,targets,wet,perches,update}
 }
