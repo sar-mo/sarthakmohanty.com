@@ -1,0 +1,204 @@
+import * as THREE from 'three'
+import { height, pools } from './terrain.js'
+
+const columns = 72
+const rows = 48
+const cell = .05
+const speed = 1.15
+const inside = (x,z,reach = 1.06) => pools.find(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz) < reach)
+
+/*
+ * Each puddle is a small sheet of simulated water. Things push it, and the
+ * waves spread, cross, and die out in the shallows by themselves.
+ */
+export function water(sky, sparks, stones) {
+  const count = columns*rows
+  const data = new Uint16Array(count*pools.length)
+  const map = new THREE.DataTexture(data,columns,rows*pools.length,THREE.RedFormat,THREE.HalfFloatType)
+  map.minFilter = map.magFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  const sheets = pools.map((pool,index) => {
+    // Deep in the middle; the edges soak waves up instead of bouncing them.
+    const keep = new Float32Array(count)
+    for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+      const q = Math.hypot((i+.5-columns/2)*cell/pool.rx,(j+.5-rows/2)*cell/pool.rz)
+      const edge = i && j && i < columns-1 && j < rows-1
+      keep[j*columns+i] = edge ? Math.exp(-(1.5+38*THREE.MathUtils.smoothstep(q,.86,1.22))/120) : 0
+    }
+    return {pool,index,keep,level:new Float32Array(count),rise:new Float32Array(count),active:0}
+  })
+  const rolling = new Map(stones.map(stone => [stone,{wet:null,at:stone.position.clone()}]))
+  const pale = new THREE.Color()
+  const falls = []
+  const boils = []
+  let feet = []
+  let spare = 0
+
+  // Shove the surface down at a point; what leaves the middle rims the edge.
+  function push(x, z, radius, force) {
+    for (const sheet of sheets) {
+      const {pool,rise} = sheet
+      const cx = (x-pool.x)/cell+columns/2-.5
+      const cz = (z-pool.z)/cell+rows/2-.5
+      const reach = radius*2.6/cell
+      if (cx < -reach || cz < -reach || cx > columns+reach || cz > rows+reach) continue
+      for (let j = Math.max(1,Math.ceil(cz-reach)); j < Math.min(rows-1,cz+reach); j++) {
+        for (let i = Math.max(1,Math.ceil(cx-reach)); i < Math.min(columns-1,cx+reach); i++) {
+          const s = ((i-cx)**2+(j-cz)**2)*cell*cell/(radius*radius)
+          rise[j*columns+i] -= force*(1-s)*Math.exp(-s)
+        }
+      }
+      sheet.active = 4
+    }
+  }
+  function step(sheet) {
+    const {level,rise,keep} = sheet
+    const pull = speed*speed/(cell*cell)/120
+    for (let j = 1; j < rows-1; j++) for (let i = 1, k = j*columns+1; i < columns-1; i++, k++) {
+      const bend = level[k-1]+level[k+1]+level[k-columns]+level[k+columns]-4*level[k]
+      rise[k] = (rise[k]+bend*pull)*keep[k]
+    }
+    for (let k = columns; k < count-columns; k++) {
+      // A touch of smoothing keeps it from ever turning jagged.
+      const bend = rise[k-1]+rise[k+1]+rise[k-columns]+rise[k+columns]-4*rise[k]
+      level[k] = (level[k]+(rise[k]+bend*.06)/120)*keep[k]
+    }
+  }
+
+  const shade = (light = 1) => pale.copy(sky.direct.value).multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(light).clone()
+  function drops(x, z, amount, out, up) {
+    const y = height(x,z)+.03
+    for (let i = 0; i < amount; i++) {
+      const angle = Math.random()*Math.PI*2
+      const pace = out*(.35+.65*Math.random())
+      sparks.droplet(x+Math.cos(angle)*.1,y,z+Math.sin(angle)*.1,Math.cos(angle)*pace,up*(.4+.6*Math.random()),Math.sin(angle)*pace,shade(.85+.3*Math.random()))
+    }
+  }
+  sparks.landed = (x,z) => { if (inside(x,z,1)) push(x,z,.07,.4) }
+
+  return {
+    map, push,
+    wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true})) },
+
+    /* A shot overhead: the puddle is torn open and thrown into the air. */
+    shock(from, direction, length) {
+      for (const pool of pools) {
+        const middle = (pool.x-from.x)*direction.x+(pool.z-from.z)*direction.z
+        const spots = []
+        for (let s = Math.max(.5,middle-2); s < Math.min(length,middle+2); s += .13) {
+          const x = from.x+direction.x*s
+          const z = from.z+direction.z*s
+          if (inside(x,z,.95)) spots.push({x,z,s})
+        }
+        if (!spots.length) {
+          // A near miss still slaps the surface.
+          const s = THREE.MathUtils.clamp(middle,0,length)
+          const x = from.x+direction.x*s
+          const z = from.z+direction.z*s
+          if (Math.hypot(pool.x-x,pool.z-z) < pool.rx+1) push(pool.x+(x-pool.x)*.6,pool.z+(z-pool.z)*.6,.3,1.1)
+          continue
+        }
+        const first = spots[0].s
+        this.torn?.(pool)
+        boils.push({spots,age:0,due:0})
+        for (const {x,z,s} of spots) falls.push({x,z,wait:(s-first)*.035,dx:direction.x,dz:direction.z,edge:Math.min(1,.45+Math.min(s-first,spots.at(-1).s-s)*1.2)})
+      }
+    },
+
+    update(dt, time, pace) {
+      // The sheet of spray runs along the beam's path.
+      for (let i = falls.length-1; i >= 0; i--) {
+        const fall = falls[i]
+        fall.wait -= dt
+        if (fall.wait > 0) continue
+        falls.splice(i,1)
+        const {x,z,dx,dz,edge} = fall
+        push(x,z,.2,2)
+        const y = height(x,z)+.03
+        for (let n = 0; n < 20; n++) {
+          // Mostly straight up, thinning into a fan on either side.
+          const side = (Math.random()+Math.random()-1)
+          const up = (7.6-4.6*Math.abs(side))*(.3+.7*Math.sqrt(Math.random()))*edge
+          const slip = .5+Math.random()*.9
+          sparks.droplet(x+(Math.random()-.5)*.14,y,z+(Math.random()-.5)*.14,
+            -dz*side*2.3+dx*slip,up,dx*side*2.3+dz*slip,shade(.75+.75*Math.random()**2),1.7,.03+.06*Math.random()**2)
+        }
+        for (let n = 0; n < 5; n++) sparks.steam(x+(Math.random()-.5)*.35,y+.1+Math.random()*.9,z+(Math.random()-.5)*.35,shade(1.1),.05+.07*Math.random())
+      }
+
+      // The bed it laid bare keeps steaming until the water is back over it.
+      for (let i = boils.length-1; i >= 0; i--) {
+        const boil = boils[i]
+        boil.age += dt
+        boil.due += dt*Math.min(16,boil.spots.length*1.3)*Math.exp(-boil.age*.42)
+        for (; boil.due > 1; boil.due--) {
+          const {x,z} = boil.spots[Math.floor(Math.random()*boil.spots.length)]
+          sparks.steam(x+(Math.random()-.5)*.5,height(x,z)+.08,z+(Math.random()-.5)*.5,shade(1.05),.15+.11*Math.random())
+        }
+        if (boil.age > 6) boils.splice(i,1)
+      }
+
+      for (const foot of feet) {
+        const {position,at} = foot
+        const down = position.y-height(position.x,position.z) < .21
+        const moved = Math.hypot(position.x-at.x,position.z-at.z)
+        if (down && moved > .06) {
+          if (inside(position.x,position.z)) {
+            const force = Math.min(1,.25+pace*.14)
+            push(position.x,position.z,.16,1.5+2.6*force)
+            if (force > .4) drops(position.x,position.z,2+force*7,.9*force,2.3*force)
+          }
+          at.copy(position)
+        } else if (!down && foot.down && inside(at.x,at.z)) push(at.x,at.z,.14,-1.2)
+        foot.down = down
+      }
+      for (const [stone,state] of rolling) {
+        const {position,velocity} = stone
+        const wet = Boolean(stone.slot < 0 && stone.lift < .05 && inside(position.x,position.z))
+        const quick = velocity.length()
+        if (wet && state.wet === false) {
+          push(position.x,position.z,.14,Math.min(3.6,1+quick*.8))
+          if (quick > .7) drops(position.x,position.z,2+quick*2,.4+quick*.15,1+quick*.3)
+        } else if (wet && quick > .08) {
+          // It shoulders water aside ahead and leaves a hollow behind.
+          push(position.x,position.z,.12,quick*dt*14)
+          push(state.at.x,state.at.z,.12,-quick*dt*10)
+        }
+        state.at.copy(position)
+        state.wet = wet
+      }
+
+      spare = Math.min(spare+dt*120,8)
+      const steps = Math.floor(spare)
+      spare -= steps
+      let changed = false
+      for (const sheet of sheets) {
+        if (sheet.active <= 0) continue
+        sheet.active -= dt
+        if (sheet.active <= 0) { sheet.level.fill(0); sheet.rise.fill(0) }
+        for (let n = 0; n < steps; n++) step(sheet)
+        // Ease to flat at the end so it never snaps.
+        const fade = Math.min(1,Math.max(0,sheet.active)/1.2)
+        const offset = sheet.index*count
+        for (let k = 0; k < count; k++) data[offset+k] = THREE.DataUtils.toHalfFloat(THREE.MathUtils.clamp(sheet.level[k]*fade,-1,1))
+        changed = true
+      }
+      if (changed) map.needsUpdate = true
+    }
+  }
+}
+
+export const waterShader = `
+  uniform sampler2D waves;
+  float levelAt(vec2 p) {
+    for (int i = 0; i < ${pools.length}; i++) {
+      vec2 g = (p-pools[i].xy)/vec2(${(columns*cell).toFixed(3)},${(rows*cell).toFixed(3)})+.5;
+      if (all(greaterThan(g,vec2(.01))) && all(lessThan(g,vec2(.99)))) return textureLod(waves,vec2(g.x,(g.y+float(i))/${pools.length}.),0.).r;
+    }
+    return 0.;
+  }
+  vec2 slopeAt(vec2 p) {
+    vec2 slope = vec2(levelAt(p+vec2(.05,0.))-levelAt(p-vec2(.05,0.)),levelAt(p+vec2(0.,.05))-levelAt(p-vec2(0.,.05)))/.1;
+    return slope/(1.+1.4*length(slope));
+  }
+`

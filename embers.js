@@ -1,0 +1,169 @@
+import * as THREE from 'three'
+import { height } from './terrain.js'
+import { glowing } from './stencil.js'
+
+const limit = 1000
+
+/* Square pixels of ember and smoke, drawn in one call. */
+export function embers(scene) {
+  const position = new Float32Array(limit*3)
+  const color = new Float32Array(limit*4)
+  const width = new Float32Array(limit)
+  const geometry = new THREE.BufferGeometry()
+  for (const [name,array,count] of [['position',position,3],['shade',color,4],['width',width,1]]) {
+    geometry.setAttribute(name,new THREE.BufferAttribute(array,count).setUsage(THREE.DynamicDrawUsage))
+  }
+  const scale = {value:36}
+  const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
+    uniforms:{scale}, transparent:true, depthWrite:false,
+    // Premultiplied: embers add light, smoke covers.
+    blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
+    vertexShader:`attribute vec4 shade; attribute float width; uniform float scale; varying vec4 tint; varying float soft, turn;
+      void main(){ turn=fract(width*7.); tint=shade; soft=step(5.,width*scale); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=width*scale; }`,
+    fragmentShader:`varying vec4 tint; varying float soft, turn;
+      void main(){ gl_FragColor=vec4(tint.rgb,1.);
+        // Anything big enough to look square, smoke mostly, is a round puff.
+        vec2 q = gl_PointCoord-.5;
+        // Billows: a few round lobes, lighter on their upper sides.
+        float lobes = .45+.022*sin(atan(q.y,q.x)*3.+turn*9.)+.02*sin(atan(q.y,q.x)*2.-turn*5.);
+        float puff = mix(1.,smoothstep(lobes,lobes-.34,length(q)),soft);
+        gl_FragColor.rgb *= mix(1.,1.35-1.3*q.y-.7*length(q),soft);
+        #include <colorspace_fragment>
+        gl_FragColor=vec4(gl_FragColor.rgb*max(tint.a,step(tint.a,-.001)*-tint.a),max(tint.a,0.))*puff; }`
+  }))
+  // Sparks are slivers drawn along the way they fly, white hot to dull red.
+  const flight = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
+  const speed = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
+  const sliver = new THREE.InstancedBufferGeometry()
+  sliver.setAttribute('position',new THREE.Float32BufferAttribute([0,-1,0, .5,.25,0, 0,1,0, -.5,.25,0],3))
+  sliver.setIndex([0,1,2,0,2,3])
+  sliver.setAttribute('flight',flight)
+  sliver.setAttribute('speed',speed)
+  sliver.instanceCount = 1
+  const streaks = new THREE.Mesh(sliver,new THREE.ShaderMaterial({...glowing, side:THREE.DoubleSide,
+    vertexShader:`attribute vec4 flight, speed; varying vec4 tint;
+      void main(){
+        vec4 at = viewMatrix*vec4(flight.xyz,1.);
+        vec2 way = (viewMatrix*vec4(speed.xyz,0.)).xy;
+        float pace = length(way);
+        way = pace > .01 ? way/pace : vec2(0.,1.);
+        float stretch = 1.+min(2.6,pace*.55);
+        at.xy += (vec2(way.y,-way.x)*position.x/sqrt(stretch)+way*position.y*.5*stretch)*flight.w;
+        float t = speed.w;
+        vec3 color = mix(vec3(2.,1.6,.8),vec3(1.9,.72,.1),smoothstep(0.,.28,t));
+        color = mix(color,vec3(1.1,.16,.03),smoothstep(.3,.8,t));
+        tint = vec4(color*(position.y > .9 ? 1.25 : .85),1.-t*t*t);
+        gl_Position = projectionMatrix*at;
+      }`,
+    fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint; }`}))
+  streaks.frustumCulled = false
+  streaks.renderOrder = 4
+  scene.add(streaks)
+  points.frustumCulled = false
+  points.renderOrder = 3
+  scene.add(points)
+
+  const motes = []
+  const fires = []
+  const between = (a,b) => a+Math.random()*(b-a)
+  function add(mote) {
+    if (motes.length >= limit) motes.shift()
+    motes.push({age:0,...mote})
+  }
+  function ember(x, y, z, vx = 0, vy = 0, vz = 0, life = between(.7,1.9)) {
+    add({x,y,z,vx,vy,vz,life,size:.04+.075*Math.random()**2.2,phase:between(0,9),smoke:false})
+  }
+  function smoke(x, y, z, size = between(.12,.26), rise = between(.45,.9)) {
+    add({x,y,z,vx:between(-.1,.2),vy:rise,vz:between(-.1,.1),life:between(1.1,2.4),size,phase:between(0,9),smoke:true})
+  }
+
+  return {
+    scale, ember, smoke,
+    /* A bead of water thrown from a puddle. */
+    droplet(x, y, z, vx, vy, vz, tone, life = 1.2, size = between(.035,.065)) {
+      add({x,y,z,vx,vy,vz,life,size,phase:between(0,9),smoke:false,tone,falls:true})
+    },
+    landed:null,
+    /* A pale breath of steam. */
+    steam(x, y, z, tone, size) {
+      add({x,y,z,vx:between(-.2,.3),vy:between(.5,1.3),vz:between(-.2,.2),life:between(.9,1.7),size,phase:between(0,9),smoke:true,tone})
+    },
+    /* A loose petal or blade carried on the wind. */
+    petal(x, y, z, vx, vy, vz, tone, size = between(.07,.12)) {
+      add({x,y,z,vx,vy,vz,life:between(1.6,3),size,phase:between(0,9),smoke:false,tone})
+    },
+    /* Leave a line of ground smouldering for a few seconds. */
+    smoulder(from, direction, length) {
+      fires.push({x:from.x,z:from.z,dx:direction.x,dz:direction.z,length,age:0,hot:0,grey:0})
+    },
+    burst(point, direction, count) {
+      for (let i = 0; i < count; i++) {
+        const speed = between(1.5,7)
+        const angle = between(0,Math.PI*2)
+        ember(point.x,point.y,point.z,
+          Math.cos(angle)*speed-direction.x*3,between(1,6),Math.sin(angle)*speed-direction.z*3,between(.4,1.5))
+      }
+      for (let i = 0; i < count/4; i++) smoke(point.x+between(-.4,.4),point.y+between(-.3,.4),point.z+between(-.4,.4),between(.2,.42),between(.7,1.6))
+    },
+    update(dt) {
+      for (let i = fires.length-1; i >= 0; i--) {
+        const fire = fires[i]
+        fire.age += dt
+        const near = Math.min(1,fire.length/14)
+        fire.hot += dt*near*110*Math.exp(-fire.age*2.6)
+        fire.grey += dt*near*34*Math.exp(-fire.age*.6)
+        const somewhere = spawn => {
+          const s = .6+Math.random()*(fire.length-.6)
+          const w = between(-.5,.5)
+          const x = fire.x+fire.dx*s-fire.dz*w
+          const z = fire.z+fire.dz*s+fire.dx*w
+          spawn(x,height(x,z)+between(.05,.3),z)
+        }
+        for (; fire.hot > 1; fire.hot--) somewhere((x,y,z) => ember(x,y,z,between(-.3,.4),between(.5,1.8),between(-.3,.3)))
+        for (; fire.grey > 1; fire.grey--) somewhere((x,y,z) => smoke(x,y,z))
+        if (fire.age > 5) fires.splice(i,1)
+      }
+      let count = 0
+      let flying = 0
+      for (let i = motes.length-1; i >= 0; i--) {
+        const mote = motes[i]
+        mote.age += dt
+        const t = mote.age/mote.life
+        const hit = mote.falls && mote.vy < 0 && mote.y < height(mote.x,mote.z)+.02
+        if (hit) this.landed?.(mote.x,mote.z)
+        if (t >= 1 || hit) { motes.splice(i,1); continue }
+        const drag = Math.exp(-(mote.smoke ? .7 : mote.tone ? .35 : 2.4)*dt)
+        if (mote.falls) mote.vy -= 10*dt
+        else {
+        mote.vx = mote.vx*drag + (.45+.8*Math.sin(mote.age*4+mote.phase))*dt
+        mote.vz = mote.vz*drag + .8*Math.cos(mote.age*3.3+mote.phase)*dt
+        mote.vy = mote.vy*drag + (mote.smoke ? .1 : mote.tone ? 2.2*Math.sin(mote.age*5+mote.phase)-.5 : 1.1)*dt
+        }
+        mote.x += mote.vx*dt
+        mote.y += mote.vy*dt
+        mote.z += mote.vz*dt
+        position.set([mote.x,mote.y,mote.z],count*3)
+        if (mote.smoke) {
+          const {r,g,b} = mote.tone ?? {r:.12,g:.09,b:.13}
+          color.set([r,g,b,(mote.tone ? .26 : .34)*Math.sin(Math.PI*Math.sqrt(t))],count*4)
+          width[count] = mote.size*(1+1.6*t)
+        } else if (mote.tone) {
+          color.set([mote.tone.r,mote.tone.g,mote.tone.b,(mote.falls ? .82 : Math.min(1,t*8))*(1-t**4)],count*4)
+          width[count] = mote.size*(mote.falls ? 1-.4*t : .65+.35*Math.sin(mote.age*13+mote.phase))
+        } else {
+          // Drawn as a sliver instead, and winks as it turns over.
+          const wink = .72+.28*Math.sin(mote.age*(17+mote.phase*2)+mote.phase)
+          flight.setXYZW(flying,mote.x,mote.y,mote.z,mote.size*wink*(1-.55*t))
+          speed.setXYZW(flying++,mote.vx,mote.vy,mote.vz,t)
+          continue
+        }
+        count++
+      }
+      if (!flying) flight.setXYZW(0,0,-50,0,0)
+      sliver.instanceCount = Math.max(1,flying)
+      flight.needsUpdate = speed.needsUpdate = true
+      geometry.setDrawRange(0,count)
+      for (const attribute of Object.values(geometry.attributes)) attribute.needsUpdate = true
+    }
+  }
+}

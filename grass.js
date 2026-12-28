@@ -1,0 +1,212 @@
+import * as THREE from 'three'
+import { height, cairn, pools, reclaimed, verge, glade, shade } from './terrain.js'
+import { burnShader, regrow } from './burn.js'
+import { skyShader } from './sky.js'
+import { field } from './stencil.js'
+import { trailShader } from './trail.js'
+
+const half = 41
+const blades = 9
+
+/*
+ * One tuft, drawn many times. The field is cut into squares so that only the
+ * ones on screen are drawn, which pays for the extra density.
+ */
+export function grass(scene, burn, sky, obstacles, trail, coarse) {
+  let seed = 721
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+
+  const shape = {position:[], stem:[], index:[]}
+  for (let i = 0; i < blades; i++) {
+    const angle = (i+random()*.8)*2*Math.PI/blades
+    const dx = Math.cos(angle), dz = Math.sin(angle)
+    const out = .04+.2*Math.sqrt(random())
+    const x = dx*out, z = dz*out
+    const tall = .62+random()*.62
+    const wide = tall*(.075+random()*.05)
+    const lean = tall*(.16+random()*.5)
+    const luck = random()
+    const first = shape.position.length/3
+    // Three tapering joints give each blade a curved silhouette.
+    for (const t of [0,.52,1]) for (const side of t < 1 ? [-1,1] : [0]) {
+      const w = wide*(1-t*.55)*side
+      shape.position.push(dx*lean*t*t-dz*w,t*tall*(1-.12*t),dz*lean*t*t+dx*w)
+      shape.stem.push(x,z,luck,t)
+    }
+    shape.index.push(first,first+1,first+2,first+2,first+1,first+3,first+2,first+3,first+4)
+  }
+  const position = new THREE.Float32BufferAttribute(shape.position,3)
+  const stem = new THREE.Float32BufferAttribute(shape.stem,4)
+
+  const uniforms = {
+    ...burn.uniforms, ...sky,
+    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    density:{value:1}, time:{value:0}, trailMap:{value:trail.map}
+  }
+  const material = new THREE.ShaderMaterial({
+    uniforms, fog:true, side:THREE.DoubleSide, ...field,
+    vertexShader:`
+      #include <fog_pars_vertex>
+      uniform float time, density;
+      attribute float rank;
+      attribute vec4 stem, spot, trait;
+      centroid varying vec3 tint;
+      ${burnShader}
+      ${skyShader}
+      ${trailShader}
+      void main() {
+        float c = cos(trait.x), s = sin(trait.x);
+        mat2 turn = mat2(c,s,-s,c);
+        vec2 off = turn*stem.xy;
+        vec3 root = vec3(spot.x+off.x,spot.y+dot(trait.zw,off),spot.z+off.y);
+        float t = stem.w;
+        float luck = fract(stem.z+spot.x*3.7+spot.z*5.3);
+        // A few stalks stand above the rest and carry seed.
+        float seedling = step(.977,luck)*step(.3,trait.y);
+        // Tufts past the density limit shrink away rather than vanish.
+        float size = spot.w*(.8+.4*luck)*(1.+.75*seedling)*(1.-smoothstep(density,density+.15,rank));
+        vec3 p = root+vec3(turn*position.xz*size*(1.-.5*seedling),position.y*size).xzy;
+        float weight = t*t*size*.8;
+
+        // Burn to stubble, hold, then grow back blade by blade.
+        vec2 fire = burnAt(root.xz);
+        float caught = fire.y > 0. ? smoothstep(.12,.5,fire.y+(luck-.5)*.4) : 0.;
+        float age = fire.x-luck*.25;
+        float char = charred(age-max(0.,age-3.)*(luck-.5)*.35)*caught;
+        p = mix(p,root,char*(.72+.14*luck));
+
+        // Long swells crossing the field, with a quicker shiver on top.
+        float swell = textureLod(cloudMap,root.xz*.05-vec2(time*.045,-time*.016),0.).r;
+        float shiver = sin(root.x*3.1+root.z*2.3-time*3.4+luck*5.);
+        float squall = gustAt(root.xz);
+        vec2 breeze = vec2(.94,-.34)*(smoothstep(.35,.75,swell)*.5+.06*shiver+.05);
+        breeze += gust.xy*squall*(1.25+.32*sin(time*17.+root.x*2.+luck*6.));
+        p.xz += weight*breeze;
+        p.y -= weight*squall*.42;
+        // Pressed flat where a foot is or was, and lighter for showing its side.
+        vec3 flat3 = trailAt(root.xz);
+        float laid = flat3.z*(.8+.4*luck);
+        p.xz += weight*flat3.xy*1.15;
+        p.y -= weight*laid*.72;
+        // The shot's pressure wave rolls outward and flattens the field.
+        vec2 away;
+        float beam = fromBeam(root.xz,away);
+        float blastWave = exp(-abs(beam-blastAge*10.)*.9)*exp(-blastAge*2.6);
+        p.xz += away*weight*blastWave*2.1;
+        p.y -= weight*blastWave*.55;
+
+        // Dark at the root, warmer toward the tip, drier in some patches.
+        float dry = trait.y;
+        vec3 tip = mix(vec3(.17,.36,.055),vec3(.62,.6,.13),clamp(dry*.75+(luck-.5)*.45,0.,1.));
+        tip = mix(tip,vec3(.78,.6,.27),seedling*step(.4,t));
+        vec3 color = mix(vec3(.035,.095,.04),tip,.16+.84*pow(t,.85));
+        color *= .9+.2*luck;
+        color *= 1.+.3*smoothstep(.5,.8,swell)*t+.45*squall*t+.16*laid*t;
+
+        vec3 at = root+vec3(0.,.12+.2*t*size,0.);
+        float lit = shadowAt(at)*mix(.3,1.,cloudLight(root));
+        // Blades glow a little when the light is behind them.
+        float through = 1.+.5*t*smoothstep(.35,-.5,toSun.z);
+        tint = color*(ambient*(.72+.28*t)+direct*lit*(.55+.6*t)*through)*1.12;
+        tint += color*vec3(1.,.62,.34)*lampLight(at)*3.4*(.3+.7*t);
+
+        tint += (color*2.1+.015)*vec3(.75,.85,.2)*flyLight(at)*(.3+.7*t);
+
+        // Firelight, warm on the tips and brighter in the dark.
+        tint += (color+.02)*vec3(1.,.4,.1)*fireLight(at)*mix(1.5,2.9,night)*(.25+.75*t);
+
+        tint = mix(tint,vec3(.03,.022,.024)*(ambient+direct*lit),min(1.,char*1.25));
+        // New shoots come in paler before they match the rest.
+        float fresh = caught*smoothstep(${regrow.start-.5},${regrow.start+2}.,age)*(1.-smoothstep(${regrow.end-1.5},${regrow.end+4}.,age));
+        tint = mix(tint,vec3(.36,.6,.12)*(ambient+direct*lit)*(.4+.8*t),fresh*.6*(1.-char));
+        tint += vec3(1.,.26,.03)*caught*step(0.,age)*exp(-age*1.9)*(.35+1.3*t)*(.7+.5*sin(clock*17.+luck*40.));
+        // Here and there the end of a stalk goes on glowing.
+        tint += vec3(1.5,.3,.04)*char*step(.74,luck)*smoothstep(.45,1.,t)*step(0.,age)*exp(-max(0.,age-luck*3.)*.75)*(.6+.4*sin(clock*(3.+4.*luck)+luck*90.));
+        tint += (vec3(1.,.33,.08)*exp(-beam*1.15)+vec3(.8,.1,.16)*.4*exp(-beam*.5))*blastLight*(.2+.6*t);
+        vec4 mvPosition = modelViewMatrix*vec4(p,1.);
+        gl_Position = projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader:`
+      #include <fog_pars_fragment>
+      centroid varying vec3 tint;
+      void main() {
+        gl_FragColor = vec4(max(tint,0.),1.);
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`
+  })
+
+  // Sow a jittered grid, thinner on phones.
+  const step = coarse ? .4 : .33
+  const squares = 14
+  const plots = Array.from({length:squares*squares}, () => ({spot:[],trait:[],low:99,high:-99}))
+  let count = 0
+  for (let gx = -half; gx < half; gx += step) for (let gz = -half; gz < half; gz += step) {
+    const x = Math.min(half-.01,gx+random()*step*1.1)
+    const z = Math.min(half-.01,gz+random()*step*1.1)
+    const a = random(), b = random()
+    // Thick outside the trail, straggling at its edge, and in places creeping
+    // right across it.
+    const edge = verge(x,z)
+    const taken = reclaimed(x,z)
+    const cover = Math.max(THREE.MathUtils.smoothstep(edge,-.55,.4),taken*.75,.035)
+    const short = glade(x,z)
+    const under = shade(x,z)
+    if (random() > cover*(1-.3*short)*(1-.8*under)) continue
+    const bare = Math.hypot(x-cairn.x,z-cairn.z)
+    if (bare < .75 || random() > bare-.55) continue
+    if (obstacles.some(rock => Math.hypot(rock.center.x-x,rock.center.z-z) < (rock.radius-1.26)*.72)) continue
+    if (pools.some(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz) < 1.15)) continue
+    const broad = .5+.28*Math.sin(x*.55+z*.31+1.2)+.22*Math.sin(z*.73-x*.4)
+    const small = .5+.25*Math.sin(x*1.3+z)+.25*Math.cos(z*1.8-x)
+    const lush = broad*.55+small*.45
+    const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)*(1-.45*short)*(1-.42*under)
+    const y = height(x,z)
+    const plot = plots[Math.floor((x+half)/(2*half)*squares)*squares+Math.floor((z+half)/(2*half)*squares)]
+    plot.spot.push(x,y,z,size)
+    plot.trait.push(a*2*Math.PI,THREE.MathUtils.clamp(1.05-broad*1.05+(b-.5)*.35,0,1),(height(x+.1,z)-y)*10,(height(x,z+.1)-y)*10)
+    plot.low = Math.min(plot.low,y)
+    plot.high = Math.max(plot.high,y)
+    count++
+  }
+  const side = 2*half/squares
+  const fields = []
+  plots.forEach((plot,i) => {
+    if (!plot.spot.length) return
+    // Shuffled, so drawing only some of them thins the field evenly.
+    for (let a = plot.spot.length/4-1; a > 0; a--) {
+      const b = Math.floor(random()*(a+1))
+      for (const list of [plot.spot,plot.trait]) for (let k = 0; k < 4; k++) {
+        [list[a*4+k],list[b*4+k]] = [list[b*4+k],list[a*4+k]]
+      }
+    }
+    const geometry = new THREE.InstancedBufferGeometry()
+    geometry.setAttribute('position',position)
+    geometry.setAttribute('stem',stem)
+    geometry.setIndex(shape.index)
+    geometry.setAttribute('spot',new THREE.InstancedBufferAttribute(new Float32Array(plot.spot),4))
+    geometry.setAttribute('trait',new THREE.InstancedBufferAttribute(new Float32Array(plot.trait),4))
+    const amount = plot.spot.length/4
+    geometry.setAttribute('rank',new THREE.InstancedBufferAttribute(Float32Array.from({length:amount},(_,i) => i/amount),1))
+    geometry.instanceCount = amount
+    fields.push({geometry,full:geometry.instanceCount})
+    const center = new THREE.Vector3((Math.floor(i/squares)+.5)*side-half,(plot.low+plot.high)/2+.3,(i%squares+.5)*side-half)
+    geometry.boundingSphere = new THREE.Sphere(center,Math.hypot(side*.71,(plot.high-plot.low)/2)+1)
+    scene.add(new THREE.Mesh(geometry,material))
+  })
+  return {
+    tufts:count,
+    thin(share) {
+      if (share === uniforms.density.value) return
+      uniforms.density.value = share
+      for (const {geometry,full} of fields) geometry.instanceCount = Math.ceil(full*Math.min(1,share+.15))
+    },
+    update(time) {
+      uniforms.time.value = time
+    }
+  }
+}
