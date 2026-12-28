@@ -75,8 +75,9 @@ function sedge(span) {
   for (let i = 0; i < 11; i++) s.blade(0,0,i*2.4+span(-.2,.2),span(.26,.5),span(.24,.5),.095,'#2f5029',mix('#6b9640','#a2a853',span(0,.7)),{joints:3,droop:span(.35,.72),belly:.4})
   for (let i = 0; i < 3; i++) {
     const side = [1,-1,.4][i], tall = span(.66,.84)
-    s.stem([[0,0,0],[side*.07,tall*.68,.03],[side*.2,tall*.97,.06],[side*.36,tall*.93,.08]],.034,'#5c7a3c','#8a9150')
-    for (let k = 0; k < 3; k++) s.leaf([side*(.34-k*.09),tall*(.93+.02*k),.07],[side*.03,-.18+.02*k,.02],.065,'#7b5a34','#4b3524')
+    s.stem([[0,0,0],[side*.07,tall*.68,.03],[side*.2,tall*.97,.06],[side*.36,tall*.93,.08]],.055,'#5c7a3c','#8a9150')
+    // Two full ones: any thinner or darker and they are specks on the grass.
+    for (let k = 0; k < 2; k++) s.leaf([side*(.34-k*.13),tall*(.94+.03*k),.07],[side*.04,-.24,.02],.11,'#8f9150','#a5803f')
   }
   return s.done(.7)
 }
