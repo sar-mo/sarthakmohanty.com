@@ -517,6 +517,7 @@ async function populate() {
   const solid = Object.values(made.kinds).flatMap(kind => kind.obstacles ?? [])
   // He can brush through the outer leaves of the hibiscus, but not the middle.
   if (made.kinds.hibiscus?.at) solid.push(roundPost(made.kinds.hibiscus.at,1.45))
+  solid.push(...made.kinds.garden?.rails ?? [])
   obstacles.push(...solid)
   mind.meet(made.world,solid)
   wild = made
