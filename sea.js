@@ -510,7 +510,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
     /* How far up the last wave got, which is how far the sand is still wet. */
     get reached() { return reached },
     water:(x,z) => water(x,z,time),
-    wash:z => wash(z,time),
+    /* Now, or so many seconds from now. */
+    wash:(z, later = 0) => wash(z,time+later),
     /* Which way the wash is carrying things here, up the sand or back. */
     drag:(x,z) => {
       const s = seaward(x,z)
