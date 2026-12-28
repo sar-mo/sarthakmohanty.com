@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import { bounds, surface } from './terrain.js'
 
-// How far out it stands in each direction. Not quite a circle: it reaches out
-// over the sea.
-export const wallAt = (x, z) => bounds(x,z)+.95
+// How far out it stands in each direction, just past where the robot stops.
+export const wallAt = (x, z) => bounds(x,z,.95)
 // How far along it a direction is, measured on the ground.
 const turns = 720
 const lengths = [0]

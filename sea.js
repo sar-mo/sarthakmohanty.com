@@ -7,7 +7,7 @@ import { field } from './stencil.js'
 
 // The strip of beach that remembers things: from far up the sand to past the
 // wading line, along the whole coast. Measured across from the waterline.
-const strip = {from:-6.4, to:3.6, along:36}
+const strip = {from:-6.4, to:3.6, along:48}
 const most = 8
 const clamp = THREE.MathUtils.clamp
 

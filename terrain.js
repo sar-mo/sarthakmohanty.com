@@ -50,10 +50,15 @@ export const hillShader = `
   }
 `
 
-// How far out the world goes in each direction. It bulges over the water.
-export function bounds(x, z) {
-  const west = Math.abs(Math.atan2(z, -x))
-  return 27 + 8.5 * (1 - smooth(.35, .95, west))
+// The world is an ellipse, set west of the middle so it takes in some sea.
+const world = {x:-4.25, wide:31.25, long:27}
+// How far out its edge is in each direction, or `more` past that.
+export function bounds(x, z, more = 0) {
+  const l = Math.hypot(x, z), a = world.wide + more, b = world.long + more
+  // Dead in the middle, any direction will do.
+  const u = (l ? x / l : 1) / a, v = (l ? z / l : 0) / b, off = world.x / a
+  const far = u * u + v * v
+  return (u * off + Math.sqrt(u * u * off * off + far * (1 - off * off))) / far
 }
 
 // A low rise with one tree on it, and nothing else.
