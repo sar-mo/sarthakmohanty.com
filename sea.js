@@ -321,7 +321,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // ones tipped away keep the violet of the sky behind.
         float late = smoothstep(.2,.52,shafts)*smoothstep(.1,.8,d);
         float west = smoothstep(-.06,.27,slope.x+(luck-.5)*.16);
-        color = mix(color,mix(ambient*vec3(.62,.5,.8),direct*vec3(.86,.6,.62)*(.35+.65*lit),west),late*mix(.18,.56,west));
+        color *= 1.-.5*late;
+        color = mix(color,mix(ambient*vec3(.3,.25,.44),direct*vec3(.34,.3,1.05)*(.5+.5*lit),west),late*mix(.5,.55,west));
         // And the sun, broken up: whole strokes catch it or do not.
         vec3 low = normalize(mix(reflect(-view,vec3(0.,1.,0.)),toSun,.3));
         float glint = pow(max(0.,dot(reflect(-view,normal),low)),30.);
@@ -329,7 +330,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         dash.y -= (dice(cell+4.)-.5)*2.4;
         // Each a short fleck that swells and closes, not a whole stroke.
         float fleck = smoothstep(.5,.8,glint*(.4+luck*.7)-.3*night+.14*shafts*(1.-night))*(1.-.35*night);
-        color += direct*lit*mix(.75,1.5,shafts)*step(length(dash*vec2(1.1,.62)),fleck*.5)*smoothstep(.2,1.,d);
+        color += direct*lit*mix(.75,1.5,shafts)*step(length(dash*vec2(1.1,.62)),fleck*.5)*smoothstep(.2,1.,d)*(1.-.85*late);
         color *= 1.-.3*squall;
 
         // Foam rides on top.
@@ -408,6 +409,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const boils = []
 
   return {
+    uniforms,
     get time() { return time },
     /* How far up the last wave got, which is how far the sand is still wet. */
     get reached() { return reached },

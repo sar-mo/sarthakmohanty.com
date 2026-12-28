@@ -8,6 +8,8 @@ const clamp = THREE.MathUtils.clamp
 // Its own patch. Whatever lies past here is no concern of its.
 const home = 14
 // And the beach, down to where its feet get wet.
+// The stretch of beach with nothing on it to trip over.
+const open = [-9.5,4.6]
 const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 && offshore(x,z) < 1.1
 
 // A damped spring. Damping below one leaves a little overshoot.
@@ -1096,7 +1098,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
     // The sea keeps coming at it and then thinking better of it.
     *dare() {
-      const z = clamp(player.z+between(-1.5,1.5),-.2,4.6)
+      const z = clamp(player.z+between(-1.5,1.5),...open)
       const spot = new THREE.Vector3(), edge = new THREE.Vector3()
       const place = up => spot.set(shoreline(z)+up,0,z)
       const watch = () => {
@@ -1187,7 +1189,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
     // Nothing to do but look at it.
     *horizon() {
-      const z = clamp(player.z+between(-1.5,1.5),-.2,4.6)
+      const z = clamp(player.z+between(-1.5,1.5),...open)
       const spot = new THREE.Vector3(shoreline(z)+between(3.7,4.4),0,z)
       if (!(yield* travel(spot,1.8,.25))) return
       const out = new THREE.Vector3(player.x-30,3,z-between(2,9))
@@ -1705,7 +1707,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       chase:fly && {at:fly.position, want:.7*wants('chase',3,62), with:fly}
     }
     if (sea) {
-      const z = clamp(player.z,-.2,4.6), shore = new THREE.Vector3(shoreline(z)+3.6,0,z)
+      const z = clamp(player.z,...open), shore = new THREE.Vector3(shoreline(z)+3.6,0,z)
       const low = (sky?.shafts.value ?? 0) > .3 ? 2 : 1
       things.dare = {at:shore, want:wants('dare',16,135), far:9}
       things.horizon = {at:shore, want:.55*low*wants('horizon',45,150), far:9}
