@@ -1,3 +1,4 @@
+import packedRobot from 'virtual:robot'
 import { laser } from './laser.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -324,7 +325,20 @@ let pacing = 0
 const drift = new THREE.Vector3()
 const wasAt = player.clone()
 const sample = new THREE.Vector3()
-new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) => {
+async function loadRobot() {
+  const loader = new GLTFLoader()
+  if (import.meta.env.PROD && window.DecompressionStream) {
+    try {
+      const response = await fetch(packedRobot)
+      if (response.ok) {
+        const data = response.body.pipeThrough(new DecompressionStream('gzip'))
+        return await loader.parseAsync(await new Response(data).arrayBuffer(),import.meta.env.BASE_URL)
+      }
+    } catch { /* Fall back to the original model. */ }
+  }
+  return loader.loadAsync(import.meta.env.BASE_URL+'robot.glb')
+}
+loadRobot().then(({scene: robot}) => {
   robot.traverse(part => {
     if (!part.isMesh) return
     part.castShadow = true
@@ -369,7 +383,7 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst, jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
   if (import.meta.env.DEV) window.robot = {life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
-}, undefined, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
+}, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
 
 // A sneeze. Flowers bow away from it and some of their petals go with it.
 function burst(at, way) {
