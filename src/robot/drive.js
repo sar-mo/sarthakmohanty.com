@@ -1,0 +1,137 @@
+import * as THREE from 'three'
+import { height } from '../world/terrain.js'
+import { fleck, wallAt } from '../world/barrier.js'
+
+/*
+ * Where he is and how he gets about: at a visitor's command, or by himself. He
+ * runs into things, and leans on the edge of the world.
+ */
+const {clamp, smoothstep} = THREE.MathUtils
+// Seconds since the last command. Past the grace period the robot is on its own.
+const grace = 1.2
+
+export function driving({player, facing, move, obstacles, ignore, edge, sparks, watcher, onCollide, onEdge}) {
+  // Speed and direction, and how far he got in the last frame, per second.
+  const drive = new THREE.Vector3(), going = new THREE.Vector3()
+  const way = new THREE.Vector3(), sample = new THREE.Vector3(), rebound = new THREE.Vector3(), previous = player.clone()
+  let heading = facing
+  let idle = Infinity
+  let pacing = 0
+  // Running into a rock or the tree. Once each time, not for as long as it leans.
+  let against = null, touched = -9
+  let stun = 0, pressing = 0, ripple = 0, struckAt = -9
+
+  // It has a speed and a course, and the keys change both. Corners are curves
+  // taken a little slower, and going back the way it came means braking first.
+  function steer(dt, direction, limit) {
+    let run = drive.length()
+    if (!direction) return drive.setLength(Math.max(0,run*Math.exp(-6*dt)-3*dt))
+    const want = Math.atan2(direction.x,direction.z)
+    let course = run > .6 ? Math.atan2(drive.x,drive.z) : want
+    const off = Math.atan2(Math.sin(want-course),Math.cos(want-course))
+    if (Math.abs(off) > 2.3) run = Math.max(.59,run-34*dt)
+    else {
+      course += clamp(off*12,-9.5,9.5)*dt
+      const goal = limit*direction.length()*(1-.38*smoothstep(Math.abs(off),.25,1.5))
+      run += (goal-run)*(1-Math.exp(-(goal > run ? 5.5 : 9)*dt))
+      run = Math.max(run,Math.min(goal,1.3))
+    }
+    drive.set(Math.sin(course)*run,0,Math.cos(course)*run)
+  }
+  function collide(speed, time) {
+    const thing = obstacles.find(thing => thing !== ignore && thing.gap(player.x,player.z) < .08)
+    if (!thing) return
+    const again = thing === against && time-touched < .6
+    against = thing
+    touched = time
+    if (!again) onCollide(thing,Math.min(1,speed/6))
+  }
+  // Running into the edge: thrown back the first time, then it leans on it.
+  function lean(push, dt, time) {
+    ripple -= dt
+    if (push < 1.5) { pressing = Math.max(0,pressing-3*dt); return }
+    const out = Math.hypot(player.x,player.z), wall = wallAt(player.x,player.z)
+    const x = player.x/out*wall, z = player.z/out*wall
+    if (time-struckAt > 3) {
+      struckAt = time
+      edge.hit(x,height(x,z)+1.15,z,1.5)
+      rebound.set(-x/wall,0,-z/wall).multiplyScalar(6.5)
+      stun = .42
+      ripple = .5
+      onEdge(sample.set(x,height(x,z)+1.1,z))
+      watcher.jolt(.45,x/wall*.2,z/wall*.2)
+      for (let i = 0; i < 14; i++) sparks.petal(x,height(x,z)+.6+Math.random()*1.3,z,-x/wall*(1+Math.random()*3)+Math.random()*2-1,Math.random()*2.5,-z/wall*(1+Math.random()*3)+Math.random()*2-1,fleck)
+    } else if (ripple < 0) {
+      ripple = .42
+      edge.hit(x,height(x,z)+.5+Math.random()*.9,z,.55)
+    }
+    pressing = Math.min(1,pressing+3*dt)
+  }
+
+  return {
+    drive, going,
+    get heading() { return heading },
+    /* Metres a second, over the last few frames. */
+    get pacing() { return pacing },
+    /* How hard he is leaning on the edge, from 0 to 1. */
+    get pressing() { return pressing },
+    /* Whether somebody has the controls. Firing alone does not take them. */
+    taken(dt, steering, firing) {
+      idle = steering || firing && idle < grace ? 0 : idle + dt
+      return idle < grace
+    },
+    /* Hands the controls back at once. */
+    release() { idle = Infinity },
+    /* Puts him somewhere else, standing still. Only #debug asks. */
+    place(x, z) {
+      player.set(x,0,z)
+      previous.copy(player)
+      drive.set(0,0,0)
+    },
+    /* He goes where he likes. */
+    roam(dt, mind) {
+      const pace = mind.velocity.length()
+      if (pace > .02) move(player,sample.copy(mind.velocity).divideScalar(pace),pace*dt)
+      heading = mind.heading
+    },
+    /* Weight: quick off the mark, a short slide to a stop, curves for corners. */
+    update(dt, time, {driven, steering, direction, running, water, mind}) {
+      stun = Math.max(0,stun-dt)
+      if (driven) {
+        // Gets up first if it was lying down.
+        const upright = mind ? smoothstep(mind.pose.height,-.75,-.2) : 1
+        steer(dt,steering && direction,(running ? 9 : 6.2)*(1-Math.min(1,stun*5))*(1-.6*smoothstep(water,.03,.95))*upright)
+        const speed = drive.length()
+        let pressed = 0
+        if (speed > .03) {
+          sample.copy(player)
+          pressed = move(player,way.copy(drive).divideScalar(speed),speed*dt)
+          // Whatever it ran into takes that part of its speed.
+          sample.subVectors(player,sample).divideScalar(dt)
+          const left = sample.length()
+          if (left < speed*.7 && speed > 1.4) collide(speed,time)
+          if (left < speed*.96) drive.lerp(sample.setY(0),1-Math.exp(-20*dt))
+        } else drive.set(0,0,0)
+        const outward = (direction.x*player.x+direction.z*player.z)/Math.max(1,Math.hypot(player.x,player.z))
+        lean(steering && pressed > 0 ? outward*7 : 0,dt,time)
+        if (steering) heading = Math.atan2(-direction.x,-direction.z)
+      } else {
+        // Take over from whatever it was doing, at the speed it was doing it.
+        mind ? drive.copy(mind.velocity) : drive.set(0,0,0)
+        lean(0,dt,time)
+      }
+      if (rebound.lengthSq() > .01) {
+        move(player,sample.copy(rebound).normalize(),rebound.length()*dt)
+        rebound.multiplyScalar(Math.exp(-8*dt))
+      }
+    },
+    /* Takes the legs along to wherever he has got to. */
+    walk(dt, legs, pose) {
+      const steps = Math.ceil(dt * 120)
+      if (legs) for (let i = 1; i <= steps; i++) legs(dt / steps, sample.lerpVectors(previous, player, i / steps), heading, pose)
+      going.subVectors(player,previous).divideScalar(dt)
+      pacing += (player.distanceTo(previous)/dt-pacing)*(1-Math.exp(-10*dt))
+      previous.copy(player)
+    }
+  }
+}

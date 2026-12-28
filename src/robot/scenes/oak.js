@@ -145,9 +145,9 @@ export function oak({blink, body, either, free, intent, jolt, now, perk, pivot, 
         intent.roll = .14*Math.sin(t*5)
         t += yield
         // Coming back at him, and then all at once it is not.
-        const now = swing.pace(away)
-        hit = now.knocked >= seenAt || pace < -.9 && now > pace*.6
-        pace = now
+        const back = swing.pace(away)
+        hit = now.knocked >= seenAt || pace < -.9 && back > pace*.6
+        pace = back
       }
       intent.goal = null
       intent.roll = 0

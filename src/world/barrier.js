@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { bounds, surface } from './terrain.js'
 
+// The colour of what flies off it.
+export const fleck = new THREE.Color(.55,.8,1.15)
 // How far out it stands in each direction, just past where the robot stops.
 export const wallAt = (x, z) => bounds(x,z,.95)
 // How far along it a direction is, measured on the ground.

@@ -40,11 +40,11 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
       const open = obstacles.every(rock => {
         if (rock === intent.past) return true
         // Already brushing past something: only refuse to go further in.
-        const now = rock.gap(player.x,player.z)
+        const here = rock.gap(player.x,player.z)
         for (let along = .25; along <= reach; along += .25) {
           const gap = rock.gap(player.x+dx*along,player.z+dz*along)
           if (gap > 3) return true
-          if (gap < Math.min(.04,now-.002)) return false
+          if (gap < Math.min(.04,here-.002)) return false
         }
         return true
       })

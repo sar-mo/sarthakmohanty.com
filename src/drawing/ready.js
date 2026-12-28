@@ -1,0 +1,56 @@
+import * as THREE from 'three'
+
+/* Some things never arrive and never fail either. Nothing here is worth waiting for forever. */
+export const within = (wait, seconds) => Promise.race([wait,new Promise(done => setTimeout(done,seconds*1000))])
+
+/*
+ * Getting the graphics card ready before anybody sees anything, so that nothing
+ * stops the show later on.
+ */
+export function readying({renderer, scene, camera, post}) {
+  const flat = material => new THREE.Mesh(new THREE.PlaneGeometry(2,2),material)
+  const passes = new THREE.Scene()
+  for (const material of post.materials) passes.add(flat(material))
+  // The last pass draws straight to the page, which takes a shader of its own.
+  const onPage = new THREE.Scene().add(flat(post.last))
+  // Has the graphics card build whatever is in the scene, without the page waiting
+  // for it. Drawn straight away, each shader would hold everything up in turn.
+  async function build(...scenes) {
+    renderer.setRenderTarget(post.frame)
+    const built = scenes.map(what => renderer.compileAsync(what,camera))
+    renderer.setRenderTarget(null)
+    // Whatever it has not built by then gets built when it is first drawn.
+    await within(Promise.all(built),5).catch(() => {})
+  }
+  return {
+    build,
+    /* All that is in the scene so far, and everything that is done to the picture. */
+    async first(focus) {
+      await Promise.all([build(scene,passes),within(renderer.compileAsync(onPage,camera),5)])
+      // The finishing passes go first, over nothing. After the whole field they
+      // would each have to wait until the graphics card is through with it.
+      scene.visible = false
+      post.render(0,focus)
+      scene.visible = true
+    },
+    /* Draws everything once, hidden things too, to be painted over in the same
+       frame. Whatever appears later has then been drawn before. */
+    rehearse(time, focus) {
+      const was = []
+      scene.traverse(thing => {
+        if (thing.isLight) return
+        was.push([thing,thing.visible,thing.frustumCulled])
+        thing.visible = true
+        thing.frustumCulled = false
+      })
+      const from = camera.position.clone()
+      post.render(time,focus)
+      camera.position.copy(from)
+      camera.updateMatrixWorld()
+      for (const [thing,visible,culled] of was) {
+        thing.visible = visible
+        thing.frustumCulled = culled
+      }
+    }
+  }
+}
