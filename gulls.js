@@ -63,6 +63,7 @@ export function gulls(world, beach) {
       here:false, flying:false, chasing:null, spot:null, hunger:between(.3,.9), tired:between(0,.4), fear:0, calm:0,
       startled(from, force, by) {
         if (!me.here) return
+        if (by === 'hello') { if (!me.flying) heed(from); return }
         me.fear = Math.min(2,me.fear+force*(by === 'shot' ? 1.4 : .55)/bold)
         if (me.flying) shy ||= me.fear > .6
         else if (by === 'shot' || me.fear > .75) flush(from)
@@ -72,6 +73,7 @@ export function gulls(world, beach) {
       pinched(crab) { if (!me.flying) start(smart(crab)) },
       /* Somebody wants this perch. */
       crowded(other) { if (me.doing !== 'argue' && !me.flying) start(argue(other)) },
+      reply() { if (me.flying || !me.here || me.fear > .5 || me.doing === 'argue') return 0; start(Math.random() < .6 ? call() : stretch()); return 1.9 },
       /* The tip of its bill. */
       bill:out => head.localToWorld(out.set(0,-.02,.15)),
       settled, act:(name, ...how) => start(acts[name](...how)), update

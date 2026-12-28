@@ -102,6 +102,7 @@ export function crabs(world, beach) {
       meet(match, side) { start(duel(match,side)); me.foe = side ? match.a : match.b },
       /* Somebody is on the doorstep. */
       roused() { if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) } },
+      reply() { if (!me.out || scared() || me.foe) return 0; start(wave()); return 1.5 },
       update
     }
     const scared = () => me.doing === 'flee' || me.doing === 'defend'
@@ -193,6 +194,18 @@ export function crabs(world, beach) {
       }
     }
     // Wipes an eye.
+    /* Both arms up, side to side: come on, then. */
+    function* wave() {
+      me.doing = 'wave'
+      face = Math.atan2(robot.at.x-at.x,robot.at.z-at.z)
+      quick = 16
+      for (let i = 0; i < 4; i++) {
+        pose[i%2] = holds.high; pose[1-i%2] = holds.low
+        yield* to(at.x+Math.cos(yaw)*(i%2 ? .16 : -.16),at.z-Math.sin(yaw)*(i%2 ? .16 : -.16),.8,.03,.36)
+      }
+      both(holds.rest)
+      yield* wait(.4)
+    }
     function* groom() {
       const i = Math.random() < .5 ? 0 : 1
       pose[i] = holds.mouth

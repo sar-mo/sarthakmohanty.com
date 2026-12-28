@@ -668,9 +668,18 @@ export function ducks(world) {
   function startled(from, force, by) {
     if (by?.kind === 'duck' || by?.kind === 'duckling') return
     danger.x = from.x; danger.z = from.z
+    // Somebody being friendly gets a look, no more.
+    if (by === 'hello') { if (mother.mood === 'calm') watch(mother,{...from},2); return }
     if (by === 'shot') tame = Math.max(0,tame-.2)
     if (force > .4) flee()
     else if (force > .12 && mother.mood === 'calm') { mood('alarm'); mother.alarmFor = between(.8,1.6) }
+  }
+  // One flaps, and then they all have to.
+  function reply() {
+    if (mother.mood !== 'calm' || mother.brooding || mother.act === 'sleep' || mother.away) return 0
+    plan(doIt('flap',1.3),doIt('wag',.8),doIt('peer',1,1.6))
+    brood.forEach((b,i) => { if (b.mode === 'near') { b.mimic = 'flap'; b.mimicFor = 1.1; b.wait = .25+i*.16 } })
+    return 1.7
   }
   function flee() {
     if (mother.mood === 'rush' && mother.moodFor < 1.2) return
@@ -1008,7 +1017,7 @@ export function ducks(world) {
     b.at.y = support(b,b.at.x,b.at.z,b.kind.tall)
     b.gust = 0
     for (const leg of b.legs) leg.at.copy(b.at)
-    life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,
+    life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,reply,
       get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood }})
   }
 

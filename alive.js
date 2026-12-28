@@ -15,7 +15,7 @@ const open = [-9.5,4.6]
 const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 && seaward(x,z) < 1.1 ||
   Math.abs(x+3) < 11 && z > 0 && z < 19.4 || Math.hypot(x-17,z-6) < 6.5
 // Who it likes to watch, and how close it dares to come.
-const shy = {rabbit:4.4, bird:3.8, gull:4.6, crab:2.8, duck:3.1, duckling:2.9, snail:2}
+const shy = {rabbit:3.5, bird:3.6, gull:4, crab:2.6, duck:3.5, duckling:3.4, snail:2}
 
 // A damped spring. Damping below one leaves a little overshoot.
 function spring(value, frequency, damping) {
@@ -294,6 +294,91 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     yield* shake()
   }
 
+  // What a noseful of flower does to it. Mostly it is simply lovely; sometimes it
+  // blows on them to see them move; and once in a while it gets up its nose.
+  let whiff = 0
+  function* inhale(way, then) {
+    if (clock-(last.sneeze ?? -60) > 200 && random() < .45) { last.sneeze = clock; return yield* sneeze(way,then) }
+    const yaw = Math.atan2(-way.x,-way.z)
+    intent.gaze = null
+    intent.yaw = yaw
+    if (whiff++%2) {
+      intent.shift = -.14
+      intent.height = .04
+      intent.eye = 1.25
+      yield* rest(.42)
+      intent.height = -.2
+      intent.pitch = -.12
+      const spot = new THREE.Vector3(player.x+way.x*1.7,0,player.z+way.z*1.7)
+      for (let t = 0, stir = 0; t < .85;) {
+        intent.shift = .34
+        intent.squint = true
+        const dt = yield
+        t += dt; stir -= dt
+        if (stir > 0) continue
+        stir = .1
+        for (const one of flowers) { const d = flat(one,spot); if (d < 1.9) one.nudge(way.x*2.4*(1-d/1.9)+between(-.5,.5),way.z*2.4*(1-d/1.9)+between(-.5,.5)) }
+      }
+      intent.squint = false
+      then?.()
+      for (const fly of flock.flock) if (flat(fly.position,spot) < 2.4) flock.shoo(fly,player)
+      intent.shift = .1
+      intent.pitch = .1
+      intent.eye = 1.45
+      intent.roll = either(.2)
+      yield* rest(.9)
+    } else {
+      // Up, eyes shut, and all the way down to its feet.
+      intent.shift = -.04
+      intent.squint = true
+      yield* ease(.6,k => { intent.height = -.2+.28*k; intent.pitch = .34*k })
+      yield* rest(.35)
+      say?.('happy')
+      yield* ease(.5,k => { intent.height = .08-.2*k; intent.pitch = .34-.3*k; intent.roll = .1*Math.sin(k*6) })
+      intent.squint = false
+      wiggle = .8
+      blink(true)
+      yield* rest(.55)
+    }
+    intent.roll = intent.shift = 0
+    intent.height = 0
+  }
+
+  // Its idea of how each of them moves.
+  function* mimic(kind, round) {
+    if (kind === 'rabbit') {
+      // Down, down, and up, with a kick in it. Higher every time.
+      intent.height = -.42
+      yield* rest(.3)
+      intent.height = .16
+      body.height.velocity += 3.4+round*.7
+      body.lean.velocity -= 1.4
+      jolt.x.velocity += either(1.2)
+      yield* rest(.42)
+      dab?.(player,'path')
+      intent.height = -.2
+      yield* rest(.18)
+    } else if (kind === 'crab') {
+      for (const side of [.36,-.36,.36,-.36,0]) { intent.height = -.34; intent.shift = side*.4; intent.roll = -side; yield* rest(.22) }
+    } else if (kind === 'duck' || kind === 'duckling') {
+      // The waddle.
+      for (const side of [1,-1,1,-1]) { intent.roll = .36*side; intent.height = -.22; yield* rest(.16); intent.height = -.04; yield* rest(.12) }
+    } else if (kind === 'gull') {
+      // Head down, then thrown right back to shout about it.
+      intent.lean = .2; intent.height = -.3; intent.pitch = -.3
+      yield* rest(.35)
+      intent.lean = -.12; intent.height = .1; intent.pitch = .5
+      say?.('happy')
+      for (let i = 0; i < 3; i++) { perk(.9); yield* rest(.17) }
+      intent.pitch = null
+    } else if (kind === 'bird') {
+      // Three notes, or something like them.
+      for (const tilt of [.2,-.2,.12]) { intent.roll = tilt; perk(1.1); say?.('happy'); yield* rest(.26) }
+    } else {
+      for (const nod of [.2,-.04,.2,-.04]) { intent.lean = nod; intent.height = -nod*1.6; yield* rest(.24) }
+    }
+  }
+
   const behaviors = {
     // Look around, at things rather than at nothing.
     *scan() {
@@ -509,7 +594,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       }
     },
 
-    // Walk up, one good sniff, and a mouthful of pollen.
+    // Walk up, and get its nose right in.
     *sniff(led) {
       const stand = new THREE.Vector3()
       const facing = new THREE.Vector3()
@@ -536,7 +621,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.face = Math.atan2(-facing.x,-facing.z)
       intent.fuss = true
       yield* rest(.25)
-// In with its nose.
+      // In with its nose.
       intent.low = true
       yield* ease(.35,k => { intent.height = -.42*k; intent.shift = .38*k })
       for (let i = 0; i < 2; i++) {
@@ -547,7 +632,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         yield* rest(.14)
       }
       intent.low = false
-      yield* sneeze(facing)
+      yield* inhale(facing)
     },
 
     *greet() {
@@ -1587,26 +1672,32 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       if (!inSight(friend)) return
       intent.roll = 0
       intent.height = -.16
-      if (flat(at,player) > keep+.6) {
-        // Closer, a little at a time.
-        const stand = new THREE.Vector3()
-        for (let i = 0; i < 2 && flat(at,player) > keep+.4; i++) {
-          const away = flat(at,player), go = Math.min(away-keep,2.4)
-          stand.set(player.x+(at.x-player.x)/away*go,0,player.z+(at.z-player.z)/away*go)
-          if (!free(stand)) break
-          yield* travel(stand,1.5,.12,() => !inSight(friend) || flat(at,player) < keep,1.2)
-          if (!inSight(friend)) return
-          intent.height = -.26
-          yield* rest(.25)
-        }
+      // Round to a side of them from which both faces can be seen.
+      const stand = new THREE.Vector3(), spot = new THREE.Vector3(), front = Math.atan2(view.x,view.z)
+      let best = Infinity
+      for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
+        const angle = front+side*turn, x = at.x-Math.sin(angle)*keep, z = at.z-Math.cos(angle)*keep
+        const cost = Math.hypot(x-player.x,z-player.z)*.7+2.4*Math.abs(turn-.9)
+        if (within(x,z) > -.6) continue
+        // Not through the middle of them.
+        const dx = x-player.x, dz = z-player.z, t = clamp(((at.x-player.x)*dx+(at.z-player.z)*dz)/(dx*dx+dz*dz || 1),0,1)
+        if (cost >= best || Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) < keep*.72 || !free(spot.set(x,0,z),.05)) continue
+        best = cost; stand.set(x,0,z)
       }
+      if (best < 9) yield* travel(stand,1.7,.15,() => !inSight(friend) || flat(at,player) < keep*.7,1.4)
+      else if (flat(at,player) > keep+.6) {
+        const away = flat(at,player), go = away-keep
+        stand.set(player.x+(at.x-player.x)/away*go,0,player.z+(at.z-player.z)/away*go)
+        if (free(stand)) yield* travel(stand,1.6,.12,() => !inSight(friend) || flat(at,player) < keep,1.2)
+      }
+      if (!inSight(friend)) return
       intent.height = -.4
       intent.neck = .06
-      for (let t = 0; t < 1.7; ) {
+      for (let t = 0; t < 1.1; ) {
         if (!inSight(friend) || flat(at,player) >= 8) return
         intent.face = Math.atan2(player.x-at.x,player.z-at.z)
         intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
-        intent.roll = t < .85 ? .24 : -.22
+        intent.roll = t < .55 ? .24 : -.22
         t += yield
       }
       if (!inSight(friend)) return
@@ -1623,24 +1714,30 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.eye = 1.7
       yield* rest(.5)
       if (!inSight(friend)) return
-      // So it does what they do, as well as something that shape can.
+      // Its turn, then theirs: it does what they do, as well as something that
+      // shape can, and they show it how that really goes.
       const {kind} = friend
-      if (kind === 'rabbit') {
-        for (const height of [.16,-.3,.16]) {
-          intent.height = height
-          intent.lean = height > 0 ? -.1 : .06
-          yield* rest(height > 0 ? .55 : .28)
+      for (let round = 0; round < 3; round++) {
+        yield* mimic(kind,round)
+        intent.roll = intent.shift = intent.lean = 0
+        intent.height = -.14
+        const long = inSight(friend) ? friend.reply?.() ?? 0 : 0
+        if (!long) { if (round) break; yield* rest(.3); continue }
+        intent.eye = 1.55
+        for (let t = 0; t < long;) {
+          intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+          t += yield
         }
-      } else if (kind === 'crab') {
-        for (const side of [.36,-.36,.36,0]) { intent.height = -.34; intent.shift = side; intent.roll = -side*.6; yield* rest(.3) }
-      } else if (kind === 'duck' || kind === 'duckling') {
-        // The waddle.
-        for (const side of [1,-1,1,-1]) { intent.roll = .36*side; intent.shift = -.16*side; intent.height = -.2; yield* rest(.17); intent.height = -.06; yield* rest(.15) }
-      } else {
-        for (const nod of [.2,-.04,.2,-.04]) { intent.lean = nod; intent.height = -nod*1.6; yield* rest(.24) }
+        if (!inSight(friend)) break
+        // Delighted, every time.
+        say?.('happy')
+        perk(1.8)
+        wiggle = .7
+        yield* rest(.35)
       }
       intent.roll = intent.shift = intent.lean = 0
       intent.height = 0
+      intent.eye = 1.3
       blink()
       yield* rest(.35)
     },
@@ -1700,7 +1797,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         intent.shift = .06
         yield* rest(.14)
       }
-      yield* sneeze(new THREE.Vector3(at.x-player.x,0,at.z-player.z).normalize(),() => wild?.hibiscus?.tremble?.(player,1))
+      yield* inhale(new THREE.Vector3(at.x-player.x,0,at.z-player.z).normalize(),() => wild?.hibiscus?.tremble?.(player,1))
     },
 
     // Someone in the garden who looks a good deal like it, and has no manners.
@@ -1826,14 +1923,14 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       play:swing && {at:swing.rest, want:wants('play',22,130)},
       stack:stone && {at:stone.position, want:.8*wants('stack',14,105), with:stone},
       nap:tree && {at:tree.base, want:.45*wants('nap',110,260)},
-      sniff:flower && {at:flower, want:.8*wants('sniff',4,75)},
+      sniff:flower && {at:flower, want:.6*wants('sniff',4,110)},
       chase:fly && {at:fly.position, want:.7*wants('chase',3,62), with:fly}
     }
     things.ford = Math.abs(player.x) < 13 && player.z > 3 && {at:new THREE.Vector3(path(13),0,player.z < 15.7 ? 13 : 18.4), want:.8*wants('ford',26,170), far:8}
     if (wild) {
       const friend = nearby(), flower = blooming()
-      if (friend) things.company = {at:friend.at, want:1.5*wants('company',8,150), with:friend, far:10}
-      if (flower) things.blossom = {at:flower.at, want:.8*wants('blossom',0,190), far:7, with:flower}
+      if (friend) things.company = {at:friend.at, want:2.2*wants('company',6,76), with:friend, far:10}
+      if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
     const him = wild?.garden?.scarecrow
@@ -1896,7 +1993,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     comb:{dare:1.5, comb:1},
     nap:{play:1.5, mirror:1.6, sniff:1.4, bump:.3},
     guest:{chase:4, sniff:1.4},
-    company:{mirror:1.5, chase:.5, bump:.4},
+    company:{mirror:1.5, chase:.8, bump:.4},
     ford:{company:1.6, mirror:.5},
     twin:{company:3, chase:1.5},
     blossom:{dare:1.5, comb:1.5}
@@ -2031,8 +2128,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     heading:yaw,
     lantern:1,
     get asleep() { return dreaming && !controlled && current?.name === 'nap' },
+    /* Whoever it is with, so that both can be kept in the picture. */
+    get beside() { return !controlled && current?.name === 'company' && watched && inSight(watched) ? watched.at : null },
     /* How near the viewer should be to follow what it is doing. */
-    get close() { return controlled || !current || intent.goal && intent.speed > 1.8 ? 1 : {sniff:1.3, blossom:1.24, mirror:1.24, comb:1.24, company:1.18, stack:1.2, guest:1.35, twin:1.2}[current.name] ?? 1 },
+    get close() { return controlled || !current || intent.goal && intent.speed > 1.8 ? 1 : {sniff:1.3, blossom:1.24, mirror:1.24, comb:1.24, company:1.32, stack:1.2, guest:1.35, twin:1.2}[current.name] ?? 1 },
     get activity() { return controlled ? 'controlled' : current?.name ?? 'idle' },
 
     /* Advance the mind and body. Returns nothing; read velocity, heading, pose. */

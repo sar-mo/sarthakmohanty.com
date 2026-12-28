@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { burrows, cropped, within } from './plot.js'
-import { height, sand, shoreline } from './terrain.js'
+import { height, level, run, sand, shoreline } from './terrain.js'
 import { post } from './meadow.js'
 import { mix, planter, sprig } from './sprig.js'
 
@@ -53,6 +53,36 @@ function parsley(span, seeding = false) {
   })
   if (!seeding) for (let i = 0; i < 5; i++) fernlet(s,[0,.08+.07*i,0],i*2.4+.4,.5-.05*i,.2,'#3f6a2f','#7a9f4a',3,.46)
   return s.done(.7,tip)
+}
+
+/* Foxglove: a rosette of broad leaves and one tall spire, its bells all hung on
+   the side the light comes from, biggest and oldest at the bottom. */
+function foxglove(span) {
+  const s = sprig(), h = span(1.25,1.5), lean = span(-.06,.06), at = y => [lean*y,y,.03*y]
+  for (let i = 0; i < 7; i++) { const a = i*2.4, long = span(.3,.4); s.leaf([Math.cos(a)*.03,.04,Math.sin(a)*.03],[Math.cos(a)*long,.13,Math.sin(a)*long],.19,'#3d6635','#7fa351',{lift:.04}) }
+  s.stem([at(0),at(h*.5),at(h)],.05,'#557a3d','#8aa356')
+  const n = 13
+  for (let i = 0; i < n; i++) {
+    const t = i/(n-1), y = h*(.42+.55*t), size = .075*(1-.68*t), [x,,z] = at(y), a = 1.15+(i%3-1)*1.0+span(-.15,.15), c = Math.cos(a), d = Math.sin(a), out = size*1.5
+    // Buds at the very top; below them the open bells, tipped downward.
+    s.thin = .4
+    if (t > .8) s.puff([x+c*.03,y,z+d*.03],size*1.15,'#c9b48e','#93a45e',{flat:1.1,turn:i,sides:4})
+    else s.turned([x+c*out*1.25,y-size*1.35,z+d*out*1.25],[[0,size*1.02],[size*.5,size*.74],[size*1.4,size*.62],[size*2,0]],5,['#f3d3e0','#d98fb4','#c26f9d','#a85a88'],{turn:i,lean:[-c*.55,-d*.55]})
+    s.thin = 1
+  }
+  return s.done(.6,at(h))
+}
+
+/* Water crowfoot: long green hair combed out by the current, and white flowers
+   held up just clear of it. It lies along +x, the way the stream comes from. */
+function crowfoot(span) {
+  const s = sprig()
+  for (let i = 0; i < 6; i++) {
+    const z = (i-2.5)*.1, long = span(.8,1.25)
+    s.strip([[.45,.012,z*.4],[.1,.018,z+span(-.04,.04)],[-long*.5,.014,z*1.25+span(-.06,.06)],[-long,.008,z*1.1]],.1,'#3f6b3a','#7da04c',{end:.02,belly:.3,across:[0,0,1],n:[0,1,0]})
+  }
+  for (let i = 0; i < 9; i++) s.puff([span(-.75,.35),.055,span(-.24,.24)],.05,'#fdf9ea','#e9cf63',{flat:.55,turn:i})
+  return s.done(0)
 }
 
 /* One feathery leaf: a rib with toothed sides that narrow to the tip. */
@@ -179,6 +209,19 @@ export function plants(world) {
   // The rabbits' lawn: whatever is left is short, or tastes bad.
   const lawnful = (x, z) => cropped(x,z) > .35 && within(x,z) < -.35 && burrows.every(b => Math.hypot(x-b.x,(z-b.z-.6)*.8) > .95)
   drift('daisy',daisies,21.9,3.75,15,2.5,1,{gap:.3,size:[.75,.9],tall:[.42,.55],fits:lawnful})
+
+  // Foxgloves where the shade gives out, at the back, where they can be tall.
+  const spires = [foxglove(span),foxglove(span),foxglove(span)], cool = {gap:.5,size:[.95,1.2]}
+  live('foxglove',spires,11.6,-.7,1,.3,.3,cool)
+  drift('foxglove',spires,11.7,-.6,5,1,.6,{...cool,turn:-.5})
+  drift('foxglove',spires,-5.2,-1.7,3,.6,.4,cool)
+
+  // It only grows where the water hurries, and it shows which way.
+  const wisps = [crowfoot(span),crowfoot(span)]
+  for (const [x,off] of [[-6.6,.2],[5.4,-.15],[9.3,.2],[15.4,-.1],[19,.15]]) {
+    const turn = -Math.atan2(run(x+.4)-run(x-.4),.8)
+    set('crowfoot',wisps,x,run(x)+off,{y:level(x)-.004,size:[.85,1.05],tall:[1,1],spin:0,tilt:0,facing:turn})
+  }
 
   // Ferns in the cool between the boulders and on their shaded side.
   const shaded = {gap:.62,spin:3,size:[1.55,2],fits:dry}

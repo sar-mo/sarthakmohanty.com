@@ -151,10 +151,10 @@ export function planter(world, seed) {
     Math.hypot(x-cairn.x,z-cairn.z) > 1.6 && within(x,z) < -.35 && Math.hypot(x+14.4,z-5) > 2.5 &&
     burrows.every(b => Math.hypot(x-b.x,(z-b.z)*.8) > 1.5) && bounds(x,z) > 1 && dry(x,z)
   const kinds = {}
-  function set(name, shapes, x, z, {size = [.85,1.15], tall = [.92,1.1], spin = .5, tilt = .05, tones, y, tip} = {}) {
+  function set(name, shapes, x, z, {size = [.85,1.15], tall = [.92,1.1], spin = .5, tilt = .05, tones, y, tip, facing = 0} = {}) {
     const shape = pick(shapes)
     kinds[name] = (kinds[name] ?? 0)+shape.attributes.position.count
-    return world.flora.add(shape,{x,z,y:y ?? height(x,z)-.02,size:span(...size),tall:span(...tall),spin:span(-spin,spin),tilt:span(-tilt,tilt),color:tones && pick(tones),tip:tip && shape.userData.tip})
+    return world.flora.add(shape,{x,z,y:y ?? height(x,z)-.02,size:span(...size),tall:span(...tall),spin:facing+span(-spin,spin),tilt:span(-tilt,tilt),color:tones && pick(tones),tip:tip && shape.userData.tip})
   }
   return {
     random, span, pick, clear, dry, set, kinds,

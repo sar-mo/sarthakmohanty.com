@@ -149,9 +149,14 @@ export function songbirds(world) {
       // She is the builder and the careful one; he is bold and likes to be heard.
       bold:sex === 'he' ? 1 : .65
     }
-    b.life = life.add({kind:'bird', at:b.at, size:.18, pace:0, doing:'', asleep:false, mood:'calm', sex, startled(from, force, by) {
+    b.life = life.add({kind:'bird', at:b.at, size:.18, pace:0, doing:'', asleep:false, mood:'calm', sex, reply() {
+      if (b.flying || b.flee || b.asleep || b.place?.key === 'robot') return 0
+      call(b,'answer',[{act:'sing',n:1},wait(.5,1.2)])
+      return 2.6
+    }, startled(from, force, by) {
       if (by === b.life || by === b.mate?.life && force < .3 && b.flying) return
       b.alert = Math.max(b.alert,1.2)
+      if (by === 'hello') return
       if (force > .16/b.bold && !b.flying && !b.flee) { b.flee = between(.04,.3); b.threat = from; b.nerve = Math.min(1,b.nerve+force) }
     }})
     return b

@@ -115,6 +115,7 @@ const flock = butterflies(scene,flowers,obstacles,new THREE.Vector3(0,0,4))
 const glowing = fireflies(scene,light.uniforms,flock.flock,coarse)
 const dust = pollen(scene)
 const player = new THREE.Vector3(0,0,4)
+const clampTo = (v, most) => Math.max(-most,Math.min(most,v))
 const focus = player.clone().setY(height(player.x,player.z) + .82)
 const focusTarget = new THREE.Vector3()
 const keys = new Set()
@@ -722,6 +723,9 @@ renderer.setAnimationLoop(now => {
   // Look a little way ahead of someone in a hurry.
   lead.lerp(wanted.copy(driven ? drive : direction.set(0,0,0)).multiplyScalar(.26),1-Math.exp(-4*dt))
   focusTarget.copy(player).add(lead).setY(groundY + .82)
+  // In company the picture is of both of them.
+  const friend = driven ? null : mind?.beside
+  if (friend) { focusTarget.x += clampTo((friend.x-player.x)*.42,1.7); focusTarget.z += clampTo((friend.z-player.z)*.42,1.7) }
   // Let it move around the frame by itself; lock on when someone is driving.
   follow += ((driven ? 9 : 2.6) - follow) * (1 - Math.exp(-5*dt))
   focus.lerp(focusTarget,1 - Math.exp(-follow*dt))

@@ -2,7 +2,9 @@
  * What the animals know about each other. Everything alive is on one list, and
  * anything sudden is told to whoever is close enough to notice.
  *
- * A living thing: {kind, at:{x,y,z}, size, pace?, startled?(from, force, by)}.
+ * A living thing: {kind, at:{x,y,z}, size, pace?, startled?(from, force, by),
+ * reply?()}. reply() is asked by the robot when it wants to play: the animal does
+ * its own thing back, and says how long that takes, or 0 if it would rather not.
  */
 export function living() {
   const all = []
