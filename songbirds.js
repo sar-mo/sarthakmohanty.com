@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { bank, grove, height, path, pools, reclaimed, run, sand, shade, tread, verge, wet } from './terrain.js'
-import { posts, scarecrow, within } from './plot.js'
+import { posts, within } from './plot.js'
 import { recall, keep } from './keep.js'
 import { finch, skin } from './finch.js'
 import { nest } from './nest.js'
@@ -84,15 +84,18 @@ export function songbirds(world) {
   const crown = {key:'robot', kind:'robot', at:out => { const head = robot.head; if (!head) return out.copy(robot.at); head.updateWorldMatrix(true,false); return out.set(.24,.925,.12).applyMatrix4(head.matrixWorld) }}
   // Rocks and posts are measured once everything that will stand there does.
   const unsure = [...obstacles.filter(o => o !== oak.obstacle && o !== plank.core && o.radius > 1.5).map((o,i) => ({key:'rock'+i, kind:'rock', x:o.center.x, z:o.center.z, o})),
-    ...posts.map((at,i) => ({key:'post'+i, kind:'post', x:at.x, z:at.z})), {key:'scarecrow', kind:'scarecrow', x:scarecrow.x, z:scarecrow.z}]
+    ...posts.map((at,i) => ({key:'post'+i, kind:'post', x:at.x, z:at.z}))]
+  // The scarecrow's arms and hat turn with him, and it takes a while to trust him.
+  const him = world.garden?.scarecrow
+  him?.perches.forEach((at,i) => places.push({key:'scarecrow'+i, kind:'scarecrow', at:out => out.copy(at)}))
   let solids = null
   function survey() {
     const at = unsure.pop()
     solids ??= scene.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && o.material?.isMeshStandardMaterial)
-    const floor = height(at.x,at.z), y = top(at.x,at.z,floor+5,solids)
+    const floor = height(at.x,at.z), post = at.kind === 'post' && world.garden?.perches?.[+at.key.slice(4)], y = post?.y ?? top(at.x,at.z,floor+5,solids)
     if (y === undefined || y < floor+.3) return
     if (at.o) at.o.top = y
-    places.push({key:at.key, kind:at.kind, at:out => out.set(at.x,y,at.z)})
+    places.push({key:at.key, kind:at.kind, at:out => post ? out.copy(post) : out.set(at.x,y,at.z)})
   }
 
   const clear = (x, z, size = .16) => { for (const o of obstacles) if (o.gap(x,z)+.8 < size) return false; return true }
@@ -515,7 +518,7 @@ export function songbirds(world) {
         if (b.phase % 2) { b.body.goal.pitch = -.2+.1*Math.sin(b.age*30); b.body.goal.nod = .7 }
         if (b.t < 0) {
           b.t = between(.16,.4)
-          if (++b.phase > b.n*2) { b.body.hold(s.what); b.bounce = .7; return true }
+          if (++b.phase > b.n*2) { if (s.hay) him.straw(); b.body.hold(s.what); b.bounce = .7; return true }
         }
         return false
       }
@@ -637,7 +640,7 @@ export function songbirds(world) {
   function perch(b, want, around = b.at, reach = 15) {
     let best = null, most = -99
     for (const place of places) {
-      if (want && !want(place) || place === b.place || life.holder(place.key) && life.holder(place.key) !== b) continue
+      if (want && !want(place) || place.kind === 'scarecrow' && chance(him.fear*.9) || place === b.place || life.holder(place.key) && life.holder(place.key) !== b) continue
       place.at(spot)
       const d = Math.hypot(spot.x-around.x,spot.z-around.z), near = Math.hypot(spot.x-robot.at.x,spot.z-robot.at.z)
       if (d > reach || !place.high && near < 2.6-trust) continue
@@ -687,12 +690,12 @@ export function songbirds(world) {
     sing(b) { return [fly(places[0]),wait(.6,1.6),{act:'sing',n:life.now.dawn > .3 ? 4 : 2},wait(.5,2)] },
     build(b) {
       const straw = home.count > 8 && chance(.7), hay = places.find(p => p.kind === 'scarecrow')
-      const from = straw && hay && chance(.4) && Math.hypot(hay.at(spot).x-robot.at.x,spot.z-robot.at.z) > 2 ? hay
+      const from = straw && hay && him.straws && chance(.4) && Math.hypot(hay.at(spot).x-robot.at.x,spot.z-robot.at.z) > 2 ? hay
         : patch(straw ? about(b) : grove,straw ? 7 : 4,straw ? (x,z) => wet(x,z) > 1.02 && clear(x,z) && Math.abs(verge(x,z)+.25) < .2 : bare)
       if (!from) return null
       const list = [fly(from),wait(.4,1.1,low)]
       if (from.kind === 'ground') list.push({act:'hop',x:from.x+between(-.4,.4),z:from.z+between(-.4,.4)})
-      list.push({act:'gather',what:straw ? 'grass' : 'twig'},wait(.3,.9),{act:'fly',pick:rimmed},wait(.3,.8),{act:'weave'})
+      list.push({act:'gather',what:straw ? 'grass' : 'twig',hay:from === hay},wait(.3,.9),{act:'fly',pick:rimmed},wait(.3,.8),{act:'weave'})
       if (b === she && home.count > 11 && chance(.55)) list.push(fly(cup),{act:'mould'})
       if (b === he) list.push({act:'call',run:judged})
       return [...list,wait(.5,2)]

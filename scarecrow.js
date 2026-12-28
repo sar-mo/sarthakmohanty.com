@@ -130,10 +130,10 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
         for (let i = 0; i < 3; i++) {
           const load = life?.near(perches[i],.35,['bird']) ? 1 : 0
           // The first few to dare it tell all the others.
-          if (load > loads[i]) known = min(1,known+.06)
+          if (load > loads[i]) known = min(1,known+.03)
           loads[i] = load
         }
-        known = abs(spin) > .5 ? max(0,known-.05*thought) : min(1,known+thought/1500)
+        known = abs(spin) > .5 ? max(0,known-.05*thought) : min(1,known+thought/5000)
         if (abs(known-saved) > .05) keep('scarecrow',saved = known)
         thought = 0
       }
@@ -141,19 +141,20 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
       for (let i = 0; i < 3; i++) { sinks[i] += ((loads[i]*.05-dips[i])*70-6*sinks[i])*dt; dips[i] += sinks[i]*dt }
       // He creaks round before a gust, and does not come all the way back.
       if ((wait -= dt) < 0) { wait = 25+Math.random()*50; rest = (Math.random()-.5)*.18 }
-      spin += ((rest-.42*squall+.05*squall*sin(time*5.1)-angle)*3.2-1.5*spin)*dt
-      angle += spin*dt
-      turning.rotation.set(0,angle,dips[0]*.6-dips[1]*.6)
       // A light air that comes and goes, never quite the same twice.
-      const air = smooth(-.6,1.4,sin(time*.37)+.6*sin(time*.83+1)), flutter = sin(time*2.3)*.6+sin(time*3.7+2)*.4
-      const blow = .04+.09*air*(.65+.35*flutter)+squall*(.62+.1*sin(time*17)), c = cos(angle), s = sin(angle)
+      const air = smooth(-.6,1.4,sin(time*.37)+.6*sin(time*.83+1))
+      spin += ((rest-.16*air-1.05*squall+.12*squall*sin(time*5.1)-angle)*3.2-1.5*spin)*dt
+      angle += spin*dt
+      turning.rotation.set(0,angle,dips[0]*.6-dips[1]*.6-.12*squall*(1+.4*sin(time*6.3)))
+      const flutter = sin(time*2.3)*.6+sin(time*3.7+2)*.4
+      const blow = .05+.17*air*(.6+.4*flutter)+squall*(.62+.1*sin(time*17)), c = cos(angle), s = sin(angle)
       // The loose cloth goes the way the wind does, whichever way he faces.
       const east = (.94*c+.34*s)*blow, north = (.34*c-.94*s)*blow
       front.rotation.set(max(-.1,north*.6)+.02*flutter,0,east+.03*sin(time*2.9))
       front2.rotation.set(max(-.1,north*.6)-.02*flutter,0,east*1.15+.03*sin(time*2.6+1))
       back.rotation.set(north*1.3+.05,0,east*.9+.02*sin(time*2.4+2))
-      sleeves[0].rotation.set(squall*.05*sin(time*17),0,.1+.2*east+.012*flutter+dips[0])
-      sleeves[1].rotation.set(-squall*.05*sin(time*16),0,-.1+.2*east-.012*sin(time*1.9)-dips[1])
+      sleeves[0].rotation.set(squall*.05*sin(time*17),0,.1+.45*east+.012*flutter+dips[0])
+      sleeves[1].rotation.set(-squall*.05*sin(time*16),0,-.1+.45*east-.012*sin(time*1.9)-dips[1])
       legs[0].rotation.z = legs[1].rotation.z = east*.12
       head.rotation.set(.02+.015*sin(time*.6)+squall*.05*sin(time*6)+dips[2]*2,.12-angle*.25,.06+east*.12)
       place()
