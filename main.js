@@ -531,7 +531,7 @@ nameToggle()
 // Draw everything once, hidden things too, and paint over it in the same frame.
 // Whatever appears later is then ready, instead of stopping the show to be built.
 let rehearsed = false
-let settled = false
+let shown = 0
 function rehearse() {
   rehearsed = true
   const was = []
@@ -562,12 +562,14 @@ async function build(...scenes) {
   await Promise.all(built).catch(() => {})
 }
 
-// The animals and the taller plants come once the meadow itself is up.
+// The animals and the taller plants. Fetched while the ground is being laid.
 let wild = null
+const fetched = import('./wildlife.js')
+fetched.catch(() => {})
 async function populate() {
-  const {wildlife} = await import('./wildlife.js')
+  const {wildlife} = await fetched
   const made = await wildlife({
-    build, scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
+    scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
     wind:gusts, detail:() => keepUp.level, say:listen, view:offset.clone().normalize(), obstacles,
     robot:{at:player, get feet() { return walk?.feet ?? [] }, get head() { return head }, get pace() { return pacing }, get driven() { return shownDriven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
   })
@@ -814,8 +816,8 @@ function frame(now) {
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4 || !rehearsed) shore.render(renderer,dt,focus.z,camera.top*1.87+camera.right*.32+1)
   post.render(time,focus)
-  if (rehearsed) door.ready()
-  if (rehearsed && !settled) { settled = true; setTimeout(populate,600) }
+  // The first few pictures are still for the graphics card to catch its breath.
+  if (rehearsed && ++shown === 4) door.ready()
   panel?.end()
 }
 // The last pass draws straight to the page, which takes a shader of its own.
@@ -829,6 +831,7 @@ const built = Promise.all([build(scene,passes),renderer.compileAsync(onPage,came
 })
 // While the graphics card is busy is also the time to ask for the sound card.
 laid.then(listen.open)
-// Until the robot is here there is nothing to see but the veil, so the first
-// frame waits for it, for the shaders and for the last of the ground.
-Promise.all([arrival,built,laid]).then(() => build(scene)).then(() => renderer.setAnimationLoop(frame))
+// Nothing is seen until all of it is there: the robot, the ground, the plants and
+// the animals. If the animals cannot be fetched, the rest still goes on without.
+const peopled = Promise.all([arrival,laid]).then(populate).catch(error => console.error(error))
+Promise.all([built,peopled]).then(() => build(scene)).then(() => renderer.setAnimationLoop(frame))

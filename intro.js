@@ -34,7 +34,7 @@ export function intro({calm, enter}) {
     enter()
   }
   if (open) page.addEventListener('click',go)
-  else body.classList.remove('intro','loading')
+  else body.classList.remove('intro')
 
   return {
     go,
