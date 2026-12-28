@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { solid } from '../drawing/stencil.js'
 import { drench } from './wet.js'
+import { bowShader, stripes } from '../world/rainbow.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 /*
@@ -94,16 +95,21 @@ function treat(material) {
   material.onBeforeCompile = (program, renderer) => {
     before?.call(material,program,renderer)
     program.uniforms.drench = drench
+    program.uniforms.stripes = stripes
     program.vertexShader = program.vertexShader
       .replace('#include <common>',`#include <common>
         attribute vec3 spot; attribute vec3 halfSize; attribute vec4 marks; attribute float dust;
-        varying vec3 vSpot; varying vec3 vHalf; varying vec4 vMarks; varying float vDown;`)
+        varying vec3 vSpot; varying vec3 vHalf; varying vec4 vMarks; varying float vDown; varying vec3 vAbout;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
-        vSpot = spot; vHalf = halfSize; vMarks = marks; vDown = dust;`)
+        vSpot = spot; vHalf = halfSize; vMarks = marks; vDown = dust;
+        vAbout = (modelMatrix*vec4(transformed,1.)).xyz;`)
     program.fragmentShader = program.fragmentShader
       .replace('#include <common>',`#include <common>
         varying float vDown;
+        varying vec3 vAbout;
         uniform float drench;
+        uniform vec3 stripes;
+        ${bowShader}
         ${shader}`)
       .replace('#include <color_fragment>',`#include <color_fragment>
         // Lenses and rubber are left plain.
@@ -114,7 +120,14 @@ function treat(material) {
         // in runs from the top down.
         float run = drench > .001 ? smoothstep(0.,.3,drench*1.35-.75*blotch(vec3(vSpot.x*9.,vSpot.y*1.7,vSpot.z*9.)+vHalf*5.)-.12) : 0.;
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.47,.27,.1),dirt*.72*(1.-.45*run));
-        diffuseColor.rgb *= mix(vec3(1.),vec3(.7,.7,.78),run);`)
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.7,.7,.78),run);
+        // What a rainbow leaves behind, from the top of him down.
+        if (stripes.z > .001 && vDown > -1.) {
+          float down = 1.-(vAbout.y-stripes.x)/2.15;
+          float on = stripes.z*smoothstep(down-.04,down+.04,stripes.y*1.2-.05);
+          float pale = dot(diffuseColor.rgb,vec3(.3,.5,.2));
+          diffuseColor.rgb = mix(diffuseColor.rgb,bowColor(fract(down*1.75+.5*vSpot.z+.12*vSpot.x))*(.22+1.15*pale),on*.86);
+        }`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.24,run);')
   }
   material.customProgramCacheKey = () => 'finish'
