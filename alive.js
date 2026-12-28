@@ -1763,12 +1763,19 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       // Its turn, then theirs: it does what they do, as well as something that
       // shape can, and they show it how that really goes.
       const {kind} = friend
+      let answered = false
       for (let round = 0; round < 3; round++) {
         yield* mimic(kind,round)
         intent.roll = intent.shift = intent.lean = 0
         intent.height = -.14
         const long = inSight(friend) ? friend.reply?.() ?? 0 : 0
-        if (!long) { if (round) break; yield* rest(.3); continue }
+        if (!long) {
+          if (round === 1 && !answered) return yield* missed(friend)
+          if (round) break
+          yield* rest(.3)
+          continue
+        }
+        answered = true
         intent.eye = 1.55
         for (let t = 0; t < long;) {
           intent.face = Math.atan2(player.x-at.x,player.z-at.z)
@@ -1780,6 +1787,13 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         perk(1.8)
         wiggle = .7
         yield* rest(.35)
+        if (round < 2) continue
+        // Did you see that?
+        intent.gaze = null
+        intent.yaw = viewYaw
+        intent.pitch = .25
+        intent.roll = either(.2)
+        yield* rest(.8)
       }
       intent.roll = intent.shift = intent.lean = 0
       intent.height = 0
@@ -1940,6 +1954,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // Worth walking up to: someone who is up, about, able to answer, and not
   // already leaving. A crab down its hole and a gull out at sea are on the list too.
   function willing(friend) {
+    // The ducks answer together, and not while their mother has gone ahead.
+    if (friend.kind.startsWith('duck') && wild.ducks?.family.mother.away) return false
     return friend.reply && !friend.asleep && !friend.flying && !friend.panic &&
       !(friend.mood > .5) && !busy.has(friend.mood) && !busy.has(friend.doing) && within(friend.at.x,friend.at.z) < -.6 && inSight(friend)
   }
@@ -1981,7 +1997,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     things.ford = Math.abs(player.x) < 13 && player.z > 3 && {at:new THREE.Vector3(path(13),0,player.z < 15.7 ? 13 : 18.4), want:.8*wants('ford',26,170), far:8}
     if (wild) {
       const friend = nearby(), flower = blooming()
-      if (friend) things.company = {at:friend.at, want:2.2*wants('company',6,76), with:friend, far:10}
+      // Coming out of the garden he is on top of the rabbits before they can get used to him.
+      if (friend && !(lately === 'twin' && friend.kind === 'rabbit')) things.company = {at:friend.at, want:2.2*wants('company',6,76), with:friend, far:10}
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
