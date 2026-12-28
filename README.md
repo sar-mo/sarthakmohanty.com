@@ -15,8 +15,10 @@ pnpm dev
 
 ## Where things are
 
-- `main.js` puts the world together and runs it.
-- `terrain.js`, `ground.js`, `grass.js`, `meadow.js`, `tree.js`, `water.js`, `sky.js` and `wind.js` are the place.
-- `gait.js` walks, `alive.js` decides what to do, and `laser.js` is best kept away from the grass.
-- `atmosphere.js` and `effects.js` are the sound.
+- `src/main.js` puts the world together and runs it.
+- `src/world/`, `src/plants/` and `src/animals/` are the place and what lives there.
+- `src/robot/` walks, decides what to do, and has a laser that is best kept away from the grass.
+- `src/sound/`, `src/interface/` and `src/drawing/` are what is heard, touched and seen.
 - `robot.py` builds the robot in Blender.
+
+[GUIDE.md](GUIDE.md) says how it fits together and how to add to it. `pnpm check` and `pnpm test` say whether it still works.

@@ -10,11 +10,16 @@
 		"dev": "vite",
 		"build": "vite build",
 		"preview": "vite preview",
+		"check": "node tests/types.js",
 		"test": "node --test --test-force-exit --test-timeout=600000 tests/*.test.js",
 		"replay": "node tests/compare.js"
 	},
 	"dependencies": {
 		"three": "^0.188.0",
 		"vite": "^8.4.6"
+	},
+	"devDependencies": {
+		"@types/three": "^0.188.0",
+		"typescript": "^7.1.2"
 	}
 }
