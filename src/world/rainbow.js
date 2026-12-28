@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { bank, coastShader, grove, height, hillShader, seaward } from './terrain.js'
 
-const big = 8.6, broad = 1.75
+const big = 10.5, broad = 2.1
+// How far off it likes to stand.
+const far = [7.8,10.5]
 
 /* The colours, from the outside in: soft, and in steps, as everything here is. */
 export const bowShader = `
@@ -16,17 +18,18 @@ export const bowShader = `
 export const stripes = {value:new THREE.Vector3()}
 
 /*
- * After about half of the showers by day, a rainbow stands in the meadow. It would
- * rather not be touched: whoever comes near its end, it moves a little further on. But
- * leave it alone and stand still for a moment, and it comes over by itself.
+ * After about half of the showers by day there is a rainbow. As with any other, it is
+ * only there from a distance. Walk up to where it ends and it thins out, and is gone
+ * before you arrive; and then there it is again, exactly as far away as before. Whoever
+ * does stand in the end of it is the only one who cannot see it.
  */
-export function rainbow(scene, sky, weather, obstacles, random = Math.random) {
+export function rainbow(scene, camera, sky, weather, obstacles, random = Math.random) {
   const between = (a, b) => a+random()*(b-a)
-  const foot = {value:new THREE.Vector3(0,-50,0)}, strength = {value:0}, side = {value:1}, grown = {value:0}
+  const foot = {value:new THREE.Vector3(0,-50,0)}, strength = {value:0}, side = {value:1}
   const shape = new THREE.PlaneGeometry(1,1,64,1)
   // Stands square to the viewer, one end here and the other a good way off.
   const mesh = new THREE.Mesh(shape,new THREE.ShaderMaterial({
-    uniforms:{...sky, foot, strength, side, grown},
+    uniforms:{...sky, foot, strength, side},
     transparent:true, depthWrite:false, side:THREE.DoubleSide,
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
@@ -44,7 +47,7 @@ export function rainbow(scene, sky, weather, obstacles, random = Math.random) {
         gl_Position = projectionMatrix*viewMatrix*vec4(at,1.);
       }`,
     fragmentShader:`
-      uniform float strength, grown;
+      uniform float strength;
       uniform vec3 direct, ambient;
       varying vec3 at;
       varying vec2 on;
@@ -54,10 +57,8 @@ export function rainbow(scene, sky, weather, obstacles, random = Math.random) {
       void main() {
         float up = at.y-hillAt(at.xz);
         // Strongest where it touches, and hardly there at the top.
-        float a = strength*mix(.24,.6,exp(-max(0.,up)*.55));
+        float a = strength*mix(.24,.52,exp(-max(0.,up)*.4));
         a *= smoothstep(-.1,.3,up)*smoothstep(0.,.16,on.y)*smoothstep(1.,.84,on.y);
-        // It comes up out of the ground, and goes back into it.
-        a *= smoothstep(0.,.5,grown*4.-on.x);
         if (a < .004) discard;
         gl_FragColor = vec4(bowColor(on.y)*(ambient*.8+direct*.42+.12),a);
         #include <colorspace_fragment>
@@ -68,42 +69,44 @@ export function rainbow(scene, sky, weather, obstacles, random = Math.random) {
   mesh.visible = false
   scene.add(mesh)
 
-  let phase = 'none', age = 0, seen = 0, due = 0, chance = false, slips = 0, still = 0, slide = 1, worn = 0
-  const from = new THREE.Vector3(), to = new THREE.Vector3(), spot = new THREE.Vector3()
+  let phase = 'none', age = 0, seen = 0, due = 0, chance = false, slips = 0, still = 0, lost = 0, worn = 0
+  const to = new THREE.Vector3()
   const set = next => { phase = next; age = 0 }
-  const fits = (x, z) => Math.hypot(x,z) < 12.5 && bank(x,z) > .5 && seaward(x,z) < -1 && obstacles.every(rock => rock.gap(x,z) > .9)
+  const fits = (x, z) => Math.hypot(x,z) < 15 && bank(x,z) > .5 && seaward(x,z) < -1 && obstacles.every(rock => rock.gap(x,z) > .9)
   // Not behind the oak or a boulder, or he would be all alone back there.
   const hidden = (x, z) => [{center:grove,radius:4.8,deep:11},...obstacles].some(({center,radius,deep = 4.5}) => {
     const dx = center.x-x, dz = center.z-z, along = dx*.316+dz*.949, across = dx*.949-dz*.316
     return along > -1 && along < deep && Math.abs(across) < radius+.3
   })
-  // Somewhere open, `far` from him and as near as can be to straight on.
-  function place(player, way, far, spread) {
+  // Somewhere open, a good way off from him, and still in the picture.
+  function place(player, except) {
+    const wide = Math.min(8,camera.right*.75)
     let least = Infinity
-    for (let i = 0; i < 80; i++) {
-      const a = way+between(-spread,spread), r = between(...far), x = player.x+Math.sin(a)*r, z = player.z+Math.cos(a)*r
-      // It would rather not go off towards the viewer, where there is less to see of it.
-      const cost = Math.abs(a-way)+.09*Math.hypot(x,z)+.12*Math.max(0,z-player.z)+(hidden(x,z) ? 4 : 0)
+    for (let i = 0; i < 160; i++) {
+      const a = between(-Math.PI,Math.PI), r = between(...far), dx = Math.sin(a)*r, dz = Math.cos(a)*r, x = player.x+dx, z = player.z+dz
+      const across = Math.abs(dx*.949-dz*.316), down = dx*.316+dz*.949
+      const cost = Math.max(0,across-wide)+Math.max(0,down-3.5)+.05*Math.hypot(x,z)+(hidden(x,z) ? 5 : 0)+(except && Math.hypot(x-except.x,z-except.z) < 4 ? 3 : 0)+random()
       if (cost < least && fits(x,z)) { least = cost; to.set(x,height(x,z),z) }
     }
-    return least < Infinity
+    if (least === Infinity) return false
+    foot.value.copy(to)
+    // Arching over him, so that both are in the picture.
+    side.value = (player.x-to.x)*.949-(player.z-to.z)*.316 > 0 ? 1 : -1
+    return true
   }
-  const bow = {
+  return {
     foot:foot.value,
-    /* 'none', 'standing', 'coming' to him, or 'worn'. */
+    /* 'none', 'standing' off somewhere, 'ending' on him, or 'worn' by him. */
     get phase() { return phase },
+    /* How often it has gone from under somebody's nose. */
     get slips() { return slips },
-    get sliding() { return slide < 1 },
+    /* How much of it there is to see from here. */
+    get strength() { return strength.value },
     /* Worth going to see. */
-    get ready() { return phase === 'standing' && age > 2.5 },
+    get ready() { return phase === 'standing' && age > 2.5 && strength.value > .5 },
     begin(player) {
-      if (phase !== 'none' && phase !== 'worn' || sky.night.value > .35) return false
-      if (!place(player,between(-Math.PI,Math.PI),[5,8],Math.PI)) return false
-      foot.value.copy(to)
-      // Over him, so that both are in the picture.
-      side.value = (player.x-to.x)*.949-(player.z-to.z)*.316 > 0 ? 1 : -1
-      grown.value = strength.value = slips = still = 0
-      slide = 1
+      if (phase !== 'none' && phase !== 'worn' || sky.night.value > .35 || !place(player)) return false
+      strength.value = slips = still = lost = 0
       set('standing')
       return true
     },
@@ -111,44 +114,48 @@ export function rainbow(scene, sky, weather, obstacles, random = Math.random) {
       age += dt
       if (weather.count !== seen) { seen = weather.count; chance = random() < .5; due = between(5,8) }
       if (chance && weather.phase === 'clearing' && weather.age > due) { chance = false; this.begin(player) }
-      const {value:at} = foot, near = Math.hypot(player.x-at.x,player.z-at.z)
+      const {value:at} = foot
+      const ease = (goal, seconds) => { strength.value += THREE.MathUtils.clamp(goal-strength.value,-dt/seconds,dt/seconds) }
       if (phase === 'standing') {
-        grown.value = Math.min(1,grown.value+dt/3)
-        strength.value = Math.min(1,strength.value+dt/3)
-        if (slide < 1) {
-          slide = Math.min(1,slide+dt/1.15)
-          at.lerpVectors(from,to,slide*slide*(3-2*slide))
-          at.y = height(at.x,at.z)
-        } else if (near < 2.5 && age > 1.5) {
-          const away = Math.atan2(at.x-player.x,at.z-player.z)
-          from.copy(at)
-          if (place(player,away,[4.6,6.4],.7) || place(player,away,[4.6,7],Math.PI)) { slide = 0; slips++; moved?.(at,slips) }
+        const near = Math.hypot(player.x-at.x,player.z-at.z)
+        if (lost > 0) {
+          ease(0,.8)
+          // After the third time it waits to see whether he is coming.
+          if ((lost -= dt) <= 0 && (still > 0 || !place(player,at))) lost = .1
+        } else {
+          ease(THREE.MathUtils.smoothstep(near,3.4,7.6),1.6)
+          if (near < 3.5 && age > 1.5) { slips++; lost = 1.9; moved?.(at,'shimmer') }
         }
         // Three times is enough for anybody.
-        still = slips > 2 && slide === 1 && pace < .2 && near < 11 ? still+dt : 0
-        if (still > 2.6) { from.copy(at); set('coming') }
-        else if (age > 85 || sky.night.value > .5) set('fading')
-      } else if (phase === 'coming') {
-        const t = Math.min(1,age/1.7), eased = t*t*(3-2*t)
-        at.lerpVectors(from,player,eased)
-        at.y = height(at.x,at.z)
-        if (t === 1) { worn = 0; moved?.(at,0); set('worn') }
+        still = slips > 2 && pace < .2 ? still+dt : 0
+        if (still > 2.4) set('ending')
+        else if (age > 90 || sky.night.value > .5) set('fading')
+      } else if (phase === 'ending') {
+        // First it goes from wherever it was, if it was anywhere.
+        const here = Math.hypot(player.x-at.x,player.z-at.z) < .05
+        if (!here && strength.value > .01) ease(0,.7)
+        else {
+          if (!here) moved?.(player,'settle')
+          at.set(player.x,height(player.x,player.z),player.z)
+          side.value = here ? side.value : player.x > 0 ? -1 : 1
+          ease(1,1.5)
+          if (strength.value === 1) { worn = 0; set('worn') }
+        }
       } else if (phase === 'worn') {
-        // Down over him it comes, and there is less and less of it in the air.
         worn = Math.min(1,worn+dt/1.9)
-        strength.value = Math.max(0,strength.value-dt/2.2)
         at.set(player.x,height(player.x,player.z),player.z)
+        // Off he goes, and it is only the paint that comes along.
+        if (age > 4.5 || pace > .8) ease(0,1.6)
         if (age > 40) { strength.value = 0; set('none') }
       } else if (phase === 'fading') {
-        strength.value = Math.max(0,strength.value-dt/4)
+        ease(0,4)
         if (!strength.value) set('none')
       }
       const {value:on} = stripes
       on.x = height(player.x,player.z)
       on.y = worn
-      on.z = phase === 'worn' ? 1-THREE.MathUtils.smoothstep(age,26,40) : Math.max(0,on.z-dt/3)
+      on.z = phase === 'worn' ? 1-THREE.MathUtils.smoothstep(age,28,40) : Math.max(0,on.z-dt/3)
       mesh.visible = strength.value > .003
     }
   }
-  return bow
 }
