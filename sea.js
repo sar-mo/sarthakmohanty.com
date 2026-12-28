@@ -361,6 +361,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color += vec3(.05,.55,.6)*night*smoothstep(.012,.12,abs(memory.x))*.55;
 
         float cover = mix(.18+.27*smoothstep(0.,1.4,s+edge),1.,smoothstep(.03,.6,d)*smoothstep(0.,.9,s));
+        // Nobody sees the bottom that far out, even with the tide gone.
+        cover = max(cover,smoothstep(7.,12.,s));
         cover = max(cover,dab*.96);
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
