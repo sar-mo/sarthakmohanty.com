@@ -217,7 +217,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       void main() {
         vec2 p = position.xz;
         float s = seaward(p);
-        float open = smoothstep(1.4,9.,s);
+        float open = chopAt(s);
         vec4 swell = swellAt(p)*open;
         vec3 wave = breakerAt(s,p.y,seaTime);
         float film = .025+.055*smoothstep(0.,1.2,washAt(p.y,seaTime)+s);
@@ -225,8 +225,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
         spot = p;
         deep = y-bed;
         // Crests lean the way they are going.
-        p.x += wave.x*.75*(1.-smoothstep(2.,6.,s))*smoothstep(0.,1.2,s);
-        p += swell.yz*.7;
+        float lean = max(0.,wave.x);
+        p.x += lean*(.3+.75*lean*(1.-smoothstep(3.,7.,s))*smoothstep(1.2,3.,s))*smoothstep(0.,1.2,s);
+        p += swell.yz*.6;
         at = vec3(p.x,y,p.y);
         vec4 mvPosition = viewMatrix*vec4(at,1.);
         gl_Position = projectionMatrix*mvPosition;
@@ -243,28 +244,31 @@ export function sea(scene, sky, shore, sparks, coarse) {
       ${shoreShader}
       ${oceanShader}
       const vec3 view = vec3(.2723,.5083,.8170);
+      // The big waves alone: how high here, and how steep toward the beach.
+      vec2 roller;
       // Slope and foam of the whole surface, open sea and breakers together.
       vec3 slopeAt(vec2 p, float s, float open) {
         const float e = .16;
         vec2 slope = vec2(0.);
         float froth = 0.;
-        // Swell far out, breakers close in: most places have only one of them.
         if (open > .004) {
           vec4 here = swellAt(p);
           slope = vec2(swellAt(p+vec2(e,0.)).x-here.x,swellAt(p+vec2(0.,e)).x-here.x)/e*.62*open;
           froth = here.w*open;
         }
-        if (s > 15.2) return vec3(slope,froth);
-        float t = seaTime;
-        slope.x -= (breakerAt(s+.07,p.y,t).x-breakerAt(s-.07,p.y,t).x)/.14;
-        slope.y += (breakerAt(s,p.y+.15,t).x-breakerAt(s,p.y-.15,t).x)/.3;
+        float here = breakerAt(s,p.y,seaTime).x;
+        roller = vec2(here,(here-breakerAt(s+.09,p.y,seaTime).x)/.09);
+        slope.x += roller.y;
+        // Only the tallest crests out there blow over into white.
+        froth *= smoothstep(.1,.26,here);
+        slope.y += (breakerAt(s,p.y+.2,seaTime).x-here)/.2;
         return vec3(slope,froth);
       }
       void main() {
         float s = seaward(spot);
         float edge = washAt(spot.y,seaTime);
         if (s+edge < 0.) discard;
-        float open = smoothstep(1.4,9.,s);
+        float open = chopAt(s);
         // Painted in short strokes that lie along the waves. Each is one colour,
         // the way each blade of grass is.
         vec2 lay = vec2(spot.x+.25*sin(spot.y*.5),spot.y)/vec2(.15,.62);
@@ -273,7 +277,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec2 cell = floor(lay);
         float luck = dice(cell);
         vec2 middle = vec2((row+.5)*.15-.25*sin(spot.y*.5),(cell.y+.5-dice(vec2(row,3.))*7.)*.62);
-        vec2 stroke = mix(spot,middle,.62);
+        vec2 stroke = mix(spot,middle,.45);
         vec3 lie = slopeAt(stroke,seaward(stroke),open);
         vec2 slope = lie.xy;
 
@@ -294,19 +298,29 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
         // Green over sand, teal further out, ink in the troughs.
         float d = max(0.,deep);
-        vec3 body = mix(vec3(.17,.55,.4),vec3(.02,.27,.27),smoothstep(.12,1.1,d));
-        body = mix(body,vec3(.006,.115,.17),smoothstep(.7,2.6,d));
+        // It turns with distance and never at a line, for the bed does not show.
+        float out1 = max(0.,s+1.6*sin(spot.y*.21+1.)+1.1*sin(spot.y*.5+spot.x*.23));
+        vec3 body = mix(vec3(.16,.52,.4),vec3(.02,.27,.26),1.-exp(-out1/5.));
+        body = mix(body,vec3(.008,.13,.19),1.-exp(-out1*out1/700.));
         float lift = at.y-(${tide.toFixed(2)})-flood;
-        body *= (.86+1.7*clamp(lift,-.3,.4))*(.91+.18*luck);
+        body *= (.95+.4*clamp(lift,-.3,.4))*(.91+.18*luck);
+        // The side facing the beach stands in its own shade, and the long back
+        // of the wave lies open to the sky.
+        float face = smoothstep(.01,.2,-roller.y), back = smoothstep(.0,.16,roller.y);
+        body = mix(body,mix(vec3(.02,.2,.15),vec3(.008,.1,.13),1.-exp(-out1/9.))*(.8+.4*luck),face*.78);
+        body = mix(body,body*1.12+vec3(.01,.02,.02),back);
         // Thin crests let the light through from behind.
-        float thin = smoothstep(.06,.34,lift)*smoothstep(-.1,-.6,slope.x);
-        vec3 color = body*light*1.25+vec3(.12,.5,.36)*(ambient*.4+direct*lit)*thin*.55;
+        float thin = smoothstep(.2,.5,roller.x)*smoothstep(-.06,-.4,roller.y)*smoothstep(-1.5,-.5,roller.y);
+        vec3 color = body*light*1.25+vec3(.12,.5,.36)*(ambient*.4+direct*lit)*thin*.42;
 
         // The sky lies on it, more the flatter it is seen.
         float facing = clamp(dot(normal,view),0.,1.);
         float sheen = .03+.5*pow(1.-facing,2.6);
         vec3 above = mix(fogColor,ambient*mix(vec3(.95,1.3,1.75),vec3(1.5),night),.7);
         color = mix(color,above,sheen);
+        // Along the top of each swell the sky lies flat: broken pale strokes.
+        float top = smoothstep(.1,.3,roller.x)*(1.-smoothstep(.02,.16,abs(roller.y-.02)));
+        color = mix(color,above*.8+direct*lit*.3,top*smoothstep(.3,.75,luck+.3*smoothstep(.2,.5,roller.x)-.15)*.42);
         // Low sun lies along the sea: strokes tipped toward it go copper, and the
         // ones tipped away keep the violet of the sky behind.
         float late = smoothstep(.1,.9,dusk)*smoothstep(.1,.8,d);
@@ -345,9 +359,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // On the darkest nights something in the water answers a footstep.
         color += vec3(.05,.55,.6)*night*smoothstep(.012,.12,abs(memory.x))*.55;
 
-        float cover = mix(.18+.27*smoothstep(0.,1.4,s+edge),1.,smoothstep(.03,.6,d)*smoothstep(0.,.9,s));
-        // Nobody sees the bottom that far out, even with the tide gone.
-        cover = max(cover,smoothstep(7.,12.,s));
+        float cover = mix(.16+.84*(1.-exp(-d*5.)),1.,smoothstep(6.,12.,s));
+        cover = max(cover,face*.9*smoothstep(.03,.2,roller.x));
         cover = max(cover,dab*.96);
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
