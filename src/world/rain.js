@@ -45,7 +45,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
       onto = 0.;
       if (sea > 0.) { y = max(y,${f(tide)}+flood); onto = 1.; }
       else if (bankAt(p) < 0.) { y = max(y,streamLevel(p.x)); onto = 1.; }
-      else if (poolAt(p) < 1.) onto = 1.;
+      else if (poolAt(p) < 1.) { y = dipped(p,y); onto = 1.; }
       vec2 off = p-vec2(${f(grove.x)},${f(grove.z)});
       // Some always find a way between the leaves.
       if (dot(off,off) < 36. && fract(luck.x*7.+turn*.37) > .13) for (int i = 0; i < ${pads.length}; i++) {

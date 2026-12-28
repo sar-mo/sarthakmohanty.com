@@ -325,7 +325,7 @@ export function ducks(world) {
     const dx = b.tx-at.x, dz = b.tz-at.z, dist = Math.hypot(dx,dz)
     let v = 0, err = b.face === null ? 0 : wrap(b.face-b.yaw)
     if (b.speed && dist > .02) {
-      err = wrap(clear(b,Math.atan2(dx,dz),dist)-b.yaw)
+      err = wrap((b.coming > 18 ? Math.atan2(dx,dz) : clear(b,Math.atan2(dx,dz),dist))-b.yaw)
       v = b.speed*Math.min(1,dist/(young ? .16 : .3)+.08)*Math.max(wet ? .12 : 0,Math.cos(err))**1.4
     }
     // Hard work against the stream where it is narrow, easy going down it.
@@ -341,7 +341,8 @@ export function ducks(world) {
     const gust = wind?.at(at) ?? 0
     b.gust = gust
     if (gust > .1 && wet) { at.x += wind.direction.x*gust*.12*dt; at.z += wind.direction.z*gust*.12*dt }
-    for (const solid of round) around(b,solid)
+    // One that has been stuck behind a stone for long enough goes over it.
+    if (!(b.coming > 18)) for (const solid of round) around(b,solid)
     for (const leg of legs) around(b,leg)
 
     // The ground, or the water, a little ahead and behind sets how the body lies.
@@ -1031,7 +1032,8 @@ export function ducks(world) {
         b.rush = d > .8 ? 1 : 0
         // Still not there: a stone is in the way, so it tries round one side and then the other.
         b.coming = (b.coming ?? 0)+dt
-        if (b.coming > 6 && b.coming%4 < 1.6) {
+        if (b.coming > 18 && b.coming-dt <= 18) jump(b,1.1)
+        if (b.coming > 6 && b.coming < 18 && b.coming%4 < 1.6) {
           const a = Math.atan2(to.x-at.x,to.z-at.z)+(b.coming%8 < 4 ? 1.4 : -1.4)
           to.x = at.x+Math.sin(a)*.6; to.z = at.z+Math.cos(a)*.6
         }

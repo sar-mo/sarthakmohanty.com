@@ -277,6 +277,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       yield* rest(9)
     },
     *back() {
+      leaving = true
       face = toward(home.at)
       ask({nod:-.2, rise:.02, open:.5})
       yield* rest(.3)
@@ -287,8 +288,8 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     }
   }
   const offset = new THREE.Vector3()
-  let sunk = 0, flying = false, still = false
-  function land() { aboard = null; flying = false; offset.set(0,0,0); phase = 'out'; home.press(.7); face = toward(robot.at); ask({squash:.4}); fall = -.4 }
+  let sunk = 0, flying = false, still = false, leaving = false
+  function land() { aboard = null; leaving = false; flying = false; offset.set(0,0,0); phase = 'out'; home.press(.7); face = toward(robot.at); ask({squash:.4}); fall = -.4 }
   function* flutter(goalAt, seconds, rise) {
     from.copy(at)
     flying = true
@@ -310,7 +311,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     if (phase === 'out' && force > .12 && !['hatch','trick'].includes(kind)) scared = 1
   }})
   let kind = ''
-  const run = (name, generator) => { kind = name; doing = generator; doing.next() }
+  const run = (name, generator) => { leaving = false; kind = name; doing = generator; doing.next() }
   const api = {
     at, eye, egg, being,
     get phase() { return phase },
@@ -331,14 +332,14 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     unhat,
     /* Something is on the way, or has just been given. */
     hungry() { eager = 9 },
-    fed() { eager = 0; run('trick',function*() { ask({beak:.2, nod:-.5, rise:.02}); yield* rest(.5); ask({fluff:.12, squash:.15}); yield* rest(.5) }()) },
+    fed() { eager = 0; if (flying || aboard || offset.lengthSq() > .0001) return; run('trick',function*() { ask({beak:.2, nod:-.5, rise:.02}); yield* rest(.5); ask({fluff:.12, squash:.15}); yield* rest(.5) }()) },
     update(dt) {
       time += dt
       eager = Math.max(0,eager-dt)
       if (!still) { still = true; egg.rotation.set(-.35,.5,lean) }
       if (doing) { if (doing.next(dt).done) { doing = null; kind = '' } }
       // He walked off with it, or was taken off. It does not wait to find out where to.
-      if (aboard && (robot.driven || robot.pace > .35 || kind === '' || robot.mind?.activity !== 'chick')) api.play('back')
+      if (aboard && !leaving && (robot.driven || robot.pace > .35 || kind === '' || robot.mind?.activity !== 'chick')) api.play('back')
       if (phase === 'aboard' && !aboard && kind !== 'trick') land()
       if (scared && phase === 'out') { scared = 0; run('cower',cower()) }
       if (!doing && phase === 'out') run('pass',passing())

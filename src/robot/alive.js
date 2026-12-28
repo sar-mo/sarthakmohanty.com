@@ -173,8 +173,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         else if (young.idle) things.chick = {at:nest.at, want:1.2*wants('chick',0,190)*THREE.MathUtils.smoothstep(since('hatch'),50,90), far:9}
       }
       const troop = now.wild.ducks?.troop
-      // Not straight after a rainbow. There is no hurry.
-      if (troop?.ready && now.clock > 40 && (last.rainbow === undefined || since('rainbow') > 400) && wants('parade',55,420) > 0 && march.course()) things.parade = {at:now.wild.ducks.family.mother.at, want:1.6*wants('parade',55,420), far:11}
+      // Once in a long while, and not straight after a rainbow. There is no hurry.
+      if (troop?.ready && now.clock > 40 && (last.parade === undefined || since('parade') > 1500) && (last.rainbow === undefined || since('rainbow') > 400) && wants('parade',55,420) > 0 && march.course()) things.parade = {at:now.wild.ducks.family.mother.at, want:1.6*wants('parade',55,420), far:11}
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.

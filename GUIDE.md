@@ -41,7 +41,9 @@ A visitor can take over at any moment, so nobody else's story may hang on a scen
 `world/weather.js` decides when it rains and how hard, and keeps count of what has fallen: `rain` coming down, `cover` overhead, `wet` ground, and `brim`, how much stands on it. Every shader that has the sky has these. Anything new that lives outdoors should have an opinion about rain, and about the minutes after it.
 
 - `rain.js` is the drops, `runoff.js` finds the hollows where puddles stand, `damp.js` is the wet ground, and `robot/wet.js` is how wet he is.
-- `rainbow.js` comes after about half of the showers by day.
+- `prints.js` is what his feet leave in mud, and `drips.js` is what the oak lets go of. Toadstools swell, worms come up, and birds come down for both.
+- About a quarter of the showers by day are sunshowers, and in most of the others the clouds part once.
+- `rainbow.js` comes after most sunshowers and some of the rest. It is only there from a distance.
 - A shower stays under a minute, and it is bright. No thunder.
 
 ## Style
