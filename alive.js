@@ -449,7 +449,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     // Quick while it is far off, and on tiptoe for the last of it: they mind the
     // hurry more than they mind him. Near enough will do, but not with his back
     // to the viewer: then he goes the rest of the way round.
-    const slow = /gull|duck/.test(friend.kind) ? 1 : 1.35
+    const slow = /bird|rabbit/.test(friend.kind) ? 1.35 : 1
     const seen = () => (at.x-player.x)*view.x+(at.z-player.z)*view.z > .2*flat(at,player)*Math.hypot(view.x,view.z)
     let crept = 0
     if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > (seen() ? 2 : 6) && flat(at,player) < keep+.8,1.4),dt => {
