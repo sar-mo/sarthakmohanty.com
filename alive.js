@@ -424,17 +424,17 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   function stance({kind,at}) {
     const keep = shy[kind] ?? 3.5
     const stand = new THREE.Vector3(), spot = new THREE.Vector3(), front = Math.atan2(view.x,view.z)
-    let best = 12
+    let best = 14
     for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
       const angle = front+side*turn, x = at.x-Math.sin(angle)*keep, z = at.z-Math.cos(angle)*keep
-      const cost = Math.hypot(x-player.x,z-player.z)*.7+2.4*Math.abs(turn-.9)+(visible(spot.set(x,0,z)) ? 0 : 2.5)
+      const cost = Math.hypot(x-player.x,z-player.z)*.7+4*Math.abs(turn-.9)+(visible(spot.set(x,0,z)) ? 0 : 2.5)
       if (within(x,z) > -.6) continue
       // Not through the middle of them.
       const dx = x-player.x, dz = z-player.z, t = clamp(((at.x-player.x)*dx+(at.z-player.z)*dz)/(dx*dx+dz*dz || 1),0,1)
       if (cost >= best || Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) < keep*.72 || !free(spot.set(x,0,z),.05)) continue
       best = cost; stand.set(x,0,z)
     }
-    return best < 12 ? stand : null
+    return best < 14 ? stand : null
   }
   function* visit(friend) {
     const {at} = friend, keep = shy[friend.kind] ?? 3.5
@@ -447,12 +447,15 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     intent.height = -.16
     const stand = stance(friend)
     // Quick while it is far off, and on tiptoe for the last of it: they mind the
-    // hurry more than they mind him.
+    // hurry more than they mind him. Near enough will do, but not with his back
+    // to the viewer: then he goes the rest of the way round.
+    const slow = /gull|duck/.test(friend.kind) ? 1 : 1.35
+    const seen = () => (at.x-player.x)*view.x+(at.z-player.z)*view.z > .2*flat(at,player)*Math.hypot(view.x,view.z)
     let crept = 0
-    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > 2.6 && flat(at,player) < keep+.8,1.4),dt => {
+    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > (seen() ? 2 : 6) && flat(at,player) < keep+.8,1.4),dt => {
       const near = flat(at,player) < keep+2
       if (near) crept += dt
-      intent.speed = near ? 1 : 2.4
+      intent.speed = near ? slow : 2.4
       intent.height = near ? -.24 : -.05
     })
     else if (flat(at,player) > keep+.6) {
@@ -487,8 +490,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     // Its turn, then theirs: it does what they do, as well as something that
     // shape can, and they show it how that really goes.
     const {kind} = friend
+    const rounds = random() < .5 ? 2 : 3
     let answered = false
-    for (let round = 0; round < 3; round++) {
+    for (let round = 0; round < rounds; round++) {
       yield* mimic(kind,round)
       intent.roll = intent.shift = intent.lean = 0
       intent.height = -.14
@@ -511,7 +515,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       perk(1.8)
       wiggle = .7
       yield* rest(.35)
-      if (round < 2) continue
+      if (round < rounds-1) continue
       // Did you see that?
       intent.gaze = null
       intent.yaw = viewYaw
