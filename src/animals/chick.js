@@ -338,7 +338,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       if (!still) { still = true; egg.rotation.set(-.35,.5,lean) }
       if (doing) { if (doing.next(dt).done) { doing = null; kind = '' } }
       // He walked off with it, or was taken off. It does not wait to find out where to.
-      if (aboard && (robot.driven || robot.pace > .35 || kind === '')) api.play('back')
+      if (aboard && (robot.driven || robot.pace > .35 || kind === '' || robot.mind?.activity !== 'chick')) api.play('back')
       if (phase === 'aboard' && !aboard && kind !== 'trick') land()
       if (scared && phase === 'out') { scared = 0; run('cower',cower()) }
       if (!doing && phase === 'out') run('pass',passing())

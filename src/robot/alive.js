@@ -120,6 +120,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // These do not count as having done something.
   const quietly = ['drop','stroll','scan','pause','follow','watch','shrug','bored','settle','brace','home','greet']
 
+  // Nothing short of a fire gets him away from these.
+  const engrossed = ['hatch','chick','parade','rainbow']
+
   function start(name, ...details) {
     current?.run.return()
     relax()
@@ -422,7 +425,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         pose.fuss = false
       } else {
         // Too ashamed, or too windswept, to be distracted by a cursor.
-        const busy = current?.name === 'guilt' || current?.name === 'brace' && !attention.called
+        const busy = current?.name === 'guilt' || engrossed.includes(current?.name) || current?.name === 'brace' && !attention.called
         if (busy) attention.on = false
         else notice(dt)
         // Nothing is more important than being on fire: whatever it is doing,
@@ -431,16 +434,16 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           attention.on = false
           start('guilt',!!regret)
           regret = null
-        } else if (wind?.at(player) > .5 && !['brace','guilt'].includes(current?.name)) {
+        } else if (wind?.at(player) > .5 && !['brace','guilt',...engrossed].includes(current?.name)) {
           attention.on = false
           // Blown off something it had barely begun: it will want to try again.
           if (current && now.clock-last[current.name] < 8) delete last[current.name]
           start('brace')
-        } else if (weather?.phase === 'gathering' && weather.age > (['scan','stroll','pause',undefined].includes(current?.name) ? 9 : 11) && now.felt !== weather.count && !attention.on && !['guilt','brace','watch'].includes(current?.name)) {
+        } else if (weather?.phase === 'gathering' && weather.age > (['scan','stroll','pause',undefined].includes(current?.name) ? 9 : 11) && now.felt !== weather.count && !attention.on && !['guilt','brace','watch',...engrossed].includes(current?.name)) {
           now.felt = weather.count
           start('drop')
         } else if (attention.on && current?.name !== 'watch') start('watch')
-        else if (!['guest','nap','stack','brace'].includes(current?.name) && !attention.on && now.clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
+        else if (!['guest','nap','stack','brace',...engrossed].includes(current?.name) && !attention.on && now.clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
         else if (!current) {
           // The first thing it does is notice the visitor.
           if (last.greet === undefined) start('greet')
