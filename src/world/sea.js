@@ -5,6 +5,7 @@ import { ocean, oceanShader } from './ocean.js'
 import { surge, surgeShader } from './surge.js'
 import { skyShader } from './sky.js'
 import { above } from './burn.js'
+import { dimpleShader } from './rain.js'
 import { field } from '../drawing/stencil.js'
 
 // The strip of beach that remembers things: from far up the sand to the edge of
@@ -280,6 +281,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       ${beachShader}
       ${shoreShader}
       ${surgeShader}
+      ${dimpleShader}
       ${oceanShader}
       const vec3 view = vec3(.2723,.5083,.8170);
       // How the small ripples lie: the same sea again, a fraction of the size,
@@ -354,6 +356,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         slope += squall*.22*vec2(sin(spot.x*7.+seaTime*5.+luck*6.),cos(spot.y*5.-seaTime*4.+luck*5.));
         slope += (vec2(luck,dice(cell+9.))-.5)*.085;
 
+        vec3 dimples = dimplesAt(spot,seaTime,rain*smoothstep(-.2,.8,s+edge));
+        slope += dimples.xy*.5;
         vec3 normal = normalize(vec3(-slope.x,1.,-slope.y));
         float lit = shadowAt(at)*mix(.35,1.,cloudLight(at));
         vec3 light = ambient+direct*lit*(.35+.75*max(0.,dot(normal,toSun)));
@@ -394,6 +398,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color = mix(color,mix(ambient*vec3(.62,.78,.88),direct*vec3(.72,.64,.74)*(.4+.6*lit),east),dawn*smoothstep(.1,.8,d)*mix(.34,.5,east));
         color *= 1.-.3*squall;
 
+        color += dimples.z*(ambient*.3+direct*lit*.25);
         // The sun on the water. Ripples too fine to draw tip every way at once,
         // and wherever one is tipped just so it throws the sun straight back.
         float glint = 0., shimmer = 0.;

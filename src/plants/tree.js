@@ -363,6 +363,8 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
         toss(leaf,between(-2.6,2.6),between(1.4,2.8),between(-2.6,2.6))
       }
     },
+    /* Is there a roof of leaves over this spot? */
+    roof(x, z, margin = 0) { return pads.some(([a,,b,wide]) => Math.hypot(x-base.x-a,z-base.z-b) < wide*.95-margin) },
     /* Lets a drop go from somewhere along the edge of a layer of leaves. */
     drip(spot) {
       const [x,y,z,wide] = anyone(), a = random()*2*Math.PI, r = wide*(.45+.5*random())

@@ -213,6 +213,7 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
       }`})
 
   const pool = Array.from({length:limit}, (_,i) => ({x:0, y:0, z:0, age:0, wait:0, lasts:0, size:0, seed:i*.37%1, out:9, burning:false, holds:false, due:0}))
+  const mist = new THREE.Color()
   let next = 0
   let power = 0
   const lent = new THREE.Vector3(), spot = new THREE.Vector3()
@@ -228,6 +229,7 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
   }
 
   return {
+    rain:0, roof:null,
     /* Lend a real light to whichever fire is nearest, for the robot and rocks. */
     lend(light, near) {
       let best = null, most = .02
@@ -284,6 +286,16 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
         if (flame.wait > 0) { flame.wait -= dt; continue }
         if (!flame.burning && flame.out > (flame.holds ? cools : 1)) continue
         flame.age += dt
+        // Rain has the small ones out at once and the big ones in a few seconds.
+        if (flame.burning && this.rain > .12 && !this.roof?.(flame.x,flame.z)) {
+          flame.age += dt*this.rain*(flame.holds ? 2.6 : 5)
+          flame.hiss = (flame.hiss ?? 0)-dt*this.rain
+          if (flame.hiss < 0) {
+            flame.hiss = between(.05,.2)
+            sparks.steam(flame.x+between(-.2,.2),flame.y+between(.1,.5)*flame.size,flame.z+between(-.2,.2),mist.setScalar(.35).add(sky.ambient.value).clone(),between(.08,.17))
+            this.hissed?.(flame)
+          }
+        }
         if (flame.burning) {
           const under = feet.some(foot => Math.hypot(foot.x-flame.x,foot.z-flame.z) < .4 && foot.y-flame.y < .32)
           let stamped = under && !flame.under

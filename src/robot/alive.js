@@ -10,6 +10,7 @@ import { fire } from './scenes/fire.js'
 import { idling } from './scenes/idling.js'
 import { meadow } from './scenes/meadow.js'
 import { oak } from './scenes/oak.js'
+import { rain } from './scenes/rain.js'
 import { stones } from './scenes/stones.js'
 import { water } from './scenes/water.js'
 import { spring } from './spring.js'
@@ -21,7 +22,7 @@ import { spring } from './spring.js'
  * interrupted at any moment without a visible cut.
  */
 export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, view, yaw, pebbles, tree, swing, clocks,
-  puddles, sea, finds = [], say, dab, burst, jaw, wind, sky, random = Math.random,
+  puddles, sea, weather, soak, drips, finds = [], say, dab, burst, jaw, wind, sky, random = Math.random,
   player, cursor}) {
   const between = (a,b) => a + random()*(b-a)
   const either = value => random() < .5 ? value : -value
@@ -61,6 +62,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     // Seconds of wagging left, how dizzy it is from 0 to 1, and when it was last shoved.
     wiggle:0, daze:0, knocked:-9,
     dreaming:false,
+    // Which shower he has already been surprised by.
+    felt:0,
     // Butterflies are welcome to land until then.
     hosting:-9
   }
@@ -95,6 +98,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // each of these can use the ones before it.
   const self = {
     // The world.
+    weather, soak, drips, head,
     blaze, burst, clocks, dab, flock, flowers, obstacles, pebbles, pollen, puddles, random, say, sea, swing, tree, view, wind,
     // The two in it.
     player, cursor,
@@ -105,15 +109,15 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   }
   Object.assign(self,moves(self))
   Object.assign(self,fits(self))
-  const others = company(self), grass = meadow(self)
+  const others = company(self), grass = meadow(self), wet = rain(self)
   const {route} = self, {inSight, nearby} = others, {blooming, reflecting} = grass
   const behaviors = {
     ...idling(self), ...butterflies(self), ...fire(self), ...stones(self), ...oak(self), ...water(self),
-    ...grass.scenes, ...others.scenes
+    ...grass.scenes, ...others.scenes, ...wet.scenes
   }
 
   // These do not count as having done something.
-  const quietly = ['stroll','scan','pause','follow','watch','shrug','bored','settle','brace','home','greet']
+  const quietly = ['drop','stroll','scan','pause','follow','watch','shrug','bored','settle','brace','home','greet']
 
   function start(name, ...details) {
     current?.run.return()
@@ -168,6 +172,16 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       const find = finds.filter(find => !found.includes(find) && sea.water(find.at.x,find.at.z) < .05).sort((a,b) => flat(a.at,player)-flat(b.at,player))[0]
       if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,80), with:find}
     }
+    // Rain changes what is worth doing. Nobody else is out, and there is so much water.
+    const falling = weather?.rain.value ?? 0, standing = weather?.brim.value ?? 0
+    if (falling > .1 || standing > .35) {
+      const pool = wet.wade()
+      if (pool) things.stomp = {at:pool.at, want:(falling > .1 ? 3 : .8)*wants('stomp',0,150), far:14}
+    }
+    if (falling > .1) {
+      if (weather.pouring && weather.age < 24 && wet.roof()) things.shelter = {at:tree.base, want:4*wants('shelter',0,200), far:14}
+      for (const name of ['nap','chase','stack','romp','twin']) things[name] = false
+    }
     let sum = 0
     for (const [name,thing] of Object.entries(things)) {
       if (!thing) continue
@@ -221,7 +235,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     nap:{play:1.5, mirror:1.6, sniff:1.4, bump:.3},
     guest:{chase:4, sniff:1.4},
     company:{mirror:1.5, chase:.8, bump:.4},
-    ford:{company:1.6, mirror:.5},
+    ford:{company:1.6, mirror:.5, stomp:.3},
+    stomp:{romp:1.8, dare:.4, ford:.4, mirror:1.4},
+    shelter:{stomp:3, bump:.2},
     twin:{company:.3, chase:1.5},
     blossom:{dare:1.5, comb:1.5}
   }
@@ -357,7 +373,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     /* Whoever it is with, so that both can be kept in the picture. */
     get beside() { return !controlled && current?.name === 'company' && now.watched && inSight(now.watched) ? now.watched.at : null },
     /* How near the viewer should be to follow what it is doing. */
-    get close() { return controlled || !current || intent.goal && intent.speed > 1.8 ? 1 : {sniff:1.3, blossom:1.24, mirror:1.24, comb:1.24, company:1.32, stack:1.2, guest:1.35, twin:1.2}[current.name] ?? 1 },
+    get close() {
+      // From under the tree there is more to see: all the rain he is not in.
+      if (!controlled && current?.name === 'shelter') return .85
+      return controlled || !current || intent.goal && intent.speed > 1.8 ? 1 : {sniff:1.3, blossom:1.24, mirror:1.24, comb:1.24, company:1.32, stack:1.2, guest:1.35, twin:1.2, drop:1.24, stomp:1.2}[current.name] ?? 1
+    },
     get activity() { return controlled ? 'controlled' : current?.name ?? 'idle' },
 
     /* Advance the mind and body. Returns nothing; read velocity, heading, pose. */
@@ -404,6 +424,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           // Blown off something it had barely begun: it will want to try again.
           if (current && now.clock-last[current.name] < 8) delete last[current.name]
           start('brace')
+        } else if (weather?.phase === 'gathering' && weather.age > (['scan','stroll','pause',undefined].includes(current?.name) ? 9 : 11) && now.felt !== weather.count && !attention.on && !['guilt','brace','watch'].includes(current?.name)) {
+          now.felt = weather.count
+          start('drop')
         } else if (attention.on && current?.name !== 'watch') start('watch')
         else if (!['guest','nap','stack','brace'].includes(current?.name) && !attention.on && now.clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
         else if (!current) {

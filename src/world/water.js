@@ -94,6 +94,17 @@ export function water(sky, sparks, stones) {
     },
     /* Something slapped the surface. */
     splash(x, z, amount) { drops(x,z,amount,1.3,2.6) },
+    /* Somebody jumped in: a ring of it goes up all round, from 0 to 1. */
+    heave(x, z, force) {
+      const y = surface(x,z)+.04, count = 16+190*force*force
+      for (let i = 0; i < count; i++) {
+        // Thrown out in tongues, not evenly: the longest reach furthest and are thinnest.
+        const a = Math.random()*Math.PI*2, tongue = .55+.45*Math.sin(a*5+x)*Math.sin(a*3+z), k = Math.sqrt(Math.random())
+        const r = .4+.6*force+.3*Math.random(), out = (.6+1.1*force)*(.3+.7*k)*tongue, up = (1.7+5.4*force)*(.35+.65*k)*tongue
+        sparks.droplet(x+Math.cos(a)*r,y,z+Math.sin(a)*r,Math.cos(a)*out,up,Math.sin(a)*out,shade(1.05+.75*Math.random()),1.7,(.055+.09*Math.random()**2)*(.7+.6*force)*(1.2-.5*k))
+      }
+      for (let i = 0; i < 6*force; i++) { const a = i*1.1; push(x+Math.cos(a)*.6,z+Math.sin(a)*.6,.16,1.6*force) }
+    },
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true})) },
 
     /* A shot overhead: the puddle is torn open and thrown into the air. */

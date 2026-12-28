@@ -197,7 +197,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       if (rain > .01) {
         vec3 p = worldAt(at,d);
         float drift = textureLod(cloudMap,p.xz*.035-vec2(clock*.05,-clock*.018),0.).r;
-        color = mix(color,haze*.96,rain*(.05+.2*smoothstep(3.,14.,length(p.xz-centre.xz)))*(.55+.9*drift));
+        color = mix(color,haze*.96,rain*(.02+.19*smoothstep(3.,14.,length(p.xz-centre.xz)))*(.55+.9*drift));
       }
       vec4 light = texture2D(glow,at);
       color += light.rgb*mix(.55,1.1,night);

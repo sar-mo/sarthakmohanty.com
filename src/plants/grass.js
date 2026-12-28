@@ -99,6 +99,12 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         float laid = flat3.z*(.8+.4*luck);
         p.xz += weight*flat3.xy*1.15;
         p.y -= weight*laid*.72;
+        // Wet, it hangs lower, and shivers wherever a drop gets it.
+        if (soaked > .01) {
+          float beat = time*(1.9+luck)+luck*47., hit = step(fract(sin(floor(beat)*12.9+luck*91.)*4375.5),.5*rain)*exp(-fract(beat)*7.);
+          p.y -= weight*(.2*soaked+.42*hit);
+          p.xz += weight*hit*.3*vec2(sin(luck*50.),cos(luck*50.));
+        }
         // The shot's pressure wave rolls outward and flattens the field.
         vec2 away;
         float beam = fromBeam(root.xz,away);
@@ -113,6 +119,10 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         vec3 color = mix(vec3(.035,.095,.04),tip,.16+.84*pow(t,.85));
         color *= .9+.2*luck;
         color *= 1.+.3*smoothstep(.5,.8,swell)*t+.45*squall*t+.16*laid*t;
+
+        // Rain deepens it, and puts a cold shine along whatever lies over.
+        color *= mix(vec3(1.),vec3(.78,.88,.84),soaked);
+        color += vec3(.055,.075,.08)*soaked*smoothstep(.45,.9,t)*step(.55,luck);
 
         // Dew turns it silver, except where something has been through.
         float dewy = dawn > .02 ? dawn*(1.-shakenAt(root.xz)) : 0.;

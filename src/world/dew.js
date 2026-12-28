@@ -7,7 +7,7 @@ import { glowing } from '../drawing/stencil.js'
 const box = 24
 
 /*
- * Drops on the tips of the grass at first light. Each catches the sun for a
+ * Drops on the tips of the grass, at first light and after rain. Each catches the sun for a
  * moment as its blade stirs, then hands it on to another. Wherever something
  * has walked they are gone.
  */
@@ -45,7 +45,7 @@ export function dew(scene, sky, trail, coarse) {
         if (vergeAt(p) < .25 || sandAt(p) > .3 || poolAt(p) < 1.25 || bankAt(p) < .1) return;
         float stir = textureLod(cloudMap,p*.05-vec2(time*.045,-time*.016),0.).r;
         float turn = sin(time*(.5+.7*luck.x)+luck.y*44.+stir*16.);
-        float bright = smoothstep(.84,1.,turn)*dawn*(1.-shakenAt(p));
+        float bright = smoothstep(.84,1.,turn)*max(dawn,.9*soaked*(1.-.7*rain)*(1.-.6*cover))*(1.-shakenAt(p));
         vec2 edge = abs(p-middle.xz);
         bright *= smoothstep(${box/2}.,${box/2-3}.,max(edge.x,edge.y));
         if (bright < .02) return;
@@ -71,7 +71,7 @@ export function dew(scene, sky, trail, coarse) {
   return {
     scale,
     update(now, focus) {
-      points.visible = sky.dawn.value > .02
+      points.visible = sky.dawn.value > .02 || sky.soaked.value > .05
       time.value = now
       middle.value.copy(focus)
     }
