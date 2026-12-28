@@ -1297,7 +1297,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         const x = waterline(z)+sea.wash(z)
         intent.gaze = edge.set(x-.5,height(x,z)+.1,z)
       }
-      if (!(yield* during(travel(place(2.6),2.8,.25),watch))) return
+      if (!(yield* during(travel(place(2.6),flat(place(2.6),player) > 9 ? 3.8 : 2.8,.25),watch))) return
       // In it marches, eye nearly shut, up to the ankles.
       intent.eye = .5
       intent.height = -.1
@@ -2187,9 +2187,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     if (him && player.z < 6.5 && player.x > -4) things.twin = {at:him.at, want:wants('twin',34,320), far:11}
     if (sea) {
       const z = clamp(player.z,...open), shore = new THREE.Vector3(waterline(z)+3.6,0,z)
-      things.dare = {at:shore, want:wants('dare',16,135), far:9}
+      // Not from the far side of the meadow: that is all walk and no sea.
+      things.dare = player.x < 3 && {at:shore, want:wants('dare',16,135), far:9}
       const find = finds.filter(find => !found.includes(find) && sea.water(find.at.x,find.at.z) < .05).sort((a,b) => flat(a.at,player)-flat(b.at,player))[0]
-      if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,34), with:find}
+      if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,80), with:find}
     }
     let sum = 0
     for (const [name,thing] of Object.entries(things)) {
