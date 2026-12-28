@@ -3,13 +3,14 @@ import { recall, keep } from '../keep.js'
 import { skin } from './finch.js'
 
 /*
- * The nest, on the low bare limb, in the crook of a shoot: under the leaves, not up
- * among them, where nobody would ever find it. It is laid one stick or straw at a time: a rough platform first, then
+ * The nest, at the end of a low bare limb that reaches out from under the leaves, just
+ * over the head of anyone who comes to stand beside it. It is laid one stick or straw at a time: a rough platform first, then
  * a ring that climbs and closes in, paler and finer as it goes.
  */
 export const whole = 40
+export const scale = 2.3
 // Where it rests, measured from the foot of the tree.
-export const fork = new THREE.Vector3(-1.18,2.98,.38)
+export const fork = new THREE.Vector3(-1.3,2.42,1.05)
 const between = (a, b) => a+Math.random()*(b-a)
 
 // A stick bent round part of a circle, thinner at the ends and lying on y = 0.
@@ -34,7 +35,7 @@ function bent(round, away, thick, links = 4) {
 export function nest({zoo, oak}) {
   const root = new THREE.Group(), cup = new THREE.Group()
   root.add(cup)
-  cup.scale.setScalar(1.5)
+  cup.scale.setScalar(scale)
   const stick = bent(1.9,.2,.017), straw = bent(2.5,.19,.013,5), spar = bent(.35,1.3,.018,2)
   // Turn each stick about its middle while the beak lays it down.
   spar.translate(0,0,-1.3)
@@ -69,40 +70,33 @@ export function nest({zoo, oak}) {
   const floor = zoo.part(skin([[-.03,0,0,0],[-.024,0,.1,.1],[.012,0,.17,.17],[.02,0,0,0]],7,(x,y,z) => z > .014 ? '#b8965c' : '#86664c'))
   floor.rotation.x = -Math.PI/2
   cup.add(floor)
-  const egg = skin([[-.034,0,0,0],[-.024,0,.018,.018],[0,0,.026,.026],[.022,0,.018,.018],[.034,0,0,0]],6,'#c9dcdc')
-  const eggs = [[-.035,.02,.5],[.04,.035,2.1],[.005,-.04,4]].map(([x,z,turn]) => {
-    const node = zoo.part(egg)
-    node.position.set(x,.012,z)
-    node.rotation.set(.15,turn,0,'YXZ')
-    node.visible = false
-    cup.add(node)
-    return node
-  })
   zoo.add(root)
 
-  // They carry on while nobody is looking, but slowly: a piece an hour or so.
+  // They carry on while nobody is looking, but slowly: a piece an hour or so. There is
+  // always enough of it for an egg to lie in, and always something left to do.
   const away = Math.max(0,(Date.now()-recall('nestSeen',Date.now()))/3.6e6)
-  let count = Math.min(whole,Math.max(3,recall('nest',0)+Math.min(9,Math.floor(away*.8))))
-  let laid = recall('eggs',0)
-  if (laid < 3 && count === whole && away > 8) laid++
-  const remember = () => { keep('nest',count); keep('eggs',laid); keep('nestSeen',Date.now()) }
+  let count = Math.min(whole-10,Math.max(15,recall('nest',0)+Math.min(9,Math.floor(away*.8))))
+  const remember = () => { keep('nest',count); keep('nestSeen',Date.now()) }
   remember()
   const from = new THREE.Vector3(), turned = new THREE.Quaternion(), sway = new THREE.Vector3()
   let fresh = null, age = 0, sag = 0, fall = 0
 
+  // How deep the lining is: it is filled in as the walls go up, or nobody would see in.
+  const bed = () => .02+.085*THREE.MathUtils.clamp((count-9)/(whole-9),0,1)
   function show() {
     pieces.forEach((piece, i) => { piece.visible = i < count })
-    eggs.forEach((node, i) => { node.visible = i < laid })
-    const lined = THREE.MathUtils.clamp((count-12)/16,0,1)
+    const lined = THREE.MathUtils.clamp((count-9)/16,0,1)
     floor.visible = lined > 0
-    floor.scale.set(.5+.5*lined,.5+.5*lined,1)
+    floor.scale.set(.6+.4*lined,.6+.4*lined,1)
+    floor.position.y = bed()-.012
   }
   show()
   const api = {
-    root, at:root.position,
-    get count() { return count }, get laid() { return laid }, get done() { return count >= whole },
-    // How high the rim stands above the middle.
-    get rim() { return .03+.19*Math.max(0,(count-6)/(whole-7)) },
+    root, cup, at:root.position,
+    get bed() { return bed()*scale+sag*.05 },
+    get count() { return count }, get done() { return count >= whole },
+    // How high the rim stands above the middle, and the lining under whoever is in it.
+    get rim() { return .05+.29*Math.max(0,(count-6)/(whole-7)) },
     /* A new piece, from the beak at `tip` to its place in the ring. */
     add(tip) {
       if (count >= whole) return
@@ -123,7 +117,6 @@ export function nest({zoo, oak}) {
       remember()
       return true
     },
-    lay() { if (laid < 3) { laid++; show(); remember() } },
     /* Leaning on the rim, or treading round inside, gives it a little. */
     press(force) { fall -= force },
     update(dt) {

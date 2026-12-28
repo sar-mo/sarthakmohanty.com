@@ -5,9 +5,9 @@ import { damp, sandy, share as shore, wade } from './surf.js'
 
 const limit = 24
 // What gives way first when too much is going on.
-const rank = {plish:2, step:0, litter:0, puff:1, knock:2, splash:3, creak:1, rustle:1, pebble:1, barrier:2, tumble:2, stamp:2, press:3, voice:3, dusk:3, begin:4, fire:4}
+const rank = {tiny:2, plish:2, step:0, litter:0, puff:1, knock:2, splash:3, creak:1, rustle:1, pebble:1, barrier:2, tumble:2, stamp:2, press:3, voice:3, dusk:3, begin:4, fire:4}
 // The least time between two of a kind, in case one is asked for every frame.
-const rest = {plish:.12, litter:1.1, puff:.16, knock:.18, splash:.4, step:.03, creak:.3, rustle:.12, pebble:.03, barrier:.35, tumble:.3, stamp:.08, press:.04, dusk:.3, begin:1, fire:.1}
+const rest = {tiny:.05, plish:.12, litter:1.1, puff:.16, knock:.18, splash:.4, step:.03, creak:.3, rustle:.12, pebble:.03, barrier:.35, tumble:.3, stamp:.08, press:.04, dusk:.3, begin:1, fire:.1}
 
 const between = (a,b) => a+Math.random()*(b-a)
 const clamp = (value,low,high) => Math.min(high,Math.max(low,Number(value) || 0))
@@ -541,6 +541,34 @@ export function effects(ctx, out) {
       if (one) one.through(strike(one,'plish',one.start,between(.92,1.08)),filter('lowpass',7500,.5))
     },
 
+    /* Someone very small: `peep` and `beg`, a `tap` from inside a shell, the `crack` of it, and a `flap`. */
+    tiny(what = 'peep', force = 1, pan = 0) {
+      const share = {peep:-31, beg:-33, tap:-30, crack:-25, flap:-34}[what] ?? -31
+      const one = sound('tiny',{pan,level:decibels(share+5*(clamp(force,0,1.3)-1))})
+      if (!one) return
+      const at = one.start
+      if (what === 'peep' || what === 'beg') {
+        const base = between(3000,3300), count = what === 'beg' ? 3 : 1
+        for (let i = 0; i < count; i++) {
+          const from = at+i*between(.1,.125), note = tone('sine',base)
+          note.frequency.setValueAtTime(base*.86,from)
+          note.frequency.exponentialRampToValueAtTime(base*(what === 'beg' ? 1.12 : 1.3),from+.035)
+          note.frequency.exponentialRampToValueAtTime(base*.95,from+.1)
+          one.through(one.play(note,from,from+.4),level(from,.012,.5,.028))
+        }
+      } else if (what === 'flap') {
+        for (let i = 0; i < 9; i++) one.through(hiss(one,pink,at+i*.062,at+i*.062+.2),filter('bandpass',between(900,1300),.8),level(at+i*.062,.012,.7-.05*i,.014))
+      } else {
+        const shell = what === 'crack'
+        for (let i = 0; i < (shell ? 4 : 1); i++) {
+          const from = at+(i ? i*between(.012,.03) : 0)
+          one.through(hiss(one,white,from,from+.12),filter('bandpass',shell ? between(2600,4400) : 1500,3.5),level(from,.001,i ? .45 : .9,shell ? .009 : .014))
+        }
+        const body = tone('sine',shell ? 640 : 420)
+        one.through(one.play(body,at,at+.15),level(at,.001,.35,.014))
+      }
+    },
+
     /* It ran into something solid: the trunk, a rock, or the swing. */
     knock(what = 'rock', force = 1, pan = 0) {
       const hard = clamp(force,0,1)
@@ -568,8 +596,8 @@ export function effects(ctx, out) {
     },
 
     /* A puddle torn open by a shot. */
-    splash(pan = 0) {
-      const one = sound('splash',{pan,level:decibels(-10)})
+    splash(pan = 0, force = 1) {
+      const one = sound('splash',{pan,level:decibels(-10-16*(1-force))})
       if (!one) return
       const at = one.start, sheet = filter('lowpass',4200,.5)
       fall(sheet.frequency,at,4600,700,.16)

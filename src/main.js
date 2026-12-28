@@ -291,7 +291,7 @@ function frame(now) {
 
   // Where it is all seen from.
   const glanced = glance.update(dt)
-  watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.drive, friend:driven ? null : mind?.beside, framing:door.update(dt), fire, close:mind?.close ?? 1, glance:glanced})
+  watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.drive, friend:driven ? null : mind?.beside, frame:driven ? null : mind?.frame, framing:door.update(dt), fire, close:mind?.close ?? 1, glance:glanced})
   sparks.scale.value = glowing.scale.value = drops.scale.value = watcher.grain*glanced
   // From further back there is sea in the picture sooner.
   sea.always = watcher.wide/glanced > 1.05
