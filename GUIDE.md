@@ -43,6 +43,7 @@ A visitor can take over at any moment, so nobody else's story may hang on a scen
 - `rain.js` is the drops, `runoff.js` finds the hollows where puddles stand, `damp.js` is the wet ground, and `robot/wet.js` is how wet he is.
 - `prints.js` is what his feet leave in mud, and `drips.js` is what the oak lets go of. Toadstools swell, worms come up, and birds come down for both.
 - About a quarter of the showers by day are sunshowers, and in most of the others the clouds part once.
+- Things that only happen because it rained: the snails come out (`animals/snails.js`), an oak leaf sails down the stream (`boat.js`), and a dock leaf makes a hat (`plants/docks.js`).
 - `rainbow.js` comes after most sunshowers and some of the rest. It is only there from a distance.
 - A shower stays under a minute, and it is bright. No thunder.
 
