@@ -16,6 +16,7 @@ import { oak } from './scenes/oak.js'
 import { parade } from './scenes/parade.js'
 import { rainbowEnd } from './scenes/rainbow.js'
 import { rain } from './scenes/rain.js'
+import { snailcross } from './scenes/snail.js'
 import { stones } from './scenes/stones.js'
 import { water } from './scenes/water.js'
 import { spring } from './spring.js'
@@ -118,7 +119,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const {route} = self, {inSight, nearby} = others, {blooming, reflecting} = grass
   const behaviors = {
     ...idling(self), ...butterflies(self), ...fire(self), ...stones(self), ...oak(self), ...water(self),
-    ...grass.scenes, ...others.scenes, ...wet.scenes, ...hat(self), ...up.scenes, ...march.scenes, ...rainbowEnd(self), ...leafboat(self)
+    ...grass.scenes, ...others.scenes, ...wet.scenes, ...hat(self), ...up.scenes, ...march.scenes, ...rainbowEnd(self), ...leafboat(self), ...snailcross(self)
   }
 
   // These do not count as having done something.
@@ -206,6 +207,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     }
     // It will not be there for long.
     if (bow?.ready) things.rainbow = {at:bow.foot, want:9*wants('rainbow',0,300), far:16}
+    const slow = now.wild?.snails?.crossing(player)
+    if (slow) things.snail = {at:slow.at, want:3*wants('snail',0,240), far:9}
     const ship = now.wild?.boat
     if (ship?.ready && player.z < run(player.x)) things.boat = {at:ship.at, want:7, far:16}
     let sum = 0
@@ -236,7 +239,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     rests = 0
     // A little way off, with a butterfly about: that is how it finds it.
     const away = flat(thing.at,player)
-    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin','boat'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
+    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin','boat','snail'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
       flies.find(fly => flat(fly.position,player) < 5.8 && flat(fly.position,player) > .9)
     if (guide && random() < .85) {
       start('follow',guide,guided(name,thing))
