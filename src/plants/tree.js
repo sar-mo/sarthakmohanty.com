@@ -373,6 +373,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
       trunk.vy += z*force*1.05
       uniforms.rattle.value = Math.min(1,force*.8)
       for (let i = 0; i < 44*force; i++) due.push({wait:between(.05,1.3)**1.4,pad:anyone()})
+      this.shaken?.(force)
     },
     /* Let one go directly above a spot. */
     over(point, rise = 1.7, spread = .12, fall = -.3) { drop(point.x+between(-spread,spread),point.y+rise,point.z+between(-spread,spread),0,fall,0) },

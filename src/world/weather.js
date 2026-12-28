@@ -45,6 +45,8 @@ export function showers(sky, gusts, random = Math.random) {
       count++
       set('gathering')
     },
+    /* Somebody has shaken some of it out of the oak. Says how much. */
+    shed(share) { const lost = crown*Math.min(1,share); crown -= lost; return lost },
     /* Lets up early. */
     stop() {
       if (phase === 'gathering' || phase === 'raining') { from = rain.value; veil = cover.value; set('clearing') }

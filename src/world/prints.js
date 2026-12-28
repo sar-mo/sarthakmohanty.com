@@ -7,7 +7,7 @@ import { height, sand, shade, verge, wet } from './terrain.js'
  */
 const limit = 72, lasts = 150
 
-export function prints(scene, sky) {
+export function prints(scene, sky, sparks) {
   const shape = new THREE.InstancedBufferGeometry()
   shape.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,-1, 1,0,-1, -1,0,1, 1,0,1],3))
   shape.setIndex([0,2,1,1,2,3])
@@ -53,6 +53,7 @@ export function prints(scene, sky) {
   mesh.frustumCulled = false
   mesh.renderOrder = 1
   scene.add(mesh)
+  const tone = new THREE.Color()
   const down = [false,false,false,false]
   let next = 0
   return {
@@ -62,6 +63,11 @@ export function prints(scene, sky) {
         const {x,z} = foot, y = height(x,z), up = foot.y-y-.185, was = down[i]
         down[i] = up < (was ? .1 : .03)
         if (was || !down[i] || sky.soaked.value < .22) return
+        // Wet grass gives some of it to whoever comes through.
+        if (verge(x,z) > .1 && sand(x,z) < .2 && wet(x,z) > 1) for (let n = 0; n < 3; n++) {
+          const a = Math.random()*2*Math.PI, k = .4+.7*Math.random()
+          sparks.droplet(x+Math.sin(a)*.2,y+.3,z+Math.cos(a)*.2,Math.sin(a)*k,.7+Math.random(),Math.cos(a)*k,tone.copy(sky.direct.value).multiplyScalar(.45).add(sky.ambient.value).clone(),1,.03+.02*Math.random())
+        }
         // Only bare earth takes one: not grass, sand, water or a bed of leaves.
         if (verge(x,z) > -.25 || wet(x,z) < 1.05 || sand(x,z) > .2 || shade(x,z) > .4) return
         where.setXYZW(next,x,y+.035,z,heading)

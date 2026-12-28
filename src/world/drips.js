@@ -7,9 +7,11 @@ import * as THREE from 'three'
  */
 export function drips({weather, tree, sparks, sky, random = Math.random}) {
   const between = (a, b) => a+random()*(b-a), spot = new THREE.Vector3(), tone = new THREE.Color()
-  let due = 0
+  let due = 0, loose = 0
   const pale = () => tone.copy(sky.direct.value).multiplyScalar(.5).add(sky.ambient.value).multiplyScalar(between(1.1,1.4)).clone()
   const drop = (x, y, z, size, life = 1.6) => sparks.droplet(x,y,z,0,-.3,0,pale(),life,size)
+  // Knocked, it lets go of a good part of it all at once.
+  tree.shaken = force => { loose += 260*weather.shed(.45*force) }
   return {
     /* One heavy one, from right over a spot. Says how long it will take to get there. */
     over(at, rise = 2.2) {
@@ -25,6 +27,9 @@ export function drips({weather, tree, sparks, sky, random = Math.random}) {
       }
     },
     update(dt) {
+      const gone = Math.min(loose,(20+loose*3.5)*dt)
+      loose -= gone
+      due += gone
       due += dt*weather.crown*(weather.rain.value > .1 ? 26 : 15)
       for (; due > 1; due--) { tree.drip(spot); drop(spot.x,spot.y,spot.z,between(.05,.085)) }
     }
