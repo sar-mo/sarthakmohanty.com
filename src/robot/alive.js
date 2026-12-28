@@ -70,6 +70,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     dreaming:false,
     // Which shower he has already been surprised by.
     felt:0,
+    // How often he has been to see the chick.
+    calls:0,
     // Butterflies are welcome to land until then.
     hosting:-9
   }

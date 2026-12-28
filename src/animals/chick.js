@@ -98,7 +98,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   const now = {...calm}, goal = {...calm}
   const at = root.position, eye = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), spot = new THREE.Vector3(), tint = new THREE.Color()
   const lid = {on:false, age:0, at:new THREE.Vector3(), speed:new THREE.Vector3(), spin:new THREE.Vector3()}
-  let yaw = front, face = front, phase = 'egg', doing = null, time = 0, flap = 0, grown = 0, aboard = null, scared = 0, out = 0, looks = 0, eager = 0, hop = 0, fall = 0, bob = 0
+  let yaw = front, face = front, phase = 'egg', doing = null, time = 0, grown = 0, aboard = null, scared = 0, out = 0, eager = 0, hop = 0, fall = 0, bob = 0
   const ask = changes => Object.assign(goal,calm,changes)
   const toward = point => Math.atan2(point.x-at.x,point.z-at.z)
   const say = (what, force = 1) => voice?.tiny(what,at,force)
@@ -218,7 +218,6 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   const tricks = {
     // Whatever you do, it does.
     *tilt(way) { ask({tilt:.6*way, turn:-.1*way}); if (hatted) unhat(way); yield* rest(1.1) },
-    *look() { ask({nod:.12, rise:.012}); yield* rest(1.2) },
     *peep() { say('peep',1); ask({beak:.9, nod:-.2, rise:.02}); yield* rest(.16); ask({}); yield* rest(.12); say('peep',1); ask({beak:.9, nod:-.2, rise:.02}); yield* rest(.16); ask({}); yield* rest(.5) },
     *bounce() { fall = 1.5; ask({open:.8}); yield* rest(.32); ask({squash:.2}); yield* rest(.12) },
     // Higher than it meant to, and over backwards.
@@ -307,13 +306,13 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     if (goalAt !== bed) crumbs(at,3,.6)
   }
 
-  const being = life.add({kind:'chick', at, size:.1, hidden:true, startled(source, force) {
+  life.add({kind:'chick', at, size:.1, hidden:true, startled(source, force) {
     if (phase === 'out' && force > .12 && !['hatch','trick'].includes(kind)) scared = 1
   }})
   let kind = ''
   const run = (name, generator) => { leaving = false; sunk = 0; kind = name; doing = generator; doing.next() }
   const api = {
-    at, eye, egg, being,
+    at, eye,
     get phase() { return phase },
     get hatched() { return ['out','aboard'].includes(phase) },
     get aboard() { return Boolean(aboard) },
@@ -330,7 +329,6 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       run('trick',tricks[name](detail))
       return true
     },
-    unhat,
     /* Something is on the way, or has just been given. */
     hungry() { eager = 9 },
     fed() { eager = 0; if (flying || aboard || offset.lengthSq() > .0001) return; run('trick',function*() { ask({beak:.2, nod:-.5, rise:.02}); yield* rest(.5); ask({fluff:.12, squash:.15}); yield* rest(.5) }()) },
@@ -350,7 +348,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       if (phase === 'out' || phase === 'aboard') out += dt
       for (const joint in calm) now[joint] += (goal[joint]-now[joint])*(1-Math.exp(-quick[joint]*dt))
       hop += fall*dt; fall -= 13*dt
-      if (hop < 0) { if (fall < -.8) { now.squash = Math.max(now.squash,.45); if (!aboard) home.press(.35) } hop = 0; fall = Math.max(0,-fall*.25) > .5 ? -fall*.25 : 0 }
+      if (hop < 0) { if (fall < -.8) { now.squash = Math.max(now.squash,.45); if (!aboard) home.press(.35) } hop = 0; fall = fall < -2 ? -fall*.25 : 0 }
       const hatchling = phase === 'pushing'
       if (aboard) aboard(at)
       else if (!flying) {
@@ -377,7 +375,6 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       it.throat.visible = now.beak > .12
       it.throat.scale.set(1,now.beak,1)
       it.tuft.rotation.x = -.25*now.open+.1*Math.sin(time*3)-clamp(fall*.12,-.5,.5)
-      flap += dt
       it.wings.forEach((wing, i) => { const side = i ? 1 : -1; wing.rotation.z = side*(.12+1.75*now.open); wing.rotation.y = -side*.2 })
       root.updateWorldMatrix(true,true)
       it.neck.localToWorld(eye.set(0,.034,.02))

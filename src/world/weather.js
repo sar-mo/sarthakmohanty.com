@@ -19,7 +19,7 @@ export function showers(sky, gusts, random = Math.random) {
   const {rain, soaked, brim, cover} = sky, between = (a, b) => a+random()*(b-a)
   // One visit in five has a shower almost at once. The rest have to wait for theirs.
   let wait = random() < .2 ? between(35,100) : between(240,480)
-  let phase = 'clear', kind = null, age = 0, dry = Infinity, crown = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
+  let phase = 'clear', kind = null, age = 0, crown = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
   const set = next => { phase = next; age = 0 }
   return {
     rain, wet:soaked, brim, cover,
@@ -27,9 +27,8 @@ export function showers(sky, gusts, random = Math.random) {
     get phase() { return phase },
     get age() { return age },
     get kind() { return kind },
-    /* How many there have been, and how long ago the last drop of one fell. */
+    /* How many there have been. */
     get count() { return count },
-    get dry() { return dry },
     /* What the leaves of the oak are still holding, from 0 to 1. */
     get crown() { return crown },
     /* Hard enough to want a roof. */
@@ -77,7 +76,6 @@ export function showers(sky, gusts, random = Math.random) {
         }
       }
       const falling = rain.value
-      dry = falling > .01 ? 0 : dry+dt
       // Quick to wet and slow to dry; and only what the ground will not take stands on it.
       soaked.value = clamp(soaked.value+(falling > .01 ? falling*dt/13*(1.15-soaked.value) : -dt/330))
       brim.value = clamp(brim.value+(falling > .1 ? falling*smooth(.25,.7,soaked.value)*dt/24 : -dt/(phase === 'clearing' ? 900 : 260)))

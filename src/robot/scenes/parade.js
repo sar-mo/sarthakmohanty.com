@@ -5,7 +5,7 @@ import { flat, wrap } from '../range.js'
 /*
  * Five ducklings take him for their mother. He would only like to go for a walk.
  */
-export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, travel, view, viewYaw, visible}) {
+export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, travel, viewYaw, visible}) {
   const ducks = () => now.wild?.ducks
   // A walk that starts beside them and takes the shortest way through the grass, which is
   // taller than they are, to the bare path. All that matters happens there, where they can

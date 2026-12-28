@@ -11,8 +11,6 @@ export function soaking({weather, sparks, tree, sky, random = Math.random}) {
   let due = 0, spray = 0, throwing = 0
   return {
     get value() { return drench.value },
-    /* Out of the rain, near enough. */
-    dry:at => tree.roof(at.x,at.z),
     /* A bucketful, from above or below. */
     douse(amount) { drench.value = Math.min(1,drench.value+amount) },
     /* Like a wet dog: how hard he is at it, from 0 to 1. Said again every frame. */
