@@ -54,10 +54,17 @@ export function coast(coarse) {
         float edge = washAt(z,seaTime), before = washAt(z,seaTime-dt);
         float over = s+edge, move = (edge-before)/max(dt,.001);
         bool covered = over > 0.;
-        // The sheet carries its foam with it, up the sand and back down.
+        // The sheet carries its foam with it, up the sand and back down, and a
+        // breaking wave shoves what is already there ahead of it.
+        vec3 wave = breakerAt(s,z,seaTime);
         float drag = move*(1.-smoothstep(-.4,1.8,s))*(covered ? 1. : 0.);
+        drag += .5*smoothstep(.1,.35,wave.x)*smoothstep(-.4,1.8,s);
         vec4 here = texture(was,at);
-        float foam = texture(was,at+vec2(drag*dt/${(strip.to-strip.from).toFixed(2)},0.)).z;
+        vec2 from = at+vec2(drag*dt/${(strip.to-strip.from).toFixed(2)},0.);
+        float foam = texture(was,from).z;
+        // It spreads a little as it goes, more along the beach than across it.
+        float beside = texture(was,from+vec2(cell.x,0.)).z+texture(was,from-vec2(cell.x,0.)).z, along = texture(was,from+vec2(0.,cell.y)).z+texture(was,from-vec2(0.,cell.y)).z;
+        foam += covered ? min(.2,dt*1.6)*(beside*.3+along*.7-foam*2.) : 0.;
 
         // Ripples: a simple wave equation, alive only where there is water.
         float around = texture(was,at+vec2(cell.x,0.)).x+texture(was,at-vec2(cell.x,0.)).x+texture(was,at+vec2(0.,cell.y)).x+texture(was,at-vec2(0.,cell.y)).x-4.*here.x;
@@ -78,24 +85,21 @@ export function coast(coarse) {
         float wet = covered ? 1. : here.w*exp(-dt*mix(.05,.34,smoothstep(-.7,-2.6,s)));
         wet = max(wet,smoothstep(-1.1,-.1,s)*.72);
 
-        // Foam is made where a wave breaks and along the front of the wash.
-        vec3 wave = breakerAt(s,z,seaTime);
-        float broken = (1.-smoothstep(1.9,3.1,s))*smoothstep(.36,.7,wave.z)*exp(-wave.y*.95)*smoothstep(0.,.1,wave.y);
-        foam *= exp(-dt*(covered ? .5 : .62));
-        // It comes apart into lace as it spreads, never a plain sheet.
-        float lace = .5+.5*sin(z*2.9+1.7*sin(s*2.3+z*.6)+wave.y*.9)*sin(s*3.7+1.3*sin(z*1.9)-wave.y*.7);
-        broken *= mix(1.,.28+.72*lace,smoothstep(.12,.9,wave.y));
-        foam = max(foam,broken*(covered ? .92 : 0.));
-        // A lip of white runs along the crest just before it goes over.
-        float lip = smoothstep(.17,.34,wave.x)*(1.-smoothstep(2.4,3.6,s));
-        foam = max(foam,lip*.8);
-        float front = covered ? exp(-over*4.2) : 0.;
-        foam = max(foam,front*(move > 0. ? .92 : .5*smoothstep(-1.4,-.1,move)));
+        // Foam is made where a wave goes over and along the front of the wash.
+        // Thick foam lasts, and thin foam goes quickly.
+        foam = max(0.,foam*exp(-dt*(covered ? .3 : .75))-dt*(covered ? .07 : .05));
+        float patchy = .5+.5*sin(z*1.3+wave.z*9.+.8*sin(z*.53))*sin(z*.71-wave.z*5.);
+        float broken = (1.-smoothstep(1.7,3.3,s))*smoothstep(.3,.75,wave.z)*smoothstep(0.,.12,wave.y)*exp(-wave.y*1.5);
+        foam = max(foam,broken*mix(.72,1.,patchy)*(covered ? 1. : 0.));
+        // The crest whitens just before it goes over.
+        foam = max(foam,smoothstep(.2,.36,wave.x)*(1.-smoothstep(2.2,3.6,s))*.8);
+        float front = covered ? exp(-over*2.6) : 0.;
+        foam = max(foam,front*(move > 0. ? mix(.62,1.,patchy) : .4*smoothstep(-1.2,-.05,move)));
         // A little froth clings to anything standing in it, more as it goes by.
         if (covered) for (int i = 0; i < ${most+4}; i++) {
           if (stands[i].w <= 0.) continue;
-          float ring = length(vec2(b-stands[i].x,z-stands[i].y))-stands[i].z;
-          foam = max(foam,exp(-ring*ring*90.)*stands[i].w*(.34+.5*smoothstep(.05,.3,wave.x)+.3*min(1.,abs(move))));
+          float ring = max(0.,length(vec2(b-stands[i].x,z-stands[i].y))-stands[i].z);
+          foam = max(foam,exp(-ring*ring*110.)*stands[i].w*(.4+.4*smoothstep(.05,.3,wave.x)+.2*min(1.,abs(move))));
         }
         shore = vec4(level,rise,foam,wet);
 
@@ -165,41 +169,21 @@ export const beachShader = `
   vec2 onStrip(vec2 p) { return vec2((offshore(p)-(${strip.from.toFixed(2)}))/${(strip.to-strip.from).toFixed(2)},p.y/${(strip.along*2).toFixed(1)}+.5); }
   bool inStrip(vec2 q) { return all(greaterThan(q,vec2(.002))) && all(lessThan(q,vec2(.998))); }
   float dice(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); }
-  // Foam is dabs, not a photograph: each has its place and shrinks to nothing.
-  float dabs(vec2 p, float amount, float size) {
-    if (amount < .02) return 0.;
-    vec2 g = p/size, a = floor(g);
-    float near = 0.;
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-      vec2 c = a+vec2(i,j);
-      float r = dice(c), q = dice(c+31.7);
-      vec2 d = g-c-.5-.42*(vec2(r,q)*2.-1.);
-      float wide = clamp(amount*1.55-q*.85,0.,1.)*(.5+.42*r);
-      near = max(near,wide*wide-dot(d,d*vec2(1.25,.8)));
-    }
-    return step(.0001,near);
+  float soft(vec2 p) {
+    vec2 a = floor(p), f = fract(p);
+    f = f*f*(3.-2.*f);
+    return mix(mix(dice(a),dice(a+vec2(1.,0.)),f.x),mix(dice(a+vec2(0.,1.)),dice(a+1.),f.x),f.y);
   }
-  // Foam on the water is a net: solid where it is thick, then holes open in it
-  // and it thins to threads, and the threads come apart.
-  float lace(vec2 p, float amount) {
-    if (amount < .03) return 0.;
-    vec2 g = p*vec2(3.1,2.);
-    g += .55*vec2(sin(g.y*.9+.6*g.x),sin(g.x*.8-.5*g.y))+.2*vec2(sin(g.y*2.7),sin(g.x*3.1));
-    vec2 a = floor(g);
-    float first = 9., second = 9., luck = 0.;
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-      vec2 c = a+vec2(i,j);
-      float r = dice(c), q = dice(c+31.7);
-      vec2 d = g-c-.5-.4*(vec2(r,q)*2.-1.);
-      float away = dot(d,d);
-      if (away < first) { second = first; first = away; luck = r; } else second = min(second,away);
-    }
-    float thread = sqrt(second)-sqrt(first);
-    float worn = .5+.5*sin(p.x*5.3+2.*sin(p.y*3.1))*sin(p.y*4.3+1.7*sin(p.x*2.7));
-    // Bubbles are round and no two the same, so foam gathers where they meet.
-    float hole = (1.08-amount*.95)*(.42+.72*luck)+.12*worn;
-    float web = amount*(.2+.14*luck)-.2*worn*(1.-amount*.7);
-    return max(step(hole,sqrt(first)),step(thread,web)*step(.09,web));
+  // How much foam shows, from what the beach remembers of it. Thick, it is
+  // whole; as it thins it wears through, into streaks that lie the way the
+  // water is running, and the streaks fade instead of breaking into crumbs.
+  float suds(vec2 p, float amount, float run) {
+    if (amount < .02) return 0.;
+    p += .3*vec2(sin(p.y*1.1),sin(p.x*.9+p.y*.4));
+    vec2 lie = mix(vec2(2.4,1.3),vec2(.85,3.1),run);
+    float worn = soft(p*lie)*.55+soft(p*lie*2.3+7.)*.3+soft(p*7.5)*.15;
+    float left = amount*1.25-worn*.95;
+    return smoothstep(-.12,.42,left)*smoothstep(.02,.2,amount);
   }
 `
 
@@ -340,16 +324,24 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color += direct*lit*mix(.75,1.5,shafts)*step(length(dash*vec2(1.1,.62)),fleck*.5)*smoothstep(.2,1.,d)*(1.-.85*late);
         color *= 1.-.3*squall;
 
-        // Foam rides on top.
-        float froth = max(memory.z,smoothstep(.35,.95,lie.z)*.62);
+        // Foam rides on top, sliding up the sand with the sheet it lies on.
+        float froth = memory.z;
         vec2 ride = spot+vec2(.12*sin(spot.y*1.7+seaTime*.4),.1*sin(spot.x*2.1-seaTime*.3));
-        // In the shallows the net slides up the sand with the sheet it lies on.
         ride.x -= edge*(1.-smoothstep(-.4,6.,s));
-        float dab = lace(ride,froth);
-        // A bright bead where the water ends: it holds itself up there.
-        float rim = s < .4 ? smoothstep(.085,.03,s+edge) : 0.;
-        dab = max(dab,rim*step(.12,edge));
-        vec3 white = vec3(.93,.95,.9)*(ambient*1.05+direct*lit*.92);
+        float run = 1.-smoothstep(.2,2.6,s);
+        float dab = suds(ride,froth,run);
+        // Where the water ends it holds itself up in a bead, thicker in places.
+        float rim = s < .4 ? smoothstep(.02+.13*soft(vec2(spot.y*2.6,3.)),.01,s+edge)*step(.12,edge) : 0.;
+        dab = max(dab,rim*.8);
+        // Thick foam is white and thin foam lets the water through. It has a lit
+        // side and a blue one, and it shades the water just in front of it.
+        float ahead = inStrip(q) ? texture2D(shoreMap,q-vec2(${(.16/(strip.to-strip.from)).toFixed(6)},0.)).z : 0.;
+        float bulk = smoothstep(.3,.95,froth)*dab;
+        float side = clamp((froth-ahead)*1.4,-1.,1.);
+        color *= 1.-.16*smoothstep(.15,.6,ahead-froth)*(1.-dab);
+        vec3 white = mix(vec3(.66,.8,.84),vec3(.95,.96,.91),clamp(.25+.75*bulk+.25*side,0.,1.))*(ambient*1.05+direct*lit*.92);
+        dab = floor(dab*5.+dice(floor(gl_FragCoord.xy))*.7)/5.;
+        dab = clamp(dab,0.,1.);
         color = mix(color,white,dab*.94);
 
         color += (color*2.1+.02)*vec3(.75,.85,.2)*flyLight(at);
