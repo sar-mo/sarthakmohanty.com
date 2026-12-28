@@ -7,6 +7,7 @@ import { solid } from './stencil.js'
 const {clamp, smoothstep, lerp} = THREE.MathUtils
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
 const between = (a,b) => a+Math.random()*(b-a)
+const turnTo = new THREE.Quaternion()
 const flat = (a, x, z) => Math.hypot(a.x-x,a.z-z)
 const gem = (x, y, z, detail = 1) => new THREE.OctahedronGeometry(1,detail).scale(x,y,z)
 const slab = (r, tall, sides) => new THREE.CylinderGeometry(r*.86,r,tall,sides).toNonIndexed()
@@ -27,7 +28,7 @@ function sliver(points, wide) {
  * One colony, by the trail. Something falls; a scout happens on it, runs home,
  * and brings the others. They carry it off in bits, and the last of it together.
  */
-function ants({scene, zoo, flora, life, robot, coarse, trail}) {
+function ants({scene, zoo, flora, life, robot, coarse}) {
   const many = coarse ? 16 : 24, scouts = 4
   const nest = {x:path(1.7)-.82,z:1.7}, larder = {x:path(4.35)+.42,z:4.35}
   nest.y = height(nest.x,nest.z)
@@ -105,7 +106,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   }
   // Cupped, so it stands off the ground.
   for (const shape of Object.values(bits)) { const at = shape.attributes.position; for (let i = 0; i < at.count; i++) at.setY(i,.018+Math.hypot(at.getX(i),at.getZ(i))**2*1.9); shape.computeVertexNormals() }
-  const prize = {root:new THREE.Group(), looks:{}, phase:'none', left:0, wait:4, x:0, z:0, y:0, fall:0, turn:0, s:1, tone:0}
+  const prize = {root:new THREE.Group(), looks:{}, phase:'none', left:0, wait:4, x:0, z:0, fall:0, turn:0, s:1, tone:0}
   for (const [name,shape] of Object.entries(bits)) prize.root.add(prize.looks[name] = zoo.part(shape))
   prize.root.visible = false
   zoo.add(prize.root)
@@ -293,7 +294,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
  * A snail on the flat stones by the stream. Out while it is dewy, dusky or wet,
  * and shut up in its shell on top of a stone once the day dries out.
  */
-function snail({scene, zoo, flora, life, robot, sky, light}) {
+function snail({scene, zoo, flora, life, robot, sky}) {
   const x0 = -.4, z0 = run(x0)-breadth(x0)-.55
   const stones = [[0,0,.36,.075],[.52,.02,.27,.055],[-.46,-.12,.25,.05]].map(([x,z,r,tall],i) => {
     const at = {x:x0+x,z:z0+z,r,tall}
@@ -372,7 +373,7 @@ function snail({scene, zoo, flora, life, robot, sky, light}) {
   at.set(stones[0].x,0,stones[0].z)
   at.y = ground(at.x,at.z)
   const choose = () => { let next; do next = Math.floor(Math.random()*3); while (next === goal); goal = next }
-  const self = life.add({kind:'snail', at, size:.15, get doing() { return out < .1 ? 'sealed' : alarm > 0 ? 'hiding' : 'gliding' }, get asleep() { return out < .1 }, startled(from, force) { if (force > .25) alarm = Math.max(alarm,2+force*3) }})
+  life.add({kind:'snail', at, size:.15, get doing() { return out < .1 ? 'sealed' : alarm > 0 ? 'hiding' : 'gliding' }, get asleep() { return out < .1 }, startled(from, force) { if (force > .25) alarm = Math.max(alarm,2+force*3) }})
   return {
     at,
     get out() { return out },
@@ -447,7 +448,6 @@ function snail({scene, zoo, flora, life, robot, sky, light}) {
     }
   }
 }
-const turnTo = new THREE.Quaternion()
 
 /*
  * Ladybirds live on the flowers: up a stem, round the bloom, wings out, and
@@ -481,7 +481,7 @@ function ladybirds({zoo, life, robot, flowers, wind, obstacles, coarse}) {
     const wings = [1,-1].map(side => { const hinge = new THREE.Group(), part = zoo.part(panes[side > 0 ? 0 : 1]); hinge.position.set(side*.012,.03,-.012); hinge.add(part); root.add(hinge); return {hinge,part} })
     zoo.add(root)
     const flower = pick({x:n*6,z:4},0,12) ?? tall[n]
-    const bug = {root,cases,wings,flower,state:'climb',up:between(.2,.7),round:between(0,6),open:0,spread:0,timer:between(2,7),velocity:new THREE.Vector3(),next:null,at:root.position,tried:0,seed:between(0,9)}
+    const bug = {root,cases,wings,flower,state:'climb',up:between(.2,.7),round:between(0,6),open:0,spread:0,timer:between(2,7),velocity:new THREE.Vector3(),next:null,at:root.position,seed:between(0,9)}
     life.claim(flower,bug)
     life.add({kind:'ladybird',at:root.position,size:.05,get doing() { return bug.state },startled(from, force) { if (force > .35 && bug.state !== 'fly') bug.scared = force > .8 ? 2 : 1 }})
     return bug
@@ -572,7 +572,7 @@ function ladybirds({zoo, life, robot, flowers, wind, obstacles, coarse}) {
 }
 
 /*
- * Pill bugs under a stone by the trail, across from the tree. They keep to whichever side is in the
+ * Pill bugs under a stone by the trail. They keep to whichever side is in the
  * shade, so they go round it with the day, and shut into a ball when touched.
  */
 function pillbugs({zoo, flora, life, robot, sky, trail}) {
@@ -602,7 +602,7 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
     ball.add(...ends)
     root.add(ball,...legs,horns)
     zoo.add(root)
-    const a = n*2.1, bug = {root,ball,legs,horns,segments,ends,at:root.position,turn:between(-3,3),curl:0,ball0:0,shut:0,vx:0,vz:0,beat:between(0,9),home:between(-.6,.6),goal:{x:stone.x,z:stone.z},timer:0,pace:between(.1,.14),calm:0}
+    const a = n*2.1, bug = {root,ball,legs,horns,segments,ends,at:root.position,turn:between(-3,3),curl:0,shut:0,vx:0,vz:0,beat:between(0,9),home:between(-.6,.6),goal:{x:stone.x,z:stone.z},timer:0,pace:between(.1,.14),calm:0}
     bug.at.set(stone.x+Math.sin(a)*.55,0,stone.z+Math.cos(a)*.55)
     life.add({kind:'pillbug',at:bug.at,size:.08,get doing() { return bug.shut > 0 ? 'rolled up' : 'walking' },startled(from, force) { if (force > .3) shut(bug,from,force) }})
     return bug
