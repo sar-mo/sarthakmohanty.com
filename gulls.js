@@ -73,8 +73,13 @@ export function gulls(world, beach) {
       pinched(crab) { if (!me.flying) start(smart(crab)) },
       /* Somebody wants this perch. */
       crowded(other) { if (me.doing !== 'argue' && !me.flying) start(argue(other)) },
+      get game() { return me.here && !me.flying && !me.asleep && me.fear <= .5 && ['stand','rest','preen','stretch','call','forage','paddle','float'].includes(me.doing) },
+      visited(near) {
+        guest = 1
+        if (near && (me.doing === 'forage' || me.doing === 'paddle')) start(stand())
+      },
       reply() {
-        if (me.flying || !me.here || me.asleep || me.fear > .5 || ['argue','drop','eat','pinched','hunt','rise','land'].includes(me.doing)) return 0
+        if (!me.game) return 0
         // Or it might pick the very same thing to do next.
         last = Math.random() < .6 ? 'call' : 'stretch'
         start(acts[last]())
@@ -84,7 +89,7 @@ export function gulls(world, beach) {
       bill:out => head.localToWorld(out.set(0,-.02,.15)),
       settled, act:(name, ...how) => start(acts[name](...how)), update
     }
-    let dt = 0, clock = between(0,99), think = between(0,.2), plan = null, last = '', shown = false, shy = false
+    let dt = 0, clock = between(0,99), think = between(0,.2), plan = null, last = '', shown = false, shy = false, guest = 0
     let yaw = into, roll = 0, pitch = 0, vx = 0, vz = 0, vy = 0, speed = 0, floor = 0
     let aimYaw = 0, aimY = 0, cruise = 4, bout = 0, glide = between(2,5), aloftness = 0, flap = 0, glance = 0
     let goal = null, face = null, ahead = 0, thrust = false, dance = false, beat = 0, tap = 0, held = null
@@ -677,6 +682,7 @@ export function gulls(world, beach) {
         else { yield* stand(between(2,6)*(1+n)); yield* rise(null) }
         return
       }
+      if (guest > 0) return yield* Math.random() < .7 ? stand(between(1,2)) : preen(2)
       if (kind === 'water') { yield* float(); yield* rise(null); return }
       if (kind === 'grass') return yield* rise(null)
       if (!on && last !== 'hunt' && me.hunger > .2 && prey() && Math.random() < .5*bold) { last = 'hunt'; return yield* hunt() }
@@ -725,6 +731,7 @@ export function gulls(world, beach) {
     function update(step, visible) {
       dt = step; clock += dt
       me.fear = Math.max(0,me.fear-dt*.12)
+      guest -= dt
       if ((think += dt) > .2) { mind(think); think = 0 }
       const was = plan
       if (was.next().done && plan === was) start(me.flying ? aloft() : grounded())

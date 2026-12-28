@@ -164,11 +164,12 @@ export function rabbits(world) {
     const b = Object.assign(model(zoo,i),{
       i,home,kind:'rabbit',size:.32,pace:0,yaw:i?-1.05:1.1,look:0,roll:0,pose:i?'sit':'rest',
       doing:'listen',age:0,left:1+i,food:0,land:0,since:9,span:0,air:false,u:0,hidden:false,
-      hungry:.3+i*.5,trust:0,alarm:0,panic:false,listen:0,turn:0,rest:0,retry:0,crop:null,
+      hungry:.3+i*.5,trust:0,alarm:0,panic:false,listen:0,turn:0,rest:0,retry:0,guest:0,crop:null,
       from:new THREE.Vector3(),to:new THREE.Vector3(),goal:null,next:'',think:0,leap:false,
       // A jump for joy, sideways and twisted. It is the way they laugh.
+      visited() { b.guest = 1 },
       reply() {
-        if (b.hidden || b.panic || b.air || b.crop || b.food || ['dive','peek','bound'].includes(b.doing)) return 0
+        if (!b.game) return 0
         for (let i = 0; i < 12; i++) {
           const a = between(0,2*PI), x = b.at.x+sin(a)*.8, z = b.at.z+cos(a)*.6
           if (z < 2.5 || z > 4.4 || within(x,z) > -.3 || !clear(x,z) || hypot(x-robot.at.x,z-robot.at.z) < 2.3) continue
@@ -188,6 +189,7 @@ export function rabbits(world) {
         }
       }
     })
+    Object.defineProperty(b,'game',{get:() => !(b.hidden || b.panic || b.air || b.crop || b.food || ['dive','peek','bound'].includes(b.doing))})
     b.at.set(home.x,height(home.x,home.z+1.1),home.z+1.1)
     return life.add(b)
   })
@@ -323,6 +325,8 @@ export function rabbits(world) {
   function choose(b) {
     const mate = pair[1-b.i], night = life.now.night
     if (mate.crop && away(b.at,outside)<1.35) return go(b,{x:21.3,z:2.95},'watch')
+    // With company it stays where it is, and keeps an ear on him.
+    if (b.guest > 0) return b.doing === 'listen' ? wait(b,...(Math.random() < .5 ? ['wash','wash',2.15] : ['graze','graze',1.25])) : wait(b,'listen','sit',between(.8,1.6))
     if (b.retry <= 0 && b.hungry > .64 && away(robot.at,outside) > 2.1 && !mate.crop && !mate.hidden && !mate.panic && carrots.length) {
       const crop = carrots.find(c => c.left > .75 && away(robot.at,c.at)>2.1)
       if (crop) { b.crop = crop; return go(b,outside,'enter') }
@@ -396,7 +400,7 @@ export function rabbits(world) {
     else if (b.listen < 0) { b.listen = between(.3,1.1); b.turn = between(-.52,.52) }
   }
   function live(b,dt,time) {
-    b.age += dt; b.left -= dt; b.rest -= dt; b.retry -= dt; b.listen -= dt
+    b.age += dt; b.left -= dt; b.rest -= dt; b.retry -= dt; b.listen -= dt; b.guest -= dt
     b.hungry = Math.min(1,b.hungry+dt/105)
     b.land *= Math.exp(-dt*14)
     b.since += dt

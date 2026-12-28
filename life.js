@@ -3,8 +3,11 @@
  * anything sudden is told to whoever is close enough to notice.
  *
  * A living thing: {kind, at:{x,y,z}, size, pace?, startled?(from, force, by),
- * reply?()}. reply() is asked by the robot when it wants to play: the animal does
- * its own thing back, and says how long that takes, or 0 if it would rather not.
+ * game?, visited?(near), reply?()}. reply() is asked by the robot when it wants to
+ * play: the animal does its own thing back, and says how long that takes, or 0 if
+ * it would rather not. `game` is whether it would. visited() is told again and
+ * again while the robot is on its way and there, and `near` once it is close: who
+ * is only pottering about potters on where it is, and has a look at who is coming.
  */
 export function living() {
   const all = []
