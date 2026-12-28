@@ -4,6 +4,7 @@ import { breaker, breaking, shoreShader, wash as washed, water as standing } fro
 import { ocean, oceanShader } from './ocean.js'
 import { surge, surgeShader } from './surge.js'
 import { skyShader } from './sky.js'
+import { above } from './burn.js'
 import { field } from './stencil.js'
 
 // The strip of beach that remembers things: from far up the sand to the edge of
@@ -307,17 +308,18 @@ export function sea(scene, sky, shore, sparks, coarse) {
           slope = vec2(swellAt(p+vec2(e,0.)).x-here.x,swellAt(p+vec2(0.,e)).x-here.x)/e*.62*open;
           froth = here.w*open;
         }
-        float here = wavesAt(s,p,seaTime).x;
-        roller = vec2(here,(here-wavesAt(s+.09,p-vec2(.09,0.),seaTime).x)/.09);
+        // The front of a breaker bends across the strokes, and so do the edges of
+        // a gap shot in one. Read at the stroke they would come out as steps.
+        vec2 by = mix(p,spot,.8);
+        s = seaward(by);
+        float here = wavesAt(s,by,seaTime).x;
+        roller = vec2(here,(here-wavesAt(s+.09,by-vec2(.09,0.),seaTime).x)/.09);
         slope.x += roller.y;
         // Only the tallest crests out there blow over into white.
         froth *= smoothstep(.1,.26,here);
-        slope.y += (wavesAt(s,p+vec2(0.,.2),seaTime).x-here)/.2;
+        slope.y += (wavesAt(s,by+vec2(0.,.2),seaTime).x-here)/.2;
         // A wave from a shot is as solid as the rest, whichever way it is going.
         // Its near side is the one we see in shade.
-        // It lies across the strokes as often as along them, so it is read closer
-        // to the spot itself, or its crest would come out as a saw.
-        vec2 by = mix(p,spot,.8);
         vec2 pushed = surgeSlope(by)*smoothstep(0.,.8,s);
         slope += pushed;
         raised = surgeAt(by).x;
@@ -525,7 +527,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
       const spots = []
       for (let s = .5; s < Math.min(length,26); s += .17) {
         const x = from.x+direction.x*s, z = from.z+direction.z*s
-        if (water(x,z,time) > .015) spots.push({x,z,s})
+        const over = water(x,z,time)
+        // From up the hill it can pass far overhead, and the sea never knows.
+        if (over > .015 && above(from,direction,s)-over < 3.4) spots.push({x,z,s})
       }
       if (!spots.length) return
       const first = spots[0].s

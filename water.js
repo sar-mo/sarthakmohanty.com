@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { pools, pond, run, stepped, surface, tread as height, wet as wetness } from './terrain.js'
+import { above } from './burn.js'
 
 const columns = 72
 const rows = 48
@@ -99,6 +100,7 @@ export function water(sky, sparks, stones) {
     shock(from, direction, length) {
       for (const pool of waters) {
         const middle = (pool.x-from.x)*direction.x+(pool.z-from.z)*direction.z
+        if (above(from,direction,Math.max(0,middle)) > 3.4) continue
         const spots = []
         for (let s = Math.max(.5,middle-2); s < Math.min(length,middle+2); s += .13) {
           const x = from.x+direction.x*s

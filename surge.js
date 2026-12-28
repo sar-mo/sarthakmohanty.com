@@ -38,8 +38,17 @@ for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) {
   hold[k] = .22+7*Math.max(0,1-rim/14)**2
 }
 
+// Read between the cells, as the graphics card does.
+function between(all, x, z) {
+  const u = clamp((x-west)/cell-.5,0,wide-1.001), v = clamp((z-north)/cell-.5,0,tall-1.001)
+  const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*wide+i
+  return (all[k]*(1-a)+all[k+1]*a)*(1-b)+(all[k+wide]*(1-a)+all[k+wide+1]*a)*b
+}
+
 const shots = []
 let awake = false, turn = 0, rested = 0
+// The water itself settles long before the gaps have been carried in.
+let still = false
 // The rows with anything going on in them. The rest are left alone.
 let top = tall, low = 0
 
@@ -53,8 +62,9 @@ export const surge = {
   },
   /* A line of water struck hard, starting from one end. */
   strike(from, direction, first, last, time) {
-    const asleep = !awake
+    const asleep = !awake || still
     awake = true
+    still = false
     rested = 0
     const a = from.z+direction.z*first, b = from.z+direction.z*last
     top = Math.min(top,clamp(Math.floor((Math.min(a,b)-1.8-north)/cell),0,tall-1))
@@ -65,15 +75,12 @@ export const surge = {
   /* How far these waves lift the water here. */
   at(x, z) {
     if (!awake) return 0
-    const u = clamp((x-west)/cell-.5,0,wide-1.001), v = clamp((z-north)/cell-.5,0,tall-1.001)
-    const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*wide+i
-    return (level[k]*(1-a)+level[k+1]*a)*(1-b)+(level[k+wide]*(1-a)+level[k+wide+1]*a)*b
+    return between(level,x,z)
   },
   /* How much of the sea's own wave is missing here, from 0 to 1. */
   gap(x, z) {
     if (!awake) return 0
-    const i = clamp(Math.round((x-west)/cell-.5),0,wide-1), j = clamp(Math.round((z-north)/cell-.5),0,tall-1)
-    return calm[j*wide+i]
+    return between(calm,x,z)
   },
   /* Which way they are carrying the water, for whatever floats on it. */
   flow(x, z, into) {
@@ -90,14 +97,18 @@ export const surge = {
   },
   update(dt, time) {
     if (!awake || dt <= 0) return
-    sound(time)
+    if (!still) sound(time)
     const steps = Math.ceil(dt/.02)
     for (let n = 0; n < steps; n++) step(dt/steps)
     rested += dt
-    let most = 0, grow = false, sink = false
+    let most = 0, high = 0, grow = false, sink = false
     for (let j = top; j <= low; j++) {
       let here = 0
-      for (let k = j*wide; k < (j+1)*wide; k++) { const a = Math.max(Math.abs(level[k]),calm[k]*.05); if (a > here) here = a }
+      for (let k = j*wide; k < (j+1)*wide; k++) {
+        const up = Math.abs(level[k]), a = Math.max(up,calm[k]*.05)
+        if (up > high) high = up
+        if (a > here) here = a
+      }
       // They spread a few rows a frame at most.
       if (here > .001) { if (j < top+6) grow = true; if (j > low-6) sink = true }
       if (here > most) most = here
@@ -112,6 +123,10 @@ export const surge = {
       lap[j] += (want-was)*(1-Math.exp(-dt*(want > was ? 5 : 1.1)))
       rush[j] = (lap[j]-was)/dt
       if (Math.abs(lap[j]) > most) most = Math.abs(lap[j])
+    }
+    if (!still && high < .001 && !shots.length) {
+      still = true
+      for (const all of [level,east,south]) all.fill(0)
     }
     if (most < .008 && !shots.length) {
       awake = false
@@ -142,7 +157,17 @@ function sound(time, all) {
   }
 }
 
+// The gap goes in at the pace of the wave it was cut from.
+function carry(dt) {
+  const fade = Math.exp(-dt*.1)
+  for (let j = Math.max(0,top); j <= Math.min(tall-1,low); j++) for (let k = j*wide+wide-1; k > j*wide; k--) {
+    if (calm[k] < .002 && calm[k-1] < .002) { calm[k] = 0; continue }
+    calm[k] = (calm[k]+(calm[k-1]-calm[k])*pace[k]*dt/cell)*fade
+  }
+}
+
 function step(dt) {
+  if (still) { carry(dt); return }
   press.fill(0,top*wide,(low+1)*wide)
   const tired = Math.max(0,rested-5)*.22, y0 = Math.max(1,top), y1 = Math.min(tall-1,low+1)
   for (let n = shots.length-1; n >= 0; n--) {
@@ -163,12 +188,7 @@ function step(dt) {
       press[j*wide+i] += blow*3.1*Math.min(1,.4+s*.5)*Math.min(1,depth[j*wide+i]/.75)*Math.exp(-d*d*4)
     }
   }
-  // The gap goes in at the pace of the wave it was cut from.
-  const fade = Math.exp(-dt*.1)
-  for (let j = Math.max(0,top); j <= Math.min(tall-1,low); j++) for (let k = j*wide+wide-1; k > j*wide; k--) {
-    if (calm[k] < .002 && calm[k-1] < .002) { calm[k] = 0; continue }
-    calm[k] = (calm[k]+(calm[k-1]-calm[k])*pace[k]*dt/cell)*fade
-  }
+  carry(dt)
   const pull = gravity*dt/cell
   for (let j = y0; j < y1; j++) for (let i = 1; i < wide-1; i++) {
     const k = j*wide+i
