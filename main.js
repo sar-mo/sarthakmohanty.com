@@ -579,7 +579,7 @@ async function debugging() {
       const now = mind?.activity ?? 'loading'
       return now === 'controlled' ? 'manual' : now
     },
-    acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','comb','ford','company','blossom'],
+    acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','comb','ford','company','blossom','twin'],
     places:Object.keys(places),
     visit(name) { const [x,z] = places[name]; player.set(x,0,z); previous.copy(player); drive.set(0,0,0); idle = Infinity; mind?.play('pause') },
     // One line for each kind: how many, and what the nearest one is doing.

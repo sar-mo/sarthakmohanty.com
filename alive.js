@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { solid } from './stencil.js'
 import { clearing, height, path, pools, run, seaward, steps, waterline } from './terrain.js'
+import { inPlot, within } from './plot.js'
 
 const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -1673,6 +1674,55 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       yield* sneeze(new THREE.Vector3(at.x-player.x,0,at.z-player.z).normalize(),() => wild?.hibiscus?.tremble?.(player,1))
     },
 
+    // Someone in the garden who looks a good deal like it, and has no manners.
+    *twin() {
+      const him = wild?.garden?.scarecrow
+      if (!him) return
+      const gate = inPlot(2.45,-3.5), stand = inPlot(2.5,-.7), {at} = him, face = new THREE.Vector3(at.x,at.y+1.7,at.z)
+      if (within(player.x,player.z) < 0 && !(yield* travel(new THREE.Vector3(gate.x,0,gate.z),2.9,.5))) return
+      if (!(yield* travel(new THREE.Vector3(stand.x,0,stand.z),2.4,.15))) return
+      const toHim = () => Math.atan2(player.x-at.x,player.z-at.z)
+      intent.gaze = face
+      intent.face = toHim()
+      intent.eye = 1.3
+      intent.roll = .2
+      yield* rest(.6)
+      intent.roll = -.2
+      yield* rest(.5)
+      // The same way round, and the same height. Is that how it is done?
+      intent.gaze = null
+      intent.roll = 0
+      intent.yaw = intent.face = viewYaw
+      intent.height = .1
+      yield* rest(1.25)
+      intent.yaw = null
+      intent.gaze = face
+      blink()
+      yield* rest(.45)
+      // Still nothing. A nudge, then.
+      intent.face = toHim()
+      intent.height = -.12
+      yield* rest(.4)
+      intent.shift = .3
+      intent.lean = .16
+      yield* rest(.16)
+      him.knock(15)
+      intent.shift = -.05
+      intent.lean = 0
+      // Round it comes, and there is an arm on that side too.
+      for (let t = 0; t < .7 && Math.abs(him.angle) < 2.3;) t += yield
+      intent.shift = -.3
+      intent.height = -.36
+      intent.eye = 1.7
+      intent.roll = .24
+      yield* rest(.7)
+      yield* shake()
+      intent.height = -.05
+      intent.shift = 0
+      intent.roll = 0
+      yield* rest(.5)
+    },
+
     *settle() {
       intent.height = -.13
       intent.fuss = true
@@ -1756,6 +1806,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       if (friend) things.company = {at:friend.at, want:1.5*wants('company',8,150), with:friend, far:10}
       if (flower) things.blossom = {at:flower.at, want:.8*wants('blossom',0,190), far:7, with:flower}
     }
+    // Only from the side the gate is on. Round the back there is a fence.
+    const him = wild?.garden?.scarecrow
+    if (him && player.z < 6.5 && player.x > -4) things.twin = {at:him.at, want:wants('twin',34,230), far:11}
     if (sea) {
       const z = clamp(player.z,...open), shore = new THREE.Vector3(waterline(z)+3.6,0,z)
       things.dare = {at:shore, want:wants('dare',16,135), far:9}
@@ -1790,7 +1843,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     rests = 0
     // A little way off, with a butterfly about: that is how it finds it.
     const away = flat(thing.at,player)
-    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
+    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
       flies.find(fly => flat(fly.position,player) < 5.8 && flat(fly.position,player) > .9)
     if (guide && random() < .85) {
       start('follow',guide,guided(name,thing))
@@ -1816,6 +1869,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     guest:{chase:4, sniff:1.4},
     company:{mirror:1.5, chase:.5, bump:.4},
     ford:{company:1.6, mirror:.5},
+    twin:{company:3, chase:1.5},
     blossom:{dare:1.5, comb:1.5}
   }
 
@@ -1949,7 +2003,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     lantern:1,
     get asleep() { return dreaming && !controlled && current?.name === 'nap' },
     /* How near the viewer should be to follow what it is doing. */
-    get close() { return controlled || !current || intent.goal && intent.speed > 1.8 ? 1 : {sniff:1.3, blossom:1.24, mirror:1.24, comb:1.24, company:1.18, stack:1.2, guest:1.35}[current.name] ?? 1 },
+    get close() { return controlled || !current || intent.goal && intent.speed > 1.8 ? 1 : {sniff:1.3, blossom:1.24, mirror:1.24, comb:1.24, company:1.18, stack:1.2, guest:1.35, twin:1.2}[current.name] ?? 1 },
     get activity() { return controlled ? 'controlled' : current?.name ?? 'idle' },
 
     /* Advance the mind and body. Returns nothing; read velocity, heading, pose. */
