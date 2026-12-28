@@ -340,7 +340,6 @@ export function songbirds(world) {
           body.ask(braced)
           body.goal.pitch = .1+.75*b.bow+.06*Math.sin(b.age*37)
           body.goal.nod = .85-.6*b.bow
-          bugs.pull(worm,body.tip(beak))
           if (b.t < 0) {
             b.bow = 1; b.flick = .5
             b.t = between(.3,.65)
@@ -875,7 +874,6 @@ export function songbirds(world) {
     b.bounce = Math.max(0,b.bounce-dt*7)
     b.spring *= Math.exp(-11*dt)
     b.flick *= Math.exp(-9*dt)
-    if (b.worm && b.worm.state === 'carried') { body.tip(b.worm.tip); b.worm.side.set(Math.cos(b.yaw),0,-Math.sin(b.yaw)) }
     b.life.pace = b.flying ? 5 : b.hop >= 0 ? 1 : 0
     b.life.doing = b.flying ? 'flying' : step?.act ?? b.life.doing
     b.life.mood = b.alert > 0 || b.nerve > .4 ? 'wary' : 'calm'
@@ -893,6 +891,12 @@ export function songbirds(world) {
     if (b.bounce > 0) b.lifted = Math.sin(Math.min(1,b.bounce)*Math.PI)*.045
     else b.lifted = 0
     body.root.position.y += b.lifted
+    // Follow the bill after the nod, turn and bounce, including the swallow.
+    const catchInBill = b.worm ?? (step?.worm?.state === 'held' && step.worm.who === b ? step.worm : null)
+    if (catchInBill) {
+      body.tip(catchInBill.tip)
+      catchInBill.side.set(Math.cos(b.yaw),0,-Math.sin(b.yaw))
+    }
   }
 
   return {
