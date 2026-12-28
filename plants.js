@@ -74,7 +74,7 @@ function fern(span) {
   const s = sprig()
   for (let i = 0; i < 9; i++) {
     const a = i*2.4+span(-.2,.2), inner = i/9, long = span(.62,.82)*(1-.25*inner)
-    fernlet(s,[Math.cos(a)*.04,.03,Math.sin(a)*.04],a,long,span(.4,.52)*(1+.35*inner),'#2f5527',mix('#6f9d3f','#94b552',inner),9,.27)
+    fernlet(s,[Math.cos(a)*.04,.03,Math.sin(a)*.04],a,long,span(.4,.52)*(1+.35*inner),'#24482a',mix('#5f9440','#9cc257',inner),9,.27)
   }
   s.strip([[.02,0,0],[.04,.34,0],[.06,.5,.02],[.1,.54,.03],[.14,.5,.03],[.1,.47,.03]],.024,'#6b7a3a','#a9b85c',{end:.02})
   return s.done(.4)
@@ -94,15 +94,15 @@ function shrub(span, {from, to, old, flower}) {
     // The mass of the lobe, dark enough underneath to part it from the next.
     s.thin = 0
     const shade = mix(from,'#18230f',.45)
-    s.turned([x,y-r*.8,z],[[0,r*.5],[r*.55,r*.98],[r*1.2,r*.8],[r*1.62,0]],6,[shade,mix(shade,from,.6),mix(from,to,.3),mix(from,to,.5)],{turn:x*7})
+    s.turned([x,y-r*.8,z],[[0,r*.4],[r*.55,r*.82],[r*1.1,r*.66],[r*1.4,0]],5,[shade,shade,from,mix(from,to,.3)],{turn:x*7})
     s.thin = .8
-    for (let k = 0; k < 17; k++) {
-      const up = 1-1.35*(k+.5)/17, flat = Math.sqrt(1-up*up), [c,d] = round(k*2.4+x*9,flat)
+    for (let k = 0; k < 30; k++) {
+      const up = 1-1.45*(k+.5)/30, flat = Math.sqrt(1-up*up), [c,d] = round(k*2.4+x*9,flat)
       // Nobody ever sees the back of the bottom.
       if (d < -.35 && up < .5) continue
-      const p = [x+c*r*.9,y+up*r*.78,z+d*r*.9], light = Math.min(1,.3+.45*up+.3*y+span(-.12,.12))
-      s.leaf(p,[c*.13+span(-.05,.05),.03+up*.07,d*.13+span(-.05,.05)],.13,mix(from,to,light*.55),k%13 === 3 ? old : mix(from,to,light+.15),{n:[c*.6,up*.7+.4,d*.6+.1]})
-      if (flower && up > .1 && k%6 === 1 && d > -.3) s.bloom([p[0]+c*.09,p[1]+.09,p[2]+d*.09],.075,5,.72,flower,'#e2b04a',[c*.6,.8,d*.6+.4],{turn:k,cup:.2,shuts:true})
+      const p = [x+c*r*.9,y+up*r*.78,z+d*r*.9], light = Math.min(1,.3+.5*up+.3*y+span(-.2,.2))
+      s.leaf(p,[c*.12+span(-.09,.09),.07+up*.09,d*.12+span(-.09,.09)],.14,mix(from,to,light*.6),k%13 === 3 ? old : mix(from,to,light+.15),{n:[c*.6,up*.7+.4,d*.6+.1]})
+      if (flower && up > .1 && k%10 === 1 && d > -.3) s.bloom([p[0]+c*.11,p[1]+.11,p[2]+d*.11],.08,5,.72,flower,'#e2b04a',[c*.6,.8,d*.6+.4],{turn:k,cup:.2,shuts:true})
     }
   }
   return s.done(.12)
@@ -133,7 +133,7 @@ export function plants(world) {
   const daisies = [daisy(span),daisy(span),daisy(span,2),daisy(span)]
   const parsleys = many(3,() => parsley(span)), gone = [parsley(span,true)]
   const ferns = many(2,() => fern(span)), marrams = [marram(span,1),marram(span,2),marram(span,0)]
-  const hawthorn = shrub(span,{from:'#2c4a26',to:'#7fa048',old:'#c7a24a'}), rose = shrub(span,{from:'#304f30',to:'#84a45a',old:'#b9824a',flower:'#f3cdbf'})
+  const hawthorn = shrub(span,{from:'#2f5228',to:'#93b254',old:'#cfa94e'}), rose = shrub(span,{from:'#33573a',to:'#94b46a',old:'#c08d52',flower:'#f3cdbf'})
   // Some of each drift move on their own, so they can be landed on and sniffed.
   const heads = [], perches = [], shelter = []
   const live = (name, shapes, x, z, count, long, wide, how) => drift(name,shapes,x,z,count,long,wide,{...how,tip:true}).forEach(({stalk}) => stalk && heads.push(stalk))
@@ -158,9 +158,9 @@ export function plants(world) {
   drift('parsley',parsleys,12.1,7,4,.6,1.5,tall)
 
   // Ferns in the cool between the boulders and on their shaded side.
-  const shaded = {gap:.62,spin:3,size:[1.2,1.65],fits:dry}
+  const shaded = {gap:.62,spin:3,size:[1.55,2],fits:dry}
   drift('fern',ferns,5.7,-8.6,5,.8,.7,shaded)
-  drift('fern',ferns,-5,-4,4,.5,.9,shaded)
+  drift('fern',ferns,-4.6,-2.6,4,.45,.8,shaded)
   drift('fern',ferns,9.6,7.3,3,.4,.7,shaded)
 
   // Shrubs: a pair by the garden, one of them in flower, and one on its own to
