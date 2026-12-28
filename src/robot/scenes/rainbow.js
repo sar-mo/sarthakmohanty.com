@@ -55,7 +55,7 @@ export function rainbowEnd({blink, body, bow, during, either, free, intent, now,
           intent.gaze = null
           intent.yaw = viewYaw
           intent.eye = 1.3
-          for (let t = 0; t < 3 && standing() && bow.strength < .35; t += yield) watch(.02)
+          for (let t = 0; t < 3 && standing() && bow.strength < .35;) { const dt = yield; t += dt; watch(dt) }
           // There it is. Over there, now.
           if (!standing()) return
           intent.yaw = null

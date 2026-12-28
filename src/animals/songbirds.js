@@ -866,7 +866,7 @@ export function songbirds(world) {
   // What to do with a worm: some of them are for her.
   function prize(b) {
     if (!b.worm) return
-    if (young.idle && chance(.7)) { b.steps.push({act:'fly',pick:rimmed},wait(.15,.4),{act:'feed'},wait(.8,2)); return }
+    if (young.idle && !guests && chance(.7)) { b.steps.push({act:'fly',pick:rimmed},wait(.15,.4),{act:'feed'},wait(.8,2)); return }
     const {mate} = b, brooding = mate.place?.key === 'nest', on = mate.place
     if (b === he && !mate.flying && (brooding || chance(.5)) && (brooding || on?.kind === 'ground')) {
       const a = front+(chance(.5) ? 1 : -1)*between(1.2,1.9)
@@ -904,7 +904,9 @@ export function songbirds(world) {
     if (b.body.holding) { b.plan = 'build'; b.steps = [{act:'fly',pick:rimmed},{act:'weave'},wait(.5,1.5)]; return }
     if (b.worm) { b.steps = [{act:'gulp'}]; return }
     if (robot.mind?.beside === b.at && b.plan !== 'flee') { attend(b); return }
-    if (night > .5 || rain > .4) { if (night > .5 || !b.place?.high) { b.plan = 'roost'; b.steps = night > .5 ? plans.roost(b) : [fly(perch(b,p => p.kind === 'bough') ?? cup),wait(10,20,sat)]; return } }
+    if (night > .5 || rain > .4) { if (night > .5 || !b.place?.high) { b.plan = 'roost'; b.steps = night > .5 ? plans.roost(b) : [fly(perch(b,p => p.kind === 'bough') ?? cup),wait(10,20,sat)]; return }
+      // Up under the leaves already, and staying there.
+      b.plan = 'roost'; b.steps = [wait(6,12,sat)]; return }
     const wary = 1-b.nerve*.85
     w.forage = (.7+need.food)*wary
     w.worm = (.8+2.4*need.food)*wary

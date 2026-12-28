@@ -212,6 +212,15 @@ export const poolShader = `
     for (int i = 0; i < ${pools.length}; i++) q = min(q, length((p-pools[i].xy)/pools[i].zw));
     return q;
   }
+  // The ground dips to meet each of them.
+  float dipped(vec2 p, float y) {
+    const float levels[${pools.length}] = float[](${pools.map(p => p.level.toFixed(3)).join(',')});
+    for (int i = 0; i < ${pools.length}; i++) {
+      float q = length((p-pools[i].xy)/pools[i].zw);
+      if (q < 1.) y = levels[i];
+    }
+    return y;
+  }
 `
 
 // Where the robot keeps its tower of stones, just off the trail.

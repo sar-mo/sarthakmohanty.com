@@ -69,7 +69,7 @@ export function rainbow(scene, camera, sky, weather, obstacles, random = Math.ra
   mesh.visible = false
   scene.add(mesh)
 
-  let phase = 'none', age = 0, seen = 0, due = 0, chance = false, slips = 0, still = 0, lost = 0, worn = 0
+  let phase = 'none', age = 0, seen = 0, due = 0, chance = false, slips = 0, still = 0, lost = 0, worn = 0, landed = false
   const to = new THREE.Vector3()
   const set = next => { phase = next; age = 0 }
   const fits = (x, z) => Math.hypot(x,z) < 15 && bank(x,z) > .5 && seaward(x,z) < -1 && obstacles.every(rock => rock.gap(x,z) > .9)
@@ -128,16 +128,14 @@ export function rainbow(scene, camera, sky, weather, obstacles, random = Math.ra
         }
         // Three times is enough for anybody.
         still = slips > 2 && pace < .2 ? still+dt : 0
-        if (still > 2.4) set('ending')
+        if (still > 2.4) { landed = false; set('ending') }
         else if (age > 90 || sky.night.value > .5) set('fading')
       } else if (phase === 'ending') {
         // First it goes from wherever it was, if it was anywhere.
-        const here = Math.hypot(player.x-at.x,player.z-at.z) < .05
-        if (!here && strength.value > .01) ease(0,.7)
+        if (!landed && strength.value > .01) ease(0,.7)
         else {
-          if (!here) moved?.(player,'settle')
+          if (!landed) { landed = true; side.value = player.x > 0 ? -1 : 1; moved?.(player,'settle') }
           at.set(player.x,height(player.x,player.z),player.z)
-          side.value = here ? side.value : player.x > 0 ? -1 : 1
           ease(1,1.5)
           if (strength.value === 1) { worn = 0; set('worn') }
         }
