@@ -22,7 +22,7 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
       const before = t
       soak?.shake(1)
       t += yield
-      if (before < .3 && t >= .3) tree?.shed()
+      if (before < .3 && t >= .3) { tree?.shed(); now.wild?.docks?.hat?.off(random()-.5,2.2,random()-.5) }
     }
     intent.yaw = yaw
     intent.roll = 0

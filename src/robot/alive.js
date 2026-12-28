@@ -7,6 +7,7 @@ import { moves } from './moves.js'
 import { clamp, flat, home, open, roams, wrap } from './range.js'
 import { butterflies } from './scenes/butterflies.js'
 import { fire } from './scenes/fire.js'
+import { hat } from './scenes/hat.js'
 import { idling } from './scenes/idling.js'
 import { meadow } from './scenes/meadow.js'
 import { nest } from './scenes/nest.js'
@@ -116,7 +117,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const {route} = self, {inSight, nearby} = others, {blooming, reflecting} = grass
   const behaviors = {
     ...idling(self), ...butterflies(self), ...fire(self), ...stones(self), ...oak(self), ...water(self),
-    ...grass.scenes, ...others.scenes, ...wet.scenes, ...up.scenes, ...march.scenes, ...rainbowEnd(self)
+    ...grass.scenes, ...others.scenes, ...wet.scenes, ...hat(self), ...up.scenes, ...march.scenes, ...rainbowEnd(self)
   }
 
   // These do not count as having done something.
@@ -137,6 +138,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   }
 
   function choose() {
+    // Interrupted, but it is still up there.
+    if (now.wild?.docks?.hat) return start('hat')
     if (Math.hypot(player.x,player.z) > home+.6 && !roams(player)) return start('home')
     const since = name => now.clock-(last[name] ?? -99)
     // Wants to again, more and more, some time after the last time. The first
@@ -194,6 +197,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       if (pool) things.stomp = {at:pool.at, want:(falling > .1 ? 3 : .8)*wants('stomp',0,150), far:14}
     }
     if (falling > .1) {
+      const leaf = now.wild?.docks?.near(player)
+      // Whichever is nearer, that or the oak.
+      if (leaf && weather.phase === 'raining' && weather.age < 14 && flat(leaf,player) < flat(tree.base,player)) things.hat = {at:leaf, want:4*wants('hat',0,300), far:11}
       if (weather.pouring && weather.age < 24 && wet.roof()) things.shelter = {at:tree.base, want:4*wants('shelter',0,200), far:14}
       for (const name of ['nap','chase','stack','romp','twin','mirror']) things[name] = false
     }
@@ -259,6 +265,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     hatch:{bump:0, play:.4, romp:1.5},
     chick:{bump:0, play:.8},
     shelter:{stomp:3, bump:.2},
+    hat:{stomp:3, shelter:0},
     twin:{company:.3, chase:1.5},
     blossom:{dare:1.5, comb:1.5}
   }
@@ -443,7 +450,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           attention.on = false
           start('guilt',!!regret)
           regret = null
-        } else if (wind?.at(player) > .5 && !['brace','guilt',...engrossed].includes(current?.name)) {
+        } else if (wind?.at(player) > .5 && !['brace','guilt','hat',...engrossed].includes(current?.name)) {
           attention.on = false
           // Blown off something it had barely begun: it will want to try again.
           if (current && now.clock-last[current.name] < 8) delete last[current.name]

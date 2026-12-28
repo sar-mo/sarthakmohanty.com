@@ -17,9 +17,9 @@ export function soaking({weather, sparks, tree, sky, random = Math.random}) {
     douse(amount) { drench.value = Math.min(1,drench.value+amount) },
     /* Like a wet dog: how hard he is at it, from 0 to 1. Said again every frame. */
     shake(force) { throwing = force },
-    update(dt, player, head) {
+    update(dt, player, head, hat = false) {
       const rain = weather.rain.value
-      const out = rain > .01 && !tree.roof(player.x,player.z)
+      const out = rain > .01 && !hat && !tree.roof(player.x,player.z)
       drench.value = Math.max(0,Math.min(1,drench.value+(out ? rain*dt/16 : -dt/95)-throwing*dt*.55))
       if (!head) return
       if (throwing > 0) {

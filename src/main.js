@@ -265,10 +265,12 @@ function frame(now) {
   gusts.update(dt,focus)
   weather.update(dt)
   bow.update(dt,player,robot.pacing,(at,what) => listen.tiny(what,at,1))
-  if (body) rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
+  // Under a leaf the rain lands on that instead.
+  const hat = wild?.kinds.docks?.hat
+  if (body) rain.over(player.x,height(player.x,player.z)+(hat ? 2.2 : 1.5),player.z,hat ? .9 : .62)
   rain.update(dt,time,focus)
   lawn.update(time)
-  flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 ? null : mind?.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
+  flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 || hat ? null : mind?.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
   blow(dt)
   strokes.update(dt,time,focus,gusts)
   if (driven && robot.pacing > 1.5) for (const foot of feet()) stones.disturb(foot,.38,direction.x,direction.z,3)
@@ -280,7 +282,7 @@ function frame(now) {
   edge.update(dt,time,player,robot.pressing)
   blaze.rain = weather.rain.value
   blaze.update(dt,time,feet())
-  wetness.update(dt,player,head)
+  wetness.update(dt,player,head,!!hat)
   dripping.update(dt)
   marks.tread(dt,feet(),body)
   mud.update(dt,feet(),walk?.yaw ?? 0)
