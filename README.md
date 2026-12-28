@@ -20,4 +20,3 @@ pnpm dev
 - `gait.js` walks, `alive.js` decides what to do, and `laser.js` is best kept away from the grass.
 - `atmosphere.js` and `effects.js` are the sound.
 - `robot.py` builds the robot in Blender.
-- `archive/` is the 2023 website, a separate project served at [archive.sarthakmohanty.com](https://archive.sarthakmohanty.com).

@@ -9,7 +9,6 @@
 	"scripts": {
 		"dev": "vite",
 		"build": "vite build",
-		"build:archive": "pnpm --dir archive build && cp -R archive/dist dist/archive",
 		"preview": "vite preview"
 	},
 	"dependencies": {

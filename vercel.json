@@ -1,68 +1,15 @@
 {
   "framework": null,
-  "installCommand": "pnpm install --frozen-lockfile && pnpm --dir archive install --frozen-lockfile",
-  "buildCommand": "pnpm build && pnpm build:archive",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm build",
   "outputDirectory": "dist",
   "routes": [
     {
-      "src": "^/archive(?:/.*)?$",
-      "missing": [
-        {
-          "type": "host",
-          "value": "archive.sarthakmohanty.com"
-        }
-      ],
-      "status": 404
-    },
-    {
       "src": "^/(?:robot(?:/(?:index[.]html)?)?|index(?:[.]html)?)$",
-      "missing": [
-        {
-          "type": "host",
-          "value": "archive.sarthakmohanty.com"
-        }
-      ],
       "status": 308,
       "headers": {
         "Location": "/"
       }
-    },
-    {
-      "src": "^/.*$",
-      "has": [
-        {
-          "type": "host",
-          "value": "archive.sarthakmohanty.com"
-        }
-      ],
-      "headers": {
-        "X-Robots-Tag": "noindex"
-      },
-      "continue": true
-    },
-    {
-      "src": "^/_astro/.*$",
-      "headers": {
-        "Cache-Control": "public, max-age=31536000, immutable"
-      },
-      "continue": true
-    },
-    {
-      "src": "^/fonts/roboto-mono-500-latin[.]13842cb739[.]woff2$",
-      "headers": {
-        "Cache-Control": "public, max-age=31536000, immutable"
-      },
-      "continue": true
-    },
-    {
-      "src": "^/(.*)$",
-      "has": [
-        {
-          "type": "host",
-          "value": "archive.sarthakmohanty.com"
-        }
-      ],
-      "dest": "/archive/$1"
     }
   ]
 }
