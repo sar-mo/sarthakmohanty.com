@@ -11,6 +11,7 @@ import { idling } from './scenes/idling.js'
 import { meadow } from './scenes/meadow.js'
 import { nest } from './scenes/nest.js'
 import { oak } from './scenes/oak.js'
+import { parade } from './scenes/parade.js'
 import { rain } from './scenes/rain.js'
 import { stones } from './scenes/stones.js'
 import { water } from './scenes/water.js'
@@ -110,11 +111,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   }
   Object.assign(self,moves(self))
   Object.assign(self,fits(self))
-  const others = company(self), grass = meadow(self), wet = rain(self), up = nest(self)
+  const others = company(self), grass = meadow(self), wet = rain(self), up = nest(self), march = parade(self)
   const {route} = self, {inSight, nearby} = others, {blooming, reflecting} = grass
   const behaviors = {
     ...idling(self), ...butterflies(self), ...fire(self), ...stones(self), ...oak(self), ...water(self),
-    ...grass.scenes, ...others.scenes, ...wet.scenes, ...up.scenes
+    ...grass.scenes, ...others.scenes, ...wet.scenes, ...up.scenes, ...march.scenes
   }
 
   // These do not count as having done something.
@@ -170,6 +171,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         if (young.phase === 'egg') things.hatch = {at:nest.at, want:1.5*wants('hatch',70,40), far:12}
         else if (young.idle) things.chick = {at:nest.at, want:1.2*wants('chick',0,120)*THREE.MathUtils.smoothstep(since('hatch'),50,90), far:9}
       }
+      const troop = now.wild.ducks?.troop
+      if (troop?.ready && now.clock > 40 && wants('parade',55,420) > 0 && march.course()) things.parade = {at:now.wild.ducks.family.mother.at, want:1.6*wants('parade',55,420), far:11}
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
@@ -247,6 +250,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     company:{mirror:1.5, chase:.8, bump:.4},
     ford:{company:1.6, mirror:.5, stomp:.3},
     stomp:{romp:1.8, dare:.4, ford:.4, mirror:1.4},
+    parade:{company:0, mirror:.4, ford:.3},
     hatch:{bump:0, play:.4, romp:1.5},
     chick:{bump:0, play:.8},
     shelter:{stomp:3, bump:.2},

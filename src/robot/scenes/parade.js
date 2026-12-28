@@ -1,0 +1,176 @@
+import * as THREE from 'three'
+import { bank, path, wet } from '../../world/terrain.js'
+import { flat, wrap } from '../range.js'
+
+/*
+ * Five ducklings take him for their mother. He would only like to go for a walk.
+ */
+export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, travel, view, viewYaw, visible}) {
+  const ducks = () => now.wild?.ducks
+  // A walk that starts beside them, through the grass and up the bare path, where they can
+  // all be seen. Away from the viewer at the last: when he turns to them he turns to us.
+  let kept = null, keptAt = -9
+  const along = z => new THREE.Vector3(path(z)+.1,0,z)
+  function course() {
+    if (now.clock-keptAt < 3) return kept
+    keptAt = now.clock
+    kept = null
+    const {at} = ducks().family.mother, foot = along(4), top = along(.2), spot = new THREE.Vector3()
+    const clear = (a,b) => { for (let t = 0; t <= 1; t += .5/Math.max(.5,flat(a,b))) if (!free(spot.lerpVectors(a,b,t),.3) || bank(spot.x,spot.z) < .4) return false; return true }
+    let least = Infinity
+    if (!clear(foot,top)) return null
+    for (let i = 0; i < 160; i++) {
+      const a = random()*2*Math.PI, r = 2.8+random()*2.2, start = new THREE.Vector3(at.x+Math.sin(a)*r,0,at.z+Math.cos(a)*r)
+      const far = flat(start,foot), way = Math.atan2(foot.x-start.x,foot.z-start.z)+(random()-.5)*1.1, bend = new THREE.Vector3(start.x+Math.sin(way)*Math.min(2.4,far*.4),0,start.z+Math.cos(way)*Math.min(2.4,far*.4))
+      const half = new THREE.Vector3().lerpVectors(bend,foot,.5).add(spot.set(random()-.5,0,random()-.5).multiplyScalar(2.4))
+      const cost = far+flat(half,foot)+.4*flat(start,player)+(visible(start) ? 0 : 3)+(visible(half) ? 0 : 3)
+      if (cost < least && wet(half.x,half.z) > 1 && clear(start,start) && clear(start,bend) && clear(bend,half) && clear(half,foot)) { least = cost; kept = [start,bend,half,foot,top] }
+    }
+    return kept
+  }
+
+  return {
+    course,
+    scenes:{
+      *parade() {
+        const list = course(), troop = ducks()?.troop
+        if (!list || !troop) return
+        const {mother, late} = ducks().family
+        keptAt = -9
+        intent.gaze = mother.at
+        intent.eye = 1.3
+        // Before she has noticed him, they have.
+        const near = () => flat(player,mother.at) < 7.6
+        yield* travel(list[0],3,.15,near)
+        if (!near() || !troop.begin()) return
+        intent.height = -.2
+        yield* travel(list[0],1.3,.1)
+        const frame = intent.frame = {at:new THREE.Vector3(), close:1.6, share:.5}
+        // A little over their heads, or all that would show of him is his roof.
+        const them = troop.middle.clone()
+        // Both him and all of them, however long the line gets.
+        const watch = dt => { frame.at.lerp(troop.middle,1-Math.exp(-3*dt)).setY(troop.middle.y+.3); them.copy(troop.middle).y += 1.1 }
+        frame.at.copy(mother.at)
+        const act = run => during(run,watch)
+        intent.gaze = late.at
+        intent.face = Math.atan2(player.x-late.at.x,player.z-late.at.z)
+        intent.height = -.36
+        intent.roll = either(.2)
+        yield* act(rest(.6))
+        intent.roll = 0
+        say?.('happy')
+        now.wiggle = .7
+        yield* act(rest(1.1))
+        // That was nice. On with the day.
+        intent.gaze = null
+        intent.face = null
+        intent.height = 0
+        intent.eye = 1.1
+        yield* act(travel(list[1],.95,.1))
+        // Something is pattering.
+        intent.goal = null
+        intent.neck = .1
+        intent.eye = 1.5
+        yield* act(rest(.35))
+        now.wild.world?.say?.tiny?.('beg',troop.middle,1)
+        intent.gaze = them
+        intent.height = .04
+        blink()
+        yield* act(rest(.95))
+        // It is probably nothing. He goes on a little way, and stops dead.
+        intent.gaze = null
+        intent.neck = 0
+        intent.yaw = null
+        yield* act(travel(list[2],1.7,.1))
+        intent.shift = -.12
+        intent.eye = 1.7
+        intent.gaze = them
+        perk(1.2)
+        yield* act(rest(.6))
+        // It is not nothing.
+        intent.gaze = null
+        intent.yaw = viewYaw
+        intent.pitch = .08
+        intent.shift = 0
+        yield* act(rest(.6))
+        // Perhaps if he hurries.
+        intent.yaw = null
+        intent.pitch = null
+        intent.height = -.06
+        yield* act(travel(list[3],2.3,.3))
+        intent.height = 0
+        troop.call()
+        yield* act(travel(list[4],2.7,.15))
+        // Round he turns. Round they stand.
+        intent.face = Math.atan2(player.x-troop.middle.x,player.z-troop.middle.z)
+        intent.gaze = them
+        intent.eye = 1.6
+        perk(1.8)
+        yield* act(rest(.9))
+        intent.height = -.34
+        intent.roll = .24
+        yield* act(rest(.55))
+        // Up he hops. Up they all hop.
+        for (let i = 0; i < 5 && troop.on && troop.mood !== 'scold'; i++) {
+          intent.height = -.34
+          intent.roll = i%2 ? .24 : -.24
+          yield* act(rest(.3))
+          intent.height = .14
+          intent.roll = 0
+          body.height.velocity += 3
+          troop.copy('flap',.75)
+          if (!i) say?.('happy')
+          for (let t = 0; t < 1.05 && troop.mood !== 'scold'; t += yield) watch(.025)
+        }
+        for (let t = 0; t < 4 && troop.on && troop.mood !== 'scold'; t += yield) watch(.025)
+        if (!troop.on) return
+        // Their mother. She has a few things to say, and he gets smaller.
+        intent.gaze = mother.at
+        intent.face = Math.atan2(player.x-mother.at.x,player.z-mother.at.z)
+        intent.height = -.44
+        intent.shift = -.26
+        intent.eye = 1.5
+        jolt.x.velocity += either(.8)
+        blink(true)
+        yield* act(rest(.9))
+        intent.lid = .6
+        intent.pitch = -.2
+        yield* act(rest(1.1))
+        say?.('sorry')
+        for (let t = 0; t < 3 && troop.mood === 'scold'; t += yield) watch(.025)
+        // Off they go. All but one.
+        intent.lid = 1
+        intent.shift = 0
+        intent.eye = 1.3
+        intent.gaze = late.at
+        intent.height = -.3
+        yield* act(rest(.8))
+        intent.roll = .28
+        yield* act(rest(.7))
+        intent.roll = 0
+        say?.('happy')
+        yield* act(rest(.9))
+        // He watches it catch up, and finds he has picked something up from them.
+        intent.height = .02
+        intent.gaze = them
+        yield* act(rest(.9))
+        intent.gaze = null
+        const side = Math.sign(wrap(Math.atan2(player.x-troop.middle.x,player.z-troop.middle.z)-viewYaw)) || 1
+        intent.yaw = intent.face = viewYaw-.3*side
+        intent.pitch = .06
+        for (const roll of [1,-1,1,-1,1,-1]) {
+          intent.roll = .32*roll
+          intent.height = -.2
+          yield* act(rest(.15))
+          intent.height = -.04
+          yield* act(rest(.11))
+        }
+        intent.roll = 0
+        now.wiggle = .8
+        say?.('happy')
+        perk(2)
+        yield* rest(.8)
+      }
+    }
+  }
+}
