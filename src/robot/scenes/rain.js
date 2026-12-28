@@ -22,8 +22,8 @@ export function rain({before_, between, blink, body, dab, drips, during, ease, e
   function wade() {
     let best = null, least = 17
     for (const pool of pools) {
-      if (pool.rx < .75) continue
-      const at = new THREE.Vector3(pool.x,0,pool.z), cost = flat(at,player)+(pool.rx < 1 ? 2 : 0)
+      if (pool.rx < 1.2) continue
+      const at = new THREE.Vector3(pool.x,0,pool.z), cost = flat(at,player)
       if (cost < least && free(at,-.2) && visible(at)) { least = cost; best = {pool,at} }
     }
     return best
@@ -36,7 +36,7 @@ export function rain({before_, between, blink, body, dab, drips, during, ease, e
       const angle = front+i*.14
       spot.set(tree.base.x+Math.sin(angle)*far,0,tree.base.z+Math.cos(angle)*far)
       const cost = Math.abs(i)*.1+Math.abs(far-2)
-      if (cost < best && tree.roof(spot.x,spot.z) && free(spot,.04)) { best = cost; stand.copy(spot) }
+      if (cost < best && tree.roof(spot.x,spot.z,.3) && free(spot,.04)) { best = cost; stand.copy(spot) }
     }
     return best < Infinity ? stand : null
   }
@@ -251,7 +251,7 @@ export function rain({before_, between, blink, body, dab, drips, during, ease, e
         yield* rest(.65)
         // A little to the left, then. That will do it.
         intent.lid = 1
-        const next = [-.55,.55].map(k => new THREE.Vector3(player.x+Math.cos(viewYaw)*k,0,player.z-Math.sin(viewYaw)*k)).find(spot => tree.roof(spot.x,spot.z) && free(spot,.02))
+        const next = [-.55,.55].map(k => new THREE.Vector3(player.x+Math.cos(viewYaw)*k,0,player.z-Math.sin(viewYaw)*k)).find(spot => tree.roof(spot.x,spot.z,.15) && free(spot,.02))
         if (next) yield* travel(next,1.2,.08,undefined,1)
         intent.face = viewYaw+.2*side
         intent.pitch = .12

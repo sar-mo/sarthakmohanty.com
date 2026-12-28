@@ -375,7 +375,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     /* How near the viewer should be to follow what it is doing. */
     get close() {
       // From under the tree there is more to see: all the rain he is not in.
-      if (!controlled && current?.name === 'shelter') return .8
+      if (!controlled && current?.name === 'shelter') return .85
       return controlled || !current || intent.goal && intent.speed > 1.8 ? 1 : {sniff:1.3, blossom:1.24, mirror:1.24, comb:1.24, company:1.32, stack:1.2, guest:1.35, twin:1.2, drop:1.24, stomp:1.2}[current.name] ?? 1
     },
     get activity() { return controlled ? 'controlled' : current?.name ?? 'idle' },

@@ -96,10 +96,12 @@ export function water(sky, sparks, stones) {
     splash(x, z, amount) { drops(x,z,amount,1.3,2.6) },
     /* Somebody jumped in: a ring of it goes up all round, from 0 to 1. */
     heave(x, z, force) {
-      const y = surface(x,z)+.04, count = 10+46*force*force
+      const y = surface(x,z)+.04, count = 16+190*force*force
       for (let i = 0; i < count; i++) {
-        const a = Math.random()*Math.PI*2, r = .22+.3*Math.random(), out = (.8+1.5*force)*(.4+.6*Math.random()), up = (1.6+3.4*force)*(.45+.55*Math.random())
-        sparks.droplet(x+Math.cos(a)*r,y,z+Math.sin(a)*r,Math.cos(a)*out,up,Math.sin(a)*out,shade(.8+.5*Math.random()),1.6,.035+.045*Math.random()*(.6+force))
+        // Thrown out in tongues, not evenly: the longest reach furthest and are thinnest.
+        const a = Math.random()*Math.PI*2, tongue = .55+.45*Math.sin(a*5+x)*Math.sin(a*3+z), k = Math.sqrt(Math.random())
+        const r = .4+.6*force+.3*Math.random(), out = (.6+1.1*force)*(.3+.7*k)*tongue, up = (1.7+5.4*force)*(.35+.65*k)*tongue
+        sparks.droplet(x+Math.cos(a)*r,y,z+Math.sin(a)*r,Math.cos(a)*out,up,Math.sin(a)*out,shade(1.05+.75*Math.random()),1.7,(.055+.09*Math.random()**2)*(.7+.6*force)*(1.2-.5*k))
       }
       for (let i = 0; i < 6*force; i++) { const a = i*1.1; push(x+Math.cos(a)*.6,z+Math.sin(a)*.6,.16,1.6*force) }
     },
