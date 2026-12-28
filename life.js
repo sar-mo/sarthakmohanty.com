@@ -12,6 +12,12 @@ export function living() {
   const weather = {rain:{value:0}, wet:{value:0}}
   return {
     all, weather,
+    /* The ground soaks in a couple of minutes and takes many more to dry. */
+    update(dt) {
+      const {rain,wet} = weather
+      if (rain.value > 0) wet.value = Math.min(1,wet.value+rain.value*dt/120)
+      else if (wet.value > 0) wet.value = Math.max(0,wet.value-dt/600)
+    },
     // Hours since midnight, how dark it is from 0 to 1, and how dewy.
     now:{hour:13, night:0, dawn:0},
     add(thing) { all.push(thing); return thing },

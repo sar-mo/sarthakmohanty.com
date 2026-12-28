@@ -32,7 +32,7 @@ export function relics(scene, sky, coarse) {
   const group = new THREE.Group()
   scene.add(group)
   const clock = {value:0}
-  const things = [], obstacles = [], targets = [], wet = [], drifts = [], tufts = []
+  const things = [], obstacles = [], targets = [], wet = [], drifts = [], tufts = [], perches = []
   const notice = (name, at, look, near) => things.push({name,at:vec(at.x,height(at.x,at.z),at.z),look,near})
   const block = (x, z, radius) => obstacles.push(post(vec(x,height(x,z),z),radius+.8))
 
@@ -216,6 +216,8 @@ export function relics(scene, sky, coarse) {
     const lie = chain(pose,stand(vec(.42,.13,.72),[.82,.1,.5],[0,1,0]))
     parts.push(bake(rod(.04,.045,2,6),lie,'#b39c82'),bake(box(.26,.6,.05),chain(lie,move(0,1.22,0)),'#e4d9c0'),bake(box(.27,.16,.055),chain(lie,move(0,1.06,0)),'#5fa8a1'))
     settle(parts)
+    // Where a bird might stand: the tip of the bow, and the rail behind it.
+    perches.push({kind:'boat',at:tip.clone().add(vec(0,.07,-.02)).applyMatrix4(pose)},{kind:'boat',at:flip(hull(.62,1,-.01)).add(vec(0,.075,0)).applyMatrix4(pose)})
     const bow = vec(0,-.2,1.5).applyMatrix4(pose), stern = vec(0,-.2,-1.3).applyMatrix4(pose), mid = vec(0,-.2,.1).applyMatrix4(pose)
     block(bow.x,bow.z,.62)
     block(mid.x,mid.z,1)
@@ -225,6 +227,12 @@ export function relics(scene, sky, coarse) {
     bank(mid.x+.9,mid.z+.9,1,1.5,-1.02,.06)
     bank(mid.x-.5,mid.z-1,.9,2,-1.02,.3)
     tufts.push([stern.x+.9,null,stern.z-1.1,.8],[stern.x+1.3,null,stern.z-.3,.95])
+  }
+
+  function highest(shape) {
+    const p = shape.attributes.position, top = vec(0,-99,0)
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > top.y) top.fromBufferAttribute(p,i)
+    return top
   }
 
   /* ---- Rocks the tide goes round. ---- */
@@ -250,6 +258,7 @@ export function relics(scene, sky, coarse) {
       },.07)
       parts.push(made)
       stones.push({r,made})
+      if (r > .45) perches.push({kind:'rock',at:highest(made)})
       wet.push({x,z,r:r*.95})
     }
     const cluster = (z, up, list) => { const o = spot(z,up); for (const [x,dz,r,squat,turn] of list) stone(o.x+x,o.z+dz,r,squat,turn); return o }
@@ -500,5 +509,5 @@ export function relics(scene, sky, coarse) {
   }
 
   const update = (dt, time) => { clock.value = time }
-  return {things,obstacles,targets,wet,update}
+  return {things,obstacles,targets,wet,perches,update}
 }

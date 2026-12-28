@@ -13,7 +13,7 @@ export function meadow(scene, sky) {
   // Clumps further out, so the edges of the field are not bare.
   const wild = 104
   const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({flatShading:true}), 220)
-  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.014,.018,1,5), new THREE.MeshStandardMaterial({color:'#4a692c',...solid}), 960+wild*6)
+  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.014,.018,1,4,1,true), new THREE.MeshStandardMaterial({color:'#4a692c',...solid}), 960+wild*6)
   const petals = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshStandardMaterial(solid), 960+wild*6)
   // Petals hold a little of the day's light after dark.
   if (sky) petals.material.onBeforeCompile = shader => {
@@ -182,6 +182,7 @@ export function meadow(scene, sky) {
     transform.scale.set(r*(.9+.35*dice()),r*flat,r)
     transform.updateMatrix()
     pieces.push(painted(stone,transform.matrix,new THREE.Color(color)))
+    boulders.push({x,z,r})
   }
   for (let i = 0; i < 46; i++) {
     const x = -15+dice()*42, side = dice() < .5 ? -1 : 1, near = dice()**1.6
@@ -204,6 +205,9 @@ export function meadow(scene, sky) {
   transform.rotation.set(0,0,0)
   return {rocks, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
 }
+
+// The loose stones along the stream, for whoever is small enough to walk into one.
+export const boulders = []
 
 // Half the width of the body. The feet look after themselves.
 export const hull = .8
@@ -294,6 +298,18 @@ export function rockCollision(rocks) {
   /* Draw a foothold in toward the body until it is clear of the rocks. */
   const lumps = []
   function footing(foot, body) {
+    // Over the ford it reaches for a stone, if there is one near enough.
+    if (foot.z > 13 && Math.abs(foot.x) < 3) {
+      let best = null, near = .66
+      for (const step of steps) {
+        const d = Math.hypot(foot.x-step.x,foot.z-step.z)
+        if (d < near) { near = d; best = step }
+      }
+      if (best && near > best.r*.45) {
+        foot.x = best.x+(foot.x-best.x)*best.r*.45/near
+        foot.z = best.z+(foot.z-best.z)*best.r*.45/near
+      }
+    }
     for (const {x,z,r} of lumps) {
       const dx = foot.x-x, dz = foot.z-z, d = Math.hypot(dx,dz), clear = r+.17
       if (d >= clear) continue

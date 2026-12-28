@@ -31,7 +31,7 @@ import { streaks } from './streaks.js'
 import { trails } from './trail.js'
 import { barrier, wallAt } from './barrier.js'
 import { tides } from './moon.js'
-import { finishBody } from './finish.js'
+import { finishBody, weld } from './finish.js'
 import { cable } from './cable.js'
 import { flames } from './flames.js'
 import { snore } from './snore.js'
@@ -309,6 +309,7 @@ let still = false
 let follow = 2.6
 let shownDriven = false
 let lensZoom = 1
+let nearer = 1
 let shownDark = null
 const ahead = new THREE.Vector3()
 const lens = new THREE.Vector3()
@@ -361,12 +362,29 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   body = solids(robot,head,walk)
   finishBody(robot)
   wire = cable(robot,head)
+  weld(robot,['Yaw_bearing'])
+  weld(head,['Light','Aerial'])
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
-  mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
+  mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst, jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
   if (import.meta.env.DEV) window.robot = {life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, undefined, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
+
+// A sneeze. Flowers bow away from it and some of their petals go with it.
+function burst(at, way) {
+  for (const flower of flowers) {
+    const dx = flower.x-at.x, dz = flower.z-at.z, d = Math.hypot(dx,dz)
+    if (d < 2.4) flower.nudge((way.x*3+dx/(d || 1))*2.6*(1-d/2.4),(way.z*3+dz/(d || 1))*2.6*(1-d/2.4))
+  }
+  for (let s = 0; s < 1.8; s += .3) trail.stamp(at.x+way.x*s,at.z+way.z*s,.5+s*.35,.85-s*.3,way.x*2,way.z*2)
+  for (let i = 0; i < 64; i++) {
+    // Most of it straight out, some of it up and over.
+    const speed = 1.5+Math.random()*6, side = (Math.random()-.5)*3.4
+    sparks.petal(at.x,at.y+Math.random()*.3,at.z,way.x*speed-way.z*side,.8+Math.random()*3,way.z*speed+way.x*side,petalTones[i%7 === 0 ? 3 : i%3],.13+Math.random()*.13)
+  }
+  dust.puff(at)
+}
 
 // Whatever is loose goes with the wind, and flowers bow as the front passes.
 let loose = 0
@@ -496,6 +514,11 @@ async function populate() {
   renderer.setRenderTarget(post.frame)
   await renderer.compileAsync(scene,camera).catch(() => {})
   renderer.setRenderTarget(null)
+  const solid = Object.values(made.kinds).flatMap(kind => kind.obstacles ?? [])
+  // He can brush through the outer leaves of the hibiscus, but not the middle.
+  if (made.kinds.hibiscus?.at) solid.push(roundPost(made.kinds.hibiscus.at,1.45))
+  obstacles.push(...solid)
+  mind.meet(made.world,solid)
   wild = made
 }
 
@@ -514,6 +537,7 @@ function settleDetail(dt) {
   post.simplify(detail.simple = ease(detail.simple,keepUp.level > 1 ? 1 : 0))
 }
 // Add #debug to the address for frame rate, numbers and switches.
+const places = {start:[0,4], ford:[.2,13], pond:[-8.2,12.8], beach:[-17.2,3], hibiscus:[-11.8,6.6], garden:[13.4,10.2], burrows:[18.4,4.6], tree:[4.6,2.8], hill:[1,-8]}
 let panel = null
 let request = null
 async function debugging() {
@@ -540,7 +564,15 @@ async function debugging() {
       const now = mind?.activity ?? 'loading'
       return now === 'controlled' ? 'manual' : now
     },
-    acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','horizon','comb'],
+    acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','comb','ford','company','blossom'],
+    places:Object.keys(places),
+    visit(name) { const [x,z] = places[name]; player.set(x,0,z); previous.copy(player); drive.set(0,0,0); idle = Infinity; mind?.play('pause') },
+    // One line for each kind: how many, and what the nearest one is doing.
+    animals() {
+      const kinds = {}
+      for (const {kind} of life.all) kinds[kind] = (kinds[kind] ?? 0)+1
+      return Object.fromEntries(Object.entries(kinds).map(([kind,count]) => [kind,`${count}${count > 1 ? ',' : ''} ${life.near(player,Infinity,[kind])?.doing ?? ''}`]))
+    },
     // Hands back the controls first, then asks once it has them.
     act(name) { if (still) return; idle = Infinity; request = name },
     tools:{
@@ -681,7 +713,9 @@ renderer.setAnimationLoop(now => {
   // Lean in while it charges, get thrown back when it fires.
   const zoom = fire.locked ? .965 : 1+.045*fire.charge
   lensZoom += (zoom-lensZoom)*(1-Math.exp(-(fire.locked ? 30 : 7)*dt))
-  camera.zoom = lensZoom*framing.zoom
+  // Small things are watched from a little nearer. It drifts in, never jumps.
+  nearer += ((mind?.close ?? 1)-nearer)*(1-Math.exp(-(driven ? 5 : 1.9)*dt))
+  camera.zoom = lensZoom*nearer*framing.zoom
   camera.updateProjectionMatrix()
   light.update(dt,time,focus)
   const dark = light.night > .5

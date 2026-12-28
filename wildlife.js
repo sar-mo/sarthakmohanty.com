@@ -37,6 +37,7 @@ export async function wildlife(world) {
     kinds, cost, world,
     update(dt, time, focus, reach) {
       const {life, light} = world
+      life.update(dt)
       life.now.hour = light.hour
       life.now.night = light.night
       life.now.dawn = sky.dawn.value
