@@ -2,78 +2,93 @@ import * as THREE from 'three'
 import { flat, wrap } from '../range.js'
 
 /*
- * The end of the rainbow. He would only like to stand in it, and it would only like to
- * be left alone.
+ * The end of the rainbow. He would only like to stand in it. It is there until he gets
+ * there, every time; and when he has given up, everybody can see where it ends but him.
  */
 export function rainbowEnd({blink, body, bow, during, either, intent, now, perk, player, rest, say, travel, viewYaw}) {
   return {
     *rainbow() {
       if (!bow?.ready) return
-      const {foot} = bow, high = new THREE.Vector3(), frame = intent.frame = {at:new THREE.Vector3(), close:.92, share:.45}
-      const watch = dt => { high.copy(foot).y += 1.2; frame.at.lerp(high,1-Math.exp(-3*dt)) }
-      frame.at.copy(foot)
+      const {foot} = bow, high = new THREE.Vector3(), frame = intent.frame = {at:foot.clone(), close:.8, share:.55}
+      const watch = dt => { high.copy(foot).y += 1.6; frame.at.lerp(high,1-Math.exp(-2.4*dt)) }
       const act = run => during(run,watch)
       const facing = () => Math.atan2(player.x-foot.x,player.z-foot.z)
-      const settled = () => bow.phase !== 'standing'
+      const standing = () => bow.phase === 'standing'
       // All the way up it, and down again to where it ends.
       high.copy(foot).y += 6
       intent.gaze = high
       intent.eye = 1.6
       intent.face = facing()
       perk(1.6)
-      yield* rest(1.3)
-      watch(1)
+      yield* rest(1.2)
       say?.('curious')
-      yield* act(rest(.7))
-      if (settled()) return
-      intent.face = null
-      // Three goes at it: straight there, on tiptoe, and as fast as he can.
-      for (const [pace,low,close] of [[3.2,0,1],[1.25,-.32,1.12],[4.4,.02,1]]) {
-        const {slips} = bow, end = foot.clone(), gone = () => bow.slips > slips || settled()
-        frame.close = close
-        intent.height = low
-        intent.neck = low ? .12 : 0
-        intent.gaze = high
-        for (let i = 0; i < 2 && !gone(); i++) yield* act(travel(end.copy(foot),pace,.3,gone))
-        if (settled() || !gone()) break
-        // It was here a moment ago.
-        intent.goal = null
-        intent.height = -.08
-        intent.neck = 0
-        intent.gaze = end.setY(end.y+.2)
-        blink(true)
-        yield* act(rest(.45))
-        intent.gaze = high
-        intent.face = facing()
-        intent.roll = either(.26)
-        intent.eye = 1.5
-        yield* act(rest(.75))
-        intent.roll = 0
+      yield* act(rest(.6))
+      // Three goes at it: at a trot, on tiptoe, and as fast as he can.
+      for (const go of [0,1,2]) {
+        if (!standing()) return
+        const {slips} = bow, end = foot.clone(), gone = () => bow.slips > slips || !standing()
         intent.face = null
+        intent.gaze = high
+        frame.close = .92
+        if (go === 1) {
+          // Perhaps it is shy. The first half does not count.
+          yield* act(travel(end,3.4,.3,() => gone() || flat(player,end) < 6.4))
+          intent.height = -.34
+          intent.neck = .12
+        }
+        yield* act(travel(end,[3.1,1.7,4.8][go],.3,gone,5))
+        if (!standing()) return
+        // On to the very spot, slower and slower. There is only grass.
+        intent.eye = 1.1
+        intent.gaze = end.setY(end.y+.1)
+        intent.height = -.12
+        yield* travel(end,go === 2 ? 2.4 : 1.5,1.1,undefined,1)
+        intent.goal = null
+        intent.neck = .1
+        blink(true)
+        yield* rest(.35)
+        if (go < 2) {
+          // Under this foot? Under that one?
+          const way = either(1)
+          for (const side of [way,-way]) { intent.roll = .2*side; intent.shift = .1*side; yield* rest(.36) }
+          intent.roll = intent.shift = intent.neck = intent.height = 0
+          intent.gaze = null
+          intent.yaw = viewYaw
+          intent.eye = 1.3
+          for (let t = 0; t < 3 && standing() && bow.strength < .35; t += yield) watch(.02)
+          // There it is. Over there, now.
+          if (!standing()) return
+          intent.yaw = null
+          intent.gaze = high
+          intent.face = facing()
+          intent.eye = 1.7
+          perk(1.8)
+          yield* act(rest(.7))
+        }
       }
-      if (settled() && bow.phase !== 'coming' && bow.phase !== 'worn') return
       // That's that, then. He turns to whoever is watching, and sinks.
-      frame.close = 1.4
+      frame.close = 1.3
+      frame.share = .3
+      const him = dt => { high.set(player.x,foot.y+2.2,player.z); frame.at.lerp(high,1-Math.exp(-2*dt)) }
+      const be = run => during(run,him)
       intent.gaze = null
-      intent.goal = null
+      intent.neck = 0
       intent.yaw = intent.face = viewYaw
       intent.eye = .8
-      intent.pitch = -.04
-      yield* act(rest(.7))
+      yield* be(rest(.6))
       intent.height = -.38
       intent.pitch = -.2
       intent.lid = .55
       say?.('sorry')
-      for (let t = 0; t < 7 && bow.phase === 'standing'; t += yield) watch(.02)
-      if (bow.phase === 'none' || bow.phase === 'fading') return
+      for (let t = 0, dt = 0; t < 9 && (standing() || bow.phase === 'ending'); t += dt) { dt = yield; him(dt) }
+      if (bow.phase !== 'worn') return
       // He is the last to know.
-      for (let t = 0; t < 4 && bow.phase === 'coming'; t += yield) watch(.02)
-      yield* act(rest(1.1))
+      yield* be(rest(1.3))
       intent.lid = 1
       intent.eye = 1.3
       intent.pitch = 0
       blink(true)
-      yield* act(rest(.5))
+      yield* be(rest(.5))
       // One side of himself, and then the other.
       const way = either(1)
       for (const side of [way,-way]) {
@@ -81,7 +96,7 @@ export function rainbowEnd({blink, body, bow, during, either, intent, now, perk,
         intent.pitch = -.34
         intent.roll = .16*side
         intent.height = -.14
-        yield* act(rest(side === way ? .85 : .7))
+        yield* be(rest(side === way ? .85 : .7))
       }
       intent.eye = 1.8
       intent.yaw = viewYaw
@@ -90,21 +105,20 @@ export function rainbowEnd({blink, body, bow, during, either, intent, now, perk,
       intent.height = .06
       perk(2.6)
       say?.('happy')
-      yield* act(rest(.6))
+      yield* be(rest(.6))
       // All the way round, so that it can be admired from every side.
-      const slow = {turned:0}
-      for (; slow.turned < 2*Math.PI;) {
+      for (let turned = 0; turned < 2*Math.PI;) {
         const dt = yield
-        watch(dt)
-        slow.turned += dt*3.4
-        intent.face = intent.yaw = wrap(viewYaw+way*slow.turned)
-        intent.height = .05+.05*Math.sin(slow.turned*3)
+        him(dt)
+        turned += dt*3.4
+        intent.face = intent.yaw = wrap(viewYaw+way*turned)
+        intent.height = .05+.05*Math.sin(turned*3)
       }
       intent.face = intent.yaw = viewYaw
       now.wiggle = 1
       body.height.velocity += 2.6
       say?.('happy')
-      yield* act(rest(1.3))
+      yield* be(rest(1.3))
     }
   }
 }

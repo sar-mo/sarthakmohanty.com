@@ -122,7 +122,7 @@ const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
 sea.around(buried.wet)
 const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
-const bow = rainbow(scene,light.uniforms,weather,obstacles)
+const bow = rainbow(scene,camera,light.uniforms,weather,obstacles)
 const blow = gusty({gusts,flowers,sparks,focus})
 
 // The visitor, and the robot they came to see. He has a head and a mind once he
@@ -262,7 +262,7 @@ function frame(now) {
   // The world, and what he does to it.
   gusts.update(dt,focus)
   weather.update(dt)
-  bow.update(dt,player,robot.pacing,(at,slips) => listen.tiny(slips ? 'shimmer' : 'settle',at,1))
+  bow.update(dt,player,robot.pacing,(at,what) => listen.tiny(what,at,1))
   if (body) rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
   rain.update(dt,time,focus)
   lawn.update(time)
