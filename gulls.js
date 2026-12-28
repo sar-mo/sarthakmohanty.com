@@ -88,7 +88,7 @@ export function gulls(world, beach) {
       plan = next
       goal = face = held = me.chasing = null
       dance = me.asleep = false
-      if (shell.by === me && shell.meat > 0) shell.by = null
+      if (shell.by === me) shell.by = null
       Object.assign(want,{lean:-.1,crouch:0,jaw:0,leg:0,shake:0,yaw:0,quick:9,lift:.12})
       if (!me.flying) { want.fold = 1; flap = 0 }
     }
@@ -538,6 +538,7 @@ export function gulls(world, beach) {
       if (!rock || shell.on) return
       me.doing = 'forage'
       yield* peck(2)
+      if (shell.on) return
       shell.take(me)
       look(heads.tall)
       yield* wait(.5)
@@ -551,17 +552,22 @@ export function gulls(world, beach) {
         cruise = 2.9
         for (let t = 0; t < 4 && !shy && (at.x-x)*down.x+(at.z-z)*down.z > .35; t += dt) { steer(x-down.x*2,y,z-down.z*2); fly(); yield }
         if (shell.by !== me) return
+        want.jaw = .85
         shell.drop(rock.at,down,shy || tries > 0 || Math.random() < .55)
         cruise = 3.6
         const a = yaw
-        for (let t = 0; t < 1.6; t += dt) { aimYaw = a+.8*t; aimY = rock.at.y+1.6; fly(); look(heads.fly,-.7); yield }
+        for (let t = 0; t < 1.6; t += dt) {
+          if (t > .18) want.jaw = 0
+          aimYaw = a+.8*t; aimY = rock.at.y+1.6
+          fly(); look(heads.fly,-.7); yield
+        }
         const px = shell.x+down.x*.3, pz = shell.z+down.z*.3
         if (shy || !shell.on || !(yield* land({x:px,z:pz,y:height(px,pz),kind:'sand'}))) return
         if (shell.meat > 0) { yield* feast(); return }
         // Not a crack in it. Up again.
         yield* walk(shell.x,shell.z,.5,.3,2)
         yield* peck(1)
-        if (!shell.on) return
+        if (!shell.on || shell.by || shell.meat > 0) return
         shell.take(me)
         yield* wait(.3)
       }

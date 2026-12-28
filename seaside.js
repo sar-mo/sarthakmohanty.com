@@ -8,9 +8,12 @@ import { between, hoop, skin } from './shellwork.js'
    the crabs get what is left until the sea has it back. */
 function mussel({zoo, sea}) {
   const half = side => skin([[-.055,.004],[-.03,.026],[.01,.034],[.045,.022],[.062,.004]].map(([z,w]) => hoop(6,z,0,w*1.1,side > 0 ? w*.62 : .003,side > 0 ? .003 : w*.62)),
-    (i, j, m, n) => n.y*side > .1 ? (i%2 ? '#343a58' : '#2b3049') : '#cfc6d6')
+    (i, j, m, n) => n.y*side > .1 ? (i%2 ? '#464d70' : '#272842') : '#f1dcca')
   const root = new THREE.Group(), halves = [zoo.part(half(1)),zoo.part(half(-1))]
-  root.add(...halves)
+  const flesh = zoo.part(skin([hoop(5,-.042,0,.005,.004),hoop(5,0,0,.029,.021),hoop(5,.044,0,.012,.007)],() => '#efa05d'))
+  flesh.position.set(-.041,.014,0)
+  flesh.visible = false
+  root.add(...halves,flesh)
   root.visible = false
   zoo.add(root)
   const at = root.position
@@ -18,9 +21,9 @@ function mussel({zoo, sea}) {
   return {
     on:false, by:null, meat:0,
     get x() { return at.x }, get y() { return at.y }, get z() { return at.z },
-    take(gull) { this.on = root.visible = true; this.by = gull; this.meat = 0; open = age = 0; state = 'held'; root.scale.setScalar(1.6) },
+    take(gull) { this.on = root.visible = true; this.by = gull; this.meat = 0; open = age = 0; breaks = false; state = 'held'; root.scale.setScalar(2.05) },
     drop(rock, wind, cracks) {
-      const fall = Math.sqrt(2*Math.max(.1,at.y-rock.y)/9.8)
+      const fall = Math.sqrt(2*Math.max(.1,at.y-rock.y-.046)/9.8)
       target = rock; land = wind; breaks = cracks; state = 'fall'; bounces = 0; vy = 0
       vx = (rock.x-at.x)/fall; vz = (rock.z-at.z)/fall
       this.by = null
@@ -30,14 +33,20 @@ function mussel({zoo, sea}) {
       if (state === 'held') { if (!this.by) state = 'loose'; else { this.by.bill(at); root.rotation.set(0,this.by.at.x,0) } }
       if (state === 'loose') { state = 'fall'; vx = vy = vz = 0; bounces = 1 }
       if (state === 'fall') {
+        at.x += vx*dt; at.y += (vy-4.9*dt)*dt; at.z += vz*dt
         vy -= 9.8*dt
-        at.x += vx*dt; at.y += vy*dt; at.z += vz*dt
         root.rotation.x += 9*dt; root.rotation.z += 6*dt
-        const ground = bounces ? height(at.x,at.z)+.02 : target.y
+        const ground = (bounces ? height(at.x,at.z) : target.y)+.046
         if (at.y < ground && vy < 0) {
           at.y = ground
           // Off the rock and down onto the sand beside it.
-          if (!bounces++) { vy = 1.5; vx = land.x*1.7; vz = land.z*1.7+between(-.3,.3); if (breaks) this.meat = 1 }
+          if (!bounces++) {
+            at.x = target.x; at.z = target.z
+            vy = 1.65
+            // Bias the ricochet up the beach, clear of the wet foot of the rock.
+            vx = 1.65+.52*land.x; vz = land.z*1.4+between(-.3,.3)
+            if (breaks) this.meat = 1
+          }
           else if (bounces < 4) { vy = .7; vx *= .4; vz *= .4 }
           else { state = 'lies'; root.rotation.set(0,root.rotation.y,0) }
         }
@@ -45,6 +54,8 @@ function mussel({zoo, sea}) {
       if (this.meat > 0 || breaks && state === 'lies') open = Math.min(1,open+dt*5)
       halves[0].position.x = .045*open; halves[1].position.x = -.045*open
       halves[0].rotation.z = -2.6*open; halves[1].rotation.z = .25*open
+      flesh.visible = open > .4 && this.meat > 0
+      if (flesh.visible) flesh.scale.setScalar(open*Math.sqrt(this.meat))
       if (state !== 'lies') return
       age += dt
       // The wash works it down into the sand.
