@@ -181,8 +181,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const swell = ocean(() => (seed = seed*16807%2147483647)/2147483647)
   const uniforms = {
     ...sky, ...shore.uniforms, ...swell.uniforms,
-    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-    calm:{value:1}
+    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)
   }
   const material = new THREE.ShaderMaterial({
     uniforms, fog:true, transparent:true, ...field,
@@ -193,7 +192,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     vertexShader:`
       #include <fog_pars_vertex>
       attribute float bed;
-      uniform float seaTime, calm;
+      uniform float seaTime;
       varying vec2 spot;
       varying vec3 at;
       varying float deep;
@@ -203,7 +202,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       void main() {
         vec2 p = position.xz;
         float s = offshore(p);
-        float open = smoothstep(1.4,9.,s)*calm;
+        float open = smoothstep(1.4,9.,s);
         vec4 swell = swellAt(p)*open;
         vec3 wave = breakerAt(s,p.y,seaTime);
         float film = .025+.055*smoothstep(0.,1.2,washAt(p.y,seaTime)+s);
@@ -220,7 +219,6 @@ export function sea(scene, sky, shore, sparks, coarse) {
       }`,
     fragmentShader:`
       #include <fog_pars_fragment>
-      uniform float calm;
       varying vec2 spot;
       varying vec3 at;
       varying float deep;
@@ -244,7 +242,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         float s = offshore(spot);
         float edge = washAt(spot.y,seaTime);
         if (s+edge < 0.) discard;
-        float open = smoothstep(1.4,9.,s)*calm;
+        float open = smoothstep(1.4,9.,s);
         // Painted in short strokes that lie along the waves. Each is one colour,
         // the way each blade of grass is.
         vec2 lay = vec2(spot.x+.25*sin(spot.y*.5),spot.y)/vec2(.15,.62);
@@ -261,7 +259,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec4 memory = inStrip(q) ? texture2D(shoreMap,q) : vec4(0.);
         if (inStrip(q)) {
           vec2 c = vec2(${(1/160).toFixed(6)},${(1/800).toFixed(6)});
-          slope += .8*vec2(texture2D(shoreMap,q-vec2(c.x,0.)).x-texture2D(shoreMap,q+vec2(c.x,0.)).x,texture2D(shoreMap,q+vec2(0.,c.y)).x-texture2D(shoreMap,q-vec2(0.,c.y)).x)/.125;
+          slope += 2.*vec2(texture2D(shoreMap,q-vec2(c.x,0.)).x-texture2D(shoreMap,q+vec2(c.x,0.)).x,texture2D(shoreMap,q+vec2(0.,c.y)).x-texture2D(shoreMap,q-vec2(0.,c.y)).x)/.125;
         }
         // A gust darkens the water and roughens it as it crosses.
         float squall = gustAt(spot);
@@ -311,7 +309,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color += (color*1.6+.03)*vec3(1.,.62,.34)*lampLight(at)*(1.4+dab);
         color += (color+.03)*vec3(1.,.4,.12)*fireLight(at)*mix(.8,1.6,night);
         // On the darkest nights something in the water answers a footstep.
-        color += vec3(.05,.55,.6)*night*smoothstep(.05,.22,abs(memory.x))*.5;
+        color += vec3(.05,.55,.6)*night*smoothstep(.012,.12,abs(memory.x))*.55;
 
         float cover = mix(.18+.27*smoothstep(0.,1.4,s+edge),1.,smoothstep(.03,.66,d)*smoothstep(0.,.9,s));
         cover = max(cover,dab*.96);
@@ -452,7 +450,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
             const force = clamp(foot.pace*.16,.25,1)
             shore.push(position.x,position.z,.17,1.4+2.4*force)
             if (force > .32) drops(position.x,position.z,2+Math.round(force*6*Math.min(1,over*6)),.8*force,1.1+1.4*force)
-          } else if (pace > .5) shore.push(position.x,position.z,.15,Math.min(2.6,pace*.55)*dt*14)
+          } else if (pace > .5) shore.push(position.x,position.z,.15,Math.min(3.4,pace*.8)*dt*16)
         } else if (foot.wet && up >= over && s > -4) {
           // Coming out it drips.
           if (over > .05) drops(position.x,position.z,2,.25,.9)
