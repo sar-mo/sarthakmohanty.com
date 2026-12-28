@@ -116,7 +116,7 @@ export function crabs(world, beach) {
     let yaw = between(0,6), vx = 0, vz = 0, dt = 0, clock = between(0,50), think = 0
     let goal = null, face = null, chaser = null, last = '', shown = false
     // How far down its hole it is and is going, which side first, and how it is held.
-    let sunk = 1, depth = 1, rate = 1, lead = 1, low = 0, lift = 0, eyes = 0, stalk = 0, quick = 9, crouch = 0
+    let sunk = 1, depth = 1, rate = 1, lead = 1, low = 0, lift = 0, eyes = 0, stalk = 0, quick = 9, crouch = 0, soaked = 0
     const pose = [holds.tuck,holds.tuck]
     let plan = under(between(1,9))
 
@@ -480,7 +480,10 @@ export function crabs(world, beach) {
       if ((think += dt) > .2) { mind(think); think = 0 }
       if (me.doing === 'flee' && chaser?.chasing && sunk < .25 && away(at,chaser.at.x,chaser.at.z) < .62) start(defend(chaser))
       // A wave goes over it: down flat, and hold on.
-      const braced = me.out && sunk < .2 && me.doing !== 'flee' && water(at.x,at.z) > .012
+      let braced = me.out && sunk < .2 && me.doing !== 'flee' && water(at.x,at.z) > .012
+      // But that is the sea, not a wave, if it has not gone by after a while.
+      soaked = braced ? soaked+dt : 0
+      if (soaked > 4) { braced = false; soaked = 0; start(flee()) }
       const was = plan
       if (!braced && was.next().done && plan === was) plan = next()
       low += (Math.max(braced ? 1 : 0,crouch,me.fear > .3 ? .7 : 0)-low)*ease(braced ? 14 : 6,dt)
