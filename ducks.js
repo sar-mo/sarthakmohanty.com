@@ -153,10 +153,21 @@ export function makeBird(zoo, young) {
       for (const {side,bone,foot,at,yaw:way,tilt} of legs) {
         hip.set(side*kind.hip[0],kind.hip[1],kind.hip[2]).applyMatrix4(body.matrix)
         leg.copy(at).sub(root.position)
-        foot.position.copy(leg)
-        foot.rotation.set(tilt,way,0)
-        leg.y += .008*kind.foot
+        const ankle = .008*kind.foot
+        leg.y += ankle
         leg.sub(hip)
+        // On a ledge the web loses its purchase before the leg stretches.
+        // Slide it under the hip first, lifting it only over a drop.
+        if (young && leg.lengthSq() > kind.tall**2) {
+          leg.y = clamp(leg.y,-kind.tall,kind.tall)
+          const reach = Math.sqrt(Math.max(0,kind.tall**2-leg.y**2))
+          const k = reach/(Math.hypot(leg.x,leg.z) || 1)
+          leg.x *= k; leg.z *= k
+          at.copy(root.position).add(hip).add(leg)
+          at.y -= ankle
+        }
+        foot.position.copy(at).sub(root.position)
+        foot.rotation.set(tilt,way,0)
         const long = leg.length()
         bone.position.copy(hip)
         bone.scale.set(kind.foot,long,kind.foot)
@@ -343,7 +354,15 @@ export function ducks(world) {
     b.slope += (clamp(Math.atan2(back-front,2*l),-.6,.6)-b.slope)*ease(9,dt)
     b.lean += (clamp(Math.atan2(left-right,1.4*l),-.4,.4)-b.lean)*ease(9,dt)
     // Falling is quicker than climbing.
-    if (b.hop > 0) { b.hop -= dt; b.vy -= 5.5*dt; at.y += b.vy*dt; if (b.vy < 0 && at.y < mid) { at.y = mid; b.hop = 0; if (b.afloat > .5) { spray(b,young ? 4 : 9,.5,1.1); ripple(b,.12,1.2) } } }
+    if (b.hop > 0) {
+      b.hop -= dt
+      at.y += (b.vy-2.75*dt)*dt
+      b.vy -= 5.5*dt
+      if (b.vy < 0 && at.y < mid) {
+        at.y = mid; b.hop = 0
+        if (b.afloat > .5) { spray(b,young ? 4 : 9,.5,1.1); ripple(b,.12,1.2) }
+      }
+    }
     else at.y += (mid-at.y)*ease(at.y > mid ? 16 : 12,dt)
     if (b.afloat > .5) b.soaked = 1
     else if (was > .5) b.drop = between(.5,1.6)
@@ -390,6 +409,15 @@ export function ducks(world) {
     const long = kind.stride*(.75+.5*Math.min(1.6,b.v/(young ? .5 : .4)))
     let up = 0
     for (const [i,leg] of b.legs.entries()) {
+      if (young && (b.hop > 0 || b.mode === 'slip' && b.on)) {
+        // Fold the feet on rising, then reach down together just before contact.
+        const plant = b.hop > 0 ? smoothstep(-b.vy,.05,.65) : 1
+        const x = leg.side*hx, z = hz-(1-plant)*.045
+        leg.at.set(at.x+cos*x+sin*z,at.y-lerp(kind.sat,kind.tall,plant),at.z-sin*x+cos*z)
+        if (b.on && flat(leg.at,b.on) < b.on.r) leg.at.y = Math.max(leg.at.y,Math.min(at.y-kind.sat,b.on.top))
+        leg.yaw = b.yaw; leg.tilt = .7*(1-plant); leg.t = 1
+        continue
+      }
       if (wet || b.hop > 0) {
         // One foot after the other, webs shut on the way forward.
         const a = b.paddle+i*Math.PI, reach = Math.min(1,.25+b.v*2+Math.abs(b.spin)*.3+(b.act === 'upend' || b.act === 'rush' ? .8 : 0))
@@ -906,17 +934,24 @@ export function ducks(world) {
       case 'slab':
         if ((b.wait -= dt) < 0 && !b.on) { b.mode = 'come'; return }
         go(b,b.slab.x,b.slab.z,.42)
-        if (!b.on && flat(b.slab,at) < b.slab.r+.12) { b.on = b.slab; jump(b,1.35); b.wait = between(1.2,2.6) }
+        if (!b.on && flat(b.slab,at) < b.slab.r+.12) {
+          b.on = b.slab
+          const rise = b.on.top+b.kind.tall-at.y
+          jump(b,Math.sqrt(11*(Math.max(0,rise)+.055)))
+          b.wait = between(1.2,2.6)
+        }
         // Wet stone. It goes from under the feet.
         if (b.on && flat(b.slab,at) < .1) { stop(b); if (b.act === 'idle') act(b,'peer',9) }
         if (b.on && b.wait < 0) {
           const a = b.yaw+between(-.8,.8)
-          b.on = null; b.mode = 'slip'; b.wait = .7; b.sx = Math.sin(a); b.sz = Math.cos(a); b.bend = .9*b.side; jump(b,.5); act(b,'rush',9)
+          b.mode = 'slip'; b.wait = .95; b.sx = Math.sin(a); b.sz = Math.cos(a)
+          b.bend = .9*b.side; stop(b); act(b,'rush',9)
         }
         return
       case 'slip':
         at.x += b.sx*.9*dt; at.z += b.sz*.9*dt
-        if ((b.wait -= dt) < 0) { act(b,'shake',.85); stop(b); b.hush = .9; b.mode = 'come' }
+        if (b.on && flat(b.on,at) > b.on.r) { b.on = null; jump(b,.35) }
+        if ((b.wait -= dt) < 0) { b.on = null; act(b,'shake',.85); stop(b); b.hush = .9; b.mode = 'come' }
         return
       case 'tuck': {
         if (!mother.brooding) { b.mode = 'near'; b.wait = between(0,2.5); act(b,'idle',9); return }
