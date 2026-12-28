@@ -32,6 +32,18 @@ Something new gets a file of its own. If it only needs a place in `main.js` or `
 
 A good scene has a cause anybody can see, and an ending. Something happens every second or two, he faces the camera, and he never stands about waiting.
 
+Some things matter more than whatever else he had in mind: the egg, the chick, the ducklings, the rainbow. Those are in `engrossed` in `alive.js`, and only a fire gets him away from them. For the camera to come closer to something besides him, a scene sets `intent.frame`.
+
+A visitor can take over at any moment, so nobody else's story may hang on a scene. The chick, the duck and the rainbow each know for themselves what comes next. The scene only sets it off and watches, and if he is driven away, they finish without him.
+
+## Weather
+
+`world/weather.js` decides when it rains and how hard, and keeps count of what has fallen: `rain` coming down, `cover` overhead, `wet` ground, and `brim`, how much stands on it. Every shader that has the sky has these. Anything new that lives outdoors should have an opinion about rain, and about the minutes after it.
+
+- `rain.js` is the drops, `runoff.js` finds the hollows where puddles stand, `damp.js` is the wet ground, and `robot/wet.js` is how wet he is.
+- `rainbow.js` comes after about half of the showers by day.
+- A shower stays under a minute, and it is bright. No thunder.
+
 ## Style
 
 - Few colours, flat facets, chunky pixels, soft light. Nothing glossy, nothing downloaded.
@@ -45,7 +57,7 @@ A good scene has a cause anybody can see, and an ending. Something happens every
 
 ## Speed
 
-Phones should hold 60 frames a second. Measured in December 2026, in the meadow by day: about 190 draw calls and 590,000 triangles a frame, and a quarter of a millisecond of thinking on a laptop. Before adding to that:
+Phones should hold 60 frames a second. Measured in December 2026, in the meadow by day: about 200 draw calls and 660,000 triangles a frame, and less than half a millisecond of thinking on a laptop. A downpour adds a tenth of what it takes to draw a frame. Before adding to that:
 
 - Many of one thing are one instanced draw. Small moving parts go through `zoo.js`, small plants through `flora.js`.
 - Make vectors once, outside the frame.

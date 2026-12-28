@@ -170,7 +170,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       if (young && (sky?.night.value ?? 0) < .5 && falling < .1) {
         // Once, when he has been about for a while. After that he keeps coming back.
         if (young.phase === 'egg') things.hatch = {at:nest.at, want:1.5*wants('hatch',70,40), far:12}
-        else if (young.idle) things.chick = {at:nest.at, want:1.2*wants('chick',0,120)*THREE.MathUtils.smoothstep(since('hatch'),50,90), far:9}
+        else if (young.idle) things.chick = {at:nest.at, want:1.2*wants('chick',0,190)*THREE.MathUtils.smoothstep(since('hatch'),50,90), far:9}
       }
       const troop = now.wild.ducks?.troop
       if (troop?.ready && now.clock > 40 && wants('parade',55,420) > 0 && march.course()) things.parade = {at:now.wild.ducks.family.mother.at, want:1.6*wants('parade',55,420), far:11}
