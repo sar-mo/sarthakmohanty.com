@@ -1,4 +1,4 @@
-import { flood, height, seaward, tide } from './terrain.js'
+import { flood, height, seaward, shoreline, tide } from './terrain.js'
 
 /*
  * When each wave reaches the beach, and how far up it runs. The shaders draw
@@ -17,9 +17,9 @@ export const slant = z => .55*Math.sin(z*.19+1.3)+.3*Math.sin(z*.47+.4)+.045*z
 export const strength = (n, z) => clamp(.66+.24*Math.sin(n*2.4+1)+.2*Math.sin(n*1.7+z*.21)+.2*Math.sin(n*4.1-z*.43),.2,1.15)
 // Seconds from here to the waterline. Far out they keep an even pace; coming in
 // they slow down and crowd together.
-const travel = s => { s = Math.max(0,s); return .59*s+3*(1-Math.exp(-s/5)) }
-// Out at sea the crests wander, and straighten as the beach takes hold of them.
-const bend = (s, z) => { s = Math.max(0,s); return s/(s+7)*(1.1*Math.sin(z*.16+s*.09+.5)+.6*Math.sin(z*.37-s*.13+2)) }
+const travel = s => { s = Math.max(0,s); return .7*s+2.5*(1-Math.exp(-s/5)) }
+// Out at sea the crests run nearly straight, and bend to the beach coming in.
+const bend = (s, z) => { s = Math.max(0,s); return s/(s+6)*(.7*Math.sin(z*.13+s*.09+.5)+.35*Math.sin(z*.33-s*.13+2)-.7*(shoreline(z)+20.6)) }
 const phase = (s, z) => slant(z)+travel(s)+bend(s,z)
 
 /* How far up the sand the water has got, at one place along the beach. */
@@ -60,7 +60,7 @@ export const shoreShader = `
   float strengthOf(float n, float z) { return clamp(.66+.24*sin(n*2.4+1.)+.2*sin(n*1.7+z*.21)+.2*sin(n*4.1-z*.43),.2,1.15); }
   float phaseAt(float s, float z) {
     s = max(0.,s);
-    return slant(z)+.59*s+3.*(1.-exp(-s/5.))+s/(s+7.)*(1.1*sin(z*.16+s*.09+.5)+.6*sin(z*.37-s*.13+2.));
+    return slant(z)+.7*s+2.5*(1.-exp(-s/5.))+s/(s+6.)*(.7*sin(z*.13+s*.09+.5)+.35*sin(z*.33-s*.13+2.)-.7*(shoreline(z)+20.6));
   }
   float washAt(float z, float t) {
     float u = (t+slant(z))/${period}, n = floor(u), p = (u-n)*${(period/run).toFixed(5)};

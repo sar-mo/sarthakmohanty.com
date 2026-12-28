@@ -291,7 +291,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec2 cell = floor(lay);
         float luck = dice(cell);
         vec2 middle = vec2((row+.5)*.15-.25*sin(spot.y*.5),(cell.y+.5-dice(vec2(row,3.))*7.)*.62);
-        vec2 stroke = mix(spot,middle,.62);
+        vec2 stroke = mix(spot,middle,.45);
         vec3 lie = slopeAt(stroke,seaward(stroke),open);
         vec2 slope = lie.xy;
 
@@ -314,15 +314,15 @@ export function sea(scene, sky, shore, sparks, coarse) {
         float d = max(0.,deep);
         // It turns with distance and never at a line, for the bed does not show.
         float out1 = max(0.,s+1.6*sin(spot.y*.21+1.)+1.1*sin(spot.y*.5+spot.x*.23));
-        vec3 body = mix(vec3(.16,.52,.4),vec3(.02,.29,.3),1.-exp(-out1/5.));
+        vec3 body = mix(vec3(.16,.52,.4),vec3(.02,.27,.26),1.-exp(-out1/5.));
         body = mix(body,vec3(.008,.13,.19),1.-exp(-out1*out1/700.));
         float lift = at.y-(${tide.toFixed(2)})-flood;
-        body *= (.92+.9*clamp(lift,-.3,.4))*(.91+.18*luck);
+        body *= (.95+.4*clamp(lift,-.3,.4))*(.91+.18*luck);
         // The side facing the beach stands in its own shade, and the long back
         // of the wave lies open to the sky.
-        float face = smoothstep(.02,.3,-roller.y), back = smoothstep(.01,.2,roller.y);
-        body *= 1.-.5*face;
-        body = mix(body,body*1.25+vec3(.0,.03,.035),back);
+        float face = smoothstep(.01,.2,-roller.y), back = smoothstep(.0,.16,roller.y);
+        body = mix(body,mix(vec3(.02,.2,.15),vec3(.008,.1,.13),1.-exp(-out1/9.))*(.8+.4*luck),face*.78);
+        body = mix(body,body*1.12+vec3(.01,.02,.02),back);
         // Thin crests let the light through from behind.
         float thin = smoothstep(.2,.5,roller.x)*smoothstep(-.06,-.4,roller.y)*smoothstep(-1.5,-.5,roller.y);
         vec3 color = body*light*1.25+vec3(.12,.5,.36)*(ambient*.4+direct*lit)*thin*.42;
@@ -332,6 +332,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
         float sheen = .03+.5*pow(1.-facing,2.6);
         vec3 above = mix(fogColor,ambient*mix(vec3(.95,1.3,1.75),vec3(1.5),night),.7);
         color = mix(color,above,sheen);
+        // Along the top of each swell the sky lies flat: broken pale strokes.
+        float top = smoothstep(.1,.3,roller.x)*(1.-smoothstep(.02,.16,abs(roller.y-.02)));
+        color = mix(color,above*.8+direct*lit*.3,top*smoothstep(.3,.75,luck+.3*smoothstep(.2,.5,roller.x)-.15)*.42);
         // Low sun lies along the sea: strokes tipped toward it go copper, and the
         // ones tipped away keep the violet of the sky behind.
         float late = smoothstep(.1,.9,dusk)*smoothstep(.1,.8,d);
@@ -370,6 +373,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color += vec3(.05,.55,.6)*night*smoothstep(.012,.12,abs(memory.x))*.55;
 
         float cover = mix(.16+.84*(1.-exp(-d*5.)),1.,smoothstep(8.,16.,s));
+        cover = max(cover,face*.9*smoothstep(.03,.2,roller.x));
         cover = max(cover,dab*.96);
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
