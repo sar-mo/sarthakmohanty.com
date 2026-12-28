@@ -76,8 +76,11 @@ export function songbirds(world) {
   const beside = [inTree('near',.62,-.17,4.9), inTree('nearer',.8,-.19,5)]
   places.push(...beside)
   const cup = {key:'nest', kind:'nest', high:true, at:out => out.copy(home.at).setY(home.at.y+.0)}
-  let rimSide = 0
-  const rim = {key:'rim', kind:'rim', high:true, at:out => out.copy(home.at).add(sway.set(Math.sin(rimSide)*.3,home.rim-.015,Math.cos(rimSide)*.3))}
+  // A place on the edge of the nest, on whichever side.
+  const rimmed = () => {
+    const side = front+between(1.3,5)
+    return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at:out => out.copy(home.at).add(sway.set(Math.sin(side)*.3,home.rim-.015,Math.cos(side)*.3))}
+  }
   places.push({key:'swing', kind:'swing', at:out => out.copy(plank.seat).setY(plank.seat.y+.045)})
   const crown = {key:'robot', kind:'robot', at:out => { const head = robot.head; if (!head) return out.copy(robot.at); head.updateWorldMatrix(true,false); return out.set(.24,.925,.12).applyMatrix4(head.matrixWorld) }}
   // Rocks and posts are measured once everything that will stand there does.
@@ -192,7 +195,8 @@ export function songbirds(world) {
     fly:{
       start(b, s) {
         if (s.pick) s.to = s.pick()
-        if (!s.to || !occupy(b,s.to)) { b.steps.length = 0; return }
+        // Taken meanwhile: it stays put a moment and thinks again.
+        if (!s.to || !occupy(b,s.to)) { s.to = null; b.steps = [wait(.6,1.5)]; return }
         takeOff(b,s)
         s.to.at(b.to)
         const turn = wrap(Math.atan2(b.to.x-b.at.x,b.to.z-b.at.z)-b.yaw)
@@ -207,8 +211,8 @@ export function songbirds(world) {
           if (b.age < (s.hurry ? .05 : .13)) return false
           b.flying = true
           b.open = .5
-          if (b.left?.kind === 'swing') plank.nudge(-.22)
-          if (b.left?.spur) b.left.spur.fall -= .5
+          if (b.on?.kind === 'swing') plank.nudge(-.22)
+          if (b.on?.spur) b.on.spur.fall -= .5
         }
         s.to.at(b.to)
         const left = Math.max(0,b.long*(1-b.u)), done = b.gone
@@ -449,7 +453,7 @@ export function songbirds(world) {
     }, end(b) { b.wide = 0; b.damp = 0 }},
     /* Beak through the breast, then a wing, then along the tail. */
     preen:{
-      start(b) { b.t = 0; b.phase = 0; b.n = 3+Math.floor(between(0,4)) },
+      start(b) { b.t = 0; b.phase = 0; b.n = 2+Math.floor(between(0,3)) },
       tick(b, dt) {
         b.t -= dt
         if (b.t < 0) { b.phase = 1+Math.floor(between(0,4)); b.t = between(.7,1.8); if (--b.n < 0) return true }
@@ -522,7 +526,7 @@ export function songbirds(world) {
       start(b) { b.t = between(1.6,2.8); b.phase = 0; b.sit = 0 },
       tick(b, dt) {
         b.t -= dt
-        b.face = rimSide+Math.PI
+        b.face = b.on.face ?? b.face
         b.body.ask(down)
         const poke = Math.sin(b.age*8)
         b.body.goal.pitch = -.25+.14*poke
@@ -538,7 +542,7 @@ export function songbirds(world) {
     },
     /* That one will not do. Out it comes. */
     pluck:{tick(b, dt) {
-      b.face = rimSide+Math.PI
+      b.face = b.on.face ?? b.face
       b.body.ask(down)
       b.body.goal.pitch = -.2+.12*Math.sin(b.age*24)
       if (chance(dt*5)) home.press(.2)
@@ -581,7 +585,12 @@ export function songbirds(world) {
       return life.now.night < .4 && b.age > 6
     }, end(b) { b.life.asleep = false }},
     /* One watches while the other has its head under. */
-    guard:{tick(b, dt) { idle(b,dt,upright); return b.age > 45 || b.age > 3 && b.mate.plan !== 'bathe' }},
+    guard:{tick(b, dt) {
+      if (b.mate.plan !== 'bathe' && b.age > 1) return true
+      if (b.age > 3 && chance(dt*.5)) { b.steps.unshift({act:chance(.5) ? 'alarm' : 'wipe',n:1},{act:'guard'}); return true }
+      idle(b,dt,upright)
+      return false
+    }},
     drop:{tick(b) { b.body.hold(null); return true }},
     call:{tick(b, dt, s) { s.run(b); return true }}
   }
@@ -593,12 +602,12 @@ export function songbirds(world) {
     b.fold = 0
     b.wide = 0
     b.up = 0
-    b.left = to
+    b.on = to
     if (to.spur) to.spur.fall += 1.1
     if (to.kind === 'swing') plank.nudge(.42)
     if (to.kind === 'rim' || to.kind === 'nest') home.press(.5)
     // Side on is how a bird is best seen, and how it likes to sit.
-    if (to.high || to.kind === 'post' || to.kind === 'rock') b.face = to.kind === 'rim' ? rimSide+Math.PI : front+(chance(.5) ? 1 : -1)*between(.5,1.9)
+    if (to.face !== undefined || to.high || to.kind === 'post' || to.kind === 'rock') b.face = to.face !== undefined ? to.face : front+(chance(.5) ? 1 : -1)*between(.5,1.9)
   }
 
   /* Eyes and head: quick glances, held for a moment, at whatever matters. */
@@ -643,8 +652,7 @@ export function songbirds(world) {
   const about = b => Math.hypot(b.at.x-b.mate.at.x,b.at.z-b.mate.at.z) > 6 && chance(.7) ? b.mate.at : chance(.55) && Math.hypot(robot.at.x-grove.x,robot.at.z-grove.z) < 17 ? robot.at : b.at
   // Across the view, so that what is between two things can be seen.
   const sideOn = (at, x, z) => Math.abs(Math.sin(Math.atan2(x-at.x,z-at.z)-front)) > .8
-  const small = b => chance(.4) ? [{act:'preen'}] : chance(.4) ? [{act:'wipe'},wait(.6,2)] : chance(.35) ? [{act:'stretch'},wait(.5,2)] : []
-  const rimmed = () => { rimSide = front+between(1.3,5); return rim }
+  const small = b => chance(.28) ? [{act:'preen'}] : chance(.4) ? [{act:'wipe'},wait(.6,2)] : chance(.35) ? [{act:'stretch'},wait(.5,2)] : []
 
   const plans = {
     forage(b) {
@@ -672,12 +680,12 @@ export function songbirds(world) {
       if (!to) return null
       const look = perch(b.mate,p => p.kind !== 'nest' && p.kind !== 'robot',to,9)
       if (look && !b.mate.flying && !busy(b.mate)) call(b.mate,'guard',[wait(.2,.9),fly(look),{act:'guard'}])
-      return [fly(to),wait(.5,1.2,low),{act:'bathe'},{act:'fly',pick:() => perch(b,p => ['rock','post','twig'].includes(p.kind),b.at,12) ?? beside[0]},{act:'shake'},{act:'preen'},{act:'preen'},{act:'shake'}]
+      return [fly(to),wait(.5,1.2,low),{act:'bathe'},{act:'fly',pick:() => perch(b,p => ['rock','post','twig'].includes(p.kind),b.at,12) ?? beside[0]},{act:'shake'},{act:'preen'},{act:'shake'}]
     },
     perch(b) { const to = perch(b,p => p.kind !== 'bough',about(b)); return to && [fly(to),wait(.7,1.8),...small(b),wait(.6,2),...(chance(.4) ? small(b) : [])] },
     ride(b) { return still > 25 && robot.head && !life.holder('robot') ? [fly(crown),wait(1,2.5),{act:'preen'},wait(1,2.5),{act:'peck',n:2,dry:true},...small(b),{act:'sing',n:1}] : null },
     sun(b) { const to = perch(b,p => p.kind === 'rock',about(b),12) ?? patch(about(b),5); return to && [fly(to),wait(.6,1.5),{act:'sun',time:between(5,8)},{act:'shake'},wait(.5,2)] },
-    sing(b) { return [fly(places[0]),wait(.6,1.6),{act:'sing',n:life.now.dawn > .3 ? 6 : 3},wait(.5,2)] },
+    sing(b) { return [fly(places[0]),wait(.6,1.6),{act:'sing',n:life.now.dawn > .3 ? 4 : 2},wait(.5,2)] },
     build(b) {
       const straw = home.count > 8 && chance(.7), hay = places.find(p => p.kind === 'scarecrow')
       const from = straw && hay && chance(.4) && Math.hypot(hay.at(spot).x-robot.at.x,spot.z-robot.at.z) > 2 ? hay
@@ -731,7 +739,7 @@ export function songbirds(world) {
     w.sing = b === he ? (dawn > .3 ? 3.5 : hour > 16 && hour < 19 ? 1 : .45) : 0
     w.build = !home.done ? 2.6*need.nest : 0
     w.brood = home.done && b === she ? 5*need.nest : 0
-    w[b.last] *= .12
+    if (b.last) w[b.last] *= .12
     for (let i = 0; i < 5; i++) {
       let pick = 0
       for (const name in w) pick += w[name]
@@ -794,7 +802,7 @@ export function songbirds(world) {
     for (const [b,place] of [[he,places[0]],[she,beside[0]]]) {
       occupy(b,place)
       place.at(b.at)
-      b.left = place
+      b.on = place
       b.face = b.yaw = front+(b === he ? 1.1 : -1.2)
       b.steps = life.now.night > .5 ? plans.roost(b).slice(-1) : [wait(b === he ? 5 : 1.5,b === he ? 9 : 3)]
     }
@@ -840,9 +848,9 @@ export function songbirds(world) {
       else if (acts[step.act].tick(b,dt,step) && b.step === step) { acts[step.act].end?.(b,step); b.step = null }
     }
     // Whatever it sits on carries it along.
-    const {place, body} = b
-    if (!b.flying && place && place.kind !== 'ground' && place.kind !== 'air') place.at(b.at)
-    const inCup = !b.flying && place?.key === 'nest'
+    const {on, body} = b
+    if (!b.flying && on && on.kind !== 'ground') on.at(b.at)
+    const inCup = !b.flying && on?.key === 'nest'
     b.sit += ((inCup ? .8 : 0)-b.sit)*(1-Math.exp(-9*dt))
     b.yaw += wrap(b.face-b.yaw)*(1-Math.exp(-(b.flying ? 12 : 19)*dt))
     b.open += ((b.wide ?? 0)-b.open)*(1-Math.exp(-(b.flying ? 24 : 15)*dt))
@@ -858,7 +866,7 @@ export function songbirds(world) {
     body.root.rotation.y = b.yaw
     body.goal.crouch += b.spring*.55
     body.goal.tail += b.flick*.55*Math.sin(b.age*30)
-    if (place && !b.flying && !inCup) { const gust = wind?.at?.(b.at) ?? 0; if (gust > .15) { body.goal.crouch += gust*.4; body.goal.pitch -= gust*.3 } }
+    if (!b.flying && !inCup) { const gust = wind?.at?.(b.at) ?? 0; if (gust > .15) { body.goal.crouch += gust*.4; body.goal.pitch -= gust*.3 } }
     body.open = b.open
     body.tuck = b.tuck
     body.sit = b.sit
