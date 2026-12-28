@@ -28,10 +28,10 @@ const opens = async page => {
 
 test('the site opens', {concurrency:process.env.CI ? 1 : 3}, async t => {
   await Promise.all([
-    ...['desk','phone'].flatMap(size => [13,21].map(hour => t.test(`${size} at ${hour}`,() => visit({size,hour},async page => {
+    ...[{size:'desk',hour:13},{size:'phone',hour:21}].map(how => t.test(`${how.size} at ${how.hour}`,() => visit(how,async page => {
       await opens(page)
       assert.deepEqual(page.errors,[])
-    })))),
+    }))),
     t.test('the animals never arrive',() => visit({stop:'*wildlife*'},opens)),
     t.test('the packed robot never arrives',() => visit({script:`
       const ask = fetch

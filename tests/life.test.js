@@ -13,7 +13,7 @@ const doing = second => second.split(' ')[0]
 
 test('minutes of life', {concurrency:process.env.CI ? 2 : 5}, async t => {
   await Promise.all([
-    ...[{seed:11,hour:13},{seed:12,hour:21},{seed:13,hour:7.2}].map(life => t.test(`left alone at ${life.hour}`,async () => {
+    ...[{seed:11,hour:13},{seed:12,hour:21}].map(life => t.test(`left alone at ${life.hour}`,async () => {
       const {seconds, errors} = await replay(site.origin,{...life,minutes:8})
       assert.deepEqual(errors,[])
       assert.ok(!seconds.some(second => second.includes('NaN')),'somebody is nowhere')

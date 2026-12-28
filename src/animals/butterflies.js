@@ -1,0 +1,327 @@
+import * as THREE from 'three'
+import { height } from '../world/terrain.js'
+import { menagerie } from './zoo.js'
+
+const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
+const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
+const clamp = THREE.MathUtils.clamp
+
+function wing(points) {
+  const shape = new THREE.Shape()
+  shape.moveTo(...points[0])
+  for (const point of points.slice(1)) shape.lineTo(...point)
+  return new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2)
+}
+// Forewing and hindwing, drawn for the right side with the nose toward -z.
+const fore = wing([[0,.02],[.1,.25],[.27,.33],[.33,.22],[.24,.02],[0,-.03]])
+const hind = wing([[0,.01],[.22,-.01],[.25,-.13],[.15,-.25],[.05,-.16],[0,-.05]])
+const spot = wing([[.19,.17],[.25,.26],[.3,.22],[.25,.13]]).translate(0,.004,0)
+// The left side is drawn, not scaled over, so that its faces point the right way.
+const mirrored = shape => {
+  const other = shape.clone().scale(-1,1,1), {array} = other.index
+  for (let i = 0; i < array.length; i += 3) [array[i],array[i+1]] = [array[i+1],array[i]]
+  return other
+}
+const sides = [[fore,hind,spot],[fore,hind,spot].map(mirrored)]
+const abdomen = new THREE.BoxGeometry(.045,.045,.3)
+
+/*
+ * The meadow's butterflies. They live by the flowers: feed, move a few blooms
+ * along, sometimes leave for another patch, and spiral around each other when
+ * they meet. The robot is only a large thing that might be coming this way.
+ */
+export function butterflies(scene, flowers, obstacles, start, random = Math.random) {
+  const between = (a,b) => a + random()*(b-a)
+  const pick = list => list[Math.floor(random()*list.length)]
+  const target = new THREE.Vector3()
+  const drift = new THREE.Vector3()
+  const blocked = point => obstacles.some(rock => flat(rock.center,point) < rock.radius - .95)
+  const blooms = flowers.filter(flower => Math.max(Math.abs(flower.x),Math.abs(flower.z)) < 17 && !blocked(flower))
+
+  // Mostly whites and yellows, the way a real field is.
+  const coats = [['#fff6dc','#e9c89a'],['#fff6dc','#f0b27a'],['#ffd34f','#fff1c4'],['#ffd34f','#ef9a3c'],
+    ['#ff9440','#5a2f2b'],['#ff9440','#5a2f2b'],['#8fb4ff','#e8f1ff'],['#fff6dc','#e9c89a'],['#ffd34f','#fff1c4'],['#8fb4ff','#e8f1ff'],['#ff9440','#5a2f2b']]
+  // Light comes through the wings, so they are never quite in shadow.
+  const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9})
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*.24;')
+  }
+  const zoo = menagerie(scene,{parts:coats.length*7,vertices:400,material})
+  const flock = coats.map(([main,accent]) => {
+    const group = new THREE.Group()
+    const wings = sides.map(shapes => {
+      const hinge = new THREE.Group()
+      shapes.forEach((shape,i) => hinge.add(zoo.part(shape,i < 2 ? main : accent)))
+      group.add(hinge)
+      return hinge
+    })
+    group.add(zoo.part(abdomen,'#33263a'))
+    const size = between(.82,1.12)
+    group.scale.setScalar(size)
+    zoo.add(group)
+    return {
+      size,
+      group, wings, position:group.position, velocity:new THREE.Vector3(),
+      state:'perch', timer:between(1,12), flower:null, seat:null, partner:null,
+      yaw:between(-3,3), pace:between(1.25,1.75), cruise:between(.7,1.5), swerve:0, swerveTimer:0,
+      flapping:true, stroke:0, beat:random()*9, fold:0, fear:0, from:new THREE.Vector3(), delay:0, sociable:between(4,20), seed:random()*50
+    }
+  })
+
+  const alive = flower => flower.health > .85
+
+  // Where next: usually a neighboring bloom, sometimes somewhere else entirely.
+  function depart(fly, robot) {
+    fly.state = 'fly'
+    fly.seat = fly.flower = null
+    fly.cruise = between(.65,1.6)
+    if (robot?.seat && flat(fly.position,robot.position) < 4.5 && random() < .85) {
+      fly.seat = robot.seat
+      return
+    }
+    const roll = random()
+    const [near,far] = roll < .58 ? [.4,3] : roll < .9 ? [3,8] : [8,30]
+    const taken = new Set(flock.map(other => other.flower))
+    const choices = blooms.filter(flower => {
+      const distance = flat(flower,fly.position)
+      return distance > near && distance < far && alive(flower) && !taken.has(flower) &&
+        (!robot || flat(flower,robot.position) > 1.5)
+    })
+    fly.flower = pick(choices.length ? choices : blooms)
+  }
+
+  function frighten(fly, from, amount, delay = 0) {
+    // On its way somewhere it only keeps its distance.
+    if (fly.guide && amount < 1) return
+    if (fly.fear > amount) return
+    fly.fear = amount
+    fly.from.copy(from)
+    fly.delay = delay
+  }
+
+  function flap(fly, dt, time) {
+    if (fly.state === 'perch') {
+      // Wings rest closed and open now and then to the sun.
+      const open = .5+.5*Math.sin(time*(.9+fly.pace*.5)+fly.seed)
+      fly.fold += (1.38-1.15*open**3-fly.fold)*(1-Math.exp(-6*dt))
+    } else if (fly.flapping || fly.fear) {
+      fly.beat += dt*(fly.fear ? 34 : 24)
+      fly.fold = .3+1.05*Math.sin(fly.beat)
+    } else fly.fold += (.38-fly.fold)*(1-Math.exp(-14*dt))
+    fly.wings[0].rotation.z = fly.fold
+    fly.wings[1].rotation.z = -fly.fold
+  }
+
+  function update(dt, time, robot) {
+    // After dark these are the fireflies: no wings to see, and in no hurry.
+    const day = 1-(robot.night ?? 0)
+    const wings = THREE.MathUtils.smoothstep(day,.35,.8)
+    const hurry = .45+.55*day
+    for (const fly of flock) {
+      const {position,velocity} = fly
+      fly.group.visible = wings > .01
+      if (fly.guide && (fly.guide.left -= dt) < 0) fly.guide = null
+      fly.group.scale.setScalar(Math.max(.001,fly.size*wings))
+      fly.timer -= dt
+      fly.sociable -= dt
+      if (fly.delay > 0) fly.delay -= dt
+      else fly.fear = Math.max(0,fly.fear-dt)
+      const scared = fly.fear > 0 && fly.delay <= 0
+      const distance = flat(position,robot.position)
+
+      if (fly.state === 'perch') {
+        if (fly.seat) fly.seat(target)
+        else fly.flower.top(target)
+        position.lerp(target,1-Math.exp(-16*dt))
+        fly.group.rotation.set(.12,fly.yaw+.25*Math.sin(time*.5+fly.seed),0,'YXZ')
+        // A slow approach is tolerated; a charging robot is not.
+        const flushed = fly.guide || fly.seat ? robot.speed > .4 : distance < 1 || robot.speed > 1.3 && distance < 2.2 || !alive(fly.flower)
+        if (flushed) frighten(fly,robot.position,.9)
+        if (scared || flushed || fly.timer <= 0) {
+          depart(fly,fly.guide ? null : robot)
+          velocity.set(0,1.3,0)
+        }
+        flap(fly,dt,time)
+        continue
+      }
+
+      if (fly.state === 'dance') {
+        const other = fly.partner
+        if (scared || fly.timer <= 0 || other.partner !== fly) {
+          fly.partner = null
+          // Fireflies find each other more often.
+          fly.sociable = between(18,45)*(.4+.6*day)
+          depart(fly,robot)
+        } else {
+          // Tight rising spirals around a shared center.
+          const {center} = fly
+          if (fly.lead) center.addScaledVector(drift.set(Math.sin(time*.7+fly.seed)*.5,.24+.18*day,Math.cos(time*.6)*.5),dt)
+          const angle = time*(4.6+2.9*day)+(fly.lead ? 0 : Math.PI)
+          target.set(center.x+Math.cos(angle)*.34,center.y+.12*Math.sin(time*11+angle),center.z+Math.sin(angle)*.34)
+          drift.copy(position)
+          position.lerp(target,1-Math.exp(-9*dt))
+          velocity.subVectors(position,drift).divideScalar(dt)
+          fly.yaw += wrap(Math.atan2(-velocity.x,-velocity.z)-fly.yaw)*(1-Math.exp(-14*dt))
+          fly.group.rotation.set(.2,fly.yaw,0,'YXZ')
+          fly.flapping = true
+          flap(fly,dt,time)
+          continue
+        }
+      }
+
+      if (robot.speed > .3 && distance < 1.7) frighten(fly,robot.position,.7)
+      if (fly.seat && (!robot.seat || scared)) depart(fly,robot)
+      if (fly.flower && !alive(fly.flower)) depart(fly,robot)
+
+      if (fly.guide) target.copy(fly.guide.point)
+      else if (fly.seat) fly.seat(target)
+      else fly.flower.top(target)
+      const away = flat(position,target)
+      // There. From here it goes about its own business.
+      if (fly.guide && away < .7) fly.guide = null
+
+      // A few strokes up, a short glide down, and a new idea about direction.
+      fly.stroke -= dt
+      if (fly.stroke < 0) {
+        fly.flapping = !fly.flapping
+        fly.stroke = fly.flapping ? between(.25,.75) : between(.12,.42)
+      }
+      fly.swerveTimer -= dt
+      if (fly.swerveTimer < 0) {
+        fly.swerve = between(-1,1)*(scared ? 1 : clamp(away*.5,.25,1.15))
+        fly.swerveTimer = between(.16,.5)
+      }
+
+      if (!scared && !fly.guide && away < .55 && position.y-target.y < 1) {
+        drift.subVectors(target,position)
+        if (drift.length() < .09) {
+          fly.state = 'perch'
+          fly.timer = fly.seat ? between(4.5,8) : between(3,15)
+          velocity.set(0,0,0)
+          continue
+        }
+        drift.multiplyScalar(4).clampLength(.3,1.1)
+        velocity.lerp(drift,1-Math.exp(-8*dt))
+      } else {
+        const wanted = (scared ? Math.atan2(position.x-fly.from.x,position.z-fly.from.z) : Math.atan2(target.x-position.x,target.z-position.z)) + fly.swerve
+        // Someone behind it: quicker when crowded, dawdling when they fall back.
+        const pace = scared ? 4.3 : fly.guide ? THREE.MathUtils.lerp(3.1,.7,THREE.MathUtils.smoothstep(distance,1.3,4))*(fly.flapping ? 1.1 : .85)
+          : hurry*fly.pace*(fly.flapping ? 1.2 : .8)
+        const level = scared ? height(position.x,position.z)+2.7
+          : away < 1.3 ? target.y+.12+away*.45 : height(position.x,position.z)+fly.cruise
+        drift.set(Math.sin(wanted)*pace,
+          clamp((level-position.y)*2.2,-1.3,scared ? 3.4 : 1.5)+(fly.flapping ? .65 : -.75),Math.cos(wanted)*pace)
+        for (const rock of obstacles) {
+          const gap = flat(rock.center,position)-rock.radius+1.26
+          if (gap > .8) continue
+          const push = (.8-gap)*4.5/Math.max(.1,flat(rock.center,position))
+          drift.x += (position.x-rock.center.x)*push
+          drift.z += (position.z-rock.center.z)*push
+        }
+        velocity.lerp(drift,1-Math.exp(-(scared ? 9 : 5)*dt))
+      }
+      const blown = robot.wind?.at(position) ?? 0
+      if (blown > .1) velocity.addScaledVector(robot.wind.direction,blown*16*dt)
+      position.addScaledVector(velocity,dt)
+      position.y = Math.max(position.y,height(position.x,position.z)+.3)
+      const speed = Math.hypot(velocity.x,velocity.z)
+      if (speed > .15) fly.yaw += wrap(Math.atan2(-velocity.x,-velocity.z)-fly.yaw)*(1-Math.exp(-9*dt))
+      fly.group.rotation.set(clamp(.1+velocity.y*.22,-.4,.6),fly.yaw,0,'YXZ')
+      flap(fly,dt,time)
+
+      if (fly.sociable < 0 && !scared && !fly.seat && !fly.guide) {
+        const other = flock.find(other => other !== fly && other.state === 'fly' && !other.fear && !other.seat && !other.guide &&
+          other.sociable < 6 && other.position.distanceTo(position) < 2.6-1.1*day)
+        if (other) {
+          const center = position.clone().lerp(other.position,.5)
+          const timer = between(1.8,3.6)*(1.6-.6*day)
+          Object.assign(fly,{state:'dance',partner:other,center,timer,lead:true})
+          Object.assign(other,{state:'dance',partner:fly,center,timer,lead:false})
+        }
+      }
+    }
+    zoo.update(robot.position,22)
+  }
+
+  // Already out there when you arrive, going about it all over the field.
+  const distant = blooms.filter(flower => flat(flower,start) > 2.6)
+  for (const fly of flock) {
+    const close = distant.filter(flower => flat(flower,start) < 10)
+    fly.flower = pick(random() < .55 ? close : distant)
+    fly.flower.top(fly.position)
+    if (random() < .5) {
+      depart(fly)
+      fly.position.y += .8
+    }
+  }
+
+  return {
+    flock, update,
+    /* More flowers have come up. */
+    welcome(more) { blooms.push(...more) },
+    /* This one is off that way, unhurried, for as long as it takes. */
+    lead(fly, point, left = 12) {
+      if (fly.state === 'dance') return false
+      // Off his head: it has no flower of its own to go back to.
+      if (fly.seat) {
+        fly.state = 'fly'
+        fly.flower = pick(blooms)
+        fly.velocity.set(0,1.3,0)
+      }
+      fly.seat = null
+      fly.guide = {point:point.clone(),left}
+      return true
+    },
+    /* This one has seen somewhere better to sit. */
+    visit(fly, seat) {
+      if (fly.state === 'perch') fly.velocity.set(0,1.3,0)
+      fly.state = 'fly'
+      fly.flower = fly.guide = null
+      fly.seat = seat
+    },
+    /* Something jumped at this one. */
+    shoo(fly, from) { frighten(fly,from,between(1.5,2.2),0) },
+    /* A beam: everything near its path bolts, nearest first. */
+    startle(from, direction, length) {
+      for (const fly of flock) {
+        const along = clamp((fly.position.x-from.x)*direction.x+(fly.position.z-from.z)*direction.z,0,length)
+        target.set(from.x+direction.x*along,0,from.z+direction.z*along)
+        const distance = flat(fly.position,target)
+        if (distance < 8) frighten(fly,target,between(1.6,3),distance*.045)
+      }
+    }
+  }
+}
+
+// A pinch of pollen when a flower gets nudged.
+export function pollen(scene) {
+  const shape = new THREE.OctahedronGeometry(1)
+  const motes = Array.from({length:14}, () => {
+    const mesh = new THREE.Mesh(shape,new THREE.MeshBasicMaterial({color:0xffe48a,transparent:true,depthWrite:false}))
+    mesh.visible = false
+    scene.add(mesh)
+    return {mesh,velocity:new THREE.Vector3(),age:9}
+  })
+  let next = 0
+  return {
+    puff(point) {
+      for (let i = 0; i < 7; i++) {
+        const mote = motes[next++ % motes.length]
+        mote.age = -i*.035
+        mote.mesh.position.copy(point)
+        mote.velocity.randomDirection().multiplyScalar(.55).setY(.9)
+      }
+    },
+    update(dt) {
+      for (const mote of motes) {
+        mote.age += dt
+        const t = mote.age/1.5
+        mote.mesh.visible = t > 0 && t < 1
+        if (!mote.mesh.visible) continue
+        mote.velocity.multiplyScalar(Math.exp(-1.6*dt))
+        mote.mesh.position.addScaledVector(mote.velocity,dt)
+        mote.mesh.scale.setScalar(.05*Math.sin(Math.PI*Math.sqrt(t)))
+      }
+    }
+  }
+}
