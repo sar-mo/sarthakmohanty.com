@@ -210,8 +210,7 @@ export function songbirds(world) {
       bold:sex === 'he' ? 1 : .65
     }
     b.life = life.add({kind:'bird', at:b.at, size:.18, pace:0, doing:'', asleep:false, mood:'calm', sex, reply() {
-      // Not with its beak full, or in the middle of a bath or the nest.
-      if (b.flying || b.flee || b.asleep || !['answer','attend'].includes(b.plan) && busy(b) || ['brood','guard'].includes(b.plan) || ['robot','nest','rim'].includes(b.place?.key)) return 0
+      if (b.flying || b.flee || b.asleep || !idling(b)) return 0
       // From the ground, up onto something first, to be seen. Then it stays put
       // for a while, in case there is more.
       const to = lookout(b), up = to ? airtime(b.at.distanceTo(to.at(spot))) : 0
@@ -854,10 +853,15 @@ export function songbirds(world) {
   }
   const busy = b => ['answer','attend','bathe','court','fed','mend','flee','mob','worm'].includes(b.plan) || Boolean(b.worm) || Boolean(b.body.holding)
 
+  // Nothing it could not leave: not with its beak full, or in the middle of a bath,
+  // a tug of war or the nest.
+  const idling = b => !b.worm && !b.body.holding && !['tug','bathe','gather','give','beg'].includes(b.step?.act) &&
+    !['brood','court','fed','mend','mob','flee','roost'].includes(b.plan) && !['robot','nest','rim'].includes(b.place?.key)
   // He is coming over to play. It keeps to where it is, one eye on him, to see
   // what he wants, instead of going off just as he gets there.
-  const courted = b => robot.mind?.beside === b.at && !busy(b) && !['brood','guard','flee','roost'].includes(b.plan)
+  const courted = b => robot.mind?.beside === b.at && idling(b) && !['answer','attend'].includes(b.plan)
   function attend(b) {
+    letGo(b)
     b.plan = 'attend'
     b.steps = [b.place?.kind === 'ground' && chance(.6) ? {act:'peck',n:1+Math.floor(between(0,2))} : wait(.8,1.8)]
   }
@@ -898,8 +902,13 @@ export function songbirds(world) {
     b.steps = [wait(1,3)]
   }
 
+  // A worm it was on its way to is anybody's again.
+  const letGo = b => { for (const {worm} of b.steps) if (worm?.who === b) worm.who = null }
   /* Give up whatever it is at. */
   function drop(b) {
+    // Still crouching for the spring: it has not left yet.
+    if (b.step?.act === 'fly' && !b.flying && b.on && b.place !== b.on) occupy(b,b.on)
+    letGo(b)
     if (b.step) acts[b.step.act].end?.(b,b.step)
     b.step = null
     b.steps.length = 0
