@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { solid } from './stencil.js'
-import { clearing, height, pools } from './terrain.js'
+import { clearing, height, offshore, pools, shoreline } from './terrain.js'
 
 const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
 const clamp = THREE.MathUtils.clamp
 // Its own patch. Whatever lies past here is no concern of its.
 const home = 14
+// And the beach, down to where its feet get wet.
+const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 && offshore(x,z) < 1.1
 
 // A damped spring. Damping below one leaves a little overshoot.
 function spring(value, frequency, damping) {
@@ -32,7 +34,7 @@ function spring(value, frequency, damping) {
  * per frame. Springs turn the intent into motion, so any behavior can be
  * interrupted at any moment without a visible cut.
  */
-export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, view, yaw, pebbles, tree, swing, clocks, puddles, say, dab, jaw, wind, sky, random = Math.random}) {
+export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, view, yaw, pebbles, tree, swing, clocks, puddles, sea, finds = [], say, dab, jaw, wind, sky, random = Math.random}) {
   const between = (a,b) => a + random()*(b-a)
   const either = value => random() < .5 ? value : -value
   const viewYaw = Math.atan2(-view.x,-view.z)
@@ -62,7 +64,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // Shoved from outside, in whatever direction that was.
   const jolt = {x:spring(0,1.7,.42), z:spring(0,1.7,.42)}
   let knocked = -9
-  const smelled = []
+  const smelled = [], found = []
   let seen = null
   // One thing leads to another: what it is on its way to do next, and how many
   // more things it has in it before it wants a moment to itself.
@@ -98,7 +100,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const eyelid = {age:9, next:2, again:false}
   const blink = (again = false) => { eyelid.age = 0; eyelid.again = again }
 
-  const free = (point, margin = 0) => Math.hypot(point.x,point.z) < home &&
+  const free = (point, margin = 0) => roams(point) &&
     obstacles.every(rock => rock === intent.past || rock.gap(point.x,point.z) > margin) && !tree?.covers(point,.9)
 
   // Nothing tall between this spot and the camera.
@@ -170,6 +172,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     target.y = height(target.x,target.z)+rise
     return target
   }
+  // A front foot held up, on one side.
+  const before_ = (toe,side) => before(1.25,.3*side,.42,toe)
   // Run one action while doing something else every frame.
   function* during(run, act) {
     let step = run.next()
@@ -1090,6 +1094,183 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       yield* rest(.9)
     },
 
+    // The sea keeps coming at it and then thinking better of it.
+    *dare() {
+      const z = clamp(player.z+between(-2,2),-3,9)
+      const spot = new THREE.Vector3(), edge = new THREE.Vector3()
+      const place = up => spot.set(shoreline(z)+up,0,z)
+      const watch = () => {
+        const x = shoreline(z)+sea.wash(z)
+        intent.gaze = edge.set(x-.5,height(x,z)+.1,z)
+      }
+      if (!(yield* during(travel(place(3.6),2.3,.25),watch))) return
+      intent.face = Math.PI/2
+      intent.height = -.1
+      let rounds = 2+Math.floor(random()*2)
+      let before = sea.wash(z)
+      const turning = up => { const now = sea.wash(z), is = up ? now > before+.002 : now < before-.002; before = now; return is }
+      // Let the first one come and go.
+      for (let t = 0; t < 7 && !turning(true);) { t += yield; watch() }
+      for (let t = 0; t < 4 && !turning(false);) { t += yield; watch() }
+      while (rounds--) {
+        // After it, low, on its toes, as it draws back...
+        intent.goal = spot
+        intent.reach = .1
+        intent.speed = 1.25
+        intent.height = -.26
+        intent.lean = .16
+        intent.eye = 1.25
+        before = sea.wash(z)
+        for (let t = 0, up = 0; t < 7 && up < 2;) {
+          t += yield
+          watch()
+          place(Math.max(.75,sea.wash(z)+1.25))
+          up = turning(true) ? up+1 : 0
+        }
+        if (!rounds) break
+        // ...and away again.
+        place(3.7)
+        intent.speed = 4.4
+        intent.height = .1
+        intent.lean = -.12
+        intent.eye = 1.6
+        say?.('startled')
+        perk(2.6)
+        for (let t = 0; t < 1.6;) { t += yield; watch() }
+        intent.lean = 0
+        intent.height = -.04
+        intent.eye = 1.1
+        if (random() < .5) wiggle = .5
+        for (let t = 0; t < 3 && !turning(false);) { t += yield; watch() }
+      }
+      // This time it stays put, braced, with its eye nearly shut.
+      intent.goal = null
+      intent.lean = -.1
+      intent.height = -.2
+      intent.eye = .5
+      intent.roll = .1
+      for (let t = 0; t < 3.2 && sea.wash(z) < player.x-shoreline(z)+.3;) { t += yield; watch() }
+      perk(2.8)
+      intent.eye = 1.6
+      intent.height = .16
+      intent.roll = 0
+      yield* rest(.7)
+      // Oh. That is quite nice.
+      const side = either(1), toe = new THREE.Vector3()
+      before_(toe,side)
+      intent.gaze = toe
+      intent.paw = toe
+      intent.roll = .22*side
+      yield* rest(.8)
+      yield* ease(.35,t => { toe.y -= .02*t })
+      sea.push(toe.x,toe.z,.2,2.2)
+      sea.drops(toe.x,toe.z,7,.9,1.7)
+      dab?.(toe)
+      intent.paw = null
+      intent.roll = 0
+      intent.eye = 1.1
+      yield* rest(.7)
+      say?.('happy')
+      wiggle = 1
+      perk(1.6)
+      yield* rest(1.3)
+      if (random() < .5) return
+      // A few steps through it, just to feel it go round its legs.
+      intent.face = null
+      intent.gaze = null
+      const way = player.z > 3 ? -1 : 1
+      const far = player.z+way*between(3,4.5)
+      yield* travel(spot.set(shoreline(far)+.1,0,far),1.5,.3)
+      yield* travel(spot.set(shoreline(far)+4.3,0,far+way),1.9,.3)
+      yield* shake()
+    },
+
+    // Nothing to do but look at it.
+    *horizon() {
+      const z = clamp(player.z+between(-2.5,2.5),-2,9)
+      const spot = new THREE.Vector3(shoreline(z)+between(3.7,4.4),0,z)
+      if (!(yield* travel(spot,1.8,.25))) return
+      const out = new THREE.Vector3(player.x-30,3,z-between(2,9))
+      intent.face = Math.PI/2+.15
+      intent.gaze = out
+      yield* rest(.8)
+      // Down it goes, back end first.
+      intent.height = -.3
+      intent.lean = -.1
+      yield* rest(.35)
+      intent.height = -.46
+      intent.lean = 0
+      const stay = between(9,14)
+      for (let t = 0, look = 3; t < stay;) {
+        const dt = yield
+        t += dt
+        intent.height = -.46+.025*Math.sin(t*1.5)
+        intent.roll = .05*Math.sin(t*.55)
+        intent.lid = .8+.2*Math.cos(t*.7)
+        if ((look -= dt) < 0) { look = between(3,5); out.z = z-between(-3,12); out.y = between(1,5) }
+      }
+      intent.lid = 1
+      intent.height = .06
+      intent.roll = 0
+      perk(1)
+      yield* rest(.8)
+    },
+
+    // Something is sticking out of the sand.
+    *comb(find) {
+      if (!find) return
+      intent.gaze = find.look
+      intent.eye = 1.35
+      intent.roll = either(.2)
+      yield* rest(.6)
+      intent.roll = 0
+      // Stop short of it, on the side it is on already.
+      const away = Math.atan2(player.x-find.at.x,player.z-find.at.z), stand = new THREE.Vector3()
+      for (let i = 0; i < 14; i++) {
+        const angle = away+Math.ceil(i/2)*.35*(i%2 ? 1 : -1)
+        stand.set(find.at.x+Math.sin(angle)*find.near,0,find.at.z+Math.cos(angle)*find.near)
+        if (free(stand,.05)) break
+      }
+      if (!(yield* travel(stand,1.6,.15))) return
+      intent.face = Math.atan2(-(find.look.x-player.x),-(find.look.z-player.z))
+      intent.lean = .12
+      yield* rest(.7)
+      const side = either(1)
+      intent.roll = .45*side
+      yield* rest(1.1)
+      intent.roll = -.3*side
+      intent.height = -.22
+      intent.neck = .12
+      yield* rest(1)
+      blink()
+      intent.roll = 0
+      if (find.look.y-height(find.look.x,find.look.z) < 1) {
+        // Is it alive? One tap, and wait.
+        const toe = new THREE.Vector3()
+        before_(toe,side)
+        intent.paw = toe
+        yield* rest(.55)
+        yield* ease(.25,t => { toe.y -= .016*t })
+        dab?.(toe)
+        intent.paw = null
+        perk(1.2)
+      } else {
+        // Up, and up. It is a good deal bigger than it is.
+        intent.height = .12
+        intent.lean = -.12
+        intent.neck = .16
+        intent.eye = 1.5
+        yield* rest(1.8)
+        say?.('happy')
+      }
+      intent.height = -.1
+      intent.eye = 1.3
+      yield* rest(1.3)
+      intent.height = 0
+      intent.lean = 0
+      yield* rest(.6)
+    },
+
     // Someone lives in the puddle, and does everything it does.
     *mirror(pool) {
       if (!pool) return
@@ -1499,7 +1680,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   }
 
   function choose() {
-    if (Math.hypot(player.x,player.z) > home+.6) return start('home')
+    if (Math.hypot(player.x,player.z) > home+.6 && !roams(player)) return start('home')
     const since = name => clock-(last[name] ?? -99)
     // Wants to again, more and more, some time after the last time. The first
     // number is for a visitor who has only just arrived.
@@ -1523,11 +1704,19 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       sniff:flower && {at:flower, want:.8*wants('sniff',4,75)},
       chase:fly && {at:fly.position, want:.7*wants('chase',3,62), with:fly}
     }
+    if (sea) {
+      const z = clamp(player.z,-3,9), shore = new THREE.Vector3(shoreline(z)+3.6,0,z)
+      const low = (sky?.shafts.value ?? 0) > .3 ? 2 : 1
+      things.dare = {at:shore, want:wants('dare',16,95), far:9}
+      things.horizon = {at:shore, want:.55*low*wants('horizon',45,150), far:9}
+      const find = finds.filter(find => !found.includes(find)).sort((a,b) => flat(a.at,player)-flat(b.at,player))[0]
+      if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,34), with:find}
+    }
     let sum = 0
     for (const [name,thing] of Object.entries(things)) {
       if (!thing) continue
       // What is close by, and what the last thing left it in the mood for.
-      thing.score = thing.want*(leads[lately]?.[name] ?? 1)/(1+(flat(thing.at,player)/5.5)**2)
+      thing.score = thing.want*(leads[lately]?.[name] ?? 1)/(1+(flat(thing.at,player)/(thing.far ?? 5.5))**2)
       if (name === lately) thing.score = 0
       sum += thing.score**1.4
     }
@@ -1546,11 +1735,12 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     let pick = random()*sum
     const [name,thing] = Object.entries(things).find(([,thing]) => thing?.score && (pick -= thing.score**1.4) <= 0) ?? []
     if (!name) return start('stroll')
+    if (name === 'comb') { found.push(thing.with); if (found.length > finds.length-2) found.shift() }
     spell--
     rests = 0
     // A little way off, with a butterfly about: that is how it finds it.
     const away = flat(thing.at,player)
-    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
+    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && name !== 'comb' && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
       flies.find(fly => flat(fly.position,player) < 5.8 && flat(fly.position,player) > .9)
     if (guide && random() < .85) {
       start('follow',guide,guided(name,thing))
@@ -1563,13 +1753,16 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // What each thing tends to turn into. Seeds and pollen stir up butterflies,
   // the swing hangs from the tree, wet feet want dry grass, and so on.
   const leads = {
-    romp:{chase:2.4, mirror:1.8, nap:.3},
+    romp:{chase:2.4, mirror:1.8, dare:2, nap:.3},
     chase:{sniff:1.5, mirror:1.5, romp:1.5, nap:.4},
     sniff:{chase:2.4, romp:1.4},
     mirror:{romp:1.5, stack:1.6, chase:1.6, nap:.4},
     bump:{play:2.4, nap:1.6, chase:.8},
     play:{bump:1.6, nap:1.8, stack:1.3},
     stack:{sniff:1.4, mirror:1.5, chase:1.4, nap:1.5},
+    dare:{horizon:2.2, comb:1.8, romp:1.6, nap:.3},
+    horizon:{comb:1.8, dare:1.3, romp:1.5},
+    comb:{dare:1.5, comb:1, horizon:1.2},
     nap:{play:1.5, mirror:1.6, sniff:1.4, bump:.3},
     guest:{chase:4, sniff:1.4}
   }
@@ -1582,6 +1775,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     if (name === 'sniff') return {at, near:2.3, over:point(at.x,at.z,1.3), look:point(at.x,at.z,.7)}
     if (name === 'romp') return {at, near:clearing.radius+1.2, over:point(at.x,at.z,1.3), look:point(at.x,at.z,.6)}
     if (name === 'play') return {at, near:2.7, over:point(at.x,at.z,1.8), look:swing.seat}
+    if (name === 'dare' || name === 'horizon') return {at, near:4, over:point(at.x+1,at.z,1.6), look:point(at.x-4,at.z,.4)}
     // The tree: round the front of it, and up into the leaves.
     return {at, near:3.1, over:point(at.x+toward.x*1.7,at.z+toward.z*1.7,2.3), look:tree.crown}
   }

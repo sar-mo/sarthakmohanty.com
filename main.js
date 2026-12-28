@@ -17,6 +17,7 @@ import { finish } from './post.js'
 import { pace } from './pace.js'
 import { water } from './water.js'
 import { coast, sea as ocean } from './sea.js'
+import { flotsam } from './flotsam.js'
 import { embers } from './embers.js'
 import { dandelions } from './dandelions.js'
 import { tree } from './tree.js'
@@ -102,6 +103,8 @@ const clocks = dandelions(scene,burn,light.uniforms,sparks.scale,coarse)
 const puddles = water(light.uniforms,sparks,stones.stones)
 post.waves = puddles.map
 const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
+const adrift = flotsam(scene,sea,oak.leaf,coarse)
+oak.adrift = adrift.take
 
 // Everything a shot does to the world around it.
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -144,7 +147,7 @@ const fire = laser(scene,[...rocks,...oak.trunk],{dust:sparks, reach:wallAt, onF
   flock.startle(origin,direction,length)
   glowing.startle(origin,direction,length)
   puddles.shock(origin,direction,length)
-  sea.shock(origin,direction,length)
+  sea.shock(origin,direction,length,adrift)
   clocks.shock(origin,direction,length)
   if (hit && Math.hypot(hit.x-oak.base.x,hit.z-oak.base.z) < 1) oak.bump(direction.x,direction.z,2.2)
   if (hit) stones.disturb(hit,2,direction.x,direction.z,5)
@@ -340,8 +343,8 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
-  mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
-  if (import.meta.env.DEV) window.robot = {blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
+  if (import.meta.env.DEV) window.robot = {blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, undefined, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
 
 // Whatever is loose goes with the wind, and flowers bow as the front passes.
@@ -490,7 +493,7 @@ async function debugging() {
       speed:`${pacing.toFixed(1)} m/s`,
       at:`${player.x.toFixed(1)}, ${player.z.toFixed(1)}`
     }),
-    acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror'],
+    acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','horizon','comb'],
     // Hands back the controls first, then asks once it has them.
     act(name) { idle = Infinity; request = name },
     tools:{
@@ -593,6 +596,7 @@ renderer.setAnimationLoop(now => {
   wasAt.copy(player)
   puddles.update(dt,time,pacing)
   sea.update(dt,player,walk?.yaw ?? 0)
+  adrift.update(dt,time,walk?.feet ?? [],{x:player.x,pace:pacing},gusts)
   burn.uniforms.clock.value = time
   burn.uniforms.blastAge.value += dt
   sparks.update(dt)
