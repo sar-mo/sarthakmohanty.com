@@ -174,7 +174,7 @@ const drawings = {
   // A crown shaken once. Each branch swishes in its own time and at its own
   // pitch, and its leaves flutter against each other rather than hiss. Then the
   // loose ones tick their way down.
-  crown: [2.6,(data,rate) => {
+  crown: [2.6,function* (data,rate) {
     const dark = .85, flutter = .7, dry = .3, taps = 9
     for (let n=0;n<11;n++) {
       // Over it goes, and back again with less in it.
@@ -194,6 +194,8 @@ const drawings = {
         const shiver = 1-flutter+flutter*Math.min(2.2,Math.abs(still)*2.4)
         data[from+i] += (two-low)*loud*shiver*ease(t/rise)*(t < rise ? 1 : Math.exp(-(t-rise)/fade))
       }
+      // Long enough to hold up a frame, so it can be drawn in parts.
+      if (n%3 === 2) yield
     }
     scatter(data,rate,{count:420,from:.07,over:1.3,lean:1.7,pitch:[1700,5600*dark],decay:[.0008,.0032],level:dry})
     for (let i=0;i<taps;i++) {
@@ -247,6 +249,8 @@ export function effects(ctx, out) {
   const last = {}
   const kept = {}
   let woken = -Infinity
+  // The one that ready() is in the middle of.
+  let half = null
 
   // Everything leaves through one of two doors: close by, or with more of the
   // open air behind it.
@@ -312,9 +316,13 @@ export function effects(ctx, out) {
     return set.buffers[i] ??= draw(...drawings[name])
   }
   function draw(seconds, fill) {
+    const steps = drawing(seconds,fill)
+    for (;;) { const {done, value} = steps.next(); if (done) return value }
+  }
+  function* drawing(seconds, fill) {
     const buffer = ctx.createBuffer(1,Math.ceil(seconds*rate),rate)
     const data = buffer.getChannelData(0)
-    fill(data,rate)
+    yield* fill(data,rate) ?? []
     let peak = 1e-6
     for (const value of data) peak = Math.max(peak,Math.abs(value))
     const tail = Math.floor(rate*.012)
@@ -506,7 +514,9 @@ export function effects(ctx, out) {
       for (const name of ['crown','plish','wade']) {
         const {buffers} = kept[name] ??= {buffers:[], last:-1}
         if (buffers.length === takes[name]) continue
-        buffers.push(draw(...drawings[name]))
+        if (half?.name !== name) half = {name, steps:drawing(...drawings[name])}
+        const {done, value} = half.steps.next()
+        if (done) { buffers.push(value); half = null }
         return true
       }
       return false

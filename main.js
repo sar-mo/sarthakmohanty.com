@@ -85,8 +85,8 @@ function resize() {
   renderer.setSize(across, down, false)
   post.resize(width, tall, across, down)
 }
-window.addEventListener('resize', resize)
-
+// The world is made in a few turns, so the page can show its first words meanwhile.
+const breath = () => new Promise(done => setTimeout(done))
 const light = daylight(scene,coarse)
 const moon = tides(flood,light)
 const gusts = wind(light.uniforms)
@@ -96,7 +96,8 @@ const shore = coast(coarse)
 const buried = relics(scene,light.uniforms,coarse)
 const trail = trails()
 const life = living()
-ground(scene,burn,light.uniforms,shore.uniforms,trail,life.weather)
+const laid = ground(scene,burn,light.uniforms,shore.uniforms,trail,life.weather)
+await breath()
 const {rocks, large, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing, lumps} = rockCollision(rocks)
 const oak = tree(scene,light.uniforms,offset.clone().normalize(),coarse)
@@ -106,11 +107,13 @@ stream(scene,light.uniforms,burn.uniforms.clock)
 const strokes = streaks(scene,light.uniforms,offset.clone().normalize())
 const edge = barrier(scene,light.uniforms)
 const drops = dew(scene,light.uniforms,trail,coarse)
+await breath()
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
 const stones = pebbles(scene,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
 obstacles.push(plank.core,...buried.obstacles,...large)
 for (const {center,radius} of buried.obstacles) lumps.push({x:center.x,z:center.z,r:radius-.8})
+await breath()
 const flock = butterflies(scene,flowers,obstacles,new THREE.Vector3(0,0,4))
 const glowing = fireflies(scene,light.uniforms,flock.flock,coarse)
 const dust = pollen(scene)
@@ -268,6 +271,7 @@ canvas.addEventListener('lostpointercapture',event => { if (event.pointerType !=
 canvas.addEventListener('contextmenu',event => { if (coarse) event.preventDefault() })
 
 resize()
+window.addEventListener('resize', resize)
 function aim(dt) {
   head.getWorldPosition(pivot).project(camera)
   // Resolve the screen direction in a horizontal plane through the neck.
@@ -814,13 +818,17 @@ function frame(now) {
   if (rehearsed && !settled) { settled = true; setTimeout(populate,600) }
   panel?.end()
 }
-// Until the robot is here there is nothing to see but the veil, so the first
-// frame waits for it and for the shaders.
-const built = build(scene,passes).then(() => {
+// The last pass draws straight to the page, which takes a shader of its own.
+const onPage = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),post.last))
+const built = Promise.all([build(scene,passes),renderer.compileAsync(onPage,camera)]).then(() => {
   // The finishing passes go first, over nothing. After the whole field they
   // would each have to wait until the graphics card is through with it.
   scene.visible = false
   post.render(time,focus)
   scene.visible = true
 })
-Promise.all([arrival,built]).then(() => build(scene)).then(() => renderer.setAnimationLoop(frame))
+// While the graphics card is busy is also the time to ask for the sound card.
+laid.then(listen.open)
+// Until the robot is here there is nothing to see but the veil, so the first
+// frame waits for it, for the shaders and for the last of the ground.
+Promise.all([arrival,built,laid]).then(() => build(scene)).then(() => renderer.setAnimationLoop(frame))
