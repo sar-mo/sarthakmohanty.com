@@ -94,11 +94,12 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
   let known = recall('scarecrow',0)
   let angle = 0, spin = 0, rest = 0, wait = 20, char = 0, thought = 0, saved = known
   const loads = [0,0,0], dips = [0,0,0], sinks = [0,0,0]
-  const local = [[-.62,1.49,0],[.62,1.47,0],[0,2.22,-.02]].map(at => new THREE.Vector3(...at))
+  const supports = [...sleeves,head]
+  const local = [[-.38,.09,0],[.38,.09,0],[0,.69,-.02]].map(at => new THREE.Vector3(...at))
   const perches = local.map(at => at.clone()), pale = new THREE.Color('#ffffff'), tone = new THREE.Color()
   const place = () => {
     him.updateMatrixWorld(true)
-    for (let i = 0; i < 3; i++) turning.localToWorld(perches[i].set(local[i].x,local[i].y-dips[i]*.5,local[i].z))
+    for (let i = 0; i < 3; i++) perches[i].copy(local[i]).applyMatrix4(supports[i].matrixWorld)
   }
   place()
   life?.add({kind:'scarecrow', at:him.position, size:1, startled(from, force, by) {
@@ -145,7 +146,10 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
       const air = smooth(-.6,1.4,sin(time*.37)+.6*sin(time*.83+1))
       spin += ((rest-.16*air-1.05*squall+.12*squall*sin(time*5.1)-angle)*3.2-1.5*spin)*dt
       angle += spin*dt
-      turning.rotation.set(0,angle,dips[0]*.6-dips[1]*.6-.12*squall*(1+.4*sin(time*6.3)))
+      // Pivot about the lash where the crossbar meets the stake.
+      const tilt = dips[0]*.6-dips[1]*.6-.12*squall*(1+.4*sin(time*6.3))
+      turning.rotation.set(0,angle,tilt)
+      turning.position.set(0,-1.42,0).applyQuaternion(turning.quaternion).y += 1.42
       const flutter = sin(time*2.3)*.6+sin(time*3.7+2)*.4
       const blow = .05+.17*air*(.6+.4*flutter)+squall*(.62+.1*sin(time*17)), c = cos(angle), s = sin(angle)
       // The loose cloth goes the way the wind does, whichever way he faces.
