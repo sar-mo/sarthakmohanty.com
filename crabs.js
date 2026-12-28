@@ -92,6 +92,8 @@ export function crabs(world, beach) {
     const me = {
       kind:'crab', at, size:.3, pace:0, doing:'under', mood:0, den:home, might:bold*size, out:false, foe:null,
       hunger:between(.2,.8), sore:0, tired:0, fear:0, calm:0,
+      /* Down its hole there is nobody to visit. */
+      get hidden() { return sunk > .9 },
       /* A gull is after it. */
       hunted(gull) { chaser = gull; if (me.out && !scared()) start(flee()) },
       startled(from, force, by) {
@@ -102,7 +104,12 @@ export function crabs(world, beach) {
       meet(match, side) { start(duel(match,side)); me.foe = side ? match.a : match.b },
       /* Somebody is on the doorstep. */
       roused() { if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) } },
-      reply() { if (!me.out || scared() || me.foe) return 0; start(wave()); return 1.5 },
+      reply() {
+        // Only on dry sand and right out of its hole: in the wash it has to hold on.
+        if (me.doing !== 'out' || me.foe || depth || sunk > .1 || water(at.x,at.z) > .005) return 0
+        start(wave())
+        return 1.6
+      },
       update
     }
     const scared = () => me.doing === 'flee' || me.doing === 'defend'
@@ -403,8 +410,9 @@ export function crabs(world, beach) {
     }
 
     /* ---- What it is afraid of, and what it wants ---- */
+    // On its own the robot comes more gently than when it is being driven.
     function danger(more) {
-      const here = me.out ? at : home, care = (1.15+1.25*Math.min(2.2,robot.pace ?? 0))*more/bold*(1-.55*me.calm)+.5
+      const here = me.out ? at : home, care = (1.15+(robot.driven ? 1.25 : .5)*Math.min(2.2,robot.pace ?? 0))*more/bold*(1-.55*me.calm)+.5
       if (away(robot.at,here.x,here.z) < care) return true
       for (const gull of beach.gulls) {
         if (!gull.here) continue
