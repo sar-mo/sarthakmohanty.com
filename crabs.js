@@ -486,7 +486,7 @@ export function crabs(world, beach) {
       if (!me.out || scared()) return
       if (chaser && !chaser.chasing) chaser = null
       if (danger(1)) start(flee())
-      else if (!me.foe && me.sore <= 0 && me.doing === 'out' && Math.random() < .35) {
+      else if (!me.foe && me.sore <= 0 && guest <= 0 && me.doing === 'out' && Math.random() < .35) {
         const other = list.find(c => c !== me && c.out && !c.foe && c.doing === 'out' && away(c.at,at.x,at.z) < .95)
         if (other) challenge(other)
       }

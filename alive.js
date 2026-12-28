@@ -1975,6 +1975,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   function willing(friend) {
     // The ducks answer together, and not while their mother has gone ahead.
     if (friend.kind.startsWith('duck') && wild.ducks?.family.mother.away) return false
+    // A crab with a gull over it is about to be somewhere else.
+    if (friend.kind === 'crab' && wild.life.near(friend.at,4.5,['gull'])) return false
     return friend.reply && !friend.asleep && !friend.flying && !friend.panic &&
       !(friend.mood > .5) && !busy.has(friend.mood) && !busy.has(friend.doing) && within(friend.at.x,friend.at.z) < -.6 && inSight(friend) &&
       friend.game !== false && (flat(friend.at,player) < 6 || !!stance(friend))
