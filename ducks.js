@@ -556,7 +556,7 @@ export function ducks(world) {
     rest() {
       const bed = safe(rests)
       mother.doing = 'resting'
-      if (bed) plan(goTo(bed),doIt('preen',1.5,3),{act:'rest',left:between(14,24)*(1+mother.chill),brood:true},doIt('flap',1.5),doIt('wag',.8))
+      if (bed) plan(goTo(bed),doIt('preen',1.5,3),{act:'rest',left:between(7,12)*(1+mother.chill),brood:true},doIt('flap',1.5),doIt('wag',.8))
       else plan(doIt('idle',3))
     },
     preen() { mother.doing = 'preening'; plan(doIt('preen',2,3.5),doIt('flap',1.5),doIt('wag',.8),doIt('preen',1.5,2.5)) },

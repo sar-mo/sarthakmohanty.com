@@ -111,6 +111,9 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
     /* 1 while a bird would keep well clear of him, 0 once he is furniture. */
     get fear() { return 1-known },
     get straws() { return stock },
+    /* How far round he has swung, and a shove to send him further. */
+    get angle() { return angle },
+    knock(force) { spin += force },
     /* A beakful. false once there is none within reach. */
     straw() {
       if (stock <= 0) return false
