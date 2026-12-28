@@ -1,9 +1,22 @@
 import * as THREE from 'three'
-import { height } from './terrain.js'
-import { rim } from './meadow.js'
+import { bounds, surface } from './terrain.js'
 
-export const wall = rim+.95
-const around = 2*Math.PI*wall
+// How far out it stands in each direction. Not quite a circle: it reaches out
+// over the sea.
+export const wallAt = (x, z) => bounds(x,z)+.95
+// How far along it a direction is, measured on the ground.
+const turns = 720
+const lengths = [0]
+const point = i => { const a = i/turns*2*Math.PI, x = Math.cos(a), z = Math.sin(a), r = wallAt(x,z); return [x*r,z*r] }
+for (let i = 1; i <= turns; i++) {
+  const [ax,az] = point(i-1), [bx,bz] = point(i)
+  lengths.push(lengths[i-1]+Math.hypot(bx-ax,bz-az))
+}
+const around = lengths[turns]
+function along(x, z) {
+  const at = (Math.atan2(z,x)/(2*Math.PI)+1)%1*turns, i = Math.min(turns-1,Math.floor(at))
+  return lengths[i]+(lengths[i+1]-lengths[i])*(at-i)
+}
 const pitch = around/Math.round(around/.62)
 const slots = 8
 
@@ -15,19 +28,19 @@ export function barrier(scene, sky) {
   const across = 288, tall = 14, rise = 7, wide = 4.6, deep = 12
   const position = [], place = [], index = []
   // A dome that bends in overhead, so some of it always faces the camera.
-  const profile = [[wall,-.15,-.15]]
+  const profile = [[0,-.15,-.15]]
   for (let j = 1; j <= tall; j++) {
     const [r,y,s] = profile[j-1], step = rise/tall
     const bend = 1.15*THREE.MathUtils.smoothstep(s+step/2,.9,5)
     profile.push([r-Math.sin(bend)*step,y+Math.cos(bend)*step,s+step])
   }
   for (let i = 0; i <= across; i++) {
-    const angle = i/across*2*Math.PI
+    const angle = i/across*2*Math.PI, c = Math.cos(angle), n = Math.sin(angle), wall = wallAt(c,n)
+    const far = i === across ? around : along(c,n)
     for (let j = 0; j <= tall; j++) {
       const [r,h,s] = profile[j]
-      const x = Math.cos(angle)*r, z = Math.sin(angle)*r
-      position.push(x,height(Math.cos(angle)*wall,Math.sin(angle)*wall)+h,z)
-      place.push(i/across*around,s,0)
+      position.push(c*(wall+r),surface(c*wall,n*wall)+h,n*(wall+r))
+      place.push(far,s,0)
       if (i < across && j < tall) {
         const a = i*(tall+1)+j, b = a+tall+1
         index.push(a,b,a+1,b,b+1,a+1)
@@ -37,12 +50,13 @@ export function barrier(scene, sky) {
   // And the same cells running through the grass on both sides.
   const first = position.length/3
   for (let i = 0; i <= across; i++) {
-    const angle = i/across*2*Math.PI
+    const angle = i/across*2*Math.PI, c = Math.cos(angle), n = Math.sin(angle), wall = wallAt(c,n)
+    const far = i === across ? around : along(c,n)
     for (let j = 0; j <= deep; j++) {
       const s = (j/deep*2-1)*wide
-      const x = Math.cos(angle)*(wall+s), z = Math.sin(angle)*(wall+s)
-      position.push(x,height(x,z)+.34,z)
-      place.push(i/across*around,s,1)
+      const x = c*(wall+s), z = n*(wall+s)
+      position.push(x,surface(x,z)+.34,z)
+      place.push(far,s,1)
       if (i < across && j < deep) {
         const a = first+i*(deep+1)+j, b = a+deep+1
         index.push(a,b,a+1,b,b+1,a+1)
@@ -123,12 +137,11 @@ export function barrier(scene, sky) {
   scene.add(mesh)
   let slot = 0
   let last = -99
-  const along = (x,z) => (Math.atan2(z,x)+2*Math.PI)%(2*Math.PI)*wall
   return {
     /* Something struck it here. */
     hit(x, y, z, force = 1) {
-      const angle = Math.atan2(z,x)
-      const ground = height(Math.cos(angle)*wall,Math.sin(angle)*wall)
+      const r = wallAt(x,z)/Math.hypot(x,z)
+      const ground = surface(x*r,z*r)
       uniforms.hits.value[slot++%slots].set(along(x,z),Math.max(.1,y-ground),uniforms.clock.value,force)
       last = uniforms.clock.value
     },

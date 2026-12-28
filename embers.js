@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height } from './terrain.js'
+import { height, surface, tide } from './terrain.js'
 import { glowing } from './stencil.js'
 
 const limit = 1000
@@ -117,7 +117,8 @@ export function embers(scene) {
           const w = between(-.5,.5)
           const x = fire.x+fire.dx*s-fire.dz*w
           const z = fire.z+fire.dz*s+fire.dx*w
-          spawn(x,height(x,z)+between(.05,.3),z)
+          // Water does not smoulder.
+          if (height(x,z) > tide+.05) spawn(x,height(x,z)+between(.05,.3),z)
         }
         for (; fire.hot > 1; fire.hot--) somewhere((x,y,z) => ember(x,y,z,between(-.3,.4),between(.5,1.8),between(-.3,.3)))
         for (; fire.grey > 1; fire.grey--) somewhere((x,y,z) => smoke(x,y,z))
@@ -129,7 +130,7 @@ export function embers(scene) {
         const mote = motes[i]
         mote.age += dt
         const t = mote.age/mote.life
-        const hit = mote.falls && mote.vy < 0 && mote.y < height(mote.x,mote.z)+.02
+        const hit = mote.falls && mote.vy < 0 && mote.y < surface(mote.x,mote.z)+.02
         if (hit) this.landed?.(mote.x,mote.z)
         if (t >= 1 || hit) { motes.splice(i,1); continue }
         const drag = Math.exp(-(mote.smoke ? .7 : mote.tone ? .35 : 2.4)*dt)

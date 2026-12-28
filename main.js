@@ -1,8 +1,8 @@
 import { laser } from './laser.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { height } from './terrain.js'
-import { meadow, post as roundPost, rockCollision } from './meadow.js'
+import { height, offshore, sand, surface } from './terrain.js'
+import { depths, meadow, post as roundPost, rockCollision } from './meadow.js'
 import { grass } from './grass.js'
 import { gait } from './gait.js'
 import { alive } from './alive.js'
@@ -16,6 +16,7 @@ import { fireflies } from './fireflies.js'
 import { finish } from './post.js'
 import { pace } from './pace.js'
 import { water } from './water.js'
+import { coast, sea as ocean } from './sea.js'
 import { embers } from './embers.js'
 import { dandelions } from './dandelions.js'
 import { tree } from './tree.js'
@@ -23,7 +24,7 @@ import { swing as ropeSwing } from './swing.js'
 import { jaw as chin } from './jaw.js'
 import { streaks } from './streaks.js'
 import { trails } from './trail.js'
-import { barrier, wall } from './barrier.js'
+import { barrier, wallAt } from './barrier.js'
 import { finishBody } from './finish.js'
 import { cable } from './cable.js'
 import { flames } from './flames.js'
@@ -73,7 +74,8 @@ const light = daylight(scene,coarse)
 const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)
 const burn = burnField()
-ground(scene,burn,light.uniforms)
+const shore = coast(coarse)
+ground(scene,burn,light.uniforms,shore.uniforms)
 const {rocks, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing} = rockCollision(rocks)
 const oak = tree(scene,light.uniforms,offset.clone().normalize(),coarse)
@@ -85,7 +87,7 @@ const edge = barrier(scene,light.uniforms)
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
 const stones = pebbles(scene,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
-obstacles.push(plank.core)
+obstacles.push(plank.core,depths)
 const flock = butterflies(scene,flowers,obstacles,new THREE.Vector3(0,0,4))
 const glowing = fireflies(scene,light.uniforms,flock.flock,coarse)
 const dust = pollen(scene)
@@ -99,6 +101,7 @@ const zzz = snore(scene)
 const clocks = dandelions(scene,burn,light.uniforms,sparks.scale,coarse)
 const puddles = water(light.uniforms,sparks,stones.stones)
 post.waves = puddles.map
+const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
 
 // Everything a shot does to the world around it.
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -113,7 +116,7 @@ const listen = sound({
 })
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
-const fire = laser(scene,[...rocks,...oak.trunk],{dust:sparks, wall, onFire({origin,direction,length,hit,barred}) {
+const fire = laser(scene,[...rocks,...oak.trunk],{dust:sparks, reach:wallAt, onFire({origin,direction,length,hit,barred}) {
   burn.line(origin,direction,length)
   sparks.smoulder(origin,direction,length)
   burn.uniforms.blast.value.set(origin.x,origin.z,origin.x+direction.x*length,origin.z+direction.z*length)
@@ -141,6 +144,7 @@ const fire = laser(scene,[...rocks,...oak.trunk],{dust:sparks, wall, onFire({ori
   flock.startle(origin,direction,length)
   glowing.startle(origin,direction,length)
   puddles.shock(origin,direction,length)
+  sea.shock(origin,direction,length)
   clocks.shock(origin,direction,length)
   if (hit && Math.hypot(hit.x-oak.base.x,hit.z-oak.base.z) < 1) oak.bump(direction.x,direction.z,2.2)
   if (hit) stones.disturb(hit,2,direction.x,direction.z,5)
@@ -153,7 +157,7 @@ const fire = laser(scene,[...rocks,...oak.trunk],{dust:sparks, wall, onFire({ori
   const far = hit && length < 7 ? Math.max(1,length-1.2) : Math.min(4,length*.6)
   scar.copy(origin).addScaledVector(direction,far)
   scar.y = height(scar.x,scar.z)
-  blaze.trail(origin,direction,length,(x,z) => Math.hypot(x,z) < wall-1 && obstacles.every(rock => rock.gap(x,z) > -.2))
+  blaze.trail(origin,direction,length,(x,z) => Math.hypot(x,z) < wallAt(x,z)-1 && sand(x,z) < .4 && obstacles.every(rock => rock.gap(x,z) > -.2))
   mind.regret(scar)
   mind.recoil()
   listen.shot(!!hit)
@@ -334,9 +338,10 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   finishBody(robot)
   wire = cable(robot,head)
   puddles.wade(walk.feet)
+  sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
-  if (import.meta.env.DEV) window.robot = {blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, undefined, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
 
 // Whatever is loose goes with the wind, and flowers bow as the front passes.
@@ -362,7 +367,7 @@ function blow(dt) {
 let against = null
 let touched = -9
 function collide(speed) {
-  const thing = obstacles.find(thing => thing !== plank.core && thing.gap(player.x,player.z) < .08)
+  const thing = obstacles.find(thing => thing !== plank.core && thing !== depths && thing.gap(player.x,player.z) < .08)
   if (!thing) return
   if (thing === against && time-touched < .6) { touched = time; return }
   against = thing
@@ -382,7 +387,7 @@ let struckAt = -9
 function lean(push, dt) {
   ripple -= dt
   if (push < 1.5) { pressing = Math.max(0,pressing-3*dt); return }
-  const out = Math.hypot(player.x,player.z)
+  const out = Math.hypot(player.x,player.z), wall = wallAt(player.x,player.z)
   const x = player.x/out*wall, z = player.z/out*wall
   if (time-struckAt > 3) {
     struckAt = time
@@ -537,7 +542,7 @@ renderer.setAnimationLoop(now => {
     // Gets up first if it was lying down.
     // Weight: quick off the mark, a short slide to a stop, curves for corners.
     const going = steering && !fire.locked
-    steer(dt,going,(keys.has('shift') ? 9 : 6.2)*(1-Math.min(1,stun*5))*(mind ? THREE.MathUtils.smoothstep(mind.pose.height,-.75,-.2) : 1))
+    steer(dt,going,(keys.has('shift') ? 9 : 6.2)*(1-Math.min(1,stun*5))*(1-.42*THREE.MathUtils.smoothstep(offshore(player.x,player.z),-.2,2.2))*(mind ? THREE.MathUtils.smoothstep(mind.pose.height,-.75,-.2) : 1))
     const speed = drive.length()
     let pressed = 0
     if (speed > .03) {
@@ -587,6 +592,7 @@ renderer.setAnimationLoop(now => {
   tread(dt)
   wasAt.copy(player)
   puddles.update(dt,time,pacing)
+  sea.update(dt,player,walk?.yaw ?? 0)
   burn.uniforms.clock.value = time
   burn.uniforms.blastAge.value += dt
   sparks.update(dt)
@@ -641,6 +647,7 @@ renderer.setAnimationLoop(now => {
   glowing.update(dt,time,focus,gusts)
   listen.update(dt,{pace:pacing, night:light.night, wind:gusts.at(player), fires:light.uniforms.fires.value, charge:fire.locked ? 0 : fire.charge, mind, player})
   if (head && !rehearsed) { rehearse(); listen.prepare() }
+  if (player.x < -4 || !rehearsed) shore.render(renderer,dt)
   post.render(time,focus)
   if (rehearsed) door.ready()
   panel?.end()

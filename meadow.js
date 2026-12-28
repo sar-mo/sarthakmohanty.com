@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height, shade, path, wet } from './terrain.js'
+import { height, shade, path, sand, wet, bounds, offshore, shoreline, deep } from './terrain.js'
 import { solid } from './stencil.js'
 import { charred, regrow } from './burn.js'
 
@@ -32,7 +32,7 @@ export function meadow(scene, sky) {
   for (let i = 0; i < stones.count; i++) {
     const z = random() * 38 - 19
     const x = (random() < .5 ? -1 : 1) * (1.7 + random() ** 3 * 12)
-    const radius = (.055 + random() ** 3 * .26)*(shade(x,z) > 0 ? .001 : 1)
+    const radius = (.055 + random() ** 3 * .26)*(shade(x,z) > 0 || sand(x,z) > .4 ? .001 : 1)
     place(stones,i,x,height(x,z),z,radius,radius*.7,radius*.8,'#ada690')
   }
   const flowers = []
@@ -47,7 +47,7 @@ export function meadow(scene, sky) {
       const pz = z + random() - .5
       const y = height(px,pz)
       // Nothing this bright grows in the tree's shade, or in a puddle.
-      const length = (.38 + random() * .46)*(shade(px,pz) > .3 || wet(px,pz) < 1.25 ? .01 : 1)
+      const length = (.38 + random() * .46)*(shade(px,pz) > .3 || wet(px,pz) < 1.25 || sand(px,pz) > .15 ? .01 : 1)
       place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff')
       const wide = length > .1 ? 1 : .001
       place(petals,index,px,y+length,pz,.108*wide,.078*wide,.108*wide,color)
@@ -64,7 +64,7 @@ export function meadow(scene, sky) {
       const angle = dice()*2*Math.PI, away = 17+17*Math.sqrt(dice())
       x = Math.sin(angle)*away
       z = Math.cos(angle)*away
-    } while (Math.abs(x-path(z)) < 2.4 || Math.abs(x) < 16.5 && Math.abs(z) < 19)
+    } while (Math.abs(x-path(z)) < 2.4 || Math.abs(x) < 16.5 && Math.abs(z) < 19 || sand(x-1,z) > .05)
     const color = palette[Math.floor(dice()*palette.length)]
     for (let j = 0; j < 6; j++) {
       const px = x+dice()-.5, pz = z+dice()-.5, y = height(px,pz), length = .38+dice()*.46
@@ -165,8 +165,13 @@ export function meadow(scene, sky) {
 
 // Half the width of the body. The feet look after themselves.
 export const hull = .8
-// How far from the middle of the meadow it can go.
-export const rim = 27
+// It wades in to its knees and no further. The sea counts as one more thing to
+// walk around, so it slides along the depth line instead of sticking to it.
+export const depths = {center:new THREE.Vector3(-400,0,0), radius:1, gap(x, z, normal) {
+  const slope = (shoreline(z+.1)-shoreline(z-.1))/.2, l = Math.hypot(1,slope)
+  normal?.set(1/l,0,-slope/l)
+  return (deep-offshore(x,z))/l
+}}
 
 /* Something round to walk around. The radius already includes the robot. */
 export const post = (center, radius) => ({center, radius, gap(x, z, normal) {
@@ -234,10 +239,10 @@ export function rockCollision(rocks) {
   function move(player, direction, distance) {
     start.copy(player)
     player.addScaledVector(direction,distance)
-    const pressed = Math.max(0,Math.hypot(player.x,player.z)-rim)
+    const pressed = Math.max(0,Math.hypot(player.x,player.z)-bounds(player.x,player.z))
     // Resolve corners as well as individual faces, preserving tangential motion.
     for (let pass = 0; pass < 8; pass++) {
-      const out = Math.hypot(player.x,player.z)
+      const out = Math.hypot(player.x,player.z), rim = bounds(player.x,player.z)
       if (out > rim) player.multiplyScalar(rim/out)
       let clear = true
       for (const obstacle of obstacles) {

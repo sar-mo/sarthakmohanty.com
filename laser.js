@@ -9,7 +9,7 @@ const up = new THREE.Vector3(0,1,0)
 const outward = new THREE.Vector3(0,0,1)
 const smooth = THREE.MathUtils.smoothstep
 
-export function laser(scene, targets = [], {onFire, dust, wall = 32} = {}) {
+export function laser(scene, targets = [], {onFire, dust, reach = () => 32} = {}) {
   const origin = new THREE.Vector3()
   const direction = new THREE.Vector3()
   const ray = new THREE.Raycaster()
@@ -118,7 +118,7 @@ export function laser(scene, targets = [], {onFire, dust, wall = 32} = {}) {
   let flareAge = 9
   let elapsed = 0
   let remaining = 0
-  let length = wall
+  let length = 32
   let barred = false
   const muzzle = new THREE.Vector3()
   const recoil = new THREE.Vector3()
@@ -164,9 +164,13 @@ export function laser(scene, targets = [], {onFire, dust, wall = 32} = {}) {
   function sweep() {
     ray.set(origin,direction)
     // Nothing leaves the meadow: it ends on the barrier if nothing is in the way.
-    const inward = origin.x*direction.x+origin.z*direction.z
-    const out = origin.x**2+origin.z**2-wall**2
-    const edge = Math.max(.05,Math.sqrt(Math.max(0,inward**2-out))-inward)
+    let edge = 0, past = 64
+    for (let i = 0; i < 20; i++) {
+      const middle = (edge+past)/2, x = origin.x+direction.x*middle, z = origin.z+direction.z*middle
+      if (Math.hypot(x,z) < reach(x,z)) edge = middle
+      else past = middle
+    }
+    edge = Math.max(.05,edge)
     ray.far = edge
     const hit = ray.intersectObjects(targets,false)[0]
     length = hit ? hit.distance : edge

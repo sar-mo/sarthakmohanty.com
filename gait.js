@@ -285,5 +285,7 @@ export function gait(scene, model, footing) {
       }
     }
   }
+  // Which way it is standing, read afresh each time.
+  Object.defineProperty(update,'yaw',{get:() => yaw})
   return Object.assign(update,{feet:legs.map(leg => leg.ankle.position), knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
 }

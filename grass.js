@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height, cairn, pools, reclaimed, verge, glade, shade } from './terrain.js'
+import { height, cairn, pools, reclaimed, sand, verge, glade, shade } from './terrain.js'
 import { burnShader, regrow } from './burn.js'
 import { skyShader } from './sky.js'
 import { field } from './stencil.js'
@@ -157,6 +157,9 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const short = glade(x,z)
     const under = shade(x,z)
     if (random() > cover*(1-.3*short)*(1-.8*under)) continue
+    // It thins out into the sand, with a few tufts further down than the rest.
+    const dry = sand(x,z)
+    if (dry > .02 && (dry > .93 || b < dry*1.15)) continue
     const bare = Math.hypot(x-cairn.x,z-cairn.z)
     if (bare < .75 || random() > bare-.55) continue
     if (obstacles.some(rock => Math.hypot(rock.center.x-x,rock.center.z-z) < (rock.radius-1.26)*.72)) continue
@@ -164,11 +167,11 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const broad = .5+.28*Math.sin(x*.55+z*.31+1.2)+.22*Math.sin(z*.73-x*.4)
     const small = .5+.25*Math.sin(x*1.3+z)+.25*Math.cos(z*1.8-x)
     const lush = broad*.55+small*.45
-    const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)*(1-.45*short)*(1-.42*under)
+    const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)*(1-.45*short)*(1-.42*under)*(1-.35*dry)
     const y = height(x,z)
     const plot = plots[Math.floor((x+half)/(2*half)*squares)*squares+Math.floor((z+half)/(2*half)*squares)]
     plot.spot.push(x,y,z,size)
-    plot.trait.push(a*2*Math.PI,THREE.MathUtils.clamp(1.05-broad*1.05+(b-.5)*.35,0,1),(height(x+.1,z)-y)*10,(height(x,z+.1)-y)*10)
+    plot.trait.push(a*2*Math.PI,THREE.MathUtils.clamp(1.05-broad*1.05+(b-.5)*.35+.6*dry,0,1),(height(x+.1,z)-y)*10,(height(x,z+.1)-y)*10)
     plot.low = Math.min(plot.low,y)
     plot.high = Math.max(plot.high,y)
     count++
