@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { height, clearing, glade, wet } from './terrain.js'
-import { burnShader } from './burn.js'
+import { above, burnShader } from './burn.js'
 import { skyShader } from './sky.js'
 import { boulderSpots } from './meadow.js'
 
@@ -258,6 +258,8 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         const along = (head.x-from.x)*direction.x+(head.z-from.z)*direction.z
         const across = (head.x-from.x)*direction.z-(head.z-from.z)*direction.x
         if (!ripe(head) || along < -.5 || along > length+1 || Math.abs(across) > 3) continue
+        // Not when it passes high overhead.
+        if (above(from,direction,Math.max(0,along)) > 3.4) continue
         const push = Math.sign(across)*4*Math.exp(-Math.abs(across)*.5)
         release(head,direction.z*push+direction.x,-direction.x*push+direction.z)
       }
