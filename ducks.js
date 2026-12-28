@@ -439,7 +439,7 @@ export function ducks(world) {
         if (t === 1) {
           leg.tilt = 0
           const {x,z} = leg.at
-          if (dry(x,z)) { trail?.stamp(x,z,young ? .11 : .2,young ? .45 : .7,sin,cos); trail?.walk(x,z,young ? .0008 : .003) }
+          if (dry(x,z)) { trail?.stamp(x,z,young ? .11 : .2,young ? .45 : .7,sin,cos); trail?.walk(x,z,young ? .009 : .032) }
           else if (shown) puddles?.push(x,z,.06,young ? .4 : .8)
         }
         continue

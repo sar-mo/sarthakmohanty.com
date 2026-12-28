@@ -22,10 +22,15 @@ export function trails() {
   const wear = new THREE.DataTexture(paths,cells,cells,THREE.RedFormat)
   wear.magFilter = wear.minFilter = THREE.LinearFilter
   wear.unpackAlignment = 1
+  // A faint track can survive until the next visit by the flock. A fully
+  // worn cell closes in half an hour, even if nobody walks there again.
+  const heal = (w, seconds) => Math.max(0,Math.sqrt(w)-seconds/1800)**2
   const old = recall('trails',[])
-  for (let i = 0; i+1 < old.length; i += 2) if (old[i] < worn.length) paths[old[i]] = 255*(worn[old[i]] = Math.min(1,old[i+1]/99))
+  const elapsed = Math.max(0,(Date.now()-recall('trailTime',Date.now()))/1000)
+  for (let i = 0; i+1 < old.length; i += 2) if (old[i] < worn.length) paths[old[i]] = 255*(worn[old[i]] = heal(Math.min(1,old[i+1]/99),elapsed))
   wear.needsUpdate = true
   let healing = 0, saving = 0, trodden = false
+  const spread = [[0,0,1],[1,0,.5],[-1,0,.5],[0,1,.5],[0,-1,.5]]
   const live = new Set()
   let due = 0
   // Dew that has been knocked off takes the rest of the morning to settle again.
@@ -61,7 +66,7 @@ export function trails() {
     walk(x, z, amount) {
       const i = Math.floor((x+size/2)/cell), j = Math.floor((z+size/2)/cell)
       if (i < 1 || j < 1 || i > cells-2 || j > cells-2) return
-      for (const [di,dj,share] of [[0,0,1],[1,0,.5],[-1,0,.5],[0,1,.5],[0,-1,.5]]) {
+      for (const [di,dj,share] of spread) {
         const k = (j+dj)*cells+i+di
         worn[k] = Math.min(1,worn[k]+amount*share)
         paths[k] = 255*worn[k]
@@ -76,11 +81,12 @@ export function trails() {
       due += dt
       if ((healing += dt) > 2) {
         // Half an hour without a visitor and it has grown over.
-        for (let k = 0; k < worn.length; k++) if (worn[k] > 0) paths[k] = 255*(worn[k] = Math.max(0,worn[k]-healing/1800))
+        for (let k = 0; k < worn.length; k++) if (worn[k] > 0) paths[k] = 255*(worn[k] = heal(worn[k],healing))
         if (trodden && (saving += healing) > 30) {
           const list = []
           for (let k = 0; k < worn.length && list.length < 8000; k++) if (worn[k] > .2) list.push(k,Math.round(worn[k]*99))
           keep('trails',list)
+          keep('trailTime',Date.now())
           saving = 0
           trodden = false
         }
@@ -96,7 +102,8 @@ export function trails() {
         settling = 0
       }
       // Recovery is slow, so half the frames are plenty.
-      if (due < .03 || !live.size) return
+      if (!live.size) { due = 0; return }
+      if (due < .03) return
       for (const k of live) {
         // Quick at first, then the last of it takes its time.
         press[k] -= due*(.035+.16*press[k])

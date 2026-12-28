@@ -28,7 +28,7 @@ function sliver(points, wide) {
  * One colony, by the trail. Something falls; a scout happens on it, runs home,
  * and brings the others. They carry it off in bits, and the last of it together.
  */
-function ants({scene, zoo, flora, life, robot, coarse}) {
+function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   const many = coarse ? 16 : 24, scouts = 4
   const nest = {x:path(1.7)-.82,z:1.7}, larder = {x:path(4.35)+.42,z:4.35}
   nest.y = height(nest.x,nest.z)
@@ -97,7 +97,7 @@ function ants({scene, zoo, flora, life, robot, coarse}) {
   for (let i = 0; i < many; i++) mesh.setColorAt(i,tones[0])
   scene.add(mesh)
 
-  const crew = Array.from({length:many},(_,i) => ({i, x:nest.x, z:nest.z, turn:between(-3,3), s:0, way:1, side:0, lane:between(.012,.045), pace:between(.23,.31), beat:between(0,6),
+  const crew = Array.from({length:many},(_,i) => ({i, travel:0, x:nest.x, z:nest.z, turn:between(-3,3), s:0, way:1, side:0, lane:between(.012,.045), pace:between(.23,.31), beat:between(0,6),
     load:0, home:true, wait:between(0,3), lost:0, greet:0, shy:between(0,3), roam:between(-3,3), scout:i < scouts}))
   // What they are after: petals and leaves that came down, or a beetle's shell.
   const bits = {
@@ -218,6 +218,12 @@ function ants({scene, zoo, flora, life, robot, coarse}) {
       ant.x -= Math.sin(ant.turn)*s
       ant.z -= Math.cos(ant.turn)*s
       ant.beat += s*150
+      // Count distance walked, including detours round a foot.
+      ant.travel += s
+      if (ant.travel >= .12) {
+        ant.travel -= .12
+        trail?.walk(ant.x,ant.z,ant.load ? .00048 : .0003)
+      }
       if (ant.way < 0 && flat(ant,nest.x,nest.z) < .05) {
         ant.home = true
         if (ant.news) { ant.news = false; known = prize.phase === 'lying' ? 60 : 0; if (known) crew.forEach((other,i) => { if (other.home) other.wait = i*.3+between(0,.25) }) }
