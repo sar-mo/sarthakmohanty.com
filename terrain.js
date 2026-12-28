@@ -51,14 +51,93 @@ export const coastShader = `
   }
 `
 
+/*
+ * A thin stream, from beyond the eastern edge down to the sea. It widens where
+ * the trail fords it, and again into a pond just above the beach. Written twice,
+ * once for the shaders, like the rest of the land.
+ */
+export const run = x => 15.8+1.3*Math.sin(x*.28)+.5*Math.sin(x*.61)
+const heading = x => .364*Math.cos(x*.28)+.305*Math.cos(x*.61)
+const bell = (x, middle, wide) => Math.exp(-(((x-middle)/wide)**2))
+export const pond = {x:-11, z:run(-11), rx:2.3, rz:2.2}
+// Half its width, how deep it is in the middle, and where its surface lies.
+export const breadth = x => .62+.1*Math.sin(x*1.1)+.06*Math.sin(x*2.7+1)+1.75*bell(x,-11,2.1)+.74*bell(x,-.2,1.6)+.5*smooth(-16.5,-20.5,x)
+const depth = x => .17+.24*bell(x,-11,2.4)-.08*smooth(-14,-17,x)
+export function level(x) {
+  const high = -.3-.008*Math.max(0,20-Math.max(x,-8))
+  return high+(tide+.08*(x+20.75)-.04-high)*smooth(-13.5,-16.5,x)
+}
+// How far a spot is outside the water's edge. Negative is in the stream.
+export function bank(x, z) {
+  return Math.abs(z-run(x))/Math.hypot(1,heading(x))-breadth(x)
+}
+// Banks are steeper in some places than others, and low where it meets sand.
+const reach = (x, z) => 2.3+.7*Math.sin(x*.7+(z > run(x) ? 2 : 0))-1.1*smooth(-14,-17,x)
+function carve(x, z, y) {
+  const far = Math.abs(z-run(x))
+  if (far > 9) return y
+  const e = bank(x,z), top = level(x)
+  if (e < 0) { const d = 1+e/breadth(x); return top-depth(x)*(1-d*d) }
+  const t = smooth(0,reach(x,z),e)
+  return (top+.3*e)*(1-t)+y*t
+}
+export const streamShader = `
+  float bell(float x, float m, float w) { float d = (x-m)/w; return exp(-d*d); }
+  float runAt(float x) { return 15.8+1.3*sin(x*.28)+.5*sin(x*.61); }
+  float breadthAt(float x) { return .62+.1*sin(x*1.1)+.06*sin(x*2.7+1.)+1.75*bell(x,-11.,2.1)+.74*bell(x,-.2,1.6)+.5*(1.-smoothstep(-20.5,-16.5,x)); }
+  float streamLevel(float x) {
+    float high = -.3-.008*max(0.,20.-max(x,-8.));
+    return mix(high,${tide.toFixed(2)}+.08*(x+20.75)-.04,1.-smoothstep(-16.5,-13.5,x));
+  }
+  float streamDepth(float x) { return .17+.24*bell(x,-11.,2.4)-.08*(1.-smoothstep(-17.,-14.,x)); }
+  // Which way it runs here, as a slope of z over x.
+  float streamTurn(float x) { return .364*cos(x*.28)+.305*cos(x*.61); }
+  float bankAt(vec2 p) {
+    float far = abs(p.y-runAt(p.x));
+    return far > 9. ? 9. : far/length(vec2(1.,streamTurn(p.x)))-breadthAt(p.x);
+  }
+  float carved(vec2 p, float y) {
+    float e = bankAt(p);
+    if (e > 4.) return y;
+    float top = streamLevel(p.x);
+    if (e < 0.) { float d = 1.+e/breadthAt(p.x); return top-streamDepth(p.x)*(1.-d*d); }
+    float wide = 2.3+.7*sin(p.x*.7+(p.y > runAt(p.x) ? 2. : 0.))-1.1*(1.-smoothstep(-17.,-14.,p.x));
+    return mix(top+.3*e,y,smoothstep(0.,wide,e));
+  }
+`
+
+// Flat stones across the ford, a stride apart. Feet use them; the ground mesh
+// is too coarse to, so they are drawn on their own.
+export const steps = [[-1.5,.16,.33],[-.52,-.2,.4],[.5,.17,.36],[1.46,-.12,.31]].map(([along,off,r],i) => {
+  const z = run(-.2)+along, x = path(z)+off
+  return {x, z, r, turn:i*1.7, top:level(x)+[.12,.09,.11,.13][i]}
+})
+export const stepped = (x, z) => steps.find(s => Math.hypot(x-s.x,z-s.z) < s.r)
+// What a foot comes down on.
+export const tread = (x, z) => {
+  const y = height(x,z)
+  if (Math.abs(x) > 3 || z < 12) return y
+  const s = stepped(x,z)
+  return s ? Math.max(y,s.top) : y
+}
+
+// Low rises that keep the meadow from lying flat. The first has the tree on it,
+// and the one to the east is where the rabbits dig.
+const knolls = [[7.3,-.6,27,.72],[20.5,.6,24,.95],[12.5,21,30,.8],[-4.5,21.5,34,.95],[26,13,30,.8],[-13.5,-4,26,.55],[15,-6,34,.7]]
+
 // The lie of the land without its small dips, for whatever has to follow it.
 export const hillShader = `
+  ${streamShader}
   float hillAt(vec2 p) {
     float rise = clamp((4.-p.y+.6*sin(p.x*.6))/13.,0.,1.);
     float y = 4.5*rise*rise*(3.-2.*rise)*smoothstep(-14.,-2.5,p.x)+.24*sin(p.x*.8)*cos(p.y*.55);
-    float knoll = max(0.,1.-dot(p-vec2(7.3,-.6),p-vec2(7.3,-.6))/27.);
-    y += .72*knoll*knoll*(3.-2.*knoll);
-    return mix(y,${tide.toFixed(2)},smoothstep(-9.5,-4.2,offshore(p)));
+    const vec4 knolls[${knolls.length}] = vec4[](${knolls.map(k => `vec4(${k.map(v => v.toFixed(2)).join(',')})`).join(',')});
+    for (int i = 0; i < ${knolls.length}; i++) {
+      vec2 d = p-knolls[i].xy;
+      float k = max(0.,1.-dot(d,d)/knolls[i].z);
+      y += knolls[i].w*k*k*(3.-2.*k);
+    }
+    return carved(p,mix(y,${tide.toFixed(2)},smoothstep(-9.5,-4.2,offshore(p))));
   }
 `
 
@@ -78,17 +157,19 @@ export const grove = {x:7.3, z:-.6, radius:4.2}
 
 // Shallow puddles, where the trail is level enough to hold water.
 export const pools = [
-  [path(7.3)+.5, 7.3, 1.6, 1.08], [path(10.9)-.45, 10.9, 1.85, 1.22],
-  [path(5.3)-1.3, 5.3, .8, .54], [path(-11.6)+.2, -11.6, 1.75, 1.18]
+  [path(7.3)+.5, 7.3, 1.85, 1.22], [path(10.9)-.45, 10.9, 2.1, 1.4],
+  [path(5.3)-1.3, 5.3, .8, .54], [path(-11.6)+.2, -11.6, 2, 1.32]
 ].map(([x,z,rx,rz]) => ({x,z,rx,rz,level:hill(x,z)-.05}))
 
-// How far out from the middle of the nearest puddle: 1 is its edge.
-export const wet = (x, z) => Math.min(...pools.map(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)))
+// How far out from the middle of the nearest puddle or the stream: 1 is its edge.
+export const wet = (x, z) => Math.min(1+bank(x,z)/.6,...pools.map(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)))
 
 export function height(x, z) {
   let y = hill(x,z)
-  const knoll = Math.max(0,1-((x-grove.x)**2+(z-grove.z)**2)/27)
-  y += .72*knoll*knoll*(3-2*knoll)
+  for (const [cx,cz,wide,tall] of knolls) {
+    const k = 1-((x-cx)**2+(z-cz)**2)/wide
+    if (k > 0) y += tall*k*k*(3-2*k)
+  }
   for (const pool of pools) {
     const q = Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)
     if (q > 1.8) continue
@@ -97,10 +178,10 @@ export function height(x, z) {
   }
   const s = offshore(x,z)
   if (s > -9.5) y += (beach(s,z)-y)*smooth(-9.5,-4.2,s)
-  return y
+  return carve(x,z,y)
 }
-// Where something falling would land: the ground, or the sea lying over it.
-export const surface = (x, z) => Math.max(height(x,z),tide+flood.value)
+// Where something falling would land: the ground, or the water lying over it.
+export const surface = (x, z) => Math.max(height(x,z),tide+flood.value,bank(x,z) < 0 ? level(x) : -9)
 
 export const poolShader = `
   const vec4 pools[${pools.length}] = vec4[](${pools.map(p => `vec4(${[p.x,p.z,p.rx,p.rz].map(v => v.toFixed(3)).join(',')})`).join(',')});

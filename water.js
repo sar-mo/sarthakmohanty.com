@@ -1,27 +1,31 @@
 import * as THREE from 'three'
-import { height, pools } from './terrain.js'
+import { pools, pond, run, stepped, surface, tread as height, wet as wetness } from './terrain.js'
 
 const columns = 72
 const rows = 48
-const cell = .05
 const speed = 1.15
-const inside = (x,z,reach = 1.06) => pools.find(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz) < reach)
+const inside = (x,z,reach = 1.06) => wetness(x,z) < reach && !stepped(x,z)
+// The puddles, then stretches of the stream: the pond, the ford, and between.
+const sheet = (x,rx,rz) => ({x,z:run(x),rx,rz,stream:true,cell:.1})
+const waters = [...pools.map(pool => ({...pool,cell:.064})),{...pond,stream:true,cell:.1},sheet(-.2,3.3,2.1),sheet(-6.2,2.9,2.1),sheet(6.6,3.4,2.1)]
 
 /*
- * Each puddle is a small sheet of simulated water. Things push it, and the
+ * Each puddle, and each stretch of the stream, is a small sheet of simulated water. Things push it, and the
  * waves spread, cross, and die out in the shallows by themselves.
  */
 export function water(sky, sparks, stones) {
   const count = columns*rows
-  const data = new Uint16Array(count*pools.length)
-  const map = new THREE.DataTexture(data,columns,rows*pools.length,THREE.RedFormat,THREE.HalfFloatType)
+  const data = new Uint16Array(count*waters.length)
+  const map = new THREE.DataTexture(data,columns,rows*waters.length,THREE.RedFormat,THREE.HalfFloatType)
   map.minFilter = map.magFilter = THREE.LinearFilter
   map.needsUpdate = true
-  const sheets = pools.map((pool,index) => {
+  const sheets = waters.map((pool,index) => {
+    const {cell} = pool
     // Deep in the middle; the edges soak waves up instead of bouncing them.
     const keep = new Float32Array(count)
     for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
-      const q = Math.hypot((i+.5-columns/2)*cell/pool.rx,(j+.5-rows/2)*cell/pool.rz)
+      const x = (i+.5-columns/2)*cell, z = (j+.5-rows/2)*cell
+      const q = pool.stream ? Math.max(stepped(x+pool.x,z+pool.z) ? 2 : 0,.96+(wetness(x+pool.x,z+pool.z)-1)*.7,Math.abs(x)/3.6*1.12) : Math.hypot(x/pool.rx,z/pool.rz)
       const edge = i && j && i < columns-1 && j < rows-1
       keep[j*columns+i] = edge ? Math.exp(-(1.5+38*THREE.MathUtils.smoothstep(q,.86,1.22))/120) : 0
     }
@@ -37,7 +41,7 @@ export function water(sky, sparks, stones) {
   // Shove the surface down at a point; what leaves the middle rims the edge.
   function push(x, z, radius, force) {
     for (const sheet of sheets) {
-      const {pool,rise} = sheet
+      const {pool,rise} = sheet, {cell} = pool
       const cx = (x-pool.x)/cell+columns/2-.5
       const cz = (z-pool.z)/cell+rows/2-.5
       const reach = radius*2.6/cell
@@ -52,7 +56,7 @@ export function water(sky, sparks, stones) {
     }
   }
   function step(sheet) {
-    const {level,rise,keep} = sheet
+    const {level,rise,keep,pool:{cell}} = sheet
     const pull = speed*speed/(cell*cell)/120
     for (let j = 1; j < rows-1; j++) for (let i = 1, k = j*columns+1; i < columns-1; i++, k++) {
       const bend = level[k-1]+level[k+1]+level[k-columns]+level[k+columns]-4*level[k]
@@ -67,7 +71,7 @@ export function water(sky, sparks, stones) {
 
   const shade = (light = 1) => pale.copy(sky.direct.value).multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(light).clone()
   function drops(x, z, amount, out, up) {
-    const y = height(x,z)+.03
+    const y = surface(x,z)+.03
     for (let i = 0; i < amount; i++) {
       const angle = Math.random()*Math.PI*2
       const pace = out*(.35+.65*Math.random())
@@ -82,13 +86,13 @@ export function water(sky, sparks, stones) {
 
     /* A shot overhead: the puddle is torn open and thrown into the air. */
     shock(from, direction, length) {
-      for (const pool of pools) {
+      for (const pool of waters) {
         const middle = (pool.x-from.x)*direction.x+(pool.z-from.z)*direction.z
         const spots = []
         for (let s = Math.max(.5,middle-2); s < Math.min(length,middle+2); s += .13) {
           const x = from.x+direction.x*s
           const z = from.z+direction.z*s
-          if (inside(x,z,.95)) spots.push({x,z,s})
+          if (inside(x,z,.95) && Math.abs(x-pool.x) < pool.rx) spots.push({x,z,s})
         }
         if (!spots.length) {
           // A near miss still slaps the surface.
@@ -114,7 +118,7 @@ export function water(sky, sparks, stones) {
         falls.splice(i,1)
         const {x,z,dx,dz,edge} = fall
         push(x,z,.2,2)
-        const y = height(x,z)+.03
+        const y = surface(x,z)+.03
         for (let n = 0; n < 20; n++) {
           // Mostly straight up, thinning into a fan on either side.
           const side = (Math.random()+Math.random()-1)
@@ -133,7 +137,7 @@ export function water(sky, sparks, stones) {
         boil.due += dt*Math.min(16,boil.spots.length*1.3)*Math.exp(-boil.age*.42)
         for (; boil.due > 1; boil.due--) {
           const {x,z} = boil.spots[Math.floor(Math.random()*boil.spots.length)]
-          sparks.steam(x+(Math.random()-.5)*.5,height(x,z)+.08,z+(Math.random()-.5)*.5,shade(1.05),.15+.11*Math.random())
+          sparks.steam(x+(Math.random()-.5)*.5,surface(x,z)+.08,z+(Math.random()-.5)*.5,shade(1.05),.15+.11*Math.random())
         }
         if (boil.age > 6) boils.splice(i,1)
       }
@@ -190,10 +194,11 @@ export function water(sky, sparks, stones) {
 
 export const waterShader = `
   uniform sampler2D waves;
+  const vec3 sheets[${waters.length}] = vec3[](${waters.map(p => `vec3(${[p.x,p.z,p.cell].map(v => v.toFixed(3)).join(',')})`).join(',')});
   float levelAt(vec2 p) {
-    for (int i = 0; i < ${pools.length}; i++) {
-      vec2 g = (p-pools[i].xy)/vec2(${(columns*cell).toFixed(3)},${(rows*cell).toFixed(3)})+.5;
-      if (all(greaterThan(g,vec2(.01))) && all(lessThan(g,vec2(.99)))) return textureLod(waves,vec2(g.x,(g.y+float(i))/${pools.length}.),0.).r;
+    for (int i = 0; i < ${waters.length}; i++) {
+      vec2 g = (p-sheets[i].xy)/(vec2(${columns}.,${rows}.)*sheets[i].z)+.5;
+      if (all(greaterThan(g,vec2(.01))) && all(lessThan(g,vec2(.99)))) return textureLod(waves,vec2(g.x,(g.y+float(i))/${waters.length}.),0.).r;
     }
     return 0.;
   }

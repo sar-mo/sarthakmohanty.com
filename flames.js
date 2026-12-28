@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height, sand, pools } from './terrain.js'
+import { height, sand, wet } from './terrain.js'
 import { glowing, solid } from './stencil.js'
 
 const limit = 64
@@ -218,7 +218,7 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
   const mixed = THREE.MathUtils.lerp
   function kindle(x, z, size, wait, holds) {
     if (sand(x,z) > .4) return false
-    if (pools.some(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz) < 1.15)) return false
+    if (wet(x,z) < 1.15) return false
     // Never put out one that has taken hold just to make room.
     for (let i = 0; i < limit && pool[next%limit].burning && pool[next%limit].holds; i++) next++
     const flame = pool[next++%limit]
