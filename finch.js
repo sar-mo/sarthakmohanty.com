@@ -8,8 +8,8 @@ import { gathered } from './flora.js'
 const size = 1.4
 const hip = .096
 const coats = {
-  he:{cap:'#6c8098', cheek:'#e09478', back:'#75493a', breast:'#e89c82', belly:'#f7e6d6', rump:'#7f8a68', wing:'#3f3a47', edge:'#8c7867', bar:'#fbf3e4', tail:'#37333f', beak:'#7e8ca0'},
-  she:{cap:'#8a7355', cheek:'#b89c78', back:'#86704f', breast:'#dcc298', belly:'#eee0c6', rump:'#8f8a5c', wing:'#584a40', edge:'#9c866a', bar:'#fbf0da', tail:'#4e433c', beak:'#a08b76'}
+  he:{cap:'#8ba6c4', cheek:'#eca084', back:'#96604a', breast:'#f2a88c', belly:'#f7e6d6', rump:'#7f8a68', wing:'#3f3a47', edge:'#8c7867', bar:'#fbf3e4', tail:'#37333f', beak:'#7e8ca0'},
+  she:{cap:'#a48b68', cheek:'#d0b48c', back:'#a08761', breast:'#ead2a8', belly:'#eee0c6', rump:'#8f8a5c', wing:'#584a40', edge:'#9c866a', bar:'#fbf0da', tail:'#4e433c', beak:'#a08b76'}
 }
 
 const shaded = (position, color) => {
@@ -68,9 +68,9 @@ function shapes(coat) {
   ]))
   // Shut wings, lying along the flanks and crossing over the rump.
   const shut = blades([-1,1].flatMap(s => [
-    [coat.back,[s*.036,.046,.062],[s*.060,.020,.056],[s*.064,.022,.012],[s*.040,.052,.0]],
-    [coat.bar,[s*.060,.020,.056],[s*.063,-.004,.036],[s*.067,-.002,.006],[s*.064,.022,.012]],
-    [coat.wing,[s*.040,.052,.0],[s*.064,.022,.012],[s*.067,-.002,.006],[s*.052,-.004,-.055],[s*.018,.022,-.150],[s*.022,.044,-.07]],
+    [coat.back,[s*.036,.046,.062],[s*.062,.016,.056],[s*.056,.036,.024],[s*.040,.052,.0]],
+    [coat.bar,[s*.050,.038,.030],[s*.062,.0,.044],[s*.067,-.002,.0],[s*.058,.036,-.004]],
+    [coat.wing,[s*.040,.052,.0],[s*.062,.024,.004],[s*.067,-.002,.006],[s*.052,-.004,-.055],[s*.018,.022,-.150],[s*.022,.044,-.07]],
     [coat.edge,[s*.0665,.012,.0],[s*.0665,.004,.0],[s*.050,.006,-.062],[s*.034,.018,-.095]]
   ]))
   // An open wing, elbow to shoulder and wrist to tip. It spreads along +x.
@@ -93,8 +93,8 @@ const leg = gathered([
   {geometry:new THREE.ConeGeometry(.008,.03,3).rotateX(-Math.PI/2).translate(0,-.091,-.012),color:shank}
 ])
 const twig = gathered([
-  {geometry:new THREE.CylinderGeometry(.006,.009,.21,3).rotateZ(Math.PI/2),color:'#74543f'},
-  {geometry:new THREE.CylinderGeometry(.004,.006,.06,3).rotateZ(.9).translate(.045,.018,0),color:'#8a6850'}
+  {geometry:new THREE.CylinderGeometry(.009,.012,.27,3).rotateZ(Math.PI/2),color:'#6b4836'},
+  {geometry:new THREE.CylinderGeometry(.006,.009,.08,3).rotateZ(.9).translate(.05,.026,0),color:'#8a6850'}
 ])
 const blade = blades([
   ['#d9c377',[-.12,-.045,-.03],[-.05,.003,-.006],[-.05,-.007,.006]],
@@ -125,7 +125,7 @@ export function finch(zoo, sex) {
   neck.add(head,jaw)
   body.add(trunk,shut,tail,neck)
   const held = {twig:zoo.part(twig), grass:zoo.part(blade)}
-  for (const thing of Object.values(held)) { thing.position.set(0,.003,.088); thing.visible = false; neck.add(thing) }
+  for (const thing of Object.values(held)) { thing.position.set(0,.003,.088); thing.visible = false; thing.scale.setScalar(1.15); neck.add(thing) }
   const wings = [-1,1].map(side => {
     const shoulder = new THREE.Group(), arm = zoo.part(shape.arm), wrist = new THREE.Group(), hand = zoo.part(shape.hand)
     shoulder.position.set(side*.04,.034,.036)

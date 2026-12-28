@@ -9,21 +9,21 @@ import { skin } from './finch.js'
  * of feet brings them up instead: it sounds like rain.
  */
 const links = 7
-const long = .19
-const thick = .0165
+const long = .34
+const thick = .029
 const between = (a, b) => a+Math.random()*(b-a)
 const clamp = THREE.MathUtils.clamp
 const Z = new THREE.Vector3(0,0,1)
 
 export function worms({zoo, life, robot, obstacles, coarse}) {
-  const flesh = '#c08272', pale = '#d9a08c', tail = '#a96a60'
-  const ring = skin([[-.62,0,.72,.72],[-.15,0,1,1],[.2,0,1,1],[.62,0,.72,.72]],5,(x, y, z) => z > 0 ? flesh : '#b47466')
+  const flesh = '#f8bcae', tail = '#e0a89c'
+  const ring = skin([[-.62,0,.72,.72],[-.15,0,1,1],[.2,0,1,1],[.62,0,.72,.72]],5,(x, y, z) => z > 0 ? flesh : '#dc8f84')
   const end = skin([[-.6,0,.75,.75],[.1,0,.85,.85],[.75,0,.0,0]],5,flesh)
   const steps = 64, gap = .03
   const list = Array.from({length:coarse ? 4 : 6}, () => {
     const root = new THREE.Group()
     const nodes = Array.from({length:links}, (_, i) => {
-      const node = zoo.part(i === 0 || i === links-1 ? end : ring,i === 2 ? '#ffdcc8' : i === links-1 ? tail : '#ffffff')
+      const node = zoo.part(i === 0 || i === links-1 ? end : ring,i === 2 ? '#fff0e0' : i === links-1 ? tail : '#ffffff')
       root.add(node)
       return node
     })
@@ -79,7 +79,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
     worm.hole.set(x,height(x,z),z)
     // Up through the soil, bending over as it comes out.
     const c = Math.sin(worm.heading)*gap, s = Math.cos(worm.heading)*gap
-    for (let i = 9; i > 0; i--) mark(worm,x-c*.1*i,worm.hole.y-i*gap*.95-.012,z-s*.1*i)
+    for (let i = 9; i > 0; i--) mark(worm,x-c*.1*i,worm.hole.y-i*gap*.95-.01,z-s*.1*i)
     worm.head = (worm.made-1)*gap
     worm.home = worm.head
     worm.root.position.copy(worm.hole)
@@ -108,7 +108,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
         worm.heading += 1.1
       }
       x += Math.sin(worm.heading)*gap; z += Math.cos(worm.heading)*gap
-      y = height(x,z)+.009
+      y = height(x,z)+.016
     }
     mark(worm,x,y,z)
   }
@@ -196,13 +196,13 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
           const back = hide && out < worm.long*1.05
           if (hide && !back && !worm.dug) worm.dug = 1
           worm.doing = hide ? 'hiding' : 'crawling'
-          worm.wave += dt*(hide ? 11 : 4.4)
+          worm.wave += dt*(hide ? 11 : 5.5)
           // It goes forward as the wave passes, and rests now and then.
-          if (!hide) { worm.pause -= dt; if (worm.pause < -between(3,9)) worm.pause = between(.6,3.5) }
+          if (!hide) { worm.pause -= dt; if (worm.pause < -between(3,9)) worm.pause = between(.4,1.3) }
           const push = Math.max(0,Math.sin(worm.wave))
           if (back) worm.head -= dt*(worm.near > .5 ? .55 : .1)
           else if (hide) worm.head += dt*.17
-          else if (worm.pause < 0 || out < worm.long*.5) worm.head += dt*.046*push
+          else if (worm.pause < 0 || out < worm.long*.5) worm.head += dt*(out < worm.long*.9 ? .2 : .075)*push
           while (!back && worm.head > (worm.made-2)*gap) lengthen(worm)
           if (back && worm.head < worm.home-.03 || worm.dug*gap > worm.long+.1) { bury(worm); continue }
           let s = worm.head+.012*push
@@ -248,8 +248,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
         worm.swing *= Math.exp(-dt*.5)
         const hang = t => {
           const u = (t-.42)*worm.long*left, wag = Math.sin(worm.age*9+t*5)*(.012+.02*worm.swing)*Math.abs(t-.42)*2
-          to.copy(worm.tip).addScaledVector(worm.side,Math.sign(u)*Math.min(.03,Math.abs(u))+wag)
-          to.y -= Math.max(0,Math.abs(u)-.018)
+          to.copy(worm.tip).addScaledVector(worm.side,Math.sign(u)*Math.min(.045,Math.abs(u))+wag)
+          to.y -= Math.max(0,Math.abs(u)-.025)
           return to
         }
         from.copy(hang(0))
