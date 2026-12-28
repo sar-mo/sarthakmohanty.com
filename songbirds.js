@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { bank, grove, height, path, pools, reclaimed, run, sand, shade, tread, verge, wet } from './terrain.js'
-import { posts, within } from './plot.js'
+import { bank, flood, grove, height, path, pools, reclaimed, run, sand, shade, tide, tread, verge, wet } from './terrain.js'
+import { cropped, posts, within } from './plot.js'
+import { boulders } from './meadow.js'
 import { recall, keep } from './keep.js'
 import { finch, skin } from './finch.js'
 import { nest } from './nest.js'
@@ -29,14 +30,45 @@ const sunny = {pitch:.12, crouch:.95, fluff:.12, fan:1.1, beak:.45, tilt:.5, nod
 const dip = {pitch:-.55, crouch:.5, nod:.85}
 const swallow = {pitch:.95, crouch:.1, nod:-.75, beak:.25}
 const sat = {pitch:.12, crouch:.7, fluff:.07, tail:.32}
+/* How far some solid reaches along `w` at each of some spots, seen flat along the
+   other two ways. One pass over its faces does for every spot at once, where a
+   ray for each would go through the whole meadow every time. */
+function extent(mesh, spots, u, v, w, most) {
+  const at = mesh.geometry.attributes.position, index = mesh.geometry.index, all = at.array, {elements:m} = mesh.matrixWorld
+  const flat = new Float32Array(at.count*3)
+  for (let i = 0; i < at.count; i++) {
+    const a = all[i*3], b = all[i*3+1], c = all[i*3+2]
+    const x = m[0]*a+m[4]*b+m[8]*c+m[12], y = m[1]*a+m[5]*b+m[9]*c+m[13], z = m[2]*a+m[6]*b+m[10]*c+m[14]
+    flat[i*3] = x*u.x+y*u.y+z*u.z; flat[i*3+1] = x*v.x+y*v.y+z*v.z; flat[i*3+2] = x*w.x+y*w.y+z*w.z
+  }
+  const from = spots.map(p => [p.x*u.x+p.y*u.y+p.z*u.z,p.x*v.x+p.y*v.y+p.z*v.z]), far = spots.map(() => -Infinity)
+  const count = index ? index.count : at.count
+  for (let i = 0; i < count; i += 3) {
+    const a = (index ? index.getX(i) : i)*3, b = (index ? index.getX(i+1) : i+1)*3, c = (index ? index.getX(i+2) : i+2)*3
+    const ax = flat[a], ay = flat[a+1], bx = flat[b], by = flat[b+1], cx = flat[c], cy = flat[c+1]
+    const low = Math.min(ax,bx,cx), high = Math.max(ax,bx,cx), near = Math.min(ay,by,cy), off = Math.max(ay,by,cy)
+    for (let k = 0; k < from.length; k++) {
+      const x = from[k][0], y = from[k][1]
+      if (x < low || x > high || y < near || y > off) continue
+      const area = (bx-ax)*(cy-ay)-(cx-ax)*(by-ay)
+      if (!area) continue
+      const s = ((x-ax)*(cy-ay)-(cx-ax)*(y-ay))/area, t = ((bx-ax)*(y-ay)-(x-ax)*(by-ay))/area
+      if (s < 0 || t < 0 || s+t > 1) continue
+      const along = flat[a+2]+s*(flat[b+2]-flat[a+2])+t*(flat[c+2]-flat[a+2])
+      if (along > far[k] && (most === undefined || along <= most[k])) far[k] = along
+    }
+  }
+  return far
+}
+
 const braced = {pitch:.7, crouch:.45, nod:.35, tail:-.35, fan:.4}
 
 /* A pair of small birds, their nest, and the worms they live on. */
 export function songbirds(world) {
-  const {zoo, oak, life, robot, puddles, sparks, sky, plank, scene, obstacles, wind} = world
+  const {zoo, oak, life, robot, puddles, sparks, sky, plank, scene, obstacles, wind, camera, view} = world
   const home = nest(world), bugs = worms(world)
   const sway = new THREE.Vector3(), spot = new THREE.Vector3(), ahead = new THREE.Vector3(), beak = new THREE.Vector3()
-  const water = new THREE.Color(), ray = new THREE.Raycaster(), below = new THREE.Vector3(0,-1,0)
+  const water = new THREE.Color(), east = new THREE.Vector3(1,0,0), south = new THREE.Vector3(0,0,1), up = new THREE.Vector3(0,1,0)
   let trust = recall('trust',0), clock = 0, still = 0, gull = null
 
   // Bare twigs that stand clear of the leaves, for whoever wants a view.
@@ -57,9 +89,12 @@ export function songbirds(world) {
     zoo.add(root)
     return {key, root, base, tip, long, dip:0, fall:0, rest:root.quaternion.clone()}
   })
-  const top = (x, z, from, meshes) => { ray.set(spot.set(x,from,z),below); return ray.intersectObjects(meshes,false)[0]?.point.y }
   oak.group.updateMatrixWorld(true)
-  const onWood = (x, z, from) => (top(oak.base.x+x,oak.base.z+z,oak.base.y+from,oak.trunk) ?? oak.base.y+from-.4)-oak.base.y
+  const onWood = (x, z, from) => {
+    const at = [new THREE.Vector3(oak.base.x+x,0,oak.base.z+z)], most = [oak.base.y+from]
+    const y = Math.max(...oak.trunk.map(mesh => extent(mesh,at,east,south,up,most)[0]))
+    return (y > -99 ? y : most[0]-.4)-oak.base.y
+  }
 
   /* Somewhere to be off the ground: where it is just now, and what it is. */
   const places = []
@@ -84,25 +119,50 @@ export function songbirds(world) {
   for (const [i,one] of [...world.banks?.perches ?? [],...world.plants?.perches ?? []].entries()) places.push({key:one.kind+i, kind:one.kind, sit:one.sit, at:out => out.copy(one.at)})
   places.push({key:'swing', kind:'swing', at:out => out.copy(plank.seat).setY(plank.seat.y+.045)})
   const crown = {key:'robot', kind:'robot', at:out => { const head = robot.head; if (!head) return out.copy(robot.at); head.updateWorldMatrix(true,false); return out.set(.24,.925,.12).applyMatrix4(head.matrixWorld) }}
-  // Rocks and posts are measured once everything that will stand there does.
-  const unsure = [...obstacles.filter(o => o !== oak.obstacle && o !== plank.core && o.radius > 1.5).map((o,i) => ({key:'rock'+i, kind:'rock', x:o.center.x, z:o.center.z, o})),
-    ...posts.map((at,i) => ({key:'post'+i, kind:'post', x:at.x, z:at.z}))]
+  for (const [i,at] of (world.garden?.perches ?? []).slice(0,posts.length).entries()) places.push({key:'post'+i, kind:'post', at:out => out.copy(at)})
   // The scarecrow's arms and hat turn with him, and it takes a while to trust him.
   const him = world.garden?.scarecrow
   him?.perches.forEach((at,i) => places.push({key:'scarecrow'+i, kind:'scarecrow', at:out => out.copy(at)}))
-  let solids = null
+  // The wrecked boat is shared with the gulls, so it goes by the name they use.
+  for (const one of world.buried?.perches ?? []) if (one.kind === 'boat') places.push({key:one, kind:'boat', at:out => out.copy(one.at)})
+  // The boulders, and the bigger stones along the stream.
+  let surveyed = false
   function survey() {
-    const at = unsure.pop()
-    solids ??= scene.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && o.material?.isMeshStandardMaterial)
-    const floor = height(at.x,at.z), post = at.kind === 'post' && world.garden?.perches?.[+at.key.slice(4)], y = post?.y ?? top(at.x,at.z,floor+5,solids)
-    if (y === undefined || y < floor+.3) return
-    if (at.o) at.o.top = y
-    places.push({key:at.key, kind:at.kind, at:out => post ? out.copy(post) : out.set(at.x,y,at.z)})
+    surveyed = true
+    const rocks = scene.getObjectByName('rocks')
+    if (!rocks) return
+    const spots = [...obstacles.filter(o => o.radius > 1.5).map(o => ({x:o.center.x,y:0,z:o.center.z,o})),
+      ...boulders.filter(({r}) => r > .42).map(({x,z}) => ({x,y:0,z}))]
+    const tops = extent(rocks,spots,east,south,up)
+    spots.forEach(({x,z,o}, i) => {
+      const y = tops[i]
+      if (y < height(x,z)+.3) return
+      if (o) o.top = y
+      places.push({key:'rock'+i, kind:'rock', at:out => out.set(x,y,z)})
+    })
+    // Which of them a boulder stands in front of, even by half. Nobody would see
+    // who sat there. What is under its feet does not count.
+    const still = places.filter(p => !p.high && p.kind !== 'swing')
+    const right = new THREE.Vector3().crossVectors(up,view).normalize(), above = new THREE.Vector3().crossVectors(view,right)
+    const seen = still.flatMap(p => { const at = p.at(new THREE.Vector3()); return [[0,.05],[-.16,.2],[.16,.2]].map(([x,y]) => at.clone().addScaledVector(right,x).addScaledVector(up,y)) })
+    const cover = extent(rocks,seen,right,above,view)
+    still.forEach((p, i) => { p.hidden = [0,1,2].some(k => cover[i*3+k] > seen[i*3+k].dot(view)+.25) })
+  }
+  const shown = new THREE.Vector3()
+  /* Is a spot in the picture just now, with neither a rock nor the robot in front? */
+  function inView(at, hidden) {
+    if (hidden) return false
+    shown.copy(at).project(camera)
+    if (Math.abs(shown.x) > .86 || shown.y > .78 || shown.y < -.86) return false
+    const dx = at.x-robot.at.x, dz = at.z-robot.at.z, back = -(dx*Math.sin(front)+dz*Math.cos(front))
+    return back < 0 || back > 4 || Math.abs(dx*Math.cos(front)-dz*Math.sin(front)) > 1.3
   }
 
   const clear = (x, z, size = .16) => { for (const o of obstacles) if (o.gap(x,z)+.8 < size) return false; return true }
-  // Ground low enough to see and be seen on.
-  const bare = (x, z) => wet(x,z) > 1.02 && !life.hot(x,z) && sand(x,z) < .7 && clear(x,z) && (verge(x,z) < -.3 && reclaimed(x,z) < .55 || shade(x,z) > .5 && Math.abs(Math.hypot(x-grove.x,z-grove.z)-2) < .6 || within(x,z) > .4)
+  // Ground low enough to see and be seen on: the path, the litter under the tree,
+  // the garden, the lawn the rabbits keep, and sand the tide does not reach.
+  const bare = (x, z) => wet(x,z) > 1.02 && !life.hot(x,z) && clear(x,z) && (sand(x,z) > .7 ? sand(x,z) > .94 && height(x,z) > tide+flood.value+.5
+    : verge(x,z) < -.3 && reclaimed(x,z) < .55 || shade(x,z) > .5 && Math.abs(Math.hypot(x-grove.x,z-grove.z)-2) < .6 || within(x,z) > .4 || cropped(x,z) > .7)
   /* A patch of ground around somewhere, or null. */
   function patch(around, reach, test = bare, tries = 40) {
     for (let i = 0; i < tries; i++) {
@@ -144,22 +204,27 @@ export function songbirds(world) {
       sex, body, at:body.root.position, from:new THREE.Vector3(), to:new THREE.Vector3(), speed:new THREE.Vector3(),
       yaw:0, face:0, steps:[], step:null, age:0, plan:'', last:'', place:null, doing:'', phase:0, t:0, n:0,
       open:0, tuck:0, sit:0, beatRate:0, reach:1, bounce:0, spring:0, flick:0, flying:false,
-      look:0, turn:0, nod:0, tilt:0, alert:0, nerve:0, flee:0, hop:-1, rest:0, u:0, gone:0, long:1, lift:0, side:0, fold:0, bob:0, rise:0, worm:null, bow:0, think:Math.random()*.2,
+      look:0, turn:0, nod:0, tilt:0, alert:0, nerve:0, flee:0, hop:-1, rest:0, u:0, gone:0, long:1, lift:0, side:0, fold:0, bob:0, rise:0, worm:null, bow:0, ride:0, think:Math.random()*.2,
       need:{food:between(.3,.7), drink:between(.1,.5), wash:between(.2,.6), nest:sex === 'she' ? .8 : .5, rest:.2, sun:.2},
       // She is the builder and the careful one; he is bold and likes to be heard.
       bold:sex === 'he' ? 1 : .65
     }
     b.life = life.add({kind:'bird', at:b.at, size:.18, pace:0, doing:'', asleep:false, mood:'calm', sex, reply() {
       // Not with its beak full, or in the middle of a bath or the nest.
-      if (b.flying || b.flee || b.asleep || busy(b) || ['build','brood','guard'].includes(b.plan) || ['robot','nest'].includes(b.place?.key)) return 0
-      call(b,'answer',[{act:'sing',n:1},wait(.5,1.2)])
-      return 2.6
+      if (b.flying || b.flee || b.asleep || !['answer','attend'].includes(b.plan) && busy(b) || ['brood','guard'].includes(b.plan) || ['robot','nest','rim'].includes(b.place?.key)) return 0
+      // From the ground, up onto something first, to be seen. Then it stays put
+      // for a while, in case there is more.
+      const to = lookout(b), up = to ? airtime(b.at.distanceTo(to.at(spot))) : 0
+      call(b,'answer',[...(to ? [fly(to)] : []),{act:'sing',n:1,soon:true},{act:'wait',time:between(5,6.5),up:true}])
+      return up+2.4
     }, startled(from, force, by) {
       if (by === b.life || by === b.mate?.life && force < .3 && b.flying) return
       b.alert = Math.max(b.alert,1.2)
       if (by === 'hello') return
-      if (force > .16/b.bold && !b.flying && !b.flee) { b.flee = between(.04,.3); b.threat = from; b.nerve = Math.min(1,b.nerve+force) }
+      if (force > .16/b.bold && !b.flying && !b.flee) { b.flee = between(.04,.3); b.threat = {x:from.x,z:from.z}; b.nerve = Math.min(1,b.nerve+force) }
     }})
+    // A gull that wants the place gets it.
+    b.crowded = gull => { if (!b.flying && !b.flee) { b.flee = .1; b.threat = gull.at } }
     return b
   }
   const he = hatch('he'), she = hatch('she'), pair = [he,she]
@@ -500,7 +565,7 @@ export function songbirds(world) {
       return b.age > s.time || b.alert > 0
     }, end(b) { b.wide = 0; b.reach = 1; b.need.sun = 0 }},
     sing:{
-      start(b, s) { b.n = s.n; b.phase = 0; b.t = .6 },
+      start(b, s) { b.n = s.n; b.phase = 0; b.t = s.soon ? .15 : .6 },
       tick(b, dt) {
         b.t -= dt
         if (b.phase) {
@@ -509,12 +574,26 @@ export function songbirds(world) {
           // It starts slowly, runs downhill and ends with a flourish.
           b.body.goal.beak = .35+.65*Math.abs(Math.sin(run*run*46+run*14))
           b.body.goal.nod = -.5+.1*Math.sin(b.age*22)
-          b.body.goal.fluff = .08
+          b.body.goal.fluff = .15
           b.body.goal.tail = -.25+.07*Math.sin(b.age*44)
-          if (b.t < 0) { b.phase = 0; b.t = between(.9,2); if (--b.n <= 0) return true }
-        } else { idle(b,dt,upright); if (b.t < 0) { b.phase = 1; b.span = b.t = between(1.7,2.6) } }
+          // The whole of it goes into the song: rocking from side to side, with
+          // its wings shivering open for the last of it. That is what shows from afar.
+          b.body.goal.roll = .2*Math.sin(b.age*7)
+          b.wide = run > .62 && run < .93 ? .42 : 0
+          b.reach = .3; b.beatRate = 46
+          if (b.t < 0) { b.phase = 0; b.wide = 0; b.flick = 1; b.t = between(.9,2); if (--b.n <= 0) return true }
+        } else {
+          idle(b,dt,upright)
+          if (b.t < 0) {
+            b.phase = 1; b.span = b.t = between(1.7,2.2)
+            // Breast toward the viewer, a little to one side or the other.
+            if (b.place?.kind !== 'robot') b.face = front+(wrap(b.yaw-front) < 0 ? -1 : 1)*between(.6,1.05)
+            b.bounce = .8
+          }
+        }
         return false
-      }
+      },
+      end(b) { b.wide = 0; b.reach = 1 }
     },
     /* A sharp note and a flick of the tail; everyone small keeps still. */
     alarm:{
@@ -659,15 +738,46 @@ export function songbirds(world) {
   function perch(b, want, around = b.at, reach = 15) {
     let best = null, most = -99
     for (const place of places) {
-      if (want && !want(place) || place.kind === 'scarecrow' && chance(him.fear*.9) || place === b.place || life.holder(place.key) && life.holder(place.key) !== b) continue
+      if (place.hidden || place.kind === 'scarecrow' && chance(him.fear*.9) || place === b.place || life.holder(place.key) && life.holder(place.key) !== b) continue
       place.at(spot)
       const d = Math.hypot(spot.x-around.x,spot.z-around.z), near = Math.hypot(spot.x-robot.at.x,spot.z-robot.at.z)
-      if (d > reach || !place.high && near < 2.6-trust) continue
-      const score = between(0,6)-d*.3-(near > 9 ? 2 : 0)-(place === b.before ? 4 : 0)
+      if (d > reach || !place.high && near < 2.6-trust || want && !want(place,spot) || !roomy(b,place)) continue
+      const score = between(0,6)-d*.3-(near > 9 ? 2 : 0)-(place === b.before ? 4 : 0)+(inView(spot,place.hidden) ? 2.5 : 0)
       if (score > most) { most = score; best = place }
     }
     if (best) b.before = best
     return best
+  }
+  // Not right beside the other one, beside a fire, or under a gull's nose. `spot` is there.
+  function roomy(b, place) {
+    if (place.high) return true
+    const {x,y,z} = spot, on = b.mate.place
+    if (on && on.kind !== 'ground' && on.at(ahead).distanceToSquared(spot) < .16) return false
+    return !life.hot(x,z) && !(place.kind === 'boat' && life.near({x,y,z},4,['gull']))
+  }
+  /* Where to answer him from: the nearest thing to stand on that is in the picture
+     and still low enough for him to look at. Failing that, open ground. Null if it
+     is well placed already. */
+  function lookout(b) {
+    const {at} = b, up = b.place && b.place.kind !== 'ground'
+    if (up && inView(at,b.place.hidden)) return null
+    let best = null, most = 6.5
+    for (const place of places) {
+      if (place.high || place.hidden || place === b.place || place.kind === 'scarecrow' && him.fear > .5 || life.holder(place.key) && life.holder(place.key) !== b) continue
+      place.at(spot)
+      const d = Math.hypot(spot.x-at.x,spot.z-at.z), near = Math.hypot(spot.x-robot.at.x,spot.z-robot.at.z)
+      const far = d+.35*Math.abs(near-3.6)
+      if (far >= most || near < 2.4 || near > 6.5 || spot.y-height(spot.x,spot.z) > 1.35 || !inView(spot) || !roomy(b,place)) continue
+      most = far; best = place
+    }
+    if (best || up || bare(at.x,at.z) && inView(at)) return best
+    return patch(at,3,(x,z) => bare(x,z) && inView(spot.set(x,tread(x,z),z)),24)
+  }
+  // About how long a flight takes, from the spring to the landing.
+  function airtime(d) {
+    let t = .2
+    for (let gone = 0; gone < d*1.1-.03; t += .04) gone += Math.min(5.6,1.7+gone*3.6,1+(d*1.1-gone)*2.5)*.04
+    return t
   }
   // They keep each other in sight, and are drawn a little to the robot.
   const about = b => Math.hypot(b.at.x-b.mate.at.x,b.at.z-b.mate.at.z) > 6 && chance(.7) ? b.mate.at : chance(.55) && Math.hypot(robot.at.x-grove.x,robot.at.z-grove.z) < 17 ? robot.at : b.at
@@ -706,7 +816,8 @@ export function songbirds(world) {
     perch(b) { const to = perch(b,p => p.kind !== 'bough',about(b)); return to && [fly(to),wait(.7,1.8),...small(b),wait(.6,2),...(chance(.4) ? small(b) : [])] },
     ride(b) { return still > 25 && robot.head && !life.holder('robot') ? [fly(crown),wait(1,2.5),{act:'preen'},wait(1,2.5),{act:'peck',n:2,dry:true},...small(b),{act:'sing',n:1}] : null },
     sun(b) { const to = perch(b,p => p.kind === 'rock',about(b),12) ?? patch(about(b),5); return to && [fly(to),wait(.6,1.5),{act:'sun',time:between(5,8)},{act:'shake'},wait(.5,2)] },
-    sing(b) { return [fly(places[0]),wait(.6,1.6),{act:'sing',n:life.now.dawn > .3 ? 4 : 2},wait(.5,2)] },
+    // Where he can be seen as well as heard, or else from the very top of the tree.
+    sing(b) { return [fly(perch(b,(p,at) => p.kind !== 'bough' && inView(at,p.hidden),robot.at,10) ?? places[0]),wait(.6,1.6),{act:'sing',n:life.now.dawn > .3 ? 4 : 2},wait(.5,2)] },
     build(b) {
       const straw = home.count > 8 && chance(.7), hay = places.find(p => p.kind === 'scarecrow')
       const from = straw && hay && him.straws && chance(.4) && Math.hypot(hay.at(spot).x-robot.at.x,spot.z-robot.at.z) > 2 ? hay
@@ -741,13 +852,22 @@ export function songbirds(world) {
     b.steps.push({act:'fly',to:beside[0]},wait(1.5,2.5),{act:'preen'},wait(1,3))
     call(mate,'mend',[wait(.6,1.2),{act:'fly',pick:rimmed},wait(.5,1),{act:'pluck'},wait(.7,1.3),{act:'hop',x:0,z:0,max:0},{act:'weave'},fly(cup),{act:'mould',n:4},wait(.5,2,sat)])
   }
-  const busy = b => ['bathe','court','fed','mend','flee','mob','worm'].includes(b.plan) || Boolean(b.worm) || Boolean(b.body.holding)
+  const busy = b => ['answer','attend','bathe','court','fed','mend','flee','mob','worm'].includes(b.plan) || Boolean(b.worm) || Boolean(b.body.holding)
+
+  // He is coming over to play. It keeps to where it is, one eye on him, to see
+  // what he wants, instead of going off just as he gets there.
+  const courted = b => robot.mind?.beside === b.at && !busy(b) && !['brood','guard','flee','roost'].includes(b.plan)
+  function attend(b) {
+    b.plan = 'attend'
+    b.steps = [b.place?.kind === 'ground' && chance(.6) ? {act:'peck',n:1+Math.floor(between(0,2))} : wait(.8,1.8)]
+  }
 
   const weights = {forage:0, worm:0, drink:0, bathe:0, perch:0, ride:0, sun:0, sing:0, build:0, brood:0}
   function decide(b) {
     const {need} = b, {night, dawn, hour} = life.now, rain = life.weather.rain.value, w = weights
     if (b.body.holding) { b.plan = 'build'; b.steps = [{act:'fly',pick:rimmed},{act:'weave'},wait(.5,1.5)]; return }
     if (b.worm) { b.steps = [{act:'gulp'}]; return }
+    if (robot.mind?.beside === b.at && b.plan !== 'flee') { attend(b); return }
     if (night > .5 || rain > .4) { if (night > .5 || !b.place?.high) { b.plan = 'roost'; b.steps = night > .5 ? plans.roost(b) : [fly(perch(b,p => p.kind === 'bough') ?? cup),wait(10,20,sat)]; return } }
     const wary = 1-b.nerve*.85
     w.forage = (.7+need.food)*wary
@@ -757,7 +877,7 @@ export function songbirds(world) {
     w.perch = 1.1+b.nerve*3
     w.ride = still > 25 ? .5+trust+b.bold*.4 : 0
     w.sun = need.sun > .6 && hour > 8.5 && hour < 17 ? 1.2*need.sun*wary : 0
-    w.sing = b === he ? (dawn > .3 ? 3.5 : hour > 16 && hour < 19 ? 1 : .45) : 0
+    w.sing = b === he ? (dawn > .3 ? 3.5 : hour > 16 && hour < 19 ? 1.2 : .8) : 0
     w.build = !home.done ? 2.6*need.nest : 0
     w.brood = home.done && b === she ? 5*need.nest : 0
     if (b.last) w[b.last] *= .12
@@ -800,7 +920,7 @@ export function songbirds(world) {
       const who = life.holder(place.key)
       if (who && who !== b || place === b.place || place.kind === 'swing') continue
       place.at(spot)
-      const score = Math.min(9,Math.hypot(spot.x-threat.x,spot.z-threat.z))-.45*spot.distanceTo(b.at)+(place.high ? 2 : 0)+between(0,2)
+      const score = Math.min(9,Math.hypot(spot.x-threat.x,spot.z-threat.z))-.45*spot.distanceTo(b.at)+(place.high ? 2 : 0)+between(0,2)-(roomy(b,place) ? 0 : 9)
       if (score > most) { most = score; best = place }
     }
     b.steps = [fly(best,{hurry:true}),...(chance(.6*b.bold) ? [{act:'alarm',n:3+Math.floor(between(0,4))}] : []),wait(1.5,3.5,upright),{act:'alarm',n:2},wait(.8,2,upright)]
@@ -842,6 +962,7 @@ export function songbirds(world) {
     if (riding ? pace > .12 || robot.driven || still < 1 : d < comfort) { b.threat = robot.at; flush(b); return }
     if (d < comfort*1.7 && pace > .2) b.alert = Math.max(b.alert,.6)
     if (oak.shift(4.4,sway).length() > .5 && b.place?.high) { b.threat = {x:oak.base.x,z:oak.base.z}; flush(b); return }
+    if (b.step?.act !== 'fly' && courted(b)) attend(b)
     // Room for others on the ground.
     if (b.place?.kind === 'ground' && b.hop < 0 && (b.step?.act === 'wait' || b.step?.act === 'peck')) {
       const other = life.near(at,.55,null,b.life)
@@ -871,7 +992,15 @@ export function songbirds(world) {
     }
     // Whatever it sits on carries it along.
     const {on, body} = b
-    if (!b.flying && on && on.kind !== 'ground') on.at(b.at)
+    if (!b.flying && on && on.kind !== 'ground') {
+      spot.copy(b.at)
+      on.at(b.at)
+      // It rides out a gentle rocking, but not a shove.
+      if (on.kind === 'swing' || on.kind === 'scarecrow') {
+        b.ride += (spot.distanceTo(b.at)/dt-b.ride)*(1-Math.exp(-8*dt))
+        if (b.ride > .9 && !b.flee) { b.flee = .05; b.threat = {x:b.at.x,z:b.at.z} }
+      }
+    } else b.ride = 0
     const inCup = !b.flying && on?.key === 'nest'
     b.sit += ((inCup ? .8 : 0)-b.sit)*(1-Math.exp(-9*dt))
     b.yaw += wrap(b.face-b.yaw)*(1-Math.exp(-(b.flying ? 12 : 19)*dt))
@@ -913,7 +1042,7 @@ export function songbirds(world) {
       if (!dt) return
       clock += dt
       if (!started) begin()
-      if (unsure.length && time) survey()
+      if (!surveyed) survey()
       still = robot.pace < .08 && !robot.driven ? still+dt : 0
       if (Math.floor(clock*2) !== Math.floor((clock-dt)*2)) {
         gull = life.near(home.at,7,['gull']) ?? life.near(he.at,4,['gull'])
