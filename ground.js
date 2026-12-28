@@ -156,43 +156,95 @@ export function ground(scene, burn, sky, shore, trail, weather) {
       // The final pass reads this to know where to put reflections.
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet;')
   }
-  // One surface, cut into tiles so that only the ones in view are drawn.
-  const whole = new THREE.PlaneGeometry(96,96,480,480)
-  const points = whole.attributes.position
-  for (let i = 0; i < points.count; i++) {
-    points.setZ(i, height(points.getX(i), -points.getY(i)))
+  const tiles = lie()
+  const lay = () => {
+    const {value, done} = tiles.next()
+    for (const tile of value ?? []) {
+      const mesh = new THREE.Mesh(tile,soil)
+      mesh.rotation.x = -Math.PI / 2
+      mesh.updateMatrixWorld()
+      // It never moves, so that need not be worked out again every frame.
+      mesh.matrixAutoUpdate = false
+      mesh.receiveShadow = true
+      scene.add(mesh)
+    }
+    return done
   }
-  whole.computeVertexNormals()
-  const side = 481, tiles = 12, step = 480/tiles, wide = step+1
+  // The first strip gives the graphics card its shader to build. The rest are
+  // laid while it does, one at a time, so the page never stops for them.
+  lay()
+  return new Promise(done => {
+    const next = () => {
+      let over = lay()
+      // Behind another tab each wait would be a whole second.
+      while (!over && document.hidden) over = lay()
+      over ? done() : setTimeout(next)
+    }
+    setTimeout(next)
+  })
+}
+
+/* One surface, cut into tiles so that only the ones in view are drawn. Yields
+   them a strip at a time, from north to south. */
+export function* lie() {
+  const cells = 480, side = cells+1, tiles = 12, step = cells/tiles, wide = step+1
+  // In the plane's own terms: x east, y north, and z up.
+  const spots = Float32Array.from({length:side},(_,i) => i*.2-48)
+  const tall = new Float32Array(side*side), normal = new Float32Array(side*side*3)
   const index = []
   for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {
     const a = j*wide+i, b = a+wide
     index.push(a,b,a+1,b,b+1,a+1)
   }
   const shared = new THREE.BufferAttribute(new Uint16Array(index),1)
-  for (let v = 0; v < tiles; v++) for (let u = 0; u < tiles; u++) {
-    // Far enough out the sea hides the bottom completely.
-    let near = Infinity
-    const tile = new THREE.BufferGeometry()
-    for (const name of ['position','normal']) {
-      const from = whole.attributes[name].array, to = new Float32Array(wide*wide*3)
-      for (let j = 0; j < wide; j++) {
-        const start = ((v*step+j)*side+u*step)*3
-        to.set(from.subarray(start,start+wide*3),j*wide*3)
-      }
-      tile.setAttribute(name,new THREE.BufferAttribute(to,3))
+  // What three's computeVertexNormals does, without a call for every number.
+  function face(a, b, c, x, y, z) {
+    normal[a] += x; normal[a+1] += y; normal[a+2] += z
+    normal[b] += x; normal[b+1] += y; normal[b+2] += z
+    normal[c] += x; normal[c+1] += y; normal[c+2] += z
+  }
+  let known = 0, sloped = 0
+  for (let v = 0; v < tiles; v++) {
+    const from = v*step, to = from+step
+    // Slopes along the strip's last row need one more row beyond it.
+    for (const last = Math.min(cells,to+1); known <= last; known++) {
+      const z = spots[known]
+      for (let i = 0; i < side; i++) tall[known*side+i] = height(spots[i],z)
     }
-    const at = tile.attributes.position
-    // The easternmost vertex is closest to shore on each horizontal row.
-    for (let i = wide-1; i < at.count; i += wide) near = Math.min(near,offshore(at.getX(i),-at.getY(i)))
-    if (near > 17) continue
-    tile.setIndex(shared)
-    const mesh = new THREE.Mesh(tile,soil)
-    mesh.rotation.x = -Math.PI / 2
-    mesh.updateMatrixWorld()
-    // It never moves, so that need not be worked out again every frame.
-    mesh.matrixAutoUpdate = false
-    mesh.receiveShadow = true
-    scene.add(mesh)
+    for (const last = Math.min(cells,to+1); sloped < last; sloped++) {
+      const deep = spots[sloped+1]-spots[sloped]
+      for (let i = 0; i < cells; i++) {
+        const a = sloped*side+i, b = a+side, over = spots[i+1]-spots[i]
+        const ha = tall[a], hb = tall[b], hc = tall[b+1], hd = tall[a+1]
+        face(a*3,b*3,a*3+3,deep*(ha-hd),over*(hb-ha),over*deep)
+        face(b*3,b*3+3,a*3+3,deep*(hb-hc),over*(hc-hd),over*deep)
+      }
+    }
+    const strip = []
+    for (let u = 0; u < tiles; u++) {
+      // Far enough out the sea hides the bottom completely. The easternmost
+      // vertex is closest to shore on each row.
+      let near = Infinity
+      for (let j = from; j <= to; j++) near = Math.min(near,offshore(spots[(u+1)*step],spots[j]))
+      if (near > 17) continue
+      const place = new Float32Array(wide*wide*3), up = new Float32Array(wide*wide*3)
+      for (let j = 0, k = 0; j < wide; j++) for (let i = 0; i < wide; i++, k += 3) {
+        const at = (from+j)*side+u*step+i
+        place[k] = spots[u*step+i]
+        place[k+1] = -spots[from+j]
+        place[k+2] = tall[at]
+        const x = normal[at*3], y = normal[at*3+1], z = normal[at*3+2]
+        const size = 1/Math.sqrt(x*x+y*y+z*z)
+        up[k] = x*size
+        up[k+1] = y*size
+        up[k+2] = z*size
+      }
+      const tile = new THREE.BufferGeometry()
+      tile.setAttribute('position',new THREE.BufferAttribute(place,3))
+      tile.setAttribute('normal',new THREE.BufferAttribute(up,3))
+      tile.setIndex(shared)
+      strip.push(tile)
+    }
+    yield strip
   }
 }
