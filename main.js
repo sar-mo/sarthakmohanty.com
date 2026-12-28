@@ -272,6 +272,9 @@ function aim(dt) {
   mind.aim(dt,angle,watching ? 30 : 9)
 }
 window.addEventListener('keydown', event => {
+  // Shortcuts belong to the browser. A Mac never says when their letter comes
+  // back up, so it would be held down for good.
+  if (event.metaKey || event.ctrlKey || event.altKey) return keys.clear()
   const key = event.key.toLowerCase()
   // Runs. Nobody is told; people try it anyway.
   if (key === 'shift') keys.add(key)
@@ -288,6 +291,7 @@ const direction = new THREE.Vector3()
 const wanted = new THREE.Vector3()
 const drive = new THREE.Vector3()
 const lead = new THREE.Vector3()
+const aside = new THREE.Vector3()
 // It has a speed and a course, and the keys change both. Corners are curves
 // taken a little slower, and going back the way it came means braking first.
 function steer(dt, going, limit) {
@@ -343,7 +347,7 @@ async function loadRobot() {
   }
   return loader.loadAsync(import.meta.env.BASE_URL+'robot.glb')
 }
-loadRobot().then(({scene: robot}) => {
+const arrival = loadRobot().then(({scene: robot}) => {
   robot.traverse(part => {
     if (!part.isMesh) return
     part.castShadow = true
@@ -388,7 +392,10 @@ loadRobot().then(({scene: robot}) => {
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst, jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
   if (import.meta.env.DEV) window.robot = {life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
-}, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
+}, () => {
+  document.querySelector('#error').textContent = 'Could not load the robot.'
+  door.failed()
+})
 
 // A sneeze. Flowers bow away from it and some of their petals go with it.
 function burst(at, way) {
@@ -531,19 +538,26 @@ function rehearse() {
   }
 }
 
+// Has the graphics card build whatever is in the scene, without the page waiting
+// for it. Drawn straight away, each shader would hold everything up in turn.
+const passes = new THREE.Scene()
+for (const material of post.materials) passes.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),material))
+async function build(...scenes) {
+  renderer.setRenderTarget(post.frame)
+  const built = scenes.map(what => renderer.compileAsync(what,camera))
+  renderer.setRenderTarget(null)
+  await Promise.all(built).catch(() => {})
+}
+
 // The animals and the taller plants come once the meadow itself is up.
 let wild = null
 async function populate() {
   const {wildlife} = await import('./wildlife.js')
   const made = await wildlife({
-    scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
+    build, scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
     wind:gusts, detail:() => keepUp.level, say:listen, view:offset.clone().normalize(), obstacles,
     robot:{at:player, get feet() { return walk?.feet ?? [] }, get head() { return head }, get pace() { return pacing }, get driven() { return shownDriven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
   })
-  // Have the graphics card ready for them before they are first drawn.
-  renderer.setRenderTarget(post.frame)
-  await renderer.compileAsync(scene,camera).catch(() => {})
-  renderer.setRenderTarget(null)
   const solid = Object.values(made.kinds).flatMap(kind => kind.obstacles ?? [])
   // He can brush through the outer leaves of the hibiscus, but not the middle.
   if (made.kinds.hibiscus?.at) solid.push(roundPost(made.kinds.hibiscus.at,1.45))
@@ -626,7 +640,7 @@ function perform() {
   request = null
 }
 
-renderer.setAnimationLoop(now => {
+function frame(now) {
   panel?.begin(now)
   keepUp.frame((now-last)/1000)
   settleDetail(Math.min(.04,(now-last)/1000))
@@ -725,7 +739,10 @@ renderer.setAnimationLoop(now => {
   focusTarget.copy(player).add(lead).setY(groundY + .82)
   // In company the picture is of both of them.
   const friend = driven ? null : mind?.beside
-  if (friend) { focusTarget.x += clampTo((friend.x-player.x)*.42,1.7); focusTarget.z += clampTo((friend.z-player.z)*.42,1.7) }
+  // It is eased into and out of, or the camera would set off with a lurch.
+  wanted.set(0,0,0)
+  if (friend) wanted.set(clampTo((friend.x-player.x)*.42,1.7),0,clampTo((friend.z-player.z)*.42,1.7))
+  focusTarget.add(aside.lerp(wanted,1-Math.exp(-2.5*dt)))
   // Let it move around the frame by itself; lock on when someone is driving.
   follow += ((driven ? 9 : 2.6) - follow) * (1 - Math.exp(-5*dt))
   focus.lerp(focusTarget,1 - Math.exp(-follow*dt))
@@ -776,11 +793,25 @@ renderer.setAnimationLoop(now => {
   }
   glowing.update(dt,time,focus,gusts)
   listen.update(dt,{pace:pacing, night:light.night, wind:gusts.at(player), fires:light.uniforms.fires.value, charge:fire.locked ? 0 : fire.charge, mind, player})
-  if (head && !rehearsed) { rehearse(); listen.prepare() }
+  if (head && !rehearsed) {
+    rehearse()
+    // Making the sounds takes long enough to have a turn of its own.
+    setTimeout(listen.prepare,100)
+  }
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4 || !rehearsed) shore.render(renderer,dt,focus.z,camera.top*1.87+camera.right*.32+1)
   post.render(time,focus)
   if (rehearsed) door.ready()
   if (rehearsed && !settled) { settled = true; setTimeout(populate,600) }
   panel?.end()
+}
+// Until the robot is here there is nothing to see but the veil, so the first
+// frame waits for it and for the shaders.
+const built = build(scene,passes).then(() => {
+  // The finishing passes go first, over nothing. After the whole field they
+  // would each have to wait until the graphics card is through with it.
+  scene.visible = false
+  post.render(time,focus)
+  scene.visible = true
 })
+Promise.all([arrival,built]).then(() => build(scene)).then(() => renderer.setAnimationLoop(frame))

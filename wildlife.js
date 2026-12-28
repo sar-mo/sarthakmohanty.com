@@ -15,22 +15,42 @@ import { crawlers } from './crawlers.js'
 /*
  * Everything that lives here besides the robot. It arrives after the first
  * picture is up, so nobody on a slow connection waits for a duck, and it is put
- * together a piece at a time between frames.
+ * together a piece at a time between frames, out of sight until the graphics card
+ * is ready for it.
  */
 const makers = {banks, plants, garden, hibiscus, fireweed, songbirds, ducks, seaside, rabbits, spider, crawlers}
 const breath = () => new Promise(done => setTimeout(done,16))
 
 export async function wildlife(world) {
-  const {scene, burn, sky, trail} = world
+  const {scene, burn, sky, trail, build} = world
+  const here = new Set(scene.children)
+  const waiting = []
+  const hide = () => {
+    for (const thing of scene.children) {
+      if (here.has(thing)) continue
+      here.add(thing)
+      if (!thing.visible || thing.isLight) continue
+      thing.visible = false
+      waiting.push(thing)
+    }
+  }
   world.flora = flora(scene,burn,sky,trail)
   world.zoo = menagerie(scene)
   const kinds = {}
   for (const [name,make] of Object.entries(makers)) {
     await breath()
     try { world[name] = kinds[name] = make(world) } catch (error) { console.error(name,error) }
+    hide()
   }
   await breath()
   world.flora.settle()
+  hide()
+  await build(scene)
+  // A few at a time, since each one still has to be sent over.
+  while (waiting.length) {
+    await breath()
+    for (const thing of waiting.splice(0,12)) thing.visible = true
+  }
   const all = Object.entries(kinds)
   const cost = {}
   return {

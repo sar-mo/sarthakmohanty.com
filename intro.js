@@ -48,6 +48,12 @@ export function intro({calm, enter}) {
       button.disabled = false
       button.textContent = 'Explore'
     },
+    /* It is not coming, so the button stops saying that it is. */
+    failed() {
+      button.disabled = false
+      button.textContent = 'Try again'
+      button.addEventListener('click',() => location.reload())
+    },
     /* How far in, and where that puts the robot on the screen. */
     update(dt) {
       if (!open) left = Math.min(1,left+dt/seconds)
