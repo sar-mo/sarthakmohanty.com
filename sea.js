@@ -317,6 +317,11 @@ export function sea(scene, sky, shore, sparks, coarse) {
         float sheen = .03+.5*pow(1.-facing,2.6);
         vec3 above = mix(fogColor,ambient*mix(vec3(.95,1.3,1.75),vec3(1.5),night),.7);
         color = mix(color,above,sheen);
+        // Low sun lies along the sea: strokes tipped toward it go copper, and the
+        // ones tipped away keep the violet of the sky behind.
+        float late = smoothstep(.2,.52,shafts)*smoothstep(.1,.8,d);
+        float west = smoothstep(-.06,.27,slope.x+(luck-.5)*.16);
+        color = mix(color,mix(ambient*vec3(.62,.5,.8),direct*vec3(.86,.6,.62)*(.35+.65*lit),west),late*mix(.18,.56,west));
         // And the sun, broken up: whole strokes catch it or do not.
         vec3 low = normalize(mix(reflect(-view,vec3(0.,1.,0.)),toSun,.3));
         float glint = pow(max(0.,dot(reflect(-view,normal),low)),30.);
@@ -360,14 +365,15 @@ export function sea(scene, sky, shore, sparks, coarse) {
   while (across.at(-1) < 44) across.push(across.at(-1)+Math.min(1.1,(coarse ? .15 : .1)+Math.max(0,across.at(-1)-4)*.035))
   const step = coarse ? .42 : .3, length = 11
   const meshes = []
-  for (let from = -44; from < 44; from += length) {
+  const split = across.findIndex(s => s > 11)
+  for (const span of [across.slice(0,split+1),across.slice(split)]) for (let from = -44; from < 44; from += length) {
     const position = [], bed = [], index = [], rows = Math.round(length/step)
-    for (let j = 0; j <= rows; j++) for (let i = 0; i < across.length; i++) {
-      const z = from+length*j/rows, x = shoreline(z)-across[i]
+    for (let j = 0; j <= rows; j++) for (let i = 0; i < span.length; i++) {
+      const z = from+length*j/rows, x = shoreline(z)-span[i]
       position.push(x,0,z)
       bed.push(height(x,z))
-      if (j < rows && i < across.length-1) {
-        const a = j*across.length+i, b = a+across.length
+      if (j < rows && i < span.length-1) {
+        const a = j*span.length+i, b = a+span.length
         index.push(a,a+1,b,b,a+1,b+1)
       }
     }
@@ -375,7 +381,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
     geometry.setAttribute('bed',new THREE.Float32BufferAttribute(bed,1))
     geometry.setIndex(index)
-    geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(shoreline(from+length/2)-20,tide,from+length/2),27)
+    geometry.computeBoundingSphere()
+    geometry.boundingSphere.center.y = tide
+    geometry.boundingSphere.radius += 2
     const mesh = new THREE.Mesh(geometry,material)
     mesh.renderOrder = 1
     scene.add(mesh)
