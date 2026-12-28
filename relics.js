@@ -330,6 +330,8 @@ export function relics(scene, sky, coarse) {
       mesh.position.copy(at)
       block(at.x+.12,at.z-.04,.34)
       Object.assign(board,{at,mesh,obstacle:obstacles.at(-1)})
+      // A tap sets it twanging, whoever does the tapping.
+      things.at(-1).tap = board.knock
     }
 
     // A letter that has not arrived.
