@@ -121,6 +121,7 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
   oak.kicked = safely(at => { if (heard()) play.litter(pan(at)) })
   stones.kicked = safely(at => { if (heard()) play.pebble(pan(at),true) })
   puddles.torn = safely(pool => { if (heard()) play.splash(pan(pool)) })
+  overhear(puddles,'heave',(x,z,force = 1) => play.splash(pan({x,y:0,z}),.35+.5*force))
   blaze.hissed = safely(at => { if (heard()) play.stamp(pan(at)) })
   blaze.stamped = safely(() => { if (heard()) play.stamp() })
 
@@ -154,6 +155,8 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
     shot(hit) { if (heard()) play.fire({hit}) },
     /* A toe in the water. */
     dab(at, ground = 'water') { if (heard()) play.step({pan:pan(at),weight:1,ground,extra:ground === 'path' ? 11 : 5}) },
+    /* Somebody very small. */
+    tiny(what, at, force) { if (heard()) play.tiny(what,force,pan(at)) },
     /* Ran into a rock. */
     knock(force, at) { if (heard()) play.knock('rock',force,pan(at)) },
     say,

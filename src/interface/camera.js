@@ -62,7 +62,7 @@ export function watcher({scene, renderer, calm}) {
       kick.set(x,y,z)
     },
     /* `drive` is where a driver is headed, `friend` whoever he is with, and `framing` the way in. */
-    update(dt, time, {player, ground, driven, drive, friend, framing, fire, close, glance}) {
+    update(dt, time, {player, ground, driven, drive, friend, frame, framing, fire, close, glance}) {
       // Look a little way ahead of someone in a hurry.
       if (driven) wanted.copy(drive).multiplyScalar(.26)
       else wanted.set(0,0,0)
@@ -72,6 +72,8 @@ export function watcher({scene, renderer, calm}) {
       // the camera would set off with a lurch.
       wanted.set(0,0,0)
       if (friend) wanted.set(clampTo((friend.x-player.x)*.42,1.7),0,clampTo((friend.z-player.z)*.42,1.7))
+      // Or something is going on that nobody should miss, and it may well be up a tree.
+      if (frame) wanted.copy(frame.at).sub(goal).multiplyScalar(frame.share).clampLength(0,3)
       goal.add(aside.lerp(wanted,1-Math.exp(-2.5*dt)))
       // Let it move around the frame by itself; lock on when someone is driving.
       follow += ((driven ? 9 : 2.6) - follow) * (1 - Math.exp(-5*dt))

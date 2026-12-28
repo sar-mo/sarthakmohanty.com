@@ -9,6 +9,7 @@ import { butterflies } from './scenes/butterflies.js'
 import { fire } from './scenes/fire.js'
 import { idling } from './scenes/idling.js'
 import { meadow } from './scenes/meadow.js'
+import { nest } from './scenes/nest.js'
 import { oak } from './scenes/oak.js'
 import { rain } from './scenes/rain.js'
 import { stones } from './scenes/stones.js'
@@ -85,7 +86,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const relax = () => {
     Object.assign(intent,{goal:null, speed:2, reach:.2, gaze:null, yaw:null, pitch:null, face:null,
       height:0, lean:0, neck:0, roll:0, shift:0, eye:1, fuss:false, still:false, slow:false, squint:false, lid:1,
-      paw:null, grip:null, nod:null, low:false, past:null})
+      paw:null, frame:null, grip:null, nod:null, low:false, past:null})
   }
   relax()
   const perk = amount => { body.height.velocity += amount }
@@ -109,15 +110,18 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   }
   Object.assign(self,moves(self))
   Object.assign(self,fits(self))
-  const others = company(self), grass = meadow(self), wet = rain(self)
+  const others = company(self), grass = meadow(self), wet = rain(self), up = nest(self)
   const {route} = self, {inSight, nearby} = others, {blooming, reflecting} = grass
   const behaviors = {
     ...idling(self), ...butterflies(self), ...fire(self), ...stones(self), ...oak(self), ...water(self),
-    ...grass.scenes, ...others.scenes, ...wet.scenes
+    ...grass.scenes, ...others.scenes, ...wet.scenes, ...up.scenes
   }
 
   // These do not count as having done something.
   const quietly = ['drop','stroll','scan','pause','follow','watch','shrug','bored','settle','brace','home','greet']
+
+  // Nothing short of a fire gets him away from these.
+  const engrossed = ['hatch','chick','parade','rainbow']
 
   function start(name, ...details) {
     current?.run.return()
@@ -138,7 +142,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     const wants = (name, first, gap) => last[name] === undefined ? Number(now.clock > first)
       : THREE.MathUtils.smoothstep(since(name),gap*.34,gap*.72)
     const stone = now.clock > 12 && pebbles?.next(player)
-    const water = reflecting()
+    const water = reflecting(), falling = weather?.rain.value ?? 0
     const flies = flock.flock
       .filter(fly => !['dance'].includes(fly.state) && !fly.fear && !fly.seat && !tree?.covers(fly.position,1.2) && flat(fly.position,player) < 6 && Math.hypot(fly.position.x,fly.position.z) < home-1)
       .sort((a,b) => flat(a.position,player)-flat(b.position,player))
@@ -160,6 +164,12 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       const friend = nearby(), flower = blooming()
       // Coming out of the garden he is on top of the rabbits before they can get used to him.
       if (friend && !(lately === 'twin' && friend.kind === 'rabbit')) things.company = {at:friend.at, want:2.2*wants('company',6,86), with:friend, far:10}
+      const young = now.wild.songbirds?.young, nest = now.wild.songbirds?.nest
+      if (young && (sky?.night.value ?? 0) < .5 && falling < .1) {
+        // Once, when he has been about for a while. After that he keeps coming back.
+        if (young.phase === 'egg') things.hatch = {at:nest.at, want:1.5*wants('hatch',70,40), far:12}
+        else if (young.idle) things.chick = {at:nest.at, want:1.2*wants('chick',0,120)*THREE.MathUtils.smoothstep(since('hatch'),50,90), far:9}
+      }
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
@@ -173,7 +183,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,80), with:find}
     }
     // Rain changes what is worth doing. Nobody else is out, and there is so much water.
-    const falling = weather?.rain.value ?? 0, standing = weather?.brim.value ?? 0
+    const standing = weather?.brim.value ?? 0
     if (falling > .1 || standing > .35) {
       const pool = wet.wade()
       if (pool) things.stomp = {at:pool.at, want:(falling > .1 ? 3 : .8)*wants('stomp',0,150), far:14}
@@ -237,6 +247,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     company:{mirror:1.5, chase:.8, bump:.4},
     ford:{company:1.6, mirror:.5, stomp:.3},
     stomp:{romp:1.8, dare:.4, ford:.4, mirror:1.4},
+    hatch:{bump:0, play:.4, romp:1.5},
+    chick:{bump:0, play:.8},
     shelter:{stomp:3, bump:.2},
     twin:{company:.3, chase:1.5},
     blossom:{dare:1.5, comb:1.5}
@@ -374,10 +386,13 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     get beside() { return !controlled && current?.name === 'company' && now.watched && inSight(now.watched) ? now.watched.at : null },
     /* How near the viewer should be to follow what it is doing. */
     get close() {
+      if (!controlled && intent.frame) return intent.frame.close
       // From under the tree there is more to see: all the rain he is not in.
       if (!controlled && current?.name === 'shelter') return .85
       return controlled || !current || intent.goal && intent.speed > 1.8 ? 1 : {sniff:1.3, blossom:1.24, mirror:1.24, comb:1.24, company:1.32, stack:1.2, guest:1.35, twin:1.2, drop:1.24, stomp:1.2}[current.name] ?? 1
     },
+    /* What must not be missed: `at` a spot, `share` of the way there from him, and how `close`. */
+    get frame() { return controlled ? null : intent.frame },
     get activity() { return controlled ? 'controlled' : current?.name ?? 'idle' },
 
     /* Advance the mind and body. Returns nothing; read velocity, heading, pose. */
@@ -410,7 +425,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         pose.fuss = false
       } else {
         // Too ashamed, or too windswept, to be distracted by a cursor.
-        const busy = current?.name === 'guilt' || current?.name === 'brace' && !attention.called
+        const busy = current?.name === 'guilt' || engrossed.includes(current?.name) || current?.name === 'brace' && !attention.called
         if (busy) attention.on = false
         else notice(dt)
         // Nothing is more important than being on fire: whatever it is doing,
@@ -419,16 +434,16 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           attention.on = false
           start('guilt',!!regret)
           regret = null
-        } else if (wind?.at(player) > .5 && !['brace','guilt'].includes(current?.name)) {
+        } else if (wind?.at(player) > .5 && !['brace','guilt',...engrossed].includes(current?.name)) {
           attention.on = false
           // Blown off something it had barely begun: it will want to try again.
           if (current && now.clock-last[current.name] < 8) delete last[current.name]
           start('brace')
-        } else if (weather?.phase === 'gathering' && weather.age > (['scan','stroll','pause',undefined].includes(current?.name) ? 9 : 11) && now.felt !== weather.count && !attention.on && !['guilt','brace','watch'].includes(current?.name)) {
+        } else if (weather?.phase === 'gathering' && weather.age > (['scan','stroll','pause',undefined].includes(current?.name) ? 9 : 11) && now.felt !== weather.count && !attention.on && !['guilt','brace','watch',...engrossed].includes(current?.name)) {
           now.felt = weather.count
           start('drop')
         } else if (attention.on && current?.name !== 'watch') start('watch')
-        else if (!['guest','nap','stack','brace'].includes(current?.name) && !attention.on && now.clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
+        else if (!['guest','nap','stack','brace',...engrossed].includes(current?.name) && !attention.on && now.clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
         else if (!current) {
           // The first thing it does is notice the visitor.
           if (last.greet === undefined) start('greet')

@@ -5,6 +5,7 @@ import { boulders } from '../plants/meadow.js'
 import { recall, keep } from '../keep.js'
 import { finch, skin } from './finch.js'
 import { nest } from './nest.js'
+import { chick } from './chick.js'
 import { worms } from './worms.js'
 
 const {clamp, smoothstep} = THREE.MathUtils
@@ -78,6 +79,7 @@ export function songbirds(world) {
   const bough = skin([[0,0,.045,.045],[.45,.03,.036,.036],[.85,.0,.027,.027],[1.12,.05,.0,.0]],4,'#6d5145')
   const sprig = skin([[0,0,.022,.022],[.2,.02,.018,.018],[.4,.0,.0,.0]],3,'#7d6050')
   const spurs = [
+    {key:'nest', from:[-.2,1.72,.2], to:[-1.62,2.44,1.3]},
     {key:'top', from:[-.05,5.9,-.1], to:[.2,7.65,.25]}, {key:'west', from:[-3.3,2.95,-.3], to:[-5.05,3.95,.1]},
     {key:'east', from:[3.35,3.15,.62], to:[5.0,4.1,.8]}, {key:'south', from:[1.35,3.35,2.5], to:[2.0,4.35,4.0]}
   ].map(({key,from,to}) => {
@@ -86,6 +88,8 @@ export function songbirds(world) {
     root.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),tip.divideScalar(long))
     const wood = zoo.part(bough)
     wood.scale.z = long/1.02
+    // This one has a house on the end of it.
+    if (key === 'nest') { wood.scale.x = wood.scale.y = 1.7; side.visible = false }
     side.position.set(0,.02,long*.6)
     side.rotation.set(-.7,.5,0)
     root.add(wood,side)
@@ -105,7 +109,8 @@ export function songbirds(world) {
     const y = onWood(x,z,from)
     return {key, kind:'bough', high:true, at(out) { return oak.shift(y,out).add(oak.base).add(spot.set(x,y,z)) }}
   }
-  for (const spur of spurs) places.push({key:spur.key, kind:'twig', high:true, spur, at(out) {
+  // The first holds the nest, and that is place enough.
+  for (const spur of spurs.slice(1)) places.push({key:spur.key, kind:'twig', high:true, spur, at(out) {
     out.copy(spur.tip).multiplyScalar(spur.long*.86).add(spur.base).add(oak.base)
     out.y += .02-spur.dip
     return out.add(oak.shift(spur.base.y+spur.tip.y,sway))
@@ -116,7 +121,7 @@ export function songbirds(world) {
   // A place on the edge of the nest, on the side that stands out against the grass below.
   const rimmed = () => {
     const side = front+1.9+between(-.3,.3)
-    return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at:out => out.copy(home.at).add(sway.set(Math.sin(side)*.3,home.rim-.015,Math.cos(side)*.3))}
+    return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at:out => out.copy(home.at).add(sway.set(Math.sin(side)*.45,home.rim-.015,Math.cos(side)*.45))}
   }
   // Bulrush heads and the tops of bushes. A stalk dips when someone settles.
   for (const [i,one] of [...world.banks?.perches ?? [],...world.plants?.perches ?? []].entries()) places.push({key:one.kind+i, kind:one.kind, sit:one.sit, at:out => out.copy(one.at)})
@@ -212,7 +217,7 @@ export function songbirds(world) {
       yaw:0, face:0, steps:[], step:null, age:0, plan:'', last:'', place:null, doing:'', phase:0, t:0, n:0,
       open:0, tuck:0, sit:0, beatRate:0, reach:1, bounce:0, spring:0, flick:0, flying:false,
       look:0, turn:0, nod:0, tilt:0, alert:0, nerve:0, flee:0, hop:-1, rest:0, u:0, gone:0, long:1, lift:0, side:0, fold:0, bob:0, rise:0, worm:null, bow:0, ride:0, think:Math.random()*.2,
-      need:{food:between(.3,.7), drink:between(.1,.5), wash:between(.2,.6), nest:sex === 'she' ? .8 : .5, rest:.2, sun:.2},
+      need:{food:between(.3,.7), drink:between(.1,.5), wash:between(.2,.6), young:.5, nest:sex === 'she' ? .8 : .5, rest:.2, sun:.2},
       // She is the builder and the careful one; he is bold and likes to be heard.
       bold:sex === 'he' ? 1 : .65
     }
@@ -236,6 +241,11 @@ export function songbirds(world) {
   const he = hatch('he'), she = hatch('she'), pair = [he,she]
   he.mate = she
   she.mate = he
+
+  // The little one. It decides for itself; these two only see to it that it is fed.
+  const young = chick({zoo, life, robot, sparks, sky, say:world.say, home, parents:() => pair})
+  // Somebody is looking in, and nobody should sit on the show.
+  let guests = 0
 
   /* ---- Moving ---- */
   function occupy(b, place) {
@@ -481,6 +491,18 @@ export function songbirds(world) {
       },
       end(b) { b.wide = 0; b.worm = null }
     },
+    /* Down that enormous mouth. */
+    feed:{
+      start(b) { b.t = 1.35; b.phase = 0; young.hungry() },
+      tick(b, dt) {
+        b.t -= dt
+        b.face = Math.atan2(home.at.x-b.at.x,home.at.z-b.at.z)
+        b.body.ask(offer)
+        if (b.t < .6) { b.body.goal.pitch = -.3; b.body.goal.nod = .85+.12*Math.sin(b.age*32) }
+        if (b.t < .3 && !b.phase) { b.phase = 1; if (b.worm) bugs.eat(b.worm); b.worm = null; young.fed() }
+        return b.t < -.3
+      }
+    },
     drink:{
       start(b, s) { b.n = 2+Math.floor(between(0,3)); b.phase = 0; b.t = .4; b.face = s.face },
       tick(b, dt, s) {
@@ -674,11 +696,8 @@ export function songbirds(world) {
       start(b, s) { b.t = between(3,6) },
       tick(b, dt, s) {
         idle(b,dt,sat)
-        // She keeps count of the sitting through all the shifting about.
-        home.sat = (home.sat ?? 0)+dt
         if ((b.t -= dt) < 0) { b.t = 9; b.steps.unshift({act:'mould',n:1+Math.floor(between(0,3))},{...s,time:s.time-b.age}); return true }
-        if (home.laid < 3 && home.sat > 140) { home.sat = 0; home.lay() }
-        return b.age > s.time
+        return b.age > s.time || guests > 0
       }
     },
     sleep:{tick(b, dt) {
@@ -836,12 +855,18 @@ export function songbirds(world) {
       if (b === he) list.push({act:'call',run:judged})
       return [...list,wait(.5,2)]
     },
-    brood() { return [fly(cup),wait(.4,1,sat),{act:'mould',n:4},{act:'brood',time:between(70,170)},{act:'stretch'}] },
-    roost(b) { return [fly(b === she && home.count > 20 ? cup : b === he ? beside[0] : beside[1]),wait(1,4),{act:'preen'},{act:'sleep'}] }
+    brood() { return [fly(cup),wait(.4,1,sat),{act:'mould',n:4},{act:'brood',time:between(24,50)},{act:'stretch'}] },
+    // Something small in the beak, for somebody with a big one.
+    feed(b) {
+      const to = patch(Math.hypot(robot.at.x-grove.x,robot.at.z-grove.z) < 9 ? grove : about(b),6)
+      return to && [fly(to),wait(.3,.9,low),{act:'peck',n:2},{act:'hop',x:to.x+between(-.6,.6),z:to.z+between(-.6,.6)},{act:'peck',n:2},{act:'fly',pick:rimmed},wait(.15,.4),{act:'feed'},wait(.8,2)]
+    },
+    roost(b) { return [fly(b === she ? cup : b === he ? beside[0] : beside[1]),wait(1,4),{act:'preen'},{act:'sleep'}] }
   }
   // What to do with a worm: some of them are for her.
   function prize(b) {
     if (!b.worm) return
+    if (young.idle && chance(.7)) { b.steps.push({act:'fly',pick:rimmed},wait(.15,.4),{act:'feed'},wait(.8,2)); return }
     const {mate} = b, brooding = mate.place?.key === 'nest', on = mate.place
     if (b === he && !mate.flying && (brooding || chance(.5)) && (brooding || on?.kind === 'ground')) {
       const a = front+(chance(.5) ? 1 : -1)*between(1.2,1.9)
@@ -873,7 +898,7 @@ export function songbirds(world) {
     b.steps = [b.place?.kind === 'ground' && chance(.6) ? {act:'peck',n:1+Math.floor(between(0,2))} : wait(.8,1.8)]
   }
 
-  const weights = {forage:0, worm:0, drink:0, bathe:0, perch:0, ride:0, sun:0, sing:0, build:0, brood:0}
+  const weights = {forage:0, worm:0, drink:0, bathe:0, perch:0, ride:0, sun:0, sing:0, build:0, brood:0, feed:0}
   function decide(b) {
     const {need} = b, {night, dawn, hour} = life.now, rain = life.weather.rain.value, w = weights
     if (b.body.holding) { b.plan = 'build'; b.steps = [{act:'fly',pick:rimmed},{act:'weave'},wait(.5,1.5)]; return }
@@ -890,7 +915,9 @@ export function songbirds(world) {
     w.sun = need.sun > .6 && hour > 8.5 && hour < 17 ? 1.2*need.sun*wary : 0
     w.sing = b === he ? (dawn > .3 ? 3.5 : hour > 16 && hour < 19 ? 1.2 : .8) : 0
     w.build = !home.done ? 2.6*need.nest : 0
-    w.brood = home.done && b === she ? 5*need.nest : 0
+    w.brood = b === she && !guests ? (home.done ? 3 : 1.1)*need.nest : 0
+    w.feed = young.idle && !guests ? 2.6*need.young : 0
+    if (guests) w.build = 0
     if (b.last) w[b.last] *= .12
     for (let i = 0; i < 5; i++) {
       let pick = 0
@@ -904,6 +931,7 @@ export function songbirds(world) {
       b.steps = steps
       if (name === 'build') need.nest = b === she ? .1 : 0
       if (name === 'brood') need.nest = -.15
+      if (name === 'feed') need.young = b.mate.need.young *= .3
       return
     }
     b.steps = [wait(1,3)]
@@ -968,7 +996,7 @@ export function songbirds(world) {
   function sense(b) {
     const {at, need} = b, d = Math.hypot(at.x-robot.at.x,at.z-robot.at.z), {pace} = robot
     const every = .2
-    need.food += every/110; need.drink += every/150; need.wash += every/230; need.nest += every/(home.done ? 60 : 45); need.sun += every/260
+    need.food += every/110; need.drink += every/150; need.wash += every/230; need.nest += every/(home.done ? 60 : 45); need.sun += every/260; need.young += every/40
     b.nerve = Math.max(0,b.nerve-every/22)
     // It gets used to a robot that means no harm.
     if (d < 5 && pace < 1 && !b.nerve) { trust = Math.min(1,trust+every*.0009); if (chance(.01)) keep('trust',+trust.toFixed(3)) }
@@ -1051,7 +1079,19 @@ export function songbirds(world) {
   }
 
   return {
-    pair, worms:bugs, nest:home, places,
+    pair, worms:bugs, nest:home, young, places,
+    /* Someone wants to look into the nest for a while. Whoever is on it moves over. */
+    part(seconds) {
+      guests = Math.max(guests,seconds)
+      for (const b of pair) if (['nest','rim','near'].includes(b.place?.key) && !b.flying) call(b,'room',[fly(b === she ? places[0] : places[1]),wait(3,5)])
+      for (const b of pair) if (b.step?.act === 'fly' && ['nest','rim'].includes(b.step.to?.key) || b.steps.some(step => step.act === 'weave' || step.act === 'feed')) call(b,'room',[fly(b === she ? places[0] : places[1]),wait(3,5)])
+    },
+    /* It is out, or it is where it should not be: they come at once. */
+    fetch() {
+      call(she,'family',[{act:'fly',pick:rimmed},{act:'feed'},wait(1.2,2),{act:'preen'},wait(1,2)])
+      call(he,'family',[wait(.3,.7),fly(beside[0]),{act:'sing',n:1,soon:true},wait(2,3)])
+    },
+    scold() { call(she,'family',[{act:'fly',to:beside[0]},{act:'alarm',n:2},wait(3,4,upright)]) },
     /* Have one of them do something now, if it can. */
     ask(b, plan) { const steps = plans[plan](b); if (steps) call(b,plan,steps); return Boolean(steps) },
     update(dt, time) {
@@ -1072,6 +1112,8 @@ export function songbirds(world) {
         spur.root.rotateX(spur.dip/spur.long)
       }
       home.update(dt)
+      guests = Math.max(0,guests-dt)
+      young.update(dt)
       for (const b of pair) {
         b.at.y -= b.lifted ?? 0
         live(b,dt)
