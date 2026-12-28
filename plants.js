@@ -129,7 +129,7 @@ function marram(span, ears = 1) {
 /* Everything else that grows here. */
 export function plants(world) {
   const {flock, flowers} = world
-  const {span, drift, set, clear, dry, kinds} = planter(world,9203)
+  const {span, drift, set, dry, kinds} = planter(world,9203)
   const many = (n, make) => Array.from({length:n}, make)
   const daisies = [daisy(span),daisy(span),daisy(span,2),daisy(span)]
   const parsleys = many(3,() => parsley(span)), gone = [parsley(span,true)]
