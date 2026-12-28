@@ -87,10 +87,10 @@ export function coast(coarse) {
 
         // Foam is made where a wave goes over and along the front of the wash.
         // Thick foam lasts, and thin foam goes quickly.
-        foam = max(0.,foam*exp(-dt*(covered ? .3 : .75))-dt*(covered ? .07 : .05));
+        foam = max(0.,foam*exp(-dt*(covered ? .16 : .75))-dt*.06);
         float patchy = .5+.5*sin(z*1.3+wave.z*9.+.8*sin(z*.53))*sin(z*.71-wave.z*5.);
         float broken = (1.-smoothstep(1.7,3.3,s))*smoothstep(.3,.75,wave.z)*smoothstep(0.,.12,wave.y)*exp(-wave.y*1.5);
-        foam = max(foam,broken*mix(.72,1.,patchy)*(covered ? 1. : 0.));
+        foam = max(foam,broken*mix(.5,1.,patchy)*(covered ? 1. : 0.));
         // The crest whitens just before it goes over.
         foam = max(foam,smoothstep(.2,.36,wave.x)*(1.-smoothstep(2.2,3.6,s))*.8);
         float front = covered ? exp(-over*2.6) : 0.;
@@ -180,10 +180,10 @@ export const beachShader = `
   float suds(vec2 p, float amount, float run) {
     if (amount < .02) return 0.;
     p += .3*vec2(sin(p.y*1.1),sin(p.x*.9+p.y*.4));
-    vec2 lie = mix(vec2(2.4,1.3),vec2(.85,3.1),run);
-    float worn = soft(p*lie)*.55+soft(p*lie*2.3+7.)*.3+soft(p*7.5)*.15;
-    float left = amount*1.25-worn*.95;
-    return smoothstep(-.12,.42,left)*smoothstep(.02,.2,amount);
+    // Rolled up along the crest, then drawn out down the beach.
+    float worn = mix(soft(p*vec2(2.,1.1)),soft(p*vec2(.95,2.4)),run)*.45+soft(p*vec2(2.7,3.6)+7.)*.33+soft(p*8.)*.22;
+    float left = amount*1.2-(worn-.12)*1.25;
+    return smoothstep(-.1,.5,left)*smoothstep(.02,.25,amount);
   }
 `
 
@@ -336,7 +336,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // Thick foam is white and thin foam lets the water through. It has a lit
         // side and a blue one, and it shades the water just in front of it.
         float ahead = inStrip(q) ? texture2D(shoreMap,q-vec2(${(.16/(strip.to-strip.from)).toFixed(6)},0.)).z : 0.;
-        float bulk = smoothstep(.3,.95,froth)*dab;
+        float churn = soft(ride*vec2(5.,3.4)+seaTime*.25)*.6+soft(ride*11.)*.4;
+        float bulk = smoothstep(.3,.95,froth)*dab*mix(.35,1.,smoothstep(.25,.6,churn));
         float side = clamp((froth-ahead)*1.4,-1.,1.);
         color *= 1.-.16*smoothstep(.15,.6,ahead-froth)*(1.-dab);
         vec3 white = mix(vec3(.66,.8,.84),vec3(.95,.96,.91),clamp(.25+.75*bulk+.25*side,0.,1.))*(ambient*1.05+direct*lit*.92);
