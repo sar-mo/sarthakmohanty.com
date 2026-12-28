@@ -1,4 +1,4 @@
-import { height } from './terrain.js'
+import { tread as height } from './terrain.js'
 import * as THREE from 'three'
 import { solid } from './stencil.js'
 import { finishPlate } from './finish.js'
@@ -92,6 +92,7 @@ export function gait(scene, model, footing) {
   let initialized = false
   let pair = 0
   let stretch = 0
+  let sag = 0
   let paw = null
   const spare = new THREE.Vector3()
   const quarter = Math.PI / 2
@@ -204,6 +205,10 @@ export function gait(scene, model, footing) {
     goal.add(pose.shift)
     goal.y = 1.17 - .06 * rush * (1 - calm) + pose.height + .03 * lift
     for (const {ankle:{position:foot}} of legs) goal.y += height(foot.x, foot.z) * .25
+    // Standing on a slope it sits low enough for the downhill legs to reach.
+    const still = 1 - THREE.MathUtils.smoothstep(speed, .3, 1.4)
+    sag += ((still ? Math.max(0, sag + stretch - 1.585) : 0) - sag) * (1 - Math.exp(-9 * dt))
+    goal.y -= Math.min(.4, sag) * still
     if (!initialized) {
       lastGoal.copy(goal)
       model.position.copy(goal)
@@ -249,7 +254,7 @@ export function gait(scene, model, footing) {
       const span = axis.length()
       if (leg.progress === 1) stretch = Math.max(stretch, span)
       const most = upperLength + lowerLength - .03
-      if (calm < 1 && span > most) leg.ankle.position.addScaledVector(axis.normalize(), (most - span) * (1 - calm))
+      if (calm < 1 && span > most) leg.ankle.position.addScaledVector(axis.normalize(), (most - span) * (1 - calm) * (leg.progress === 1 ? 1 - still : 1))
     }
 
     // Respect both full extension and the folded limit during diagonal turns.
