@@ -9,7 +9,9 @@ const {clamp, smoothstep:smooth} = THREE.MathUtils
 const tau = 2*Math.PI
 const between = (a, b) => a+Math.random()*(b-a)
 // Seconds in the life of a stem: up, in flower from the bottom, in seed, gone.
-const life = {up:75, bloom:50, spent:470, silk:500, dry:760, gone:860}
+const life = {up:18, bloom:10, half:38, spent:470, silk:500, dry:760, gone:860}
+// How far up the flowers have got. Quick at first, so that somebody sees it.
+const reached = age => .5*smooth(age,life.bloom,life.half)+.5*clamp((age-life.half)/(life.spent-life.half),0,1)
 // Where along the stem the flowers start.
 const low = .44
 
@@ -19,24 +21,24 @@ function stem() {
   const tone = new THREE.Color()
   const vertex = (x, y, z, h, part, tint) => { position.push(x,y,z); along.push(h); kind.push(part); tone.set(tint); color.push(tone.r,tone.g,tone.b); return along.length-1 }
   let last = null
-  for (const [h,r] of [[0,.017],[.3,.014],[.6,.011],[.85,.008],[1,.003]]) {
+  for (const [h,r] of [[0,.026],[.3,.022],[.6,.017],[.85,.011],[1,.004]]) {
     const ring = [0,1,2].map(i => vertex(Math.cos(i/3*tau)*r,0,Math.sin(i/3*tau)*r,h,0,h < .4 ? '#7d5a3e' : '#8d4a4c'))
     if (last) ring.forEach((_,i) => { const j = (i+1)%3; index.push(last[i],ring[i],ring[j],last[i],ring[j],last[j]) })
     last = ring
   }
   // Narrow willow leaves going round and up, shorter toward the flowers.
   for (let i = 0; i < 28; i++) {
-    const h = .06+.46*i/27, a = i*2.4, c = Math.cos(a), s = Math.sin(a), long = .25*(1-.55*i/27), wide = .0125
+    const h = .06+.46*i/27, a = i*2.4, c = Math.cos(a), s = Math.sin(a), long = .33*(1-.5*i/27), wide = .017
     const tint = i%3 ? '#5e8a48' : '#6f9a50'
     const [p,q,r,t] = [vertex(0,0,0,h,1,tint),vertex(c*long*.45-s*wide,long*.3,s*long*.45+c*wide,h,1,tint),vertex(c*long*.45+s*wide,long*.3,s*long*.45-c*wide,h,1,'#86a86a'),vertex(c*long,long*.16,s*long,h,1,tint)]
     index.push(p,q,t,p,t,r)
   }
   // Flowers: four notched petals facing out, on the long thin pod to be.
-  for (let i = 0; i < 20; i++) {
-    const f = i/19, h = low+.03+(.97-low)*f, a = i*2.4+.7, c = Math.cos(a), s = Math.sin(a), size = .088*(1-.35*f), out = .1*(1-.35*f)
-    const heart = vertex(c*out,.02,s*out,h,2,'#8f2f63')
+  for (let i = 0; i < 26; i++) {
+    const f = i/25, h = low+.03+(.97-low)*f, a = i*2.4+.7, c = Math.cos(a), s = Math.sin(a), size = .13*(1-.6*f), out = .14*(1-.66*f)
+    const heart = vertex(c*out,.02,s*out,h,2,'#b8407f')
     for (let k = 0; k < 4; k++) {
-      const b = k/4*tau+.785, point = (turn, r) => { const u = Math.cos(b+turn)*size*r, v = Math.sin(b+turn)*size*r; return vertex(c*(out+.012)-s*u,.02+v,s*(out+.012)+c*u,h,2,k%2 ? '#cf6ba6' : '#bd5a93') }
+      const b = k/4*tau+.785, point = (turn, r) => { const u = Math.cos(b+turn)*size*r, v = Math.sin(b+turn)*size*r; return vertex(c*(out+.012)-s*u,.02+v,s*(out+.012)+c*u,h,2,k%2 ? '#ec96c6' : '#e07db5') }
       index.push(heart,point(-.55,1),point(.55,1))
     }
     index.push(vertex(-s*.007,0,c*.007,h,3,'#94506a'),vertex(s*.007,0,-c*.007,h,3,'#94506a'),vertex(c*out*1.35,.075,s*out*1.35,h,3,'#a05a68'))
@@ -67,13 +69,13 @@ export function fireweed(world) {
     attribute float along, kind;
     attribute vec4 root;   // where, and how tall
     attribute vec4 stage;  // risen, how far the flowers have got, in seed, dried up
-    attribute vec4 bend;   // leaning, turned, tone
+    attribute vec4 bend;   // leaning, turned, tone (+1 once it has caught fire)
     varying vec3 autumn;
     ${burnShader}
     vec3 grown() {
       float rise = stage.x, a = along*rise, tall = root.w;
       vec3 q = position;
-      autumn = vec3(0.,bend.w,0.);
+      autumn = vec3(0.,fract(bend.w),0.);
       if (kind > .5 && kind < 1.5) {
         float out1 = smoothstep(along*.8,along*.8+.3,rise);
         q *= out1; q.y -= dot(q.xz,q.xz)*(1.2+5.*stage.w);
@@ -85,8 +87,8 @@ export function fireweed(world) {
         if (kind < 2.5) {
           float bud = 1.-smoothstep(.74,.84,turn);
           vec2 out2 = normalize(position.xz+1e-5);
-          vec3 shut = vec3(out2*.045,-.035).xzy;
-          q = mix(shut+(position-vec3(out2*length(position.xz),.02).xzy)*.2,position,open)*seen*bud;
+          vec3 shut = vec3(out2*.06,-.035).xzy;
+          q = mix(shut+(position-vec3(out2*length(position.xz),.02).xzy)*.34,position,open)*seen*bud;
           autumn.z = 1.-open;
         } else {
           float pod = smoothstep(.1,.8,turn);
@@ -100,7 +102,8 @@ export function fireweed(world) {
       float bow = (1.-smoothstep(.5,1.,rise))*a*a*.25;
       vec2 lean = bend.xy*a*a+vec2(c,s)*(bow+.04*sin(a*5.+bend.z)*a);
       vec2 fire = burnAt(root.xz);
-      float burnt = charred(fire.x)*smoothstep(.12,.5,fire.y);
+      // It comes up while the ground is still black, so only a new fire counts.
+      float burnt = step(1.,bend.w)*charred(fire.x)*smoothstep(.12,.5,fire.y);
       autumn.x = max(autumn.x,burnt); autumn.z = max(autumn.z*(1.-burnt),0.);
       q += vec3(lean.x,a-.35*dot(lean,lean),lean.y)*vec3(tall);
       q.y *= 1.-.85*burnt;
@@ -113,7 +116,7 @@ export function fireweed(world) {
       Object.assign(shader.uniforms,burn.uniforms)
       shader.vertexShader = growing+shader.vertexShader.replace('#include <begin_vertex>','vec3 transformed = grown();')
       shader.fragmentShader = 'varying vec3 autumn;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.2,.035,.075),autumn.z*.75);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.46,.07,.2),autumn.z*.8);
         diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.36,.1,.05),vec3(.34,.22,.11),.5+.5*autumn.y),autumn.x*.85);
         if (autumn.y < 0.) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.03,.024,.026),-autumn.y);`)
         // Lit like the grass, from above, whichever side is showing.
@@ -137,14 +140,14 @@ export function fireweed(world) {
   const suits = (x, z) => sand(x,z) < .1 && wet(x,z) > 1.6 && verge(x,z) > .25 && shade(x,z) < .05 && glade(x,z) < .3
     && obstacles.every(rock => rock.gap(x,z) > -.45) && [...plants,...coming].every(other => Math.hypot(other.x-x,other.z-z) > .6)
     && !(world.hibiscus && Math.hypot(world.hibiscus.at.x-x,world.hibiscus.at.z-z) < 2)
-  function sow({x, z, age = 0, tall = between(1.25,1.6), child = false}) {
+  function sow({x, z, age = 0, tall = between(1.6,1.95), child = false}) {
     if (plants.length >= most) return null
     const y = height(x,z)
     const plant = {x,z,age,tall,child,at:new THREE.Vector3(x,y+tall*.75,z),spin:between(0,tau),tone:Math.random(),haste:between(.85,1.2),lean:new THREE.Vector2(),speed:new THREE.Vector2(),
       open:0,health:1,weight:0,bee:null,climb:true,silk:between(2,9),heir:child || Math.random() < .5,burnt:0,
       // Where a bee sits: h goes up through the flowers that are open now.
       seat(h, into) {
-        const front = clamp((clamp((plant.age-life.bloom)/(life.spent-life.bloom),0,1)*1.7-.5+.42*h),0,1), a = low+(1-low)*front
+        const front = clamp(reached(plant.age)*1.7-.6+.45*h,0,1), a = low+(1-low)*front
         return into.set(x+plant.lean.x*a*a*tall+.06,y+a*tall-.35*plant.lean.lengthSq()*tall,z+plant.lean.y*a*a*tall+.09)
       }}
     // For butterflies; see hibiscus.js.
@@ -166,14 +169,14 @@ export function fireweed(world) {
     const crowd = plants.length+coming.length
     if (calm > 0 || Math.random() > .5*(1-crowd/most)) return
     const {data,width} = burn.uniforms.scorch.value.image
-    const middle = between(1.5,Math.max(2,length-1)), many = 1+Math.floor(Math.random()**2*4)
+    const middle = between(1.5,Math.max(2,length-1)), many = 2+Math.floor(Math.random()**2*3)
     for (let i = 0, found = 0; i < 24 && found < many && plants.length+coming.length < most; i++) {
       const s = clamp(middle+between(-2.4,2.4),1,length), w = between(-.6,.6)
       const x = origin.x+direction.x*s-direction.z*w, z = origin.z+direction.z*s+direction.x*w
       // Only where the fire really went: the map has the shape of the scar.
       const cell = (Math.floor((z/90+.5)*width)*width+Math.floor((x/90+.5)*width))*2+1
       if (!(data[cell] > .4) || !suits(x,z)) continue
-      coming.push({x,z,wait:regrow.end+between(3,30)})
+      coming.push({x,z,wait:regrow.start+between(-4,2)})
       found++
       calm = 45
     }
@@ -231,7 +234,7 @@ export function fireweed(world) {
       if (!plants.length) return
       for (let i = 0; i < plants.length; i++) {
         const plant = plants[i], {age,lean,speed,x,z} = plant
-        const t = clamp(age/life.up,0,1), front = clamp((age-life.bloom)/(life.spent-life.bloom),0,1), seed = smooth(age,life.silk-40,life.silk+60), dry = smooth(age,life.dry-90,life.dry)
+        const t = clamp(age/life.up,0,1), front = reached(age), seed = smooth(age,life.silk-40,life.silk+60), dry = smooth(age,life.dry-90,life.dry)
         plant.open = plant.health && front > .06 && front < .92 ? 1 : 0
         if (plant.open) spires.push(plant)
         if (seed > .5 && age < life.dry && (plant.silk -= dt) < 0) { plant.silk = between(7,20); loosen(plant) }
@@ -247,7 +250,7 @@ export function fireweed(world) {
         const sink = smooth(age,life.dry,life.gone)
         root.setXYZW(i,x,plant.at.y-plant.tall*(.75+sink),z,plant.tall)
         stage.setXYZW(i,t*(2-t)*.99+.01,front,seed,dry)
-        bend.setXYZW(i,lean.x,lean.y,plant.spin,plant.tone)
+        bend.setXYZW(i,lean.x,lean.y,plant.spin,plant.tone*.99+(plant.burnt > 0 ? 1 : 0))
       }
       for (const list of lists) list.needsUpdate = true
       if ((visit -= dt) < 0) {
