@@ -34,6 +34,17 @@ export function living() {
         if (d < reach) thing.startled(at,force*(1-d/reach),by)
       }
     },
+    /* A shot is as sudden all the way along as where it starts. */
+    shot(origin, direction, length) {
+      const from = {x:0,y:0,z:0}
+      for (const thing of [...all]) {
+        if (!thing.startled) continue
+        const s = Math.max(0,Math.min(length,(thing.at.x-origin.x)*direction.x+(thing.at.z-origin.z)*direction.z))
+        from.x = origin.x+direction.x*s; from.y = origin.y; from.z = origin.z+direction.z*s
+        const d = Math.hypot(thing.at.x-from.x,thing.at.z-from.z)
+        if (d < 14) thing.startled(from,2*(1-d/14),'shot')
+      }
+    },
     /* Perches, puddles and the like hold only so many. claim() is false if it
        is taken; the same animal may ask again. */
     claim(place, who) {

@@ -10,8 +10,6 @@ import { butterflies, pollen } from './butterflies.js'
 import { burnField } from './burn.js'
 import { ground } from './ground.js'
 import { living } from './life.js'
-import { menagerie } from './zoo.js'
-import { flora } from './flora.js'
 import { stream } from './stream.js'
 import { daylight } from './sky.js'
 import { wind } from './wind.js'
@@ -101,8 +99,6 @@ const oak = tree(scene,light.uniforms,offset.clone().normalize(),coarse)
 obstacles.push(oak.obstacle)
 const plank = ropeSwing(scene,oak)
 stream(scene,light.uniforms,burn.uniforms.clock)
-const plants = flora(scene,burn,light.uniforms,trail)
-const zoo = menagerie(scene)
 const strokes = streaks(scene,light.uniforms,offset.clone().normalize())
 const edge = barrier(scene,light.uniforms)
 const drops = dew(scene,light.uniforms,trail,coarse)
@@ -170,6 +166,8 @@ const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks,
   flock.startle(origin,direction,length)
   glowing.startle(origin,direction,length)
   puddles.shock(origin,direction,length)
+  // Everyone near the beam hears about it, wherever along it they are.
+  life.shot(origin,direction,length)
   sea.shock(origin,direction,length,adrift)
   clocks.shock(origin,direction,length)
   if (hit && Math.hypot(hit.x-oak.base.x,hit.z-oak.base.z) < 1) oak.bump(direction.x,direction.z,2.2)
@@ -367,7 +365,7 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
-  if (import.meta.env.DEV) window.robot = {life, zoo, plants, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, undefined, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
 
 // Whatever is loose goes with the wind, and flowers bow as the front passes.
@@ -465,6 +463,7 @@ nameToggle()
 // Draw everything once, hidden things too, and paint over it in the same frame.
 // Whatever appears later is then ready, instead of stopping the show to be built.
 let rehearsed = false
+let settled = false
 function rehearse() {
   rehearsed = true
   const was = []
@@ -482,6 +481,22 @@ function rehearse() {
     thing.visible = visible
     thing.frustumCulled = culled
   }
+}
+
+// The animals and the taller plants come once the meadow itself is up.
+let wild = null
+async function populate() {
+  const {wildlife} = await import('./wildlife.js')
+  const made = await wildlife({
+    scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
+    wind:gusts, detail:() => keepUp.level, say:listen, view:offset.clone().normalize(), obstacles,
+    robot:{at:player, get feet() { return walk?.feet ?? [] }, get head() { return head }, get pace() { return pacing }, get driven() { return shownDriven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
+  })
+  // Have the graphics card ready for them before they are first drawn.
+  renderer.setRenderTarget(post.frame)
+  await renderer.compileAsync(scene,camera).catch(() => {})
+  renderer.setRenderTarget(null)
+  wild = made
 }
 
 // Detail changes over several seconds, so nobody sees it happen.
@@ -640,6 +655,7 @@ renderer.setAnimationLoop(now => {
   burn.uniforms.blastAge.value += dt
   sparks.update(dt)
   bendFlowers(dt)
+  wild?.update(dt,time,focus,camera.right*1.1+3)
   dust.update(dt)
   // Look a little way ahead of someone in a hurry.
   lead.lerp(wanted.copy(driven ? drive : direction.set(0,0,0)).multiplyScalar(.26),1-Math.exp(-4*dt))
@@ -694,5 +710,6 @@ renderer.setAnimationLoop(now => {
   if (sea.always || player.x < -4 || !rehearsed) shore.render(renderer,dt,focus.z,camera.top*1.87+camera.right*.32+1)
   post.render(time,focus)
   if (rehearsed) door.ready()
+  if (rehearsed && !settled) { settled = true; setTimeout(populate,600) }
   panel?.end()
 })

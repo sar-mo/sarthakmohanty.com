@@ -1,0 +1,26 @@
+import { height } from './terrain.js'
+
+/*
+ * The lie of the old vegetable garden, shared by whoever lives there: the fence,
+ * the rows, the scarecrow, the web, and the burrows in the bank to the north.
+ */
+export const plot = {x:17, z:7.4, wide:7.2, deep:4.8, turn:-.1}
+const c = Math.cos(plot.turn), s = Math.sin(plot.turn)
+// From along and across the plot to a place in the world.
+export const inPlot = (u, v) => { const x = plot.x+u*c+v*s, z = plot.z-u*s+v*c; return {x,z,y:height(x,z)} }
+// How far inside the fence a spot is. Negative is outside.
+export const within = (x, z) => {
+  const dx = x-plot.x, dz = z-plot.z, u = dx*c-dz*s, v = dx*s+dz*c
+  return Math.min(plot.wide/2-Math.abs(u),plot.deep/2-Math.abs(v))
+}
+// Posts in order round the fence. Between a post with `open` and the next, the
+// rails are gone: that is how everyone gets in.
+const w = plot.wide/2, d = plot.deep/2
+export const posts = [[-w,-d],[-w/3,-d],[w/3,-d,'open'],[w,-d],[w,0],[w,d],[w/3,d],[-w/3,d],[-w,d,'open'],[-w,0]]
+  .map(([u,v,open]) => ({...inPlot(u,v),open:Boolean(open),tall:.95}))
+// The spider's corner: the span nearest the viewer, in full sun.
+export const webSpan = [posts[6],posts[7]]
+export const scarecrow = inPlot(.9,-.5)
+export const rows = [-1.5,-.5,.55,1.5].map(v => ({from:inPlot(-3,v),to:inPlot(3,v)}))
+// Ways into the warren, in the bank north-east of the garden.
+export const burrows = [{x:19.4,z:2.3},{x:21.6,z:2.0},{x:23.2,z:1.1}].map(at => ({...at,y:height(at.x,at.z)}))
