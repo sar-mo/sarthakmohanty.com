@@ -179,6 +179,7 @@ export function flora(scene, burn, sky, trail) {
         square.mesh = new THREE.Mesh(geometry,material)
         square.mesh.castShadow = shadows
         square.mesh.receiveShadow = true
+        square.mesh.matrixAutoUpdate = false
         scene.add(square.mesh)
       }
     },

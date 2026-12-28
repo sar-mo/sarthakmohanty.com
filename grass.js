@@ -228,6 +228,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const mesh = new THREE.Mesh(geometry,material)
     geometry.boundingSphere = new THREE.Sphere(center,Math.hypot(wide/2,long/2,(plot.high-plot.low)/2)+4)
     fields.push({mesh,geometry,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
+    // It never moves, so its place is not worked out again every frame.
+    mesh.matrixAutoUpdate = false
     scene.add(mesh)
   })
   // A bed is far longer than it is wide, so its round bounds would let in many
