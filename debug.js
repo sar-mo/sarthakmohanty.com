@@ -9,6 +9,7 @@ const style = `
 #debug .row{display:flex;flex-wrap:wrap;gap:4px}
 #debug button{min-height:28px;padding:3px 8px;border:0;border-radius:6px;background:#ffffff1c;color:inherit;font:inherit;cursor:pointer}
 #debug button:hover{background:#ffffff33}#debug button[aria-pressed=true]{background:#c4213a}
+#debug .hour{display:flex;align-items:center;gap:8px}#debug .hour input{flex:1;min-width:0;height:28px;margin:0;accent-color:#c4213a;cursor:pointer}
 #debug.small{width:auto}#debug.small>:not(.fps){display:none}
 @media(max-width:720px),(max-height:600px){#debug{top:calc(76px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:210px;max-height:calc(55dvh)}}`
 
@@ -16,7 +17,7 @@ const style = `
  * Numbers and switches for whoever is building this. Opens with #debug in the
  * address, and is only downloaded then. Click the frame rate to fold it away.
  */
-export function debug({renderer, state, acts, act, tools}) {
+export function debug({renderer, state, acts, act, tools, light}) {
   const sheet = document.createElement('style')
   sheet.textContent = style
   const panel = document.createElement('section')
@@ -24,7 +25,7 @@ export function debug({renderer, state, acts, act, tools}) {
   panel.setAttribute('aria-label','Debug panel')
   panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div>
     <canvas class="graph" width="424" height="72"></canvas><dl></dl>
-    <h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>World</h2><div class="row tools"></div>`
+    <h2>Hour <output></output></h2><div class="hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>World</h2><div class="row tools"></div>`
   document.head.append(sheet)
   document.body.append(panel)
   const find = name => panel.querySelector(name)
@@ -44,6 +45,16 @@ export function debug({renderer, state, acts, act, tools}) {
   const mark = () => speeds.forEach(([rate,made]) => made.setAttribute('aria-pressed',rate === api.rate))
   for (const name of acts) button('.acts',name,() => act(name))
   for (const [name,run] of Object.entries(tools)) button('.tools',name,run)
+
+  // Drag through the day. `auto` lets it follow the clock again.
+  const slider = find('.hour input'), told = find('output')
+  const tell = () => {
+    const minutes = Math.round(light.hour*60)%1440
+    told.textContent = `${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`
+  }
+  slider.addEventListener('input',() => { light.hour = Number(slider.value); tell() })
+  slider.addEventListener('change',() => slider.blur())
+  button('.hour','auto',() => { light.hour = null })
 
   const values = {}
   function show(name, value) {
@@ -85,6 +96,8 @@ export function debug({renderer, state, acts, act, tools}) {
       show('draws',`${calls}`)
       show('triangles',`${(triangles/1000).toFixed(0)}k`)
       for (const [name,value] of Object.entries(state())) show(name,value)
+      if (document.activeElement !== slider) slider.value = light.hour
+      tell()
       since = last
       frames = worst = work = 0
       if (panel.classList.contains('small')) return

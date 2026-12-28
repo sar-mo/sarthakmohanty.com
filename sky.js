@@ -77,6 +77,7 @@ export function daylight(scene, coarse) {
   scene.fog = new THREE.Fog('#fff',38,82)
 
   let forced = null
+  let pinned = null
   let day = null
   let golden = 0
   let early = 0
@@ -85,10 +86,15 @@ export function daylight(scene, coarse) {
   const rise = new THREE.Vector3()
   const asked = Number(new URLSearchParams(location.search).get('hour') ?? NaN)
 
-  function weights() {
+  function clockHour() {
+    if (pinned !== null) return pinned
+    if (forced) return forced === 'day' ? 13 : 0
+    if (asked >= 0 && asked <= 24) return asked
     const now = new Date()
-    let hour = forced === 'day' ? 13 : forced === 'night' ? 0 : now.getHours()+now.getMinutes()/60
-    if (forced === null && asked >= 0 && asked <= 24) hour = asked
+    return now.getHours()+now.getMinutes()/60
+  }
+  function weights() {
+    const now = new Date(), hour = clockHour()
     // Shorter days in winter, longer in summer.
     const season = Math.cos((now.getMonth()+now.getDate()/31+.35)/12*2*Math.PI)
     const rise = 6.4+.9*season
@@ -106,17 +112,20 @@ export function daylight(scene, coarse) {
   return {
     uniforms, sun,
     get night() { return uniforms.night.value },
+    /* The hour being shown. Setting one holds it there; null lets it go. */
+    get hour() { return clockHour() },
+    set hour(value) { pinned = value; if (value === null) forced = null },
     /* Is it dark, or on its way there? */
     get dark() { return weights().day < .5 },
     toggle() {
       const wanted = this.dark ? 'day' : 'night'
-      forced = null
+      forced = pinned = null
       // Follow the clock again whenever it already agrees.
       if (this.dark !== (wanted === 'night')) forced = wanted
     },
     update(dt, time, focus) {
       const next = weights()
-      const ease = day === null ? 1 : 1-Math.exp(-1.6*dt)
+      const ease = day === null || pinned !== null ? 1 : 1-Math.exp(-1.6*dt)
       day = mix(day ?? 0,next.day,ease)
       golden = mix(golden,next.golden,ease)
       early = mix(early,next.dawn,ease)
