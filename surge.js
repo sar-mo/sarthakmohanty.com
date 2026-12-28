@@ -38,6 +38,13 @@ for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) {
   hold[k] = .22+7*Math.max(0,1-rim/14)**2
 }
 
+// Read between the cells, as the graphics card does.
+function between(all, x, z) {
+  const u = clamp((x-west)/cell-.5,0,wide-1.001), v = clamp((z-north)/cell-.5,0,tall-1.001)
+  const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*wide+i
+  return (all[k]*(1-a)+all[k+1]*a)*(1-b)+(all[k+wide]*(1-a)+all[k+wide+1]*a)*b
+}
+
 const shots = []
 let awake = false, turn = 0, rested = 0
 // The rows with anything going on in them. The rest are left alone.
@@ -65,15 +72,12 @@ export const surge = {
   /* How far these waves lift the water here. */
   at(x, z) {
     if (!awake) return 0
-    const u = clamp((x-west)/cell-.5,0,wide-1.001), v = clamp((z-north)/cell-.5,0,tall-1.001)
-    const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*wide+i
-    return (level[k]*(1-a)+level[k+1]*a)*(1-b)+(level[k+wide]*(1-a)+level[k+wide+1]*a)*b
+    return between(level,x,z)
   },
   /* How much of the sea's own wave is missing here, from 0 to 1. */
   gap(x, z) {
     if (!awake) return 0
-    const i = clamp(Math.round((x-west)/cell-.5),0,wide-1), j = clamp(Math.round((z-north)/cell-.5),0,tall-1)
-    return calm[j*wide+i]
+    return between(calm,x,z)
   },
   /* Which way they are carrying the water, for whatever floats on it. */
   flow(x, z, into) {
