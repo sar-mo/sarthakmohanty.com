@@ -358,7 +358,10 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   let idle = 2
 
   return {
-    base, crown, girth, trunk:[bark], loose, group, leaf:{geometry:single,material:fallen.material,tones},
+    base, crown, girth, trunk:[bark], loose, group,
+    // For whoever eats them.
+    toadstools:caps.map(([x,z,size]) => ({x,z,size})),
+    leaf:{geometry:single,material:fallen.material,tones},
     obstacle:post(base,girth+.98),
     /* Would the canopy hide something standing here? */
     covers(point, margin = 0) {
