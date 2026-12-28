@@ -1229,9 +1229,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.height = intent.lean = 0
       intent.fuss = false
       perk(2.4)
-      // Across and back as we see it, and then to the far side of what is left.
+      // Right across as we see it, and back to the far side of what is left. There
+      // are not so many that it can do more and still have some to blow on.
       const side = Math.sin(Math.atan2(player.x-x,player.z-z)-front) > 0 ? 1 : -1
-      for (const [angle,away] of [[front-side*1.7,.8],[front+side*1.75,.75],[front+Math.PI,.35]]) {
+      for (const [angle,away] of [[front-side*1.7,.8],[front+Math.PI,.35]]) {
         if (!edge(angle,radius*away)) continue
         yield* bound(spot.clone(),3.8,.35)
         // Pull up short: weight pitches forward, then settles.
@@ -1268,7 +1269,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.eye = 1.6
       say?.('happy')
       // Up they go, and its head goes up after them.
-      yield* ease(.9,k => { intent.pitch = -.2+.6*k; intent.yaw = viewYaw-.45*k; intent.roll = .16*Math.sin(k*5) })
+      yield* ease(.9,k => { intent.pitch = -.2+.6*k; intent.yaw = viewYaw+.45*k; intent.roll = .16*Math.sin(k*5) })
       intent.roll = 0
       intent.yaw = viewYaw
       intent.pitch = .1
