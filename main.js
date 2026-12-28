@@ -142,7 +142,7 @@ const listen = sound({
 })
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
-const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, onFire({origin,direction,length,hit,barred}) {
+const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height, onFire({origin,direction,length,hit,barred}) {
   burn.line(origin,direction,length)
   sparks.smoulder(origin,direction,length)
   burn.uniforms.blast.value.set(origin.x,origin.z,origin.x+direction.x*length,origin.z+direction.z*length)
@@ -175,6 +175,7 @@ const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks,
   sea.shock(origin,direction,length,adrift)
   clocks.shock(origin,direction,length)
   if (hit && Math.hypot(hit.x-oak.base.x,hit.z-oak.base.z) < 1) oak.bump(direction.x,direction.z,2.2)
+  if (hit && Math.hypot(hit.x-buried.board.at.x,hit.z-buried.board.at.z) < 1.2) buried.board.knock(direction.x,direction.z,4.5)
   if (hit) stones.disturb(hit,2,direction.x,direction.z,5)
   for (const {position} of stones.stones) {
     const along = (position.x-origin.x)*direction.x+(position.z-origin.z)*direction.z
@@ -439,7 +440,10 @@ function collide(speed) {
     const side = direction.x*(player.z-at.z)-direction.z*(player.x-at.x)
     knock((side < 0 ? -1 : 1)*(3+7*force))
     listen.creak(at)
-  } else listen.knock(force,thing.center)
+  } else {
+    if (thing === buried.board.obstacle) buried.board.knock(direction.x,direction.z,1.4+2.6*force)
+    listen.knock(force,thing.center)
+  }
   // Everyone nearby feels it, and whoever is sitting up there more than most.
   life.startle(thing.center,3+5*force,'thump',.3+.6*force)
   if (!calm.matches && force > .5) { shake = Math.max(shake,.22*force); kick.copy(direction).multiplyScalar(.08) }

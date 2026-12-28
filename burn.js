@@ -49,8 +49,10 @@ export function burnField() {
       for (let s = .5; s < length; s += cell*.7) {
         const x = from.x+direction.x*s
         const z = from.z+direction.z*s
-        const heat = Math.max(.35,Math.min(1,1.3-.2*Math.max(0,from.y-height(x,z))))
-        const reach = .72*heat + .16*Math.sin(s*1.9) + .1*Math.sin(s*5.3)
+        const over = Math.max(0,from.y+direction.y*s-height(x,z))
+        const heat = Math.min(1,1.3-.2*over)*Math.max(0,Math.min(1,(3.4-over)/1.2))
+        if (heat < .1) continue
+        const reach = .74*heat + .07*Math.sin(s*1.9) + .06*Math.sin(s*5.3)
         for (let w = -1; w <= 1; w += cell*.7) {
           const edge = Math.abs(w)/reach
           if (edge > 1) continue

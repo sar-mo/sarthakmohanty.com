@@ -18,7 +18,7 @@ function water(x, z, time) {
   const over = standing(x,z,time)
   if (!surge.awake) return over
   const s = seaward(x,z)
-  if (s > 0) return Math.max(.02,over+surge.at(x,z))
+  if (s > 0) return Math.max(.02,over+surge.at(x,z)-surge.gap(x,z)*breaker(s,z,time))
   return over || wash(z,time)+s <= 0 ? over : .03
 }
 
@@ -72,7 +72,7 @@ export function coast(coarse) {
         bool covered = over > 0.;
         // The sheet carries its foam with it, up the sand and back down, and a
         // breaking wave shoves what is already there ahead of it.
-        vec3 wave = breakerAt(s,z,seaTime);
+        vec3 wave = wavesAt(s,place,seaTime);
         // Where a wave from a shot meets one from the sea the two heights add up,
         // and together they can go over where neither would alone.
         float steep = length(surgeSlope(place));
@@ -254,7 +254,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         float s = seaward(p);
         float open = chopAt(s);
         vec4 swell = swellAt(p)*open;
-        vec3 wave = breakerAt(s,p.y,seaTime);
+        vec3 wave = wavesAt(s,p,seaTime);
         vec3 surge = surgeAt(p);
         float film = .025+.055*smoothstep(0.,1.2,washAt(p.y,seaTime)+surge.y+s);
         float y = max(${tide}+flood+wave.x+swell.x*.62+surge.x*smoothstep(0.,.8,s),bed+film);
@@ -307,12 +307,12 @@ export function sea(scene, sky, shore, sparks, coarse) {
           slope = vec2(swellAt(p+vec2(e,0.)).x-here.x,swellAt(p+vec2(0.,e)).x-here.x)/e*.62*open;
           froth = here.w*open;
         }
-        float here = breakerAt(s,p.y,seaTime).x;
-        roller = vec2(here,(here-breakerAt(s+.09,p.y,seaTime).x)/.09);
+        float here = wavesAt(s,p,seaTime).x;
+        roller = vec2(here,(here-wavesAt(s+.09,p-vec2(.09,0.),seaTime).x)/.09);
         slope.x += roller.y;
         // Only the tallest crests out there blow over into white.
         froth *= smoothstep(.1,.26,here);
-        slope.y += (breakerAt(s,p.y+.2,seaTime).x-here)/.2;
+        slope.y += (wavesAt(s,p+vec2(0.,.2),seaTime).x-here)/.2;
         // A wave from a shot is as solid as the rest, whichever way it is going.
         // Its near side is the one we see in shade.
         // It lies across the strokes as often as along them, so it is read closer

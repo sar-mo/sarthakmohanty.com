@@ -1,12 +1,15 @@
 import * as THREE from 'three'
-import { flood, height, seaward, tide, waterline } from './terrain.js'
-import { breaker } from './shore.js'
+import { flood, height, seaward, shoreline, tide, waterline } from './terrain.js'
+import { breaker, wash } from './shore.js'
 
 /*
  * Waves that something made, on top of the ones the sea brings. Real water on a
  * coarse grid: it falls downhill, carries on past level, and goes faster where
  * it is deep. The breakers count as depth, so a wave speeds up and stretches
  * as it climbs one, piles up in the shallows, and is thrown back by a rock.
+ *
+ * A shot also flattens whatever wave it goes through. The gap it leaves is
+ * carried in with that wave, closing slowly, all the way up the sand.
  */
 const cell = .25, wide = 104, tall = 240, west = -39, north = -30
 const gravity = 7
@@ -16,9 +19,9 @@ const every = 4, across = wide/every+1, down = tall/every+1
 
 const clamp = (v, a, b) => Math.max(a,Math.min(b,v))
 const level = new Float32Array(count), east = new Float32Array(count), south = new Float32Array(count)
-const press = new Float32Array(count), depth = new Float32Array(count), bed = new Float32Array(count), hold = new Float32Array(count)
-const solid = new Uint8Array(count), swell = new Float32Array(across*down)
-const lap = new Float32Array(tall), rush = new Float32Array(tall)
+const calm = new Float32Array(count), press = new Float32Array(count), depth = new Float32Array(count), bed = new Float32Array(count), hold = new Float32Array(count)
+const pace = new Float32Array(count), solid = new Uint8Array(count), swell = new Float32Array(across*down)
+const lap = new Float32Array(tall), rush = new Float32Array(tall), dent = new Float32Array(tall)
 const data = new Uint16Array(count*4)
 const map = new THREE.DataTexture(data,wide,tall,THREE.RGBAFormat,THREE.HalfFloatType)
 map.minFilter = map.magFilter = THREE.LinearFilter
@@ -27,6 +30,9 @@ map.needsUpdate = true
 for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) {
   const k = j*wide+i
   bed[k] = height(west+(i+.5)*cell,north+(j+.5)*cell)
+  // How fast the breakers come in here; see travel() in shore.js.
+  const out = Math.max(0,shoreline(north+(j+.5)*cell)-west-(i+.5)*cell)
+  pace[k] = 1/(.7+.5*Math.exp(-out/5))
   // The far edges soak a wave up, or it would come back off nothing.
   const rim = Math.min(i,j,tall-1-j)
   hold[k] = .22+7*Math.max(0,1-rim/14)**2
@@ -63,6 +69,12 @@ export const surge = {
     const i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, k = j*wide+i
     return (level[k]*(1-a)+level[k+1]*a)*(1-b)+(level[k+wide]*(1-a)+level[k+wide+1]*a)*b
   },
+  /* How much of the sea's own wave is missing here, from 0 to 1. */
+  gap(x, z) {
+    if (!awake) return 0
+    const i = clamp(Math.round((x-west)/cell-.5),0,wide-1), j = clamp(Math.round((z-north)/cell-.5),0,tall-1)
+    return calm[j*wide+i]
+  },
   /* Which way they are carrying the water, for whatever floats on it. */
   flow(x, z, into) {
     const i = Math.round((x-west)/cell-.5), j = Math.round((z-north)/cell-.5)
@@ -85,7 +97,7 @@ export const surge = {
     let most = 0, grow = false, sink = false
     for (let j = top; j <= low; j++) {
       let here = 0
-      for (let k = j*wide; k < (j+1)*wide; k++) { const a = Math.abs(level[k]); if (a > here) here = a }
+      for (let k = j*wide; k < (j+1)*wide; k++) { const a = Math.max(Math.abs(level[k]),calm[k]*.05); if (a > here) here = a }
       // They spread a few rows a frame at most.
       if (here > .001) { if (j < top+6) grow = true; if (j > low-6) sink = true }
       if (here > most) most = here
@@ -94,16 +106,18 @@ export const surge = {
     if (sink) low = Math.min(tall-1,low+6)
     for (let j = top; j <= low; j++) {
       const i = clamp(Math.floor((waterline(north+(j+.5)*cell)-.7-west)/cell),0,wide-1)
-      const want = clamp(level[j*wide+i]*7,0,1.5), was = lap[j]
+      // A wave that lost its middle does not reach as far there.
+      dent[j] = Math.max(calm[j*wide+i],dent[j]*Math.exp(-dt*.35))
+      const want = clamp(level[j*wide+i]*7,0,1.5)-.8*dent[j]*wash(north+(j+.5)*cell,time), was = lap[j]
       lap[j] += (want-was)*(1-Math.exp(-dt*(want > was ? 5 : 1.1)))
       rush[j] = (lap[j]-was)/dt
-      if (lap[j] > most) most = lap[j]
+      if (Math.abs(lap[j]) > most) most = Math.abs(lap[j])
     }
     if (most < .008 && !shots.length) {
       awake = false
       top = tall
       low = 0
-      for (const all of [level,east,south,lap,rush]) all.fill(0)
+      for (const all of [level,east,south,lap,rush,calm,dent]) all.fill(0)
     }
     write()
     this.uniforms.surging.value = awake ? 1 : 0
@@ -145,8 +159,15 @@ function step(dt) {
       // The blow, and then the curtain of water it threw up coming back down.
       const t = shot.age-s*.02
       const blow = (t > 0 && t < .24 ? 1 : 0)+.5*Math.exp(-(((t-1)/.16)**2))
+      if (t > 0 && t < .3) { const cut = Math.exp(-d*d*1.5)*Math.min(1,.4+s*.5); if (cut > calm[j*wide+i]) calm[j*wide+i] = cut }
       press[j*wide+i] += blow*3.1*Math.min(1,.4+s*.5)*Math.min(1,depth[j*wide+i]/.75)*Math.exp(-d*d*4)
     }
+  }
+  // The gap goes in at the pace of the wave it was cut from.
+  const fade = Math.exp(-dt*.1)
+  for (let j = Math.max(0,top); j <= Math.min(tall-1,low); j++) for (let k = j*wide+wide-1; k > j*wide; k--) {
+    if (calm[k] < .002 && calm[k-1] < .002) { calm[k] = 0; continue }
+    calm[k] = (calm[k]+(calm[k-1]-calm[k])*pace[k]*dt/cell)*fade
   }
   const pull = gravity*dt/cell
   for (let j = y0; j < y1; j++) for (let i = 1; i < wide-1; i++) {
@@ -192,6 +213,7 @@ function write() {
       data[k*4] = level[k] ? half(level[k]) : 0
       data[k*4+1] = far
       data[k*4+2] = fast
+      data[k*4+3] = calm[k] ? half(calm[k]) : 0
     }
   }
   map.needsUpdate = true
@@ -205,6 +227,12 @@ export const surgeShader = `
   vec3 surgeAt(vec2 p) {
     if (surging < .5) return vec3(0.);
     return textureLod(surgeMap,clamp((p-vec2(${west}.,${north}.))/vec2(${wide*cell}.,${tall*cell}.),0.,1.),0.).xyz;
+  }
+  // The sea's own waves, less whatever a shot has knocked out of them.
+  vec3 wavesAt(float s, vec2 p, float t) {
+    vec3 wave = breakerAt(s,p.y,t);
+    if (surging > .5) wave.xz *= 1.-textureLod(surgeMap,clamp((p-vec2(${west}.,${north}.))/vec2(${wide*cell}.,${tall*cell}.),0.,1.),0.).w;
+    return wave;
   }
   vec2 surgeSlope(vec2 p) {
     if (surging < .5) return vec2(0.);

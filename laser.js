@@ -9,7 +9,7 @@ const up = new THREE.Vector3(0,1,0)
 const outward = new THREE.Vector3(0,0,1)
 const smooth = THREE.MathUtils.smoothstep
 
-export function laser(scene, targets = [], {onFire, dust, reach = () => 32} = {}) {
+export function laser(scene, targets = [], {onFire, dust, reach = () => 32, ground = () => -99} = {}) {
   const origin = new THREE.Vector3()
   const direction = new THREE.Vector3()
   const ray = new THREE.Raycaster()
@@ -161,7 +161,23 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32} = {}
     marks.push(mark)
   }
 
+  // Level, unless there is a hill ahead: then it tips up just far enough to
+  // clear it, or it would go in at the bottom while its scorch went over the top.
+  function climb() {
+    direction.y = 0
+    direction.normalize()
+    let rise = 0
+    for (let s = 2.5; s < 40; s += 1) {
+      const x = origin.x+direction.x*s, z = origin.z+direction.z*s
+      if (Math.hypot(x,z) > reach(x,z)) break
+      rise = Math.max(rise,(ground(x,z)+.75-origin.y)/s)
+    }
+    direction.y = Math.min(.32,rise)
+    direction.normalize()
+  }
+
   function sweep() {
+    climb()
     ray.set(origin,direction)
     // Nothing leaves the meadow: it ends on the barrier if nothing is in the way.
     let edge = 0, past = 64

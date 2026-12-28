@@ -89,7 +89,7 @@ const bending = `
   vec3 bent(vec3 p) {
     float h = max(0.,p.y-foot.y)/${tall.toFixed(1)}, b = h*sqrt(h), ph = p.x*2.1+p.y*1.3+p.z*1.7;
     vec2 d = lean.xy*b+b*.018*vec2(sin(time*1.7+ph),cos(time*1.3+ph));
-    d += lean.z*b*vec2(sin(time*21.+ph*1.6),sin(time*25.+ph*2.1));
+    d += lean.z*b*vec2(sin(time*8.+ph*1.6),sin(time*9.5+ph*2.1));
     vec2 off = p.xz-press.xy;
     float l = length(off);
     d += off/max(l,.05)*press.z*(1.-smoothstep(.2,1.5,l))*(.35+.65*h);
@@ -267,7 +267,7 @@ export function hibiscus(world) {
       sunny = leafy*smoothstep(-.1,.6,dot(normalize(joint-foot-vec3(0.,1.1,0.)),toSun));
       vec3 q = mix(p,joint,charring*.93*leafy)+bent(joint);
       // Leaves turn a little on their stalks as well.
-      q.y += leafy*distance(p,joint)*(.05*sin(time*2.3+joint.x*9.+joint.z*7.)+lean.z*3.*sin(time*19.+joint.x*31.+joint.y*23.));
+      q.y += leafy*distance(p,joint)*(.05*sin(time*2.3+joint.x*9.+joint.z*7.)+lean.z*1.6*sin(time*8.5+joint.x*31.+joint.y*23.));
       return q;
     }
   `
@@ -543,8 +543,8 @@ export function hibiscus(world) {
   let vx = 0, vz = 0
   function swayed(p, into) {
     const h = Math.max(0,p.y-at.y)/tall, b = h*Math.sqrt(h), ph = p.x*2.1+p.y*1.3+p.z*1.7, t = uniforms.time.value
-    let dx = lean.x*b+b*.018*Math.sin(t*1.7+ph)+lean.z*b*Math.sin(t*21+ph*1.6)
-    let dz = lean.y*b+b*.018*Math.cos(t*1.3+ph)+lean.z*b*Math.sin(t*25+ph*2.1)
+    let dx = lean.x*b+b*.018*Math.sin(t*1.7+ph)+lean.z*b*Math.sin(t*8+ph*1.6)
+    let dz = lean.y*b+b*.018*Math.cos(t*1.3+ph)+lean.z*b*Math.sin(t*9.5+ph*2.1)
     const ox = p.x-press.x, oz = p.z-press.y, l = Math.hypot(ox,oz), give = press.z*(1-smooth(l,.2,1.5))*(.35+.65*h)/Math.max(l,.05)
     dx += ox*give; dz += oz*give
     return into.set(dx,-.22*(dx*dx+dz*dz),dz)
@@ -560,7 +560,7 @@ export function hibiscus(world) {
   function tremble(from, force = 1) {
     const dx = at.x-(from?.x ?? at.x-1), dz = at.z-(from?.z ?? at.z), d = Math.hypot(dx,dz) || 1
     vx += dx/d*force*1.5; vz += dz/d*force*1.5
-    lean.z = Math.min(.055,lean.z+.045*force)
+    lean.z = Math.min(.045,lean.z+.03*force)
     if (dew.value > .15) {
       for (const site of sites) if (Math.random() < force*.8) drip(site)
       dry = Math.min(1,dry+force*.6)
@@ -624,8 +624,13 @@ export function hibiscus(world) {
       site.show = ease(site.show,w.show*smooth(well,.2,.8),pace)
       site.grow = ease(site.grow,w.grow*(.05+.95*smooth(well,0,.7)),pace)
       // A bee is heavy for a flower: it dips when one lands and springs back.
-      site.dipping += ((site.bee?.weight ?? 0)*.13-site.dip)*90*dt-site.dipping*5*dt
-      site.dip += site.dipping*dt
+      // Far away this runs once a second, and a spring stepped that coarsely
+      // flies apart, so then it simply goes where it is heading.
+      const droop = (site.bee?.weight ?? 0)*.13
+      if (dt > .05) { site.dip = droop; site.dipping = 0 } else {
+        site.dipping += (droop-site.dip)*90*dt-site.dipping*9*dt
+        site.dip = clamp(site.dip+site.dipping*dt,-.08,.2)
+      }
       site.guest = ease(site.guest,site.bee?.asleep ? 1 : 0,dt/3)
       if (!first && open === site.open && wilt === site.wilt && show === site.show && grow === site.grow && health === site.health && Math.abs(site.dip-dip) < 1e-5 && guest === site.guest) continue
       moved = true
@@ -700,7 +705,7 @@ export function hibiscus(world) {
       vx += ((.94*(breeze+gust*.3*(1+.3*Math.sin(time*9)))-lean.x)*42-vx*3.4)*dt
       vz += ((-.34*(breeze+gust*.3)-lean.y)*42-vz*3.4)*dt
       lean.x += vx*dt; lean.y += vz*dt
-      lean.z = Math.max(gust*.012,lean.z*Math.exp(-2.1*dt))
+      lean.z = Math.max(gust*.012,lean.z*Math.exp(-1.7*dt))
       if (lean.z < .0004) lean.z = 0
       // The robot pushes in among the leaves, and they push back.
       const touch = smooth(radius+1.05-d,0,.7)
