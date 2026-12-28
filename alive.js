@@ -15,7 +15,10 @@ const open = [-9.5,4.6]
 const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 && seaward(x,z) < 1.1 ||
   Math.abs(x+3) < 11 && z > 0 && z < 19.4 || Math.hypot(x-17,z-6) < 6.5
 // Who it likes to watch, and how close it dares to come.
-const shy = {rabbit:3.5, bird:3.6, gull:4, crab:2.6, duck:3.5, duckling:3.4, snail:2}
+const shy = {rabbit:3.5, bird:3.6, gull:4, crab:3.5, duck:4.1, duckling:4, snail:2}
+const kinds = Object.keys(shy)
+// What they are up to, or the mood they are in, when they will not play.
+const busy = new Set(['flying','flee','defend','under','peek','dive','bound','alarm','lure','lead','rush','chase','travelling','resting','sleeping'])
 
 // A damped spring. Damping below one leaves a little overshoot.
 function spring(value, frequency, damping) {
@@ -117,7 +120,15 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     const along = (center.x-point.x)*view.x + (center.z-point.z)*view.z
     const across = (center.x-point.x)*view.z - (center.z-point.z)*view.x
     return along < 0 || along > 3.2 || Math.abs(across) > radius - .9
-  })
+  }) && !shaded(point)
+  // The hibiscus is wider than the part of it he can bump into.
+  const shaded = point => {
+    const bush = wild?.hibiscus
+    if (!bush?.at) return false
+    const far = Math.hypot(view.x,view.z), dx = bush.at.x-point.x, dz = bush.at.z-point.z
+    const along = (dx*view.x+dz*view.z)/far, across = (dx*view.z-dz*view.x)/far
+    return along > 0 && along < 3.4 && Math.abs(across) < 1.9
+  }
 
   // Fan out from the direct route and take the smallest detour that is open.
   function route(goal) {
@@ -377,6 +388,33 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     } else {
       for (const nod of [.2,-.04,.2,-.04]) { intent.lean = nod; intent.height = -nod*1.6; yield* rest(.24) }
     }
+  }
+
+  // They left before it could say hello. It watches them go, and wilts.
+  function* missed({at,hidden}) {
+    // Somebody else will do, and sooner than usual.
+    last.company = clock-34
+    intent.goal = null
+    intent.gaze = hidden ? null : at
+    intent.roll = 0
+    intent.height = .1
+    intent.neck = .16
+    intent.eye = 1.6
+    perk(1.6)
+    for (let t = 0; t < .8;) {
+      if (!hidden) intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+      t += yield
+    }
+    intent.gaze = null
+    intent.yaw = intent.face = viewYaw+either(.5)
+    intent.neck = 0
+    yield* ease(.45,k => { intent.height = .1-.4*k; intent.pitch = -.35*k; intent.lid = 1-.4*k })
+    yield* rest(.45)
+    intent.lid = 1
+    intent.pitch = intent.height = 0
+    wiggle = .5
+    blink()
+    yield* rest(.3)
   }
 
   const behaviors = {
@@ -1669,7 +1707,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.eye = 1.4
       intent.roll = either(.16)
       yield* rest(.35)
-      if (!inSight(friend)) return
+      if (!inSight(friend)) return yield* missed(friend)
       intent.roll = 0
       intent.height = -.16
       // Round to a side of them from which both faces can be seen.
@@ -1677,30 +1715,38 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       let best = Infinity
       for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
         const angle = front+side*turn, x = at.x-Math.sin(angle)*keep, z = at.z-Math.cos(angle)*keep
-        const cost = Math.hypot(x-player.x,z-player.z)*.7+2.4*Math.abs(turn-.9)
+        const cost = Math.hypot(x-player.x,z-player.z)*.7+2.4*Math.abs(turn-.9)+(visible(spot.set(x,0,z)) ? 0 : 2.5)
         if (within(x,z) > -.6) continue
         // Not through the middle of them.
         const dx = x-player.x, dz = z-player.z, t = clamp(((at.x-player.x)*dx+(at.z-player.z)*dz)/(dx*dx+dz*dz || 1),0,1)
         if (cost >= best || Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) < keep*.72 || !free(spot.set(x,0,z),.05)) continue
         best = cost; stand.set(x,0,z)
       }
-      if (best < 9) yield* travel(stand,1.7,.15,() => !inSight(friend) || flat(at,player) < keep*.7,1.4)
+      // Quick while it is far off, and on tiptoe for the last of it: they mind the
+      // hurry more than they mind him.
+      let crept = 0
+      if (best < 9) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > 2.6 && flat(at,player) < keep+.8,1.4),dt => {
+        const near = flat(at,player) < keep+2
+        if (near) crept += dt
+        intent.speed = near ? 1 : 2.4
+        intent.height = near ? -.24 : -.05
+      })
       else if (flat(at,player) > keep+.6) {
         const away = flat(at,player), go = away-keep
         stand.set(player.x+(at.x-player.x)/away*go,0,player.z+(at.z-player.z)/away*go)
         if (free(stand)) yield* travel(stand,1.6,.12,() => !inSight(friend) || flat(at,player) < keep,1.2)
       }
-      if (!inSight(friend)) return
+      if (!inSight(friend)) return yield* missed(friend)
       intent.height = -.4
       intent.neck = .06
       for (let t = 0; t < 1.1; ) {
-        if (!inSight(friend) || flat(at,player) >= 8) return
+        if (!inSight(friend) || flat(at,player) >= 8) return yield* missed(friend)
         intent.face = Math.atan2(player.x-at.x,player.z-at.z)
         intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
         intent.roll = t < .55 ? .24 : -.22
         t += yield
       }
-      if (!inSight(friend)) return
+      if (!inSight(friend)) return yield* missed(friend)
       // It cannot help itself.
       intent.roll = 0
       intent.height = .05
@@ -1713,16 +1759,23 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.height = -.3
       intent.eye = 1.7
       yield* rest(.5)
-      if (!inSight(friend)) return
+      if (!inSight(friend)) return yield* missed(friend)
       // Its turn, then theirs: it does what they do, as well as something that
       // shape can, and they show it how that really goes.
       const {kind} = friend
+      let answered = false
       for (let round = 0; round < 3; round++) {
         yield* mimic(kind,round)
         intent.roll = intent.shift = intent.lean = 0
         intent.height = -.14
         const long = inSight(friend) ? friend.reply?.() ?? 0 : 0
-        if (!long) { if (round) break; yield* rest(.3); continue }
+        if (!long) {
+          if (round === 1 && !answered) return yield* missed(friend)
+          if (round) break
+          yield* rest(.3)
+          continue
+        }
+        answered = true
         intent.eye = 1.55
         for (let t = 0; t < long;) {
           intent.face = Math.atan2(player.x-at.x,player.z-at.z)
@@ -1734,6 +1787,13 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         perk(1.8)
         wiggle = .7
         yield* rest(.35)
+        if (round < 2) continue
+        // Did you see that?
+        intent.gaze = null
+        intent.yaw = viewYaw
+        intent.pitch = .25
+        intent.roll = either(.2)
+        yield* rest(.8)
       }
       intent.roll = intent.shift = intent.lean = 0
       intent.height = 0
@@ -1888,11 +1948,19 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   }
 
   // Someone to watch, who is on the ground and was not the last one either.
-  function inSight({at,hidden}) {
-    return !hidden && at.y > -1.4 && at.y-height(at.x,at.z) < 1.4
+  function inSight({at,hidden,out,here}) {
+    return !hidden && out !== false && here !== false && at.y > -1.4 && at.y-height(at.x,at.z) < 1.4
+  }
+  // Worth walking up to: someone who is up, about, able to answer, and not
+  // already leaving. A crab down its hole and a gull out at sea are on the list too.
+  function willing(friend) {
+    // The ducks answer together, and not while their mother has gone ahead.
+    if (friend.kind.startsWith('duck') && wild.ducks?.family.mother.away) return false
+    return friend.reply && !friend.asleep && !friend.flying && !friend.panic &&
+      !(friend.mood > .5) && !busy.has(friend.mood) && !busy.has(friend.doing) && within(friend.at.x,friend.at.z) < -.6 && inSight(friend)
   }
   function nearby() {
-    return wild?.life.near(player,11,Object.keys(shy),watched,inSight)
+    return wild?.life.near(player,11,kinds,watched,willing)
   }
   function blooming() {
     const bush = wild?.hibiscus, down = bush?.fallen?.[0]
@@ -1929,7 +1997,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     things.ford = Math.abs(player.x) < 13 && player.z > 3 && {at:new THREE.Vector3(path(13),0,player.z < 15.7 ? 13 : 18.4), want:.8*wants('ford',26,170), far:8}
     if (wild) {
       const friend = nearby(), flower = blooming()
-      if (friend) things.company = {at:friend.at, want:2.2*wants('company',6,76), with:friend, far:10}
+      // Coming out of the garden he is on top of the rabbits before they can get used to him.
+      if (friend && !(lately === 'twin' && friend.kind === 'rabbit')) things.company = {at:friend.at, want:2.2*wants('company',6,76), with:friend, far:10}
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
@@ -1995,7 +2064,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     guest:{chase:4, sniff:1.4},
     company:{mirror:1.5, chase:.8, bump:.4},
     ford:{company:1.6, mirror:.5},
-    twin:{company:3, chase:1.5},
+    twin:{company:.3, chase:1.5},
     blossom:{dare:1.5, comb:1.5}
   }
 
@@ -2281,7 +2350,12 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     },
 
     /* The others have moved in. */
-    meet(world, solid = []) { wild = world; obstacles.push(...solid) },
+    meet(world, solid = []) {
+      wild = world
+      // Some, like the rocks over the burrows, were only put on the shared list,
+      // and he has his own copy of that: without them he walks into the ledge.
+      for (const thing of [...world.obstacles ?? [],...solid]) if (!obstacles.includes(thing)) obstacles.push(thing)
+    },
 
     /* The kick from a shot: chassis thrown back over planted feet. */
     recoil() {
