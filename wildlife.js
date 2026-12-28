@@ -17,7 +17,33 @@ import { crawlers } from './crawlers.js'
  * time behind the veil, so that the page still answers meanwhile, and the whole
  * world comes into view at once.
  */
-const makers = {banks, plants, garden, hibiscus, fireweed, songbirds, ducks, seaside, rabbits, spider, crawlers}
+// In the order they are made, with whichever of the others each one looks at. Any
+// of them may be missing, if it could not be made, so they ask with a `?.`.
+const makers = {
+  banks:{make:banks},
+  plants:{make:plants},
+  garden:{make:garden},
+  hibiscus:{make:hibiscus, uses:['fireweed']},
+  fireweed:{make:fireweed, uses:['hibiscus']},
+  songbirds:{make:songbirds, uses:['banks','plants','garden']},
+  ducks:{make:ducks},
+  seaside:{make:seaside},
+  rabbits:{make:rabbits, uses:['garden']},
+  spider:{make:spider},
+  crawlers:{make:crawlers}
+}
+/* The world as one of them sees it. While developing, using another without
+   saying so above is reported, or nobody would know that they are connected. */
+function view(world, name, uses = []) {
+  if (!import.meta.env.DEV) return world
+  return new Proxy(world,{get(all, key) {
+    if (key in makers && key !== name && !uses.includes(key)) {
+      uses = [...uses,key]
+      console.error(`${name} uses ${key} without saying so in wildlife.js`)
+    }
+    return all[key]
+  }})
+}
 const breath = () => new Promise(done => setTimeout(done))
 
 export async function wildlife(world) {
@@ -25,9 +51,9 @@ export async function wildlife(world) {
   world.flora = flora(scene,burn,sky,trail)
   world.zoo = menagerie(scene)
   const kinds = {}
-  for (const [name,make] of Object.entries(makers)) {
+  for (const [name,{make,uses}] of Object.entries(makers)) {
     await breath()
-    try { world[name] = kinds[name] = make(world) } catch (error) { console.error(name,error) }
+    try { world[name] = kinds[name] = make(view(world,name,uses)) } catch (error) { console.error(name,error) }
   }
   await breath()
   world.flora.settle()

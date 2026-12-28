@@ -190,6 +190,7 @@ export function rabbits(world) {
       }
     })
     Object.defineProperty(b,'game',{get:() => !(b.hidden || b.panic || b.air || b.crop || b.food || ['dive','peek','bound'].includes(b.doing))})
+    Object.defineProperty(b,'free',{get:() => b.game})
     b.at.set(home.x,height(home.x,home.z+1.1),home.z+1.1)
     return life.add(b)
   })

@@ -1033,6 +1033,7 @@ export function ducks(world) {
     for (const leg of b.legs) leg.at.copy(b.at)
     life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,visited,reply,
       get game() { return game() && (!b.young || b.mode === 'near') },
+      get free() { return this.game && !this.asleep && (b.young || !['travelling','resting','sleeping'].includes(mother.doing)) },
       get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood }})
   }
 
