@@ -99,7 +99,7 @@ export function crabs(world, beach) {
         if (me.fear < .55) return
         if (!me.out) { if (sunk < .8) start(under(between(4,10))) } else if (!scared()) start(flee())
       },
-      meet(match, side) { start(duel(match,side)) },
+      meet(match, side) { start(duel(match,side)); me.foe = side ? match.a : match.b },
       /* Somebody is on the doorstep. */
       roused() { if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) } },
       update
@@ -112,7 +112,7 @@ export function crabs(world, beach) {
     const pose = [holds.tuck,holds.tuck]
     let plan = under(between(1,9))
 
-    const start = next => { plan = next; goal = face = null; lift = crouch = 0; quick = 9 }
+    const start = next => { plan = next; me.foe = goal = face = null; lift = crouch = 0; quick = 9 }
     const both = hold => { pose[0] = pose[1] = hold }
     function* wait(s) { for (let t = 0; t < s; t += dt) yield }
     function* to(x, z, pace, near = .05, limit = 6) {
@@ -313,12 +313,11 @@ export function crabs(world, beach) {
       const lean = me.might+between(-.3,.3) > other.might ? 1 : -1
       const match = {a:me,b:other,x:(at.x+other.at.x)/2,z:(at.z+other.at.z)/2,turn:Math.atan2(other.at.x-at.x,other.at.z-at.z),
         show:between(1.6,3.4),shove:prize || Math.random() < .5 ? between(2.5,5) : 0,lean,prize,over:false}
-      me.foe = other; other.foe = me
       me.meet(match,0); other.meet(match,1)
     }
     function* duel(match, side) {
       me.doing = 'duel'
-      const other = me.foe = side ? match.a : match.b
+      const other = me.foe
       const stand = (gap, pace) => {
         const a = match.turn+(side ? 0 : Math.PI)
         goal ??= {x:0,z:0,pace}
@@ -346,9 +345,11 @@ export function crabs(world, beach) {
         }
         yield
       }
-      match.over = true
       goal = me.foe = null
       lift = 0
+      // A gull or a sudden footstep can end the contest without a winner.
+      if (!match.over && other.foe !== me) { both(holds.rest); return }
+      match.over = true
       if (side ? match.lean < 0 : match.lean > 0) {
         pose[weak] = holds.rest
         for (let i = 0; i < 2; i++) { pose[strong] = holds.high; lift = .4; yield* wait(.4); pose[strong] = holds.low; lift = 0; yield* wait(.35) }
@@ -434,8 +435,8 @@ export function crabs(world, beach) {
       me.tired = clamp(me.tired+dt*(me.out ? 1/75 : -1/22),0,2)
       if (!me.out || scared()) return
       if (chaser && !chaser.chasing) chaser = null
-      if (danger(1)) { me.foe = null; start(flee()) }
-      else if (me.doing === 'out' && Math.random() < .35) {
+      if (danger(1)) start(flee())
+      else if (!me.foe && me.doing === 'out' && Math.random() < .35) {
         const other = list.find(c => c !== me && c.out && !c.foe && c.doing === 'out' && away(c.at,at.x,at.z) < .95)
         if (other) challenge(other)
       }
