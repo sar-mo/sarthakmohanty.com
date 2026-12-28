@@ -98,7 +98,7 @@ export function meadow(scene, sky) {
       return target
     }
     const bloomer = {
-      x, y, z, length, top, health:1,
+      x, y, z, length, color, top, health:1,
       burn(delay) {
         // Still black: keep it that way and start the regrowth over.
         age = bloomer.health < .5 ? .3 : -delay

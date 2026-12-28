@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { height, path, run, breadth } from './terrain.js'
 import { gathered } from './flora.js'
-import { patterned } from './spider.js'
+import { mirrored, patterned, sheer } from './spider.js'
 import { solid } from './stencil.js'
 
 const {clamp, smoothstep, lerp} = THREE.MathUtils
@@ -100,14 +100,13 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
     load:0, home:true, wait:between(0,3), lost:0, greet:0, shy:between(0,3), roam:between(-3,3), scout:i < scouts}))
   // What they are after: petals and leaves that came down, or a beetle's shell.
   const bits = {
-    petal:patterned(new THREE.CircleGeometry(.17,7).scale(.8,1.1,1).rotateX(-Math.PI/2),(x,y,z) => z > .05 ? '#f4c9a0' : '#e8857a'),
-    leaf:patterned(new THREE.CircleGeometry(.17,6).scale(.62,1.25,1).rotateX(-Math.PI/2),x => x > 0 ? '#c9a24e' : '#b98a3c')
+    petal:sheer(patterned(new THREE.CircleGeometry(.17,7).scale(.8,1.1,1).rotateX(-Math.PI/2),(x,y,z) => z > .05 ? '#f4c9a0' : '#e8857a')),
+    leaf:sheer(patterned(new THREE.CircleGeometry(.17,6).scale(.62,1.25,1).rotateX(-Math.PI/2),x => x > 0 ? '#c9a24e' : '#b98a3c'))
   }
   // Cupped, so it stands off the ground.
   for (const shape of Object.values(bits)) { const at = shape.attributes.position; for (let i = 0; i < at.count; i++) at.setY(i,.018+Math.hypot(at.getX(i),at.getZ(i))**2*1.9); shape.computeVertexNormals() }
   const prize = {root:new THREE.Group(), looks:{}, phase:'none', left:0, wait:4, x:0, z:0, y:0, fall:0, turn:0, s:1, tone:0}
   for (const [name,shape] of Object.entries(bits)) prize.root.add(prize.looks[name] = zoo.part(shape))
-  // Seen from below as well, once the wind has it.
   prize.root.visible = false
   zoo.add(prize.root)
   let known = 0, bother = 0, near = true, thinking = 0
@@ -454,14 +453,18 @@ const turnTo = new THREE.Quaternion()
  * Ladybirds live on the flowers: up a stem, round the bloom, wings out, and
  * across to another. They will not fly in the cold or the wet.
  */
-function ladybirds({zoo, life, robot, flowers, wind, coarse}) {
-  const shield = patterned(gem(.034,.026,.05).translate(0,.012,0),(x,y,z) => z < -.026 ? (Math.abs(x) > .009 ? '#efe2c8' : '#231a1c') : '#2b1f20')
+function ladybirds({zoo, life, robot, flowers, wind, obstacles, coarse}) {
+  const shield = patterned(gem(.032,.02,.05).translate(0,.01,0),(x,y,z) => z < -.026 ? (Math.abs(x) > .009 ? '#efe2c8' : '#231a1c') : '#2b1f20')
   // Half a dome, hinged at the front, with its spots where they belong.
-  const half = new THREE.SphereGeometry(1,8,5,Math.PI/2,Math.PI,0,Math.PI/2).scale(.048,.046,.056)
+  const half = new THREE.SphereGeometry(1,8,5,Math.PI/2,Math.PI,0,Math.PI/2).scale(.048,.05,.056)
   const spots = [[.022,-.018],[.032,.012],[.014,.03]]
-  const case1 = patterned(half,(x,y,z) => spots.some(([a,b]) => Math.hypot(Math.abs(x)-a,z-b) < .0125) ? '#2a1a1c' : '#cf5a30').translate(0,.006,.034)
-  const wing = patterned(new THREE.ShapeGeometry(new THREE.Shape([[0,0],[.03,.02],[.13,.012],[.15,-.02],[.1,-.045],[.03,-.03]].map(p => new THREE.Vector2(...p)))).rotateX(-Math.PI/2),() => '#d8cfc4')
-  const tall = flowers.filter(f => f.length > .56)
+  const shell = sheer(patterned(half,(x,y,z) => spots.some(([a,b]) => Math.hypot(Math.abs(x)-a,z-b) < .0125) ? '#2a1a1c' : '#cf5a30').translate(0,.004,.034))
+  const wing = sheer(patterned(new THREE.ShapeGeometry(new THREE.Shape([[0,0],[.03,.02],[.13,.012],[.15,-.02],[.1,-.045],[.03,-.03]].map(p => new THREE.Vector2(...p)))).rotateX(-Math.PI/2),() => '#d8cfc4'))
+  const shells = [shell,mirrored(shell)], panes = [wing,mirrored(wing)]
+  // Not the coral ones, nor any that a rock stands on or in front of: nobody
+  // would see them there.
+  const clear = (x, z) => obstacles.every(rock => rock.gap(x,z) > -.55)
+  const tall = flowers.filter(f => f.length > .56 && f.color !== '#e98e6c' && clear(f.x,f.z) && clear(f.x+.35,f.z+1.1))
   const height0 = new THREE.Vector3(), push = new THREE.Vector3()
   const pick = (from, near, far) => {
     let best = null
@@ -474,8 +477,8 @@ function ladybirds({zoo, life, robot, flowers, wind, coarse}) {
   const all = Array.from({length:coarse ? 2 : 3},(_,n) => {
     const root = new THREE.Group(), body = zoo.part(shield)
     root.add(body)
-    const cases = [1,-1].map(side => { const hinge = new THREE.Group(), part = zoo.part(case1); hinge.position.set(0,.004,-.03); part.scale.x = side; hinge.add(part); root.add(hinge); return hinge })
-    const wings = [1,-1].map(side => { const hinge = new THREE.Group(), part = zoo.part(wing); hinge.position.set(side*.012,.03,-.012); part.scale.x = side; hinge.add(part); root.add(hinge); return {hinge,part} })
+    const cases = [1,-1].map(side => { const hinge = new THREE.Group(), part = zoo.part(shells[side > 0 ? 0 : 1]); hinge.position.set(0,.004,-.03); hinge.add(part); root.add(hinge); return hinge })
+    const wings = [1,-1].map(side => { const hinge = new THREE.Group(), part = zoo.part(panes[side > 0 ? 0 : 1]); hinge.position.set(side*.012,.03,-.012); hinge.add(part); root.add(hinge); return {hinge,part} })
     zoo.add(root)
     const flower = pick({x:n*6,z:4},0,12) ?? tall[n]
     const bug = {root,cases,wings,flower,state:'climb',up:between(.2,.7),round:between(0,6),open:0,spread:0,timer:between(2,7),velocity:new THREE.Vector3(),next:null,at:root.position,tried:0,seed:between(0,9)}
@@ -553,7 +556,7 @@ function ladybirds({zoo, life, robot, flowers, wind, coarse}) {
             const c = Math.sin(bug.round), s = Math.cos(bug.round), u = bug.up, on = smoothstep(u,.9,1)
             const y0 = height0.set(flower.x,flower.y,flower.z)
             at.lerpVectors(y0,push,Math.min(u,1))
-            at.x += c*lerp(.03,.06,on); at.z += s*lerp(.03,.06,on); at.y += on*.062
+            at.x += c*lerp(.03,.045,on); at.z += s*lerp(.03,.045,on); at.y += on*.086
             // Nose up on the stem, level on the bloom.
             root.rotation.set(lerp(1.45,-.12,on),bug.round+lerp(0,Math.PI/2,on),0,'YXZ')
           }
@@ -580,8 +583,9 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
     {geometry:slab(.13,.1,6).translate(-.33,.02,.2),color:'#a39a8d'}
   ]),{x:stone.x,z:stone.z,spin:.5,tilt:.07})
   const plates = 9, long = .185, gap = long/plates
-  const arch = i => { const r = .052*Math.sin((i+1.1)/(plates+1.2)*Math.PI)**.45; return patterned(new THREE.CylinderGeometry(r*1.02,r*.9,gap*1.35,7,1,true,Math.PI/2,Math.PI).rotateX(-Math.PI/2).rotateZ(Math.PI),(x,y) => i%2 ? y > r*.6 ? '#7d7a86' : '#5b5964' : y > r*.6 ? '#8d8a94' : '#66636f') }
-  const shapes = Array.from({length:plates},(_,i) => arch(i))
+  const girth = Array.from({length:plates},(_,i) => .052*Math.sin((i+1.1)/(plates+1.2)*Math.PI)**.45)
+  const arch = (r, i) =>  patterned(new THREE.CylinderGeometry(r*1.02,r*.9,gap*1.35,7,1,true,Math.PI/2,Math.PI).rotateX(-Math.PI/2).rotateZ(Math.PI),(x,y) => i%2 ? y > r*.6 ? '#7d7a86' : '#5b5964' : y > r*.6 ? '#8d8a94' : '#66636f')
+  const shapes = girth.map(arch)
   // Closed at both ends, or it would be a tunnel.
   const cap = patterned(gem(.034,.03,.014),() => '#4b4954')
   const walkers = [0,1].map(odd => {
@@ -636,7 +640,7 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
           if (out < stone.r+.08) { bug.vx += (at.x-stone.x)/out*dt*3; bug.vz += (at.z-stone.z)/out*dt*3 }
           at.x += bug.vx*dt; at.z += bug.vz*dt
           const v = Math.hypot(bug.vx,bug.vz)
-          if (v > .001) bug.ball.quaternion.premultiply(turn.setFromAxisAngle(axis.set(bug.vz/v,0,-bug.vx/v),v*dt/.075))
+          if (v > .001) bug.ball.quaternion.premultiply(turn.setFromAxisAngle(axis.set(bug.vz/v,0,-bug.vx/v),v*dt/.065))
         } else if (bug.curl < .1) {
           bug.timer -= dt
           if (bug.timer < 0) {
@@ -663,11 +667,19 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
         // Uncurling, it finds its feet again.
         if (!curling || bug.curl < .8) bug.ball.quaternion.slerp(upright,1-Math.exp(-6*dt))
         else if (bug.root.rotation.y) { bug.root.rotation.set(0,0,0) }
-        const bend = Math.max(.001,c*2*Math.PI*.9/long), radius = 1/bend
-        bug.ball.position.y = lerp(.012,.07,c)
-        const place = (part, s) => { const a = s*bend; part.position.set(0,-(1-Math.cos(a))*radius+radius*Math.min(1,c*1.05)*smoothstep(c,.3,1),Math.sin(a)*radius); part.rotation.x = a }
-        bug.segments.forEach((part,i) => place(part,(i-(plates-1)/2)*gap))
-        bug.ends.forEach((part,i) => { place(part,(i ? 1 : -1)*long*.47); part.scale.setScalar(1-c*.6) })
+        // Shut, the plates draw together inside and fan out to meet outside.
+        const drawn = 1-.6*c, bend = Math.max(.001,c*2*Math.PI*.95/(long*drawn)), radius = 1/bend
+        bug.ball.position.y = lerp(.012,.055,c)
+        const place = (part, s) => { const a = s*drawn*bend; part.position.set(0,-(1-Math.cos(a))*radius+radius*smoothstep(c,.3,1),Math.sin(a)*radius); part.rotation.x = a }
+        bug.segments.forEach((part,i) => { place(part,(i-(plates-1)/2)*gap); const full = lerp(1,.054/girth[i],c); part.scale.set(full,full,1+c) })
+        bug.ends.forEach((part,i) => {
+          // Head and tail tuck in and close the sides.
+          const s = i ? 1 : -1
+          place(part,s*long*.47)
+          part.position.lerp(axis.set(s*.03,0,0),c)
+          part.rotation.set(part.rotation.x*(1-c),c*Math.PI/2,0)
+          part.scale.set(1+.15*c,1+.3*c,1)
+        })
         bug.beat += speed*dt*170
         bug.legs.forEach((part,i) => { part.visible = c < .5; part.rotation.y = .1*Math.sin(bug.beat+i*Math.PI); part.position.y = .004*Math.max(0,Math.cos(bug.beat+i*Math.PI)) })
         bug.horns.visible = c < .5

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from './terrain.js'
 import { skyShader } from './sky.js'
 import { webSpan } from './plot.js'
@@ -29,6 +30,19 @@ export function patterned(geometry, tone) {
   flat.computeVertexNormals()
   return flat
 }
+
+/* The other wing of a pair: the same shape turned over, for the left side. */
+export function mirrored(geometry) {
+  const other = geometry.clone().scale(-1,1,1)
+  for (const {array} of Object.values(other.attributes)) for (let i = 0; i < array.length; i += 9) for (let k = 3; k < 6; k++) {
+    const kept = array[i+k]
+    array[i+k] = array[i+k+3]
+    array[i+k+3] = kept
+  }
+  return other
+}
+/* Something thin, seen from both sides. */
+export const sheer = geometry => mergeGeometries([geometry,mirrored(geometry).scale(-1,1,1)])
 
 /* An orb-weaver, nose toward -z and its back toward +y. */
 function weaver(zoo) {
@@ -577,7 +591,8 @@ export function spider(world) {
   }
 
   // --- what flies in ---
-  const wing = patterned(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([0,0,-.012, .062,.004,.02, .03,.002,.05],3)),() => '#c9ccd2')
+  const wing = sheer(patterned(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([0,0,-.012, .062,.004,.02, .03,.002,.05],3)),() => '#c9ccd2'))
+  const wings = [wing,mirrored(wing)]
   const gem = (x,y,z) => new THREE.OctahedronGeometry(1,1).scale(x,y,z)
   const blade = new THREE.BufferGeometry()
   blade.setAttribute('position',new THREE.Float32BufferAttribute([0,0,-.08, .042,.01,0, 0,-.006,.02, 0,0,-.08, 0,-.006,.02, -.042,.01,0, .042,.01,0, 0,.004,.085, 0,-.006,.02, -.042,.01,0, 0,-.006,.02, 0,.004,.085],3))
@@ -586,19 +601,19 @@ export function spider(world) {
     const bodies = {
       fly:zoo.part(patterned(gem(.02,.019,.036),(x,y,z) => z < -.02 ? '#6b2f2a' : '#2b2a33')),
       beetle:zoo.part(patterned(gem(.04,.034,.062),(x,y,z) => z < -.035 ? '#2a211d' : '#6d4a22')),
-      leaf:zoo.part(patterned(blade,x => x > 0 ? '#c4552a' : '#dd7a35')),
+      leaf:zoo.part(sheer(patterned(blade,x => x > 0 ? '#c4552a' : '#dd7a35'))),
       parcel:zoo.part(patterned(gem(.026,.024,.044),(x,y,z) => Math.sin(z*160) > .5 ? '#cfc6b2' : '#efe8d6'))
     }
-    const wings = [1,-1].map(side => { const part = zoo.part(wing); part.scale.x = side; root.add(part); return part })
+    const pair = wings.map(shape => { const part = zoo.part(shape); root.add(part); return part })
     root.add(...Object.values(bodies))
     root.visible = false
     zoo.add(root)
-    return {root,bodies,wings,at:root.position,kind:'fly',phase:'away',timer:0,wait:between(14,40),knot:-1,velocity:new THREE.Vector3(),wrapped:0,until:0,loop:0}
+    return {root,bodies,wings:pair,at:root.position,kind:'fly',phase:'away',timer:0,wait:between(14,40),knot:-1,velocity:new THREE.Vector3(),wrapped:0,until:0,loop:0}
   })()
   function dress(what, size = 1) {
     for (const [name,part] of Object.entries(guest.bodies)) part.visible = name === what
     const wide = what === 'beetle' ? 1.7 : 1
-    guest.wings.forEach((part,i) => { part.visible = what === 'fly' || what === 'beetle'; part.scale.set((i ? -1 : 1)*wide,wide,wide) })
+    guest.wings.forEach(part => { part.visible = what === 'fly' || what === 'beetle'; part.scale.setScalar(wide) })
     guest.root.scale.setScalar(size*1.35)
   }
   function invite(what) {
@@ -950,7 +965,8 @@ export function spider(world) {
       if ((thought += dt) > (near ? .1 : .5)) {
         think(thought)
         condense(thought)
-        if (!near) { act(thought,time); visit(thought,time) }
+        // Nobody watching: the same work, in coarser steps.
+        if (!near) for (let i = 0; i < 4; i++) { act(thought/4,time); visit(thought/4,time) }
         thought = 0
       }
       if (!near) return
