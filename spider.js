@@ -8,7 +8,8 @@ const {clamp, smoothstep, lerp} = THREE.MathUtils
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
 const between = (a,b) => a+Math.random()*(b-a)
 
-const radii = 15, turns = 5
+// Few enough that the gaps still show from where we stand.
+const radii = 10, turns = 4
 // Where everything is in the list of knots: on the wood, the corners of the
 // frame, where each radius meets it, the hub, a small ring round it, the spiral.
 const corner = 4, rim = 8, hub = rim+radii, ring = hub+1, coil = ring+radii
@@ -131,13 +132,13 @@ const silk = `
       color += vec3(.5,.56,.6)*trait.y*dawn*.5;
       color += vec3(1.,.62,.34)*lampLight(mid)*1.6+vec3(1.,.4,.1)*fireLight(mid);
       // Where the picture is too coarse to part them, together they would make a sheet.
-      float room = trait.w < .93 ? min(1.,.022/grain) : min(1.,.026/grain);
-      tint = vec4(color,trait.w*(.27*room+.45*glint+.16*trait.y*room+.05*dawn)*trait.x);
+      float room = trait.w < 1. ? min(1.,.02/grain) : min(1.,.026/grain);
+      tint = vec4(color,trait.w*(.34*room+.45*glint+.1*trait.y*room)*trait.x);
     } else {
       // Three small drops to a thread at most, each forming in its own time.
       float n = position.z-1., luck = fract(trait.z*7.31+n*.377);
       float full = bead ? 1. : smoothstep(luck*.8,luck*.8+.2,trait.y);
-      if (full < .02 || bead && n > .5 || !bead && fract(luck*17.3) > .011/grain) return;
+      if (full < .02 || bead && n > .5 || !bead && fract(luck*17.3) > .008/grain) return;
       vec3 at = bead ? from : mix(from,to,(n+.5+.5*(luck-.5))/3.);
       at.y -= grain*.18;
       vec4 p = viewMatrix*vec4(at,1.);
@@ -262,7 +263,7 @@ export function spider(world) {
   const from = stream(3), to = stream(3), trait = stream(4)
   mesh.setAttribute('from',from); mesh.setAttribute('to',to); mesh.setAttribute('trait',trait)
   mesh.instanceCount = all
-  const stout = [1.1,1.02,1,.85]
+  const stout = [1.25,1.2,.9,.72]
   for (let i = 0; i < all; i++) { trait.array[i*4+2] = Math.random(); trait.array[i*4+3] = i < count ? stout[kind[i]]*between(.92,1.08) : -1 }
   // The line it hangs by has to be seen.
   trait.array[drawn*4+3] = 1.9
