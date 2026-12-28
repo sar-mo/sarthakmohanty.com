@@ -42,11 +42,13 @@ export function coast(coarse) {
   }
   const hits = Array.from({length:most}, () => new THREE.Vector4(0,0,1,0))
   const soles = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
+  // Webbed feet: where, which way, and how long.
+  const webs = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
   // Whatever stands in the water: four legs, and then rocks.
   const stands = Array.from({length:most+4}, () => new THREE.Vector4(0,0,0,0))
   const material = new THREE.ShaderMaterial({
     depthTest:false, depthWrite:false, glslVersion:THREE.GLSL3,
-    uniforms:{seaTime:uniforms.seaTime, flood, ...surge.uniforms, was:{value:null}, marks:{value:null}, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, stands:{value:stands}},
+    uniforms:{seaTime:uniforms.seaTime, flood, ...surge.uniforms, was:{value:null}, marks:{value:null}, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, webs:{value:webs}, stands:{value:stands}},
     vertexShader:`out vec2 at; void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }`,
     fragmentShader:`
       layout(location = 0) out vec4 shore;
@@ -54,7 +56,7 @@ export function coast(coarse) {
       in vec2 at;
       uniform sampler2D was, marks;
       uniform float seaTime, dt;
-      uniform vec4 hits[${most}], soles[4], stands[${most+4}];
+      uniform vec4 hits[${most}], soles[4], webs[4], stands[${most+4}];
       ${coastShader}
       ${floodShader}
       ${shoreShader}
@@ -138,6 +140,16 @@ export function coast(coarse) {
           float lip = .42*exp(-(away-.055)*(away-.055)*420.);
           print = mix(print,min(print,0.)*step(.03,away)+hollow+lip,soles[i].w*smoothstep(.16,.09,away));
         }
+        // A gull's: three toes spread to the front, and the skin between them.
+        for (int i = 0; i < 4; i++) {
+          if (webs[i].w <= 0.) continue;
+          vec2 d = vec2(x,z)-webs[i].xy;
+          float c = cos(webs[i].z), n = sin(webs[i].z);
+          d = mat2(c,n,-n,c)*d/webs[i].w;
+          if (dot(d,d) > 2.) continue;
+          float away = max(d.y-.5+.25*abs(d.x),abs(d.x)-.3*(d.y+.62));
+          print = min(print,-.8*smoothstep(.2,-.1,away));
+        }
         marked = vec4(print,0.,0.,1.);
       }`
   })
@@ -149,6 +161,8 @@ export function coast(coarse) {
   let started = false
   return {
     uniforms, soles, stands,
+    /* A bird's foot comes down on the sand. */
+    web(x, z, yaw, size) { webs.find(web => web.w <= 0)?.set(x,z,yaw,size) },
     /* Shove the surface down at a point. */
     push(x, z, radius, force) {
       const s = offshore(x,z)
@@ -179,6 +193,7 @@ export function coast(coarse) {
       for (let i = 0; i < used; i++) hits[i].w = 0
       used = 0
       for (const sole of soles) sole.w = 0
+      for (const web of webs) web.w = 0
     }
   }
 }
@@ -500,7 +515,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       if (s > 1.8) return .16+.5*(breaker(s,z,time) > .1 ? 1 : 0)
       return (wash(z,time)-wash(z,time-.05))/.05*(1-THREE.MathUtils.smoothstep(s,-.2,1.8))
     },
-    push:shore.push, drops, flow:surge.flow,
+    push:shore.push, web:shore.web, drops, flow:surge.flow,
     /* Rocks and such, which stay where they are. */
     around(things) { surge.rocks(things); things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true,pace:0})) },
