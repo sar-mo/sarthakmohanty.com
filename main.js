@@ -1,3 +1,4 @@
+import './random.js'
 import packedRobot from 'virtual:robot'
 import { laser } from './laser.js'
 import * as THREE from 'three'
@@ -415,6 +416,8 @@ const arrival = loadRobot().then(({scene: robot}) => {
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
+  // Nothing else goes ahead without him.
+  return new Promise(() => {})
 })
 
 // A sneeze. Flowers bow away from it and some of their petals go with it.
