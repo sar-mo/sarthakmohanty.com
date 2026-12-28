@@ -3,6 +3,7 @@ import { flora } from './plants/flora.js'
 import { banks } from './plants/banks.js'
 import { plants } from './plants/plants.js'
 import { garden } from './plants/garden.js'
+import { docks } from './plants/docks.js'
 import { hibiscus } from './plants/hibiscus.js'
 import { fireweed } from './plants/fireweed.js'
 import { songbirds } from './animals/songbirds.js'
@@ -23,6 +24,7 @@ const makers = {
   banks:{make:banks},
   plants:{make:plants},
   garden:{make:garden},
+  docks:{make:docks},
   hibiscus:{make:hibiscus, uses:['fireweed']},
   fireweed:{make:fireweed, uses:['hibiscus']},
   songbirds:{make:songbirds, uses:['banks','plants','garden']},
