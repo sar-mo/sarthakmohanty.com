@@ -49,10 +49,11 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
     if (broken) return
     try { return act(...given) } catch (problem) { silence(problem) }
   }
-  const prepare = safely(() => {
-    if (ctx || !wanted) return
+  // Made one at a time, each in a turn of its own. The first asks the system for
+  // its sound card, which can take longer than everything after it.
+  const parts = [() => {
     const Context = window.AudioContext ?? window.webkitAudioContext
-    if (!Context) return
+    if (!Context) return void (parts.length = 0)
     ctx = new Context({latencyHint:'interactive'})
     master = ctx.createGain()
     master.gain.value = 0
@@ -63,15 +64,24 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
     guard.attack.value = .004
     guard.release.value = .2
     master.connect(guard).connect(ctx.destination)
-    air = atmosphere(ctx,master)
-    play = effects(ctx,master)
+  },
+  () => { air = atmosphere(ctx,master) },
+  () => { play = effects(ctx,master) },
+  () => {
     swell = surf(ctx,master)
     if (ctx.state === 'running') ctx.suspend()
-    const ready = safely(() => { if (ctx && (play.ready() || swell.ready())) setTimeout(ready,200) })
+    const ready = safely(() => { if (ctx && (play.ready() || swell.ready())) setTimeout(ready,160) })
     setTimeout(ready,600)
+  }]
+  const open = safely(() => { if (wanted && parts.length === 4) parts.shift()() })
+  const prepare = safely(() => {
+    if (!wanted || !parts.length) return
+    parts.shift()()
+    setTimeout(prepare,100)
   })
   const begin = safely(() => {
-    prepare()
+    // Whatever is not there yet is made on the spot.
+    if (wanted) while (parts.length) parts.shift()()
     if (!ctx || woken) return
     woken = true
     settle()
@@ -127,7 +137,7 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
   }
 
   const api = {
-    prepare, begin,
+    open, prepare, begin,
     /* The curtain goes up. */
     enter() {
       begin()
