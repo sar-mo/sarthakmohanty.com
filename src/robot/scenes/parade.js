@@ -33,8 +33,9 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
     course,
     scenes:{
       *parade() {
-        const list = course(), troop = ducks()?.troop
-        if (!list || !troop) return
+        const list = ducks() && course()
+        if (!list) return
+        const {troop} = ducks()
         const {mother, late} = ducks().family
         keptAt = -9
         intent.gaze = mother.at
