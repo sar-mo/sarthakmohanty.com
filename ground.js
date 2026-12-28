@@ -105,7 +105,7 @@ export function ground(scene, burn, sky, shore) {
       if (fire.z > 0.) wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));
       diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.055,.05,.042),min(wet,puddle)*.8);
       // What the wash leaves behind on the sand.
-      if (froth > .02 && offshore(p) < .3) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.93,.94,.9),dabs(p,froth*.95-.05,.13)*.85);
+      if (froth > .02 && seaward(p) < .3) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.93,.94,.9),dabs(p,froth*.95-.05,.13)*.85);
       if (puddle*wet*fire.w > .01) {
         vec2 drift = p+.09*vec2(sin(clock*.31+p.y*2.3),cos(clock*.27+p.x*1.9));
         float scum = smoothstep(0.,.14,fire.w-.1-.78*(.62*grain(drift*3.6)+.38*grain(drift*12.)));
@@ -156,7 +156,7 @@ export function ground(scene, burn, sky, shore) {
     }
     const at = tile.attributes.position
     for (let i = 0; i < at.count; i++) near = Math.min(near,offshore(at.getX(i),-at.getY(i)))
-    if (near > 7) continue
+    if (near > 17) continue
     tile.setIndex(shared)
     const mesh = new THREE.Mesh(tile,soil)
     mesh.rotation.x = -Math.PI / 2

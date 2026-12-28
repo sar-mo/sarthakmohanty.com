@@ -1,4 +1,4 @@
-import { height, offshore, tide } from './terrain.js'
+import { flood, height, seaward, tide } from './terrain.js'
 
 /*
  * When each wave reaches the beach, and how far up it runs. The shaders draw
@@ -39,8 +39,8 @@ export function breaking(z, time) {
 }
 /* How much water stands over the ground here. Nought on dry sand. */
 export function water(x, z, time) {
-  const s = offshore(x,z)
-  if (s < -5 || s > 0) return s > 0 ? Math.max(.02,tide+breaker(s,z,time)-height(x,z)) : 0
+  const s = seaward(x,z)
+  if (s < -5 || s > 0) return s > 0 ? Math.max(.02,tide+flood.value+breaker(s,z,time)-height(x,z)) : 0
   const over = wash(z,time)+s
   return over > 0 ? .02+.06*smooth(0,1.2,over) : 0
 }

@@ -2,7 +2,7 @@ import { laser } from './laser.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { height, offshore, sand, surface } from './terrain.js'
-import { depths, meadow, post as roundPost, rockCollision } from './meadow.js'
+import { meadow, post as roundPost, rockCollision } from './meadow.js'
 import { grass } from './grass.js'
 import { gait } from './gait.js'
 import { alive } from './alive.js'
@@ -100,7 +100,7 @@ const drops = dew(scene,light.uniforms,trail,coarse)
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
 const stones = pebbles(scene,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
-obstacles.push(plank.core,depths,...buried.obstacles)
+obstacles.push(plank.core,...buried.obstacles)
 for (const {center,radius} of buried.obstacles) lumps.push({x:center.x,z:center.z,r:radius-.8})
 const flock = butterflies(scene,flowers,obstacles,new THREE.Vector3(0,0,4))
 const glowing = fireflies(scene,light.uniforms,flock.flock,coarse)
@@ -300,6 +300,8 @@ let heading = Math.atan2(offset.x,offset.z) - Math.PI
 // Seconds since the last command. Past the grace period the robot is on its own.
 const grace = 1.2
 let idle = Infinity
+// Stays put when nobody is driving. Only #debug asks.
+let still = false
 let follow = 2.6
 let shownDriven = false
 let lensZoom = 1
@@ -385,7 +387,7 @@ function blow(dt) {
 let against = null
 let touched = -9
 function collide(speed) {
-  const thing = obstacles.find(thing => thing !== plank.core && thing !== depths && thing.gap(player.x,player.z) < .08)
+  const thing = obstacles.find(thing => thing !== plank.core && thing.gap(player.x,player.z) < .08)
   if (!thing) return
   if (thing === against && time-touched < .6) { touched = time; return }
   against = thing
@@ -515,13 +517,14 @@ async function debugging() {
     }),
     acts:['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','horizon','comb'],
     // Hands back the controls first, then asks once it has them.
-    act(name) { idle = Infinity; request = name },
+    act(name) { if (still) return; idle = Infinity; request = name },
     tools:{
       'day / night':() => toggle.click(),
       gust:() => gusts.blow()
     },
     switches:{
-      barrier:on => { edge.shown = on }
+      barrier:on => { edge.shown = on },
+      'stay put':on => { still = on }
     }
   })
 }
@@ -550,7 +553,7 @@ renderer.setAnimationLoop(now => {
   const steering = direction.lengthSq() > .001
   firing = clicking || thumb.firing
   idle = steering || firing && idle < grace ? 0 : idle + dt
-  const driven = idle < grace
+  const driven = still || idle < grace
   if (driven !== shownDriven) document.body.classList.toggle('driven',shownDriven = driven)
   if (mind) {
     if (!driven) locateCursor(dt)
@@ -568,7 +571,7 @@ renderer.setAnimationLoop(now => {
     // Gets up first if it was lying down.
     // Weight: quick off the mark, a short slide to a stop, curves for corners.
     const going = steering && !fire.locked
-    steer(dt,going,(keys.has('shift') ? 9 : 6.2)*(1-Math.min(1,stun*5))*(1-.42*THREE.MathUtils.smoothstep(offshore(player.x,player.z),-.2,2.2))*(mind ? THREE.MathUtils.smoothstep(mind.pose.height,-.75,-.2) : 1))
+    steer(dt,going,(keys.has('shift') ? 9 : 6.2)*(1-Math.min(1,stun*5))*(1-.6*THREE.MathUtils.smoothstep(sea.water(player.x,player.z),.03,.95))*(mind ? THREE.MathUtils.smoothstep(mind.pose.height,-.75,-.2) : 1))
     const speed = drive.length()
     let pressed = 0
     if (speed > .03) {

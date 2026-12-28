@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { coastShader, tide } from './terrain.js'
+import { coastShader, floodShader, tide } from './terrain.js'
 import { shoreShader } from './shore.js'
 import { oceanShader } from './ocean.js'
 import { skyShader } from './sky.js'
@@ -36,6 +36,7 @@ export function glitter(scene, sky, sea, coarse) {
       varying vec4 shine;
       ${skyShader}
       ${coastShader}
+      ${floodShader}
       ${shoreShader}
       ${oceanShader}
       float level(vec2 p, float s) { return breakerAt(s,p.y,seaTime).x+swellAt(p).x*.62*smoothstep(1.4,9.,s); }
@@ -46,7 +47,7 @@ export function glitter(scene, sky, sea, coarse) {
         // The same ones go round and round with the viewer, out of sight.
         vec2 corner = middle.xz-vec2(${box[0]-2}.,${box[1]-7}.);
         vec2 p = corner+mod(position.xz-corner,vec2(${box[0]}.,${box[1]}.));
-        float s = offshore(p);
+        float s = seaward(p);
         if (s < .9) return;
         // The path: narrow at the beach, spreading toward the sun.
         // It leans up the screen as well, or a phone would never see it.
@@ -57,7 +58,7 @@ export function glitter(scene, sky, sea, coarse) {
         float late = smoothstep(.1,.9,dusk);
         const float e = .22;
         float here = level(p,s);
-        vec2 slope = vec2(level(p+vec2(e,0.),s-e)-here,level(p+vec2(0.,e),offshore(p+vec2(0.,e)))-here)/e;
+        vec2 slope = vec2(level(p+vec2(e,0.),s-e)-here,level(p+vec2(0.,e),seaward(p+vec2(0.,e)))-here)/e;
         // Small ripples over the swell, too fine for the sea itself to show. They
         // run along the shore, so what catches the light does too.
         float ripple = sin(p.x*2.7+.9*sin(p.y*.55+seaTime*.2)+.35*sin(p.y*1.7)-seaTime*1.5)*.6+sin(p.x*4.3-.8*sin(p.y*.8)+seaTime*.9+1.)*.4;
@@ -69,7 +70,7 @@ export function glitter(scene, sky, sea, coarse) {
         float far = smoothstep(2.,15.,length(from));
         float wide = mix(.1,.19,far)*(.7+2.1*luck.z*luck.z*luck.z*luck.z*(.4+.6*far))*(.6+.4*flare);
         shine = vec4(flare,luck.x,late,far);
-        vec4 at = viewMatrix*vec4(p.x,${tide.toFixed(2)}+here+.03,p.y,1.);
+        vec4 at = viewMatrix*vec4(p.x,${tide.toFixed(2)}+flood+here+.03,p.y,1.);
         // Toward the viewer, which moves nothing on screen but clears the water.
         at.z += .6;
         gl_Position = projectionMatrix*at;
