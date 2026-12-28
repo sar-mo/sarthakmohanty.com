@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { solid } from './stencil.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 /*
  * Surface finish, worked out from each part's own box: brighter bevels, worn
@@ -101,7 +103,8 @@ function treat(material) {
         varying float vDown;
         ${shader}`)
       .replace('#include <color_fragment>',`#include <color_fragment>
-        diffuseColor.rgb = finished(diffuseColor.rgb);
+        // Lenses and rubber are left plain.
+        if (vDown > -1.) diffuseColor.rgb = finished(diffuseColor.rgb);
         // Dust and dried mud, thickest at the sole and patchy above it.
         float dirt = smoothstep(.1,.95,vDown+.55*(blotch(vSpot*9.+vHalf*7.)-.5));
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.47,.27,.1),dirt*.72);`)
@@ -123,4 +126,39 @@ export function finishBody(robot) {
 export function finishPlate(mesh, tall, dirt) {
   measure(mesh,plain,tall,dirt)
   treat(mesh.material)
+}
+
+/*
+ * Parts that never move against each other are drawn as one. The robot is some
+ * ninety panels, and a phone minds the number of them more than their size.
+ */
+export function weld(group, loose = []) {
+  const pieces = [], gone = []
+  let kind = null
+  for (const part of group.children) {
+    if (!part.isMesh || part.children.length || loose.includes(part.name) || !part.visible || part.material.emissive?.getHex() || part.material.map || part.material.transparent) continue
+    part.updateMatrix()
+    const {material} = part, from = part.geometry, shape = new THREE.BufferGeometry()
+    if (!from.attributes.spot) { measure(part,[0,0,0,0],1,() => -9) }
+    for (const name of ['position','normal','spot','halfSize','marks','dust']) {
+      const {count,itemSize} = from.attributes[name], list = new Float32Array(count*itemSize)
+      for (let i = 0; i < count; i++) for (let k = 0; k < itemSize; k++) list[i*itemSize+k] = from.attributes[name].getComponent(i,k)
+      shape.setAttribute(name,new THREE.BufferAttribute(list,itemSize))
+    }
+    const {count} = shape.attributes.position, tone = new Float32Array(count*3)
+    for (let i = 0; i < count; i++) material.color.toArray(tone,i*3)
+    shape.setAttribute('color',new THREE.BufferAttribute(tone,3))
+    shape.setIndex(from.index ? [...from.index.array] : Array.from({length:count},(_,i) => i))
+    pieces.push(shape.applyMatrix4(part.matrix))
+    gone.push(part)
+    if (!kind || material.name === 'Glacier enamel') kind = material
+  }
+  if (pieces.length < 2) return
+  const material = new THREE.MeshStandardMaterial({vertexColors:true,roughness:kind.roughness,metalness:kind.metalness,flatShading:kind.flatShading,...solid})
+  treat(material)
+  const whole = new THREE.Mesh(mergeGeometries(pieces),material)
+  whole.castShadow = true
+  whole.receiveShadow = gone[0].receiveShadow
+  for (const part of gone) group.remove(part)
+  group.add(whole)
 }

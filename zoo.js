@@ -6,8 +6,7 @@ import { solid } from './stencil.js'
  * animals are drawn in one go. A part is an ordinary Object3D: hang it on a
  * group, move it, turn it, and it is drawn wherever it ends up.
  */
-export function menagerie(scene, {parts = 700, vertices = 30000} = {}) {
-  const material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85,...solid})
+export function menagerie(scene, {parts = 900, vertices = 40000, material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85,...solid})} = {}) {
   const mesh = new THREE.BatchedMesh(parts,vertices,0,material)
   mesh.sortObjects = false
   mesh.perObjectFrustumCulled = false

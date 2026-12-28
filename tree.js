@@ -346,10 +346,10 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
       trunk.vx += x*force*1.05
       trunk.vy += z*force*1.05
       uniforms.rattle.value = Math.min(1,force*.8)
-      for (let i = 0; i < 26*force; i++) due.push({wait:between(.05,1.5)**1.3,pad:anyone()})
+      for (let i = 0; i < 44*force; i++) due.push({wait:between(.05,1.3)**1.4,pad:anyone()})
     },
     /* Let one go directly above a spot. */
-    over(point, rise = 1.7) { drop(point.x+between(-.12,.12),point.y+rise,point.z+between(-.12,.12),0,-.3,0) },
+    over(point, rise = 1.7, spread = .12, fall = -.3) { drop(point.x+between(-spread,spread),point.y+rise,point.z+between(-spread,spread),0,fall,0) },
     /* Whatever landed on the robot goes flying. */
     shed() {
       for (const leaf of loose) if (leaf.stage === 'stuck') {

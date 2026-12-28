@@ -91,6 +91,8 @@ export function water(sky, sparks, stones) {
       }
       return 0
     },
+    /* Something slapped the surface. */
+    splash(x, z, amount) { drops(x,z,amount,1.3,2.6) },
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true})) },
 
     /* A shot overhead: the puddle is torn open and thrown into the air. */

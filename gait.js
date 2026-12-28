@@ -1,7 +1,7 @@
 import { tread as height } from './terrain.js'
 import * as THREE from 'three'
 import { solid } from './stencil.js'
-import { finishPlate } from './finish.js'
+import { finishPlate, weld } from './finish.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const up = new THREE.Vector3(0, 1, 0)
@@ -57,6 +57,7 @@ export function gait(scene, model, footing) {
     plate(shin, trim, .34, .13, .31, .825, 0, lowerLength, muddy)
     plate(ankle, joint, .29, .36, .33, -.005, 0, 1, () => 1)
     plate(ankle, steel, .32, .105, .36, .13, 0, 1, () => .9)
+    for (const segment of [thigh, shin, ankle]) weld(segment)
     const out = new THREE.Vector3(0, .3, end).normalize()
     return {
       thigh, shin, ankle, out,

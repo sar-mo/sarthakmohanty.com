@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { grove, height, sand, shoreline } from './terrain.js'
+import { height, sand, shoreline } from './terrain.js'
+import { post } from './meadow.js'
 import { mix, planter, sprig } from './sprig.js'
 
 const round = (a, r) => [Math.cos(a)*r,Math.sin(a)*r]
@@ -101,7 +102,7 @@ function shrub(span, {from, to, old, flower}) {
       // Nobody ever sees the back of the bottom.
       if (d < -.35 && up < .5) continue
       const p = [x+c*r*.9,y+up*r*.78,z+d*r*.9], light = Math.min(1,.3+.5*up+.3*y+span(-.2,.2))
-      s.leaf(p,[c*.12+span(-.09,.09),.07+up*.09,d*.12+span(-.09,.09)],.14,mix(from,to,light*.6),k%13 === 3 ? old : mix(from,to,light+.15),{n:[c*.6,up*.7+.4,d*.6+.1]})
+      s.leaf(p,[c*.12+span(-.06,.06),.16*up-.1*(1-up),d*.12+span(-.06,.06)],.14,mix(from,to,light*.6),k%13 === 3 ? old : mix(from,to,light+.15),{n:[c*.6,up*.7+.4,d*.6+.1]})
       if (flower && up > .1 && k%10 === 1 && d > -.3) s.bloom([p[0]+c*.11,p[1]+.11,p[2]+d*.11],.08,5,.72,flower,'#e2b04a',[c*.6,.8,d*.6+.4],{turn:k,cup:.2,shuts:true})
     }
   }
@@ -127,7 +128,7 @@ function marram(span, ears = 1) {
 
 /* Everything else that grows here. */
 export function plants(world) {
-  const {flora, flock, flowers, coarse, robot, wind, banks} = world
+  const {flock, flowers} = world
   const {span, drift, set, clear, dry, kinds} = planter(world,9203)
   const many = (n, make) => Array.from({length:n}, make)
   const daisies = [daisy(span),daisy(span),daisy(span,2),daisy(span)]
@@ -135,7 +136,7 @@ export function plants(world) {
   const ferns = many(2,() => fern(span)), marrams = [marram(span,1),marram(span,2),marram(span,0)]
   const hawthorn = shrub(span,{from:'#2f5228',to:'#93b254',old:'#cfa94e'}), rose = shrub(span,{from:'#33573a',to:'#94b46a',old:'#c08d52',flower:'#f3cdbf'})
   // Some of each drift move on their own, so they can be landed on and sniffed.
-  const heads = [], perches = [], shelter = []
+  const heads = [], perches = [], shelter = [], obstacles = []
   const live = (name, shapes, x, z, count, long, wide, how) => drift(name,shapes,x,z,count,long,wide,{...how,tip:true}).forEach(({stalk}) => stalk && heads.push(stalk))
 
   // Daisies: three drifts, and nothing between them.
@@ -170,7 +171,7 @@ export function plants(world) {
     const y = height(x,z)
     perches.push({kind:'shrub',at:new THREE.Vector3(x,y+1.2*size*squat,z),free:true,sit() {}})
     shelter.push({x,z:z+.2,reach:.6*size})
-    world.block?.({x,y,z},.75*size+.62)
+    obstacles.push(post(new THREE.Vector3(x,y,z),.75*size+.62))
   }
 
   // Marram where the meadow gives way to sand, in stands with gaps for a view.
@@ -181,7 +182,7 @@ export function plants(world) {
   flowers?.push(...heads)
   flock?.welcome(heads)
   return {
-    kinds, heads, perches, shelter,
-    update(dt, time) {}
+    kinds, heads, perches, shelter, obstacles,
+    update() {}
   }
 }
