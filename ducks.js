@@ -88,7 +88,7 @@ const chick = {
 }
 
 // Drawn a little over life size, or the grass and the big pixels swallow them.
-for (const [kind,size,stride] of [[hen,1.25,.15],[chick,1.4,.062]]) {
+for (const [kind,size,stride] of [[hen,1.75,.15],[chick,2.05,.062]]) {
   for (const name of ['tall','sat','draft','wide','foot']) kind[name] *= size
   for (const name of ['hip','neck','head','shoulder','tailAt']) if (kind[name]) kind[name] = kind[name].map(v => v*size)
   for (const shape of [kind.body,kind.throat,kind.skull,kind.tail,...kind.wings]) shape?.scale(size,size,size)
@@ -777,8 +777,8 @@ export function ducks(world) {
     const {at} = b, front = b.i ? brood[b.i-1] : null
     // Each keeps behind the one ahead, but not behind one that has strayed.
     const inLine = front && front.mode === 'line' && flat(front.at,mother.at) < 2.2
-    const limit = inLine ? front.s-b.space/.06 : laid-(.46+.3*b.i*(1-b.cling*.4))/.06
-    if (Math.random() < dt*.25) b.space = between(.25,.48)*(1.2-.4*b.cling)
+    const limit = inLine ? front.s-b.space/.06 : laid-(.64+.4*b.i*(1-b.cling*.4))/.06
+    if (Math.random() < dt*.25) b.space = between(.35,.6)*(1.2-.4*b.cling)
     while (b.s < limit && flat(crumb(b.s,spot),at) < .16) b.s++
     crumb(b.s,spot)
     const gap = Math.max(0,limit-b.s)*.06+flat(spot,at), sway = .05*Math.sin(clock*1.3+b.seed)
@@ -971,7 +971,7 @@ export function ducks(world) {
     b.at.y = support(b,b.at.x,b.at.z,b.kind.tall)
     b.gust = 0
     for (const leg of b.legs) leg.at.copy(b.at)
-    life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .12 : .32,startled,
+    life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,
       get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood }})
   }
 
