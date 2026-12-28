@@ -2350,7 +2350,12 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     },
 
     /* The others have moved in. */
-    meet(world, solid = []) { wild = world; obstacles.push(...solid) },
+    meet(world, solid = []) {
+      wild = world
+      // Some, like the rocks over the burrows, were only put on the shared list,
+      // and he has his own copy of that: without them he walks into the ledge.
+      for (const thing of [...world.obstacles ?? [],...solid]) if (!obstacles.includes(thing)) obstacles.push(thing)
+    },
 
     /* The kick from a shot: chassis thrown back over planted feet. */
     recoil() {
