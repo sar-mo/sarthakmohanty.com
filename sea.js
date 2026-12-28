@@ -307,17 +307,18 @@ export function sea(scene, sky, shore, sparks, coarse) {
           slope = vec2(swellAt(p+vec2(e,0.)).x-here.x,swellAt(p+vec2(0.,e)).x-here.x)/e*.62*open;
           froth = here.w*open;
         }
-        float here = wavesAt(s,p,seaTime).x;
-        roller = vec2(here,(here-wavesAt(s+.09,p-vec2(.09,0.),seaTime).x)/.09);
+        // The front of a breaker bends across the strokes, and so do the edges of
+        // a gap shot in one. Read at the stroke they would come out as steps.
+        vec2 by = mix(p,spot,.8);
+        s = seaward(by);
+        float here = wavesAt(s,by,seaTime).x;
+        roller = vec2(here,(here-wavesAt(s+.09,by-vec2(.09,0.),seaTime).x)/.09);
         slope.x += roller.y;
         // Only the tallest crests out there blow over into white.
         froth *= smoothstep(.1,.26,here);
-        slope.y += (wavesAt(s,p+vec2(0.,.2),seaTime).x-here)/.2;
+        slope.y += (wavesAt(s,by+vec2(0.,.2),seaTime).x-here)/.2;
         // A wave from a shot is as solid as the rest, whichever way it is going.
         // Its near side is the one we see in shade.
-        // It lies across the strokes as often as along them, so it is read closer
-        // to the spot itself, or its crest would come out as a saw.
-        vec2 by = mix(p,spot,.8);
         vec2 pushed = surgeSlope(by)*smoothstep(0.,.8,s);
         slope += pushed;
         raised = surgeAt(by).x;
