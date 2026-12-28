@@ -220,7 +220,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       float wide = softness(at)*${coarse ? '4.' : '5.'}*(1.-simple);
       gl_FragColor = vec4(here,1.);
       if (wide < .6) return;
-      const int taps = ${coarse ? 36 : 64};
+      // A small disc covers few pixels, so it needs fewer looks to fill it.
+      int taps = wide < 2.5 ? ${coarse ? 16 : 24} : ${coarse ? 36 : 64};
       vec3 sum = here;
       float all = 1.;
       for (int i = 0; i < taps; i++) {
