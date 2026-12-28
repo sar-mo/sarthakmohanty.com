@@ -623,7 +623,7 @@ renderer.setAnimationLoop(now => {
   puddles.update(dt,time,pacing)
   sea.update(dt,player,walk?.yaw ?? 0)
   buried.update(dt,time)
-  glints.update(focus,light.uniforms,camera)
+  glints.update(focus,light.uniforms)
   drops.update(time,focus)
   adrift.update(dt,time,walk?.feet ?? [],{x:player.x,pace:pacing},gusts)
   burn.uniforms.clock.value = time
