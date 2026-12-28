@@ -393,7 +393,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // They left before it could say hello. It watches them go, and wilts.
   function* missed({at,hidden}) {
     // Somebody else will do, and sooner than usual.
-    last.company = clock-34
+    last.company = clock-20
     intent.goal = null
     intent.gaze = hidden ? null : at
     intent.roll = 0
