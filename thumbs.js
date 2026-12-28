@@ -2,13 +2,14 @@
  * Playing by thumb. A joystick that turns up under whichever finger starts to
  * drag, and a button to fire, which is there for as long as the visitor drives.
  */
-const slack = 5
+// A tap that slips a little is still a tap, and not a wish to drive.
+const slack = 10
 // How far the knob travels, and how much of that is already full speed.
 const reach = 31
 const full = 17
 const words = 'Hold<br>to fire'
 
-export function thumbs(surface, {push, tapped}) {
+export function thumbs(surface, {push}) {
   const stick = document.querySelector('#stick')
   const button = document.querySelector('#fire')
   const knob = stick.firstElementChild
@@ -18,8 +19,6 @@ export function thumbs(surface, {push, tapped}) {
 
   function lift(event) {
     if (event.pointerId !== finger) return
-    // A finger that never went anywhere was a tap.
-    if (!dragging && event.type === 'pointerup') tapped(event)
     drop()
   }
   function drop() {
