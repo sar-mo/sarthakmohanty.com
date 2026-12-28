@@ -31,7 +31,7 @@ import { streaks } from './streaks.js'
 import { trails } from './trail.js'
 import { barrier, wallAt } from './barrier.js'
 import { tides } from './moon.js'
-import { finishBody } from './finish.js'
+import { finishBody, weld } from './finish.js'
 import { cable } from './cable.js'
 import { flames } from './flames.js'
 import { snore } from './snore.js'
@@ -361,6 +361,8 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   body = solids(robot,head,walk)
   finishBody(robot)
   wire = cable(robot,head)
+  weld(robot,['Yaw_bearing'])
+  weld(head,['Light','Aerial'])
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
