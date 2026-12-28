@@ -222,7 +222,7 @@ fetched.catch(() => {})
 async function populate() {
   const {wildlife} = await fetched
   const made = await wildlife({
-    scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
+    scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock, rocks,
     wind:gusts, detail:() => keepUp.level, say:listen, view, obstacles,
     robot:{at:player, get feet() { return feet() }, get head() { return head }, get pace() { return robot.pacing }, get driven() { return driven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
   })

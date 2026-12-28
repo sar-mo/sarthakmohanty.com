@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height, path, run, breadth } from '../world/terrain.js'
+import { height, path } from '../world/terrain.js'
 import { gathered } from '../plants/flora.js'
 import { mirrored, patterned, sheer } from './spider.js'
 import { solid } from '../drawing/stencil.js'
@@ -297,165 +297,6 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
 }
 
 /*
- * A snail on the flat stones by the stream. Out while it is dewy, dusky or wet,
- * and shut up in its shell on top of a stone once the day dries out.
- */
-function snail({scene, zoo, flora, life, robot, sky}) {
-  const x0 = -.4, z0 = run(x0)-breadth(x0)-.55
-  const stones = [[0,0,.36,.075],[.52,.02,.27,.055],[-.46,-.12,.25,.05]].map(([x,z,r,tall],i) => {
-    const at = {x:x0+x,z:z0+z,r,tall}
-    at.y = height(at.x,at.z)
-    flora?.add(gathered([{geometry:slab(r,tall*2+.1,8).translate(0,-.05,0),color:['#a8a196','#97928c','#b1a796'][i]}]),{x:at.x,z:at.z,spin:i*1.3})
-    return at
-  })
-  const ground = (x, z) => stones.reduce((y,s) => Math.max(y,s.y+s.tall-.6*Math.max(0,Math.hypot(x-s.x,z-s.z)-s.r*.84)),height(x,z))
-
-  // The shell: a tube that grows as it winds, each turn against the last.
-  const rings = 27, sides = 7, about = 2.6*2*Math.PI, points = [], faces = []
-  for (let i = 0; i <= rings; i++) {
-    const t = i/rings, a = t*about, grow = Math.exp((t-1)*2.35), tube = .066*grow, out = .078*grow
-    for (let k = 0; k < sides; k++) {
-      const b = k/sides*2*Math.PI, r = out+Math.cos(b)*tube
-      points.push(new THREE.Vector3((1-grow)*.05+Math.sin(b)*tube*.92-.015,Math.cos(a)*r,Math.sin(a)*r))
-    }
-  }
-  const band = []
-  for (let i = 0; i < rings; i++) for (let k = 0; k < sides; k++) {
-    const a = points[i*sides+k], b = points[i*sides+(k+1)%sides], c = points[(i+1)*sides+k], d = points[(i+1)*sides+(k+1)%sides]
-    for (const p of [a,c,b,b,c,d]) faces.push(p.x,p.y,p.z)
-    // A dark band winds round with it, and growth lines cross it.
-    const tone = k === 1 || k === 6 ? '#6b4128' : i%5 === 4 ? '#c89c62' : k === 0 ? '#f0dcb0' : '#dcb67c'
-    band.push(tone,tone)
-  }
-  const spiral = new THREE.BufferGeometry()
-  spiral.setAttribute('position',new THREE.Float32BufferAttribute(faces,3))
-  let face = 0
-  const shellShape = patterned(spiral,() => band[face++])
-  const slug = (front, back, wide, tall) => {
-    const shape = gem(1,1,1)
-    const at = shape.attributes.position
-    for (let i = 0; i < at.count; i++) at.setXYZ(i,at.getX(i)*wide,Math.max(0,at.getY(i))*tall+.004,at.getZ(i) < 0 ? at.getZ(i)*front : at.getZ(i)*back)
-    return patterned(shape,(x,y,z) => y < .012 ? '#c9b08c' : z < -.03 ? '#94785a' : '#a88c6a')
-  }
-  const root = new THREE.Group(), neck = new THREE.Group()
-  const shell = zoo.part(shellShape), foot = zoo.part(slug(.09,.17,.042,.045)), head = zoo.part(slug(.075,.05,.031,.052))
-  root.add(foot,neck,shell)
-  neck.position.z = -.07
-  neck.add(head)
-  const stalk = patterned(new THREE.CylinderGeometry(.005,.0085,1,4).translate(0,.5,0),(x,y) => '#a88c6a')
-  const eye = gem(.0105,.0105,.0105,0)
-  const horns = [[.016,.095,.5,.32],[-.016,.095,.5,-.32],[.013,.035,1.5,.45],[-.013,.035,1.5,-.45]].map(([x,l,lean,open],i) => {
-    const hinge = new THREE.Group(), stem = zoo.part(stalk), knob = i < 2 ? zoo.part(eye,'#33262a') : null
-    hinge.position.set(x,i < 2 ? .046 : .022,-.048)
-    hinge.add(stem)
-    if (knob) hinge.add(knob)
-    neck.add(hinge)
-    return {hinge,stem,knob,l,lean,open,out:0}
-  })
-  zoo.add(root)
-
-  // What it leaves behind, silver while it is wet.
-  const length = 46, mark = new Float32Array(length*2*3), age = new Float32Array(length*2).fill(1), index = []
-  for (let i = 0; i < length-1; i++) index.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2)
-  const strip = new THREE.BufferGeometry()
-  strip.setAttribute('position',new THREE.BufferAttribute(mark,3).setUsage(THREE.DynamicDrawUsage))
-  strip.setAttribute('age',new THREE.BufferAttribute(age,1).setUsage(THREE.DynamicDrawUsage))
-  strip.setIndex(index)
-  const slime = new THREE.Mesh(strip,new THREE.ShaderMaterial({uniforms:{ambient:sky.ambient,direct:sky.direct},transparent:true,depthWrite:false,side:THREE.DoubleSide,
-    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
-    vertexShader:'attribute float age; varying float old; varying vec3 at; void main() { old = age; at = position; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }',
-    fragmentShader:`uniform vec3 ambient, direct; varying float old; varying vec3 at;
-      void main() {
-        // It dries in patches, from the far end.
-        float patchy = .5+.5*sin(at.x*61.+sin(at.z*47.)*2.);
-        gl_FragColor = vec4((ambient*1.2+direct*.7)*vec3(.8,.88,.95),.36*(1.-smoothstep(.35+.4*patchy,.6+.4*patchy,old)));
-      }`}))
-  slime.frustumCulled = false
-  slime.renderOrder = 1
-  scene.add(slime)
-  const track = [], normal = new THREE.Vector3(), front = new THREE.Vector3(), side = new THREE.Vector3(), basis = new THREE.Matrix4()
-  const at = root.position
-  let turn = between(-3,3), out = 0, alarm = 0, stop = 0, goal = 0, beat = 0, wake = 0, near = true, was = {x:9,z:9}
-  at.set(stones[0].x,0,stones[0].z)
-  at.y = ground(at.x,at.z)
-  const choose = () => { let next; do next = Math.floor(Math.random()*3); while (next === goal); goal = next }
-  life.add({kind:'snail', at, size:.15, get doing() { return out < .1 ? 'sealed' : alarm > 0 ? 'hiding' : 'gliding' }, get asleep() { return out < .1 }, startled(from, force) { if (force > .25) alarm = Math.max(alarm,2+force*3) }})
-  return {
-    at,
-    get out() { return out },
-    update(dt, time) {
-      near = flat(robot.at,at.x,at.z) < 13
-      root.visible = near
-      slime.visible = near && track.length > 1
-      if (!near) return
-      const {dawn,night} = life.now, damp = Math.max(dawn*1.3,sky.dusk.value*.9,night*.9,life.weather.wet.value*1.5,life.weather.rain.value*2)
-      wake += ((damp > .3 ? 1 : 0)-wake)*Math.min(1,dt*.5)
-      // Feet, beaks and shadows: in at once, out again a little at a time.
-      for (const foot of robot.feet) if (flat(foot,at.x,at.z) < .75 && robot.pace > .15) alarm = Math.max(alarm,3)
-      if (life.near(at,.7,['bird','duck'])) alarm = Math.max(alarm,3)
-      alarm -= dt
-      const want = alarm > 0 ? .12 : wake
-      out += clamp(want-out,-dt*5,dt*.45)
-      const asleep = wake < .4
-      const target = stones[asleep ? 0 : goal], dx = target.x-at.x, dz = target.z-at.z, d = Math.hypot(dx,dz)
-      let speed = 0
-      if (out > .85 && !(asleep && d < .06)) {
-        if (stop > 0) stop -= dt
-        else if (d < .07) { stop = between(1.5,4); choose() }
-        else {
-          turn += clamp(wrap(Math.atan2(-dx,-dz)-turn),-dt*.9,dt*.9)
-          speed = .055*(1+.25*Math.sin(time*2.4))*(Math.abs(wrap(Math.atan2(-dx,-dz)-turn)) > 1 ? .4 : 1)
-        }
-      }
-      at.x -= Math.sin(turn)*speed*dt
-      at.z -= Math.cos(turn)*speed*dt
-      at.y = ground(at.x,at.z)
-      const e = .06
-      normal.set(ground(at.x-e,at.z)-ground(at.x+e,at.z),2*e,ground(at.x,at.z-e)-ground(at.x,at.z+e)).normalize()
-      front.set(-Math.sin(turn),0,-Math.cos(turn))
-      side.crossVectors(front,normal).normalize()
-      front.crossVectors(normal,side)
-      root.quaternion.slerp(turnTo.setFromRotationMatrix(basis.makeBasis(side,normal,front.negate())),1-Math.exp(-5*dt))
-      beat += speed*dt
-      const body = Math.max(.02,smoothstep(out,.05,.8)), reach = 1+.06*Math.sin(beat*70)
-      foot.scale.set(.6+.4*body,.5+.5*body,(.25+.75*body)*reach)
-      neck.position.z = -.012-.062*body*reach
-      neck.scale.setScalar(.15+.85*body)
-      neck.rotation.set(stop > 0 ? .12*Math.sin(time*2.1) : 0,.3*Math.sin(time*.8)*(stop > 0 ? 1.5 : .5)*body,0)
-      // The shell rides high, sways, and comes down when there is no one in it.
-      shell.position.set(0,.07+.034*body,.035)
-      shell.rotation.set(-.12*body-.04*Math.sin(beat*70),0,.1+.05*Math.sin(beat*35))
-      horns.forEach((horn,i) => {
-        const goal = out > .7 ? 1 : 0
-        horn.out += clamp(goal-horn.out,-dt*7,dt*(.8-.12*i))
-        // Each feels about on its own, and shrinks from what it touches.
-        const l = Math.max(.004,horn.l*smoothstep(horn.out,0,1)*(1-.35*Math.max(0,Math.sin(time*.7+i*2.3)-.8)*5))
-        horn.stem.scale.y = l
-        if (horn.knob) horn.knob.position.y = l
-        horn.hinge.rotation.set(-horn.lean+.16*Math.sin(time*1.1+i*1.9),0,-horn.open+.14*Math.sin(time*.9+i))
-      })
-      if (speed && Math.hypot(at.x-was.x,at.z-was.z) > .045) {
-        was.x = at.x; was.z = at.z
-        track.unshift({x:at.x+Math.sin(turn)*.1,z:at.z+Math.cos(turn)*.1,sx:Math.cos(turn)*.013,sz:-Math.sin(turn)*.013,old:0})
-        if (track.length > length) track.pop()
-      }
-      if (!track.length) return
-      const drying = dt/(damp > .3 ? 60 : 22)
-      for (let i = 0; i < length; i++) {
-        const p = track[Math.min(i,track.length-1)]
-        if (i < track.length) p.old += drying
-        for (const s of [0,1]) {
-          const k = i*2+s, x = p.x+p.sx*(s*2-1), z = p.z+p.sz*(s*2-1)
-          mark[k*3] = x; mark[k*3+1] = ground(x,z)+.012; mark[k*3+2] = z
-          age[k] = i < track.length-1 ? p.old : 1
-        }
-      }
-      strip.attributes.position.needsUpdate = strip.attributes.age.needsUpdate = true
-    }
-  }
-}
-
-/*
  * Ladybirds live on the flowers: up a stem, round the bloom, wings out, and
  * across to another. They will not fly in the cold or the wet.
  */
@@ -697,7 +538,7 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
 
 /* The smallest animals. Each keeps to its own few feet of ground. */
 export function crawlers(world) {
-  const kinds = {ants:ants(world), snail:snail(world), ladybirds:ladybirds(world), pillbugs:pillbugs(world)}
+  const kinds = {ants:ants(world), ladybirds:ladybirds(world), pillbugs:pillbugs(world)}
   const all = Object.values(kinds)
   return {...kinds, update(dt, time) { for (const kind of all) kind.update(dt,time) }}
 }
