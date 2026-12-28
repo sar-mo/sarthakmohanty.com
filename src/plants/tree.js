@@ -10,7 +10,7 @@ const girth = .5
 const tall = '4.4'
 // Layers of foliage at the ends of the limbs: center, spread, thickness, and
 // how far each has turned.
-const pads = [
+export const pads = [
   [-2.55,3.75,.6,1.42,.62,.25],[2.5,4.05,.15,1.45,.66,.1],[1.2,3.9,2.05,1.15,.5,.45],[-.45,4.6,-1.95,1.45,.68,.2],
   [-1.5,4.95,-.3,1.4,.72,0],[1.35,5.25,-.25,1.35,.72,.15],[-.1,6,-.1,1.28,.78,0],
   [-3.55,3.1,-.35,.8,.38,.7],[3.65,3.3,.7,.74,.36,.6],[-.75,3.95,1.35,.85,.4,.35]
@@ -362,6 +362,11 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
         leaf.at.setFromMatrixPosition(leaf.matrix)
         toss(leaf,between(-2.6,2.6),between(1.4,2.8),between(-2.6,2.6))
       }
+    },
+    /* Lets a drop go from somewhere along the edge of a layer of leaves. */
+    drip(spot) {
+      const [x,y,z,wide] = anyone(), a = random()*2*Math.PI, r = wide*(.45+.5*random())
+      return spot.set(base.x+x+Math.cos(a)*r,base.y+y-.3,base.z+z+Math.sin(a)*r)
     },
     get riders() { return loose.filter(leaf => leaf.stage === 'stuck').length },
     update(dt, time, player, head, gusts, feet = [player]) {

@@ -3,6 +3,7 @@ import { skyShader } from '../world/sky.js'
 import { coastShader, hillShader, poolShader } from '../world/terrain.js'
 import { waterShader } from '../world/water.js'
 import { currentShader } from '../world/stream.js'
+import { dimpleShader } from '../world/rain.js'
 
 const screen = `
   varying vec2 at;
@@ -135,6 +136,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${poolShader}
     ${waterShader}
     ${currentShader}
+    ${dimpleShader}
     // Damp sand only shows what stands right on it; open water shows it all.
     vec3 mirror(vec3 p, vec2 slope, float far) {
       // Barely moving water, ruffled when a gust goes over it.
@@ -171,11 +173,14 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         vec3 p = worldAt(at,d);
         vec2 slope = slopeAt(p.xz);
         if (bankAt(p.xz) < .1) slope += currentAt(p.xz);
+        vec3 dimples = dimplesAt(p.xz,clock,rain*smoothstep(.36,.6,wet));
+        slope += dimples.xy*.75;
         color = mix(color,mirror(p,slope,bankAt(p.xz) < .1 ? 6.4 : wet < .36 ? 1.9 : 5.4),wet*.62);
         // Waves are shaded like any surface: brighter toward the light.
         float facing = -dot(slope,normalize(toSun.xz));
         color *= 1.+wet*clamp(facing*1.5,-.36,.6);
         color += wet*sunColor*pow(max(0.,facing),3.)*.5;
+        color += dimples.z*(ambient*.42+direct*.2*cloudLight(p));
       }
       // Fog lies in the low places before the sun has got to it. Whatever stands
       // up out of it stays clear, and so does the air around the robot.
@@ -187,6 +192,12 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         float thick = (.07+.44*smoothstep(.4,.68,bank))*exp(-above*1.25);
         thick *= .3+.7*smoothstep(1.2,6.5,length(p.xz-centre.xz));
         color = mix(color,haze*mix(.86,1.04,cloudLight(p)),thick*dawn);
+      }
+      // Rain hangs between things: the further from him, the paler.
+      if (rain > .01) {
+        vec3 p = worldAt(at,d);
+        float drift = textureLod(cloudMap,p.xz*.035-vec2(clock*.05,-clock*.018),0.).r;
+        color = mix(color,haze*.96,rain*(.05+.2*smoothstep(3.,14.,length(p.xz-centre.xz)))*(.55+.9*drift));
       }
       vec4 light = texture2D(glow,at);
       color += light.rgb*mix(.55,1.1,night);

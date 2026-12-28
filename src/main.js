@@ -14,7 +14,7 @@ import { panels } from './interface/panel.js'
 import { dandelions } from './plants/dandelions.js'
 import { grass } from './plants/grass.js'
 import { meadow, post as roundPost, rockCollision } from './plants/meadow.js'
-import { tree } from './plants/tree.js'
+import { pads, tree } from './plants/tree.js'
 import { alive } from './robot/alive.js'
 import { cable } from './robot/cable.js'
 import { driving } from './robot/drive.js'
@@ -42,11 +42,14 @@ import { relics } from './world/relics.js'
 import { coast, sea as ocean } from './world/sea.js'
 import { daylight } from './world/sky.js'
 import { streaks } from './world/streaks.js'
+import { rainfall } from './world/rain.js'
+import { runoff } from './world/runoff.js'
 import { stream } from './world/stream.js'
 import { swing as ropeSwing } from './world/swing.js'
 import { flood, height } from './world/terrain.js'
 import { trails } from './world/trail.js'
 import { water } from './world/water.js'
+import { showers } from './world/weather.js'
 import { wind } from './world/wind.js'
 
 /*
@@ -75,8 +78,10 @@ const burn = burnField()
 const shore = coast(coarse)
 const buried = relics(scene,light.uniforms,coarse)
 const trail = trails()
-const life = living()
-const laid = ground(scene,burn,light.uniforms,shore.uniforms,trail,life.weather)
+const weather = showers(light.uniforms,gusts)
+const life = living(weather)
+const drains = runoff()
+const laid = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
 await breath()
 const {rocks, large, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing, lumps} = rockCollision(rocks)
@@ -86,6 +91,7 @@ const plank = ropeSwing(scene,oak)
 stream(scene,light.uniforms,burn.uniforms.clock)
 const strokes = streaks(scene,light.uniforms,view)
 const edge = barrier(scene,light.uniforms)
+const rain = rainfall(scene,light.uniforms,burn.uniforms.clock,gusts,pads,coarse)
 const drops = dew(scene,light.uniforms,trail,coarse)
 await breath()
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
@@ -162,7 +168,7 @@ const arrival = loadRobot().then(made => {
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {weather, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
@@ -197,7 +203,7 @@ function nameToggle() {
 }
 toggle.addEventListener('click', () => { light.toggle(); nameToggle(); toggle.blur(); listen.dusk(light.dark) })
 nameToggle()
-const panel = panels({light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind})
+const panel = panels({weather, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind})
 
 // The animals and the taller plants. Fetched while the ground is being laid.
 const fetched = import('./wildlife.js')
@@ -246,6 +252,9 @@ function frame(now) {
 
   // The world, and what he does to it.
   gusts.update(dt,focus)
+  weather.update(dt)
+  if (body) rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
+  rain.update(dt,time,focus)
   lawn.update(time)
   flock.update(dt,time,{position:player, speed:robot.pacing, seat:mind?.seat ?? null, wind:gusts, night:light.night})
   blow(dt)

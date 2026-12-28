@@ -11,15 +11,13 @@
  * again while the robot is on its way and there, and `near` once it is close: who
  * is only pottering about potters on where it is, and has a look at who is coming.
  */
-export function living() {
+export function living(weather) {
   const all = []
   const holds = new Map()
   const singed = new Map()
   let fires = [], look = 0, clock = 0
-  // No rain yet. Everything that would care already asks: `rain` is how hard it
-  // is coming down and `wet` is how soaked the ground is, both from 0 to 1.
-  const weather = {rain:{value:0}, wet:{value:0}}
   return {
+    // Its `rain` is how hard it is coming down and `wet` how soaked the ground is, from 0 to 1.
     all, weather,
     /* Is something burning within reach of a spot? */
     hot(x, z, reach = 1.4) { return fires.some(flame => Math.hypot(flame.x-x,flame.z-z) < reach) },
@@ -37,12 +35,6 @@ export function living() {
         singed.set(thing,clock)
         thing.startled(flame,.7,'fire')
       }
-    },
-    /* The ground soaks in a couple of minutes and takes many more to dry. */
-    update(dt) {
-      const {rain,wet} = weather
-      if (rain.value > 0) wet.value = Math.min(1,wet.value+rain.value*dt/120)
-      else if (wet.value > 0) wet.value = Math.max(0,wet.value-dt/600)
     },
     // Hours since midnight, how dark it is from 0 to 1, and how dewy.
     now:{hour:13, night:0, dawn:0},

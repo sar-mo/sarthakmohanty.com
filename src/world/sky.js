@@ -57,6 +57,9 @@ export function daylight(scene, coarse) {
     night:{value:0}, dusk:{value:0}, dawn:{value:0}, ambient:{value:new THREE.Color()}, direct:{value:new THREE.Color()},
     toSun:{value:new THREE.Vector3(0,1,0)}, shafts:{value:0}, mist:{value:0},
     cloudMap:{value:clouds()}, cloudDrift:{value:new THREE.Vector2()},
+    // The weather's own: how hard it is raining, how damp the ground is, how much water
+    // stands on it, and how much cloud there is. See weather.js.
+    rain:{value:0}, soaked:{value:0}, brim:{value:0}, cover:{value:0},
     shadowMap:{value:null}, shadowMatrix:{value:new THREE.Matrix4()}, shadowReady:{value:0},
     lampAt:{value:new THREE.Vector3()}, lampTo:{value:new THREE.Vector3(0,0,-1)}, lamp:{value:0},
     gust:{value:new THREE.Vector4(1,0,-99,0)},
@@ -76,6 +79,7 @@ export function daylight(scene, coarse) {
   scene.background = new THREE.Color()
   scene.fog = new THREE.Fog('#fff',38,82)
 
+  const tinted = new THREE.Color()
   let forced = null
   let pinned = null
   let day = null
@@ -143,6 +147,19 @@ export function daylight(scene, coarse) {
       fill.intensity = number('fill')
       uniforms.shafts.value = number('shafts')
       uniforms.mist.value = number('mist')
+      // Cloud takes the sun away and gives some of it back from everywhere at once. It
+      // cools whatever colors the hour has, and does not replace them.
+      const veil = uniforms.cover.value
+      if (veil > 0) {
+        sun.intensity *= 1-.62*veil
+        fill.intensity *= 1+.06*veil
+        uniforms.direct.value.multiplyScalar(1-.6*veil)
+        uniforms.ambient.value.multiply(tinted.setRGB(1-.12*veil,1-.03*veil,1+.07*veil))
+        fill.color.multiply(tinted.setRGB(1-.12*veil,1-.03*veil,1))
+        scene.background.multiply(tinted.setRGB(1-.24*veil,1-.17*veil,1-.1*veil))
+        scene.fog.color.copy(scene.background)
+        uniforms.shafts.value *= 1-.9*veil
+      }
       blend(from,'from').normalize()
       uniforms.toSun.value.copy(from)
       uniforms.cloudDrift.value.set(time*.0035,time*.0016)
@@ -173,7 +190,7 @@ export function daylight(scene, coarse) {
 }
 
 export const skyShader = `
-  uniform float night, dusk, dawn, shafts, mist, shadowReady, lamp;
+  uniform float night, dusk, dawn, shafts, mist, shadowReady, lamp, rain, soaked, brim, cover;
   uniform vec3 ambient, direct, toSun, lampAt, lampTo;
   uniform sampler2D cloudMap;
   uniform vec2 cloudDrift;
@@ -187,7 +204,7 @@ export const skyShader = `
     vec2 q = (p.xz-toSun.xz/toSun.y*p.y)*.043;
     return textureLod(cloudMap,q+cloudDrift,0.).r*.62+textureLod(cloudMap,q*2.3-cloudDrift*1.7,0.).r*.38;
   }
-  float cloudLight(vec3 p) { return smoothstep(.34,.6,skyGap(p)); }
+  float cloudLight(vec3 p) { return smoothstep(.34+.24*cover,.6+.26*cover,skyGap(p)); }
   float shadowAt(vec3 p) {
     if (shadowReady < .5) return 1.;
     vec3 s = (shadowMatrix*vec4(p,1.)).xyz;
