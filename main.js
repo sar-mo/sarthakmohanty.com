@@ -37,6 +37,7 @@ import { cable } from './cable.js'
 import { flames } from './flames.js'
 import { snore } from './snore.js'
 import { thumbs } from './thumbs.js'
+import { lens as glancing } from './lens.js'
 import { intro } from './intro.js'
 import { sound } from './sound.js'
 import { shadowType } from './shadows.js'
@@ -59,6 +60,8 @@ let hummed = false
 let struggling = false
 // How many times more of the world is in view than usual. Only #debug asks.
 let wide = 1
+// Pixels to a metre, before anyone leans in.
+let grain = 1
 function resize() {
   const half = wide * Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth))
   // A phone fits more of the field on a smaller screen, so its pixels are finer
@@ -78,7 +81,7 @@ function resize() {
   scene.fog.near = 45 - 7 * wide
   scene.fog.far = 45 + 37 * wide
   camera.updateProjectionMatrix()
-  sparks.scale.value = glowing.scale.value = drops.scale.value = 1 / pixel
+  grain = 1 / pixel
   const sharp = Math.min(2, devicePixelRatio)
   const across = Math.round(innerWidth * sharp)
   const down = Math.round(innerHeight * sharp)
@@ -246,16 +249,18 @@ function locateCursor(dt) {
   head.localToWorld(pivot.set(0,.39,0))
   cursor.point.copy(pivot)
   pivot.project(camera)
-  const x = (cursorPixel.x / innerWidth * 2 - 1 - pivot.x) * camera.right
-  const y = (1 - cursorPixel.y / innerHeight * 2 - pivot.y) * camera.top
+  const x = (cursorPixel.x / innerWidth * 2 - 1 - pivot.x) * camera.right / camera.zoom
+  const y = (1 - cursorPixel.y / innerHeight * 2 - pivot.y) * camera.top / camera.zoom
   cursor.distance = Math.hypot(x,y)
   screenRight.setFromMatrixColumn(camera.matrixWorld,0)
   screenUp.setFromMatrixColumn(camera.matrixWorld,1)
   cursor.point.addScaledVector(screenRight,x).addScaledVector(screenUp,y).addScaledVector(view,1.9)
 }
 const canvas = renderer.domElement
+const glance = glancing(canvas,{coarse, asleep:() => door.open || !!panel})
 const thumb = thumbs(canvas,{
-  push(x,y) { touch.set(x,y) }
+  push(x,y) { touch.set(x,y) },
+  pinch(times) { if (!door.open) glance.by(times) }
 })
 canvas.addEventListener('pointermove', event => { if (event.pointerType !== 'touch') track(event) })
 // A click or a tap is nothing to do with the robot. It carries on.
@@ -610,7 +615,6 @@ async function debugging() {
     light, moon, renderer, canvas,
     zoom(value) {
       wide = 1/value
-      sea.always = wide > 1.05
       resize()
     },
     state:() => ({
@@ -747,7 +751,7 @@ function frame(now) {
   burn.uniforms.blastAge.value += dt
   sparks.update(dt)
   bendFlowers(dt)
-  wild?.update(dt,time,focus,camera.right*1.1+3)
+  wild?.update(dt,time,focus,camera.right/Math.min(1,glance.zoom)*1.1+3)
   dust.update(dt)
   // Look a little way ahead of someone in a hurry.
   lead.lerp(wanted.copy(driven ? drive : direction.set(0,0,0)).multiplyScalar(.26),1-Math.exp(-4*dt))
@@ -781,7 +785,11 @@ function frame(now) {
   lensZoom += (zoom-lensZoom)*(1-Math.exp(-(fire.locked ? 30 : 7)*dt))
   // Small things are watched from a little nearer. It drifts in, never jumps.
   nearer += ((mind?.close ?? 1)-nearer)*(1-Math.exp(-(driven ? 5 : 1.9)*dt))
-  camera.zoom = lensZoom*nearer*framing.zoom
+  const glanced = glance.update(dt)
+  camera.zoom = lensZoom*nearer*framing.zoom*glanced
+  sparks.scale.value = glowing.scale.value = drops.scale.value = grain*glanced
+  // From further back there is sea in the picture sooner.
+  sea.always = wide/glanced > 1.05
   camera.updateProjectionMatrix()
   light.update(dt,time,focus)
   const dark = light.night > .5
@@ -814,7 +822,7 @@ function frame(now) {
     setTimeout(listen.prepare,100)
   }
   // How much of the coast the camera takes in, looking down it at a slant.
-  if (sea.always || player.x < -4 || !rehearsed) shore.render(renderer,dt,focus.z,camera.top*1.87+camera.right*.32+1)
+  if (sea.always || player.x < -4 || !rehearsed) shore.render(renderer,dt,focus.z,(camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
   post.render(time,focus)
   // The first few pictures are still for the graphics card to catch its breath.
   if (rehearsed && ++shown === 4) door.ready()

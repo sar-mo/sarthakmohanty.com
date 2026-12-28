@@ -9,15 +9,21 @@ const reach = 31
 const full = 17
 const words = 'Hold<br>to fire'
 
-export function thumbs(surface, {push}) {
+export function thumbs(surface, {push, pinch}) {
   const stick = document.querySelector('#stick')
   const button = document.querySelector('#fire')
   const knob = stick.firstElementChild
   button.innerHTML = `<i class="rim"></i><i class="band"></i><b>${words}</b><b class="ready" aria-hidden="true">${words}</b>`
-  const from = {x:0,y:0}
+  const from = {x:0,y:0}, last = {x:0,y:0}
   let finger = null, dragging = false, pressed = null
+  // Two fingers that come down together are a pinch. Where each of them is.
+  const pair = new Map()
+  let landed = 0, apart = 0
+  const gap = () => { const [a,b] = pair.values(); return Math.max(24,Math.hypot(a.x-b.x,a.y-b.y)) }
 
   function lift(event) {
+    // The finger that is left over does not start walking.
+    pair.delete(event.pointerId)
     if (event.pointerId !== finger) return
     drop()
   }
@@ -28,15 +34,39 @@ export function thumbs(surface, {push}) {
     push(0,0)
   }
   surface.addEventListener('pointerdown', event => {
-    // One finger walks. Another landing meanwhile changes nothing.
-    if (event.pointerType !== 'touch' || finger !== null) return
+    if (event.pointerType !== 'touch' || pair.size > 1) return
+    // One finger walks. Another landing while it does changes nothing.
+    if (finger !== null) {
+      if (dragging && event.timeStamp-landed > 220) return
+      pair.set(finger,{...last}).set(event.pointerId,{x:event.clientX,y:event.clientY})
+      surface.setPointerCapture(event.pointerId)
+      apart = gap()
+      drop()
+      return
+    }
+    if (pair.size) return
+    landed = event.timeStamp
+    last.x = event.clientX
+    last.y = event.clientY
     finger = event.pointerId
     surface.setPointerCapture(finger)
     from.x = event.clientX
     from.y = event.clientY
   })
   surface.addEventListener('pointermove', event => {
+    const held = pair.get(event.pointerId)
+    if (held) {
+      held.x = event.clientX
+      held.y = event.clientY
+      if (pair.size < 2) return
+      const now = gap()
+      pinch(now/apart)
+      apart = now
+      return
+    }
     if (event.pointerId !== finger) return
+    last.x = event.clientX
+    last.y = event.clientY
     let x = event.clientX-from.x, y = event.clientY-from.y
     const far = Math.hypot(x,y)
     if (!dragging) {
@@ -91,6 +121,6 @@ export function thumbs(surface, {push}) {
       amount = fired ? 1 : Math.round(amount*40)/40
       if (amount !== shown) button.style.setProperty('--charge',shown = amount)
     },
-    release() { drop(); release() }
+    release() { drop(); pair.clear(); release() }
   }
 }
