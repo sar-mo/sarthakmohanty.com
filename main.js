@@ -343,7 +343,7 @@ async function loadRobot() {
   }
   return loader.loadAsync(import.meta.env.BASE_URL+'robot.glb')
 }
-loadRobot().then(({scene: robot}) => {
+const arrival = loadRobot().then(({scene: robot}) => {
   robot.traverse(part => {
     if (!part.isMesh) return
     part.castShadow = true
@@ -531,19 +531,26 @@ function rehearse() {
   }
 }
 
+// Has the graphics card build whatever is in the scene, without the page waiting
+// for it. Drawn straight away, each shader would hold everything up in turn.
+const passes = new THREE.Scene()
+for (const material of post.materials) passes.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),material))
+async function build(...scenes) {
+  renderer.setRenderTarget(post.frame)
+  const built = scenes.map(what => renderer.compileAsync(what,camera))
+  renderer.setRenderTarget(null)
+  await Promise.all(built).catch(() => {})
+}
+
 // The animals and the taller plants come once the meadow itself is up.
 let wild = null
 async function populate() {
   const {wildlife} = await import('./wildlife.js')
   const made = await wildlife({
-    scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
+    build, scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
     wind:gusts, detail:() => keepUp.level, say:listen, view:offset.clone().normalize(), obstacles,
     robot:{at:player, get feet() { return walk?.feet ?? [] }, get head() { return head }, get pace() { return pacing }, get driven() { return shownDriven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
   })
-  // Have the graphics card ready for them before they are first drawn.
-  renderer.setRenderTarget(post.frame)
-  await renderer.compileAsync(scene,camera).catch(() => {})
-  renderer.setRenderTarget(null)
   const solid = Object.values(made.kinds).flatMap(kind => kind.obstacles ?? [])
   // He can brush through the outer leaves of the hibiscus, but not the middle.
   if (made.kinds.hibiscus?.at) solid.push(roundPost(made.kinds.hibiscus.at,1.45))
@@ -626,7 +633,7 @@ function perform() {
   request = null
 }
 
-renderer.setAnimationLoop(now => {
+function frame(now) {
   panel?.begin(now)
   keepUp.frame((now-last)/1000)
   settleDetail(Math.min(.04,(now-last)/1000))
@@ -776,11 +783,25 @@ renderer.setAnimationLoop(now => {
   }
   glowing.update(dt,time,focus,gusts)
   listen.update(dt,{pace:pacing, night:light.night, wind:gusts.at(player), fires:light.uniforms.fires.value, charge:fire.locked ? 0 : fire.charge, mind, player})
-  if (head && !rehearsed) { rehearse(); listen.prepare() }
+  if (head && !rehearsed) {
+    rehearse()
+    // Making the sounds takes long enough to have a turn of its own.
+    setTimeout(listen.prepare,100)
+  }
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4 || !rehearsed) shore.render(renderer,dt,focus.z,camera.top*1.87+camera.right*.32+1)
   post.render(time,focus)
   if (rehearsed) door.ready()
   if (rehearsed && !settled) { settled = true; setTimeout(populate,600) }
   panel?.end()
+}
+// Until the robot is here there is nothing to see but the veil, so the first
+// frame waits for it and for the shaders.
+const built = build(scene,passes).then(() => {
+  // The finishing passes go first, over nothing. After the whole field they
+  // would each have to wait until the graphics card is through with it.
+  scene.visible = false
+  post.render(time,focus)
+  scene.visible = true
 })
+Promise.all([arrival,built]).then(() => build(scene)).then(() => renderer.setAnimationLoop(frame))
