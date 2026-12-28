@@ -64,7 +64,7 @@ export function ground(scene, burn, sky, shore) {
       if (sandy > .001) {
         float s = offshore(p);
         float ripple = sin(s*7.+1.6*sin(p.y*1.3+s*.7)+n*3.)*smoothstep(-1.6,-2.6,s);
-        vec3 grit = mix(vec3(.7,.5,.275),vec3(.83,.63,.37),n*.75+.05*ripple);
+        vec3 grit = mix(vec3(.74,.525,.28),vec3(.87,.655,.375),n*.75+.05*ripple);
         float speck = hash(floor(p*17.));
         grit *= 1.-.2*step(.965,speck);
         grit = mix(grit,vec3(.86,.76,.6),step(.988,hash(floor(p*15.)+7.)));
@@ -81,7 +81,7 @@ export function ground(scene, burn, sky, shore) {
         }
         // Soaked sand is dark and cool, then goes pale in patches as it dries.
         float soaked = smoothstep(.16,.62,damp+.16*(n-.65));
-        grit = mix(grit,grit*vec3(.5,.49,.5),soaked);
+        grit = mix(grit,grit*vec3(.55,.5,.46),soaked);
         diffuseColor.rgb = mix(diffuseColor.rgb,grit,smoothstep(.3,.62,sandy+.35*(n-.65)));
         damp = smoothstep(.55,1.,damp)*sandy;
       }
