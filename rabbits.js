@@ -160,6 +160,18 @@ export function rabbits(world) {
       doing:'listen',age:0,left:1+i,food:0,land:0,since:9,span:0,air:false,u:0,hidden:false,
       hungry:.3+i*.5,trust:0,alarm:0,panic:false,listen:0,turn:0,rest:0,retry:0,crop:null,
       from:new THREE.Vector3(),to:new THREE.Vector3(),goal:null,next:'',think:0,leap:false,
+      // A jump for joy, sideways and twisted. It is the way they laugh.
+      reply() {
+        if (b.hidden || b.panic || b.air || b.crop || b.food || ['dive','peek','bound'].includes(b.doing)) return 0
+        for (let i = 0; i < 12; i++) {
+          const a = between(0,2*PI), x = b.at.x+sin(a)*.8, z = b.at.z+cos(a)*.6
+          if (z < 2.5 || z > 4.4 || within(x,z) > -.3 || !clear(x,z) || hypot(x-robot.at.x,z-robot.at.z) < 2.3) continue
+          b.leap = true; b.rest = 4
+          go(b,{x,z},'answer')
+          return 1.1
+        }
+        return 0
+      },
       startled(from,force,by) {
         if (b.hidden || b.panic || by?.kind === 'rabbit') return
         if (by === 'shot' || force > .44) b.alarm = Math.max(b.alarm,.9)
@@ -288,6 +300,9 @@ export function rabbits(world) {
       case 'watch':
         b.heading = Math.atan2(outside.x-b.at.x,outside.z-b.at.z)
         return wait(b,'listen','stand',1.6)
+      case 'answer':
+        b.heading = Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)
+        return wait(b,'listen','sit',2.4)
       case 'supper':
         // Turned to the viewer, so the carrot can be seen going down.
         b.heading = .85
