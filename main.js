@@ -352,11 +352,13 @@ let pacing = 0
 const drift = new THREE.Vector3()
 const wasAt = player.clone()
 const sample = new THREE.Vector3()
+// Some things never arrive and never fail either. Nothing here is worth waiting for forever.
+const within = (wait, seconds) => Promise.race([wait,new Promise(done => setTimeout(done,seconds*1000))])
 async function loadRobot() {
   const loader = new GLTFLoader()
   if (import.meta.env.PROD && window.DecompressionStream) {
     try {
-      const response = await fetch(packedRobot)
+      const response = await fetch(packedRobot,{signal:AbortSignal.timeout?.(12000)})
       if (response.ok) {
         const data = response.body.pipeThrough(new DecompressionStream('gzip'))
         return await loader.parseAsync(await new Response(data).arrayBuffer(),import.meta.env.BASE_URL)
@@ -564,7 +566,8 @@ async function build(...scenes) {
   renderer.setRenderTarget(post.frame)
   const built = scenes.map(what => renderer.compileAsync(what,camera))
   renderer.setRenderTarget(null)
-  await Promise.all(built).catch(() => {})
+  // Whatever it has not built by then gets built when it is first drawn.
+  await within(Promise.all(built),5).catch(() => {})
 }
 
 // The animals and the taller plants. Fetched while the ground is being laid.
@@ -830,7 +833,7 @@ function frame(now) {
 }
 // The last pass draws straight to the page, which takes a shader of its own.
 const onPage = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),post.last))
-const built = Promise.all([build(scene,passes),renderer.compileAsync(onPage,camera)]).then(() => {
+const built = Promise.all([build(scene,passes),within(renderer.compileAsync(onPage,camera),5)]).then(() => {
   // The finishing passes go first, over nothing. After the whole field they
   // would each have to wait until the graphics card is through with it.
   scene.visible = false
@@ -840,6 +843,7 @@ const built = Promise.all([build(scene,passes),renderer.compileAsync(onPage,came
 // While the graphics card is busy is also the time to ask for the sound card.
 laid.then(listen.open)
 // Nothing is seen until all of it is there: the robot, the ground, the plants and
-// the animals. If the animals cannot be fetched, the rest still goes on without.
+// the animals. If the animals cannot be fetched, or take too long, the rest still
+// goes on without them, and they turn up when they can.
 const peopled = Promise.all([arrival,laid]).then(populate).catch(error => console.error(error))
-Promise.all([built,peopled]).then(() => build(scene)).then(() => renderer.setAnimationLoop(frame))
+Promise.all([built,arrival.then(() => within(peopled,12))]).then(() => build(scene)).then(() => renderer.setAnimationLoop(frame))
