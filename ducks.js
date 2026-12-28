@@ -868,6 +868,7 @@ export function ducks(world) {
   function mind(b, dt) {
     const {at} = b
     b.tired = Math.min(1,b.tired+dt/200)
+    if (b.mode !== 'come') b.coming = 0
     if (b.hush > 0) { b.hush -= dt; stop(b); if (b.hush <= 0) act(b,'idle',9); return }
     const travelling = mother.away && (mother.mood === 'calm' || mother.mood === 'lead')
     if (b.mode === 'near') {
@@ -911,9 +912,15 @@ export function ducks(world) {
         // Straight to her, by water if it is far.
         const d = flat(at,mother.at), to = route(b,mother.at.x+Math.sin(b.seed)*.34,mother.at.z+Math.cos(b.seed)*.34)
         b.rush = d > .8 ? 1 : 0
+        // Still not there: a stone is in the way, so it tries round one side and then the other.
+        b.coming = (b.coming ?? 0)+dt
+        if (b.coming > 6 && b.coming%4 < 1.6) {
+          const a = Math.atan2(to.x-at.x,to.z-at.z)+(b.coming%8 < 4 ? 1.4 : -1.4)
+          to.x = at.x+Math.sin(a)*.6; to.z = at.z+Math.cos(a)*.6
+        }
         if (b.rush && b.afloat > .5 && Math.random() < dt*12) spray(b,1,.5,.9)
         go(b,to.x,to.z,clamp(d*1.3,.3,b.mode === 'cling' ? 1.4 : 1.15))
-        if (d < .5 && mother.mood !== 'rush') { b.rush = 0; stop(b); b.wait = .3; b.mode = travelling ? 'line' : 'near'; if (travelling) rejoin(b) }
+        if (d < (b.coming > 8 ? 1.3 : .5) && mother.mood !== 'rush') { b.rush = 0; stop(b); b.wait = .3; b.mode = travelling ? 'line' : 'near'; if (travelling) rejoin(b) }
         return
       }
       case 'scatter':
