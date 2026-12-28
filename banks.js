@@ -38,20 +38,20 @@ function bulrush(span, heads, {broken = false, ripe = false} = {}) {
   return s.done(.8,tip)
 }
 
-/* Common reed: leaves standing off one side and then the other of a thin cane,
-   all swung round by the wind, and a soft plume that nods over. */
+/* Common reed: a few broad leaves standing off one side and then the other of a
+   green cane, all swung round by the wind, and a soft plume that nods over. */
 function reed(span, plume) {
   const s = sprig(), tall = span(1.3,1.62), lean = span(-.05,.2)
   const at = t => [lean*t*t,tall*t,.05*t*t]
-  s.stem([at(0),at(.45),at(1)],.05,husk,'#a9a662')
-  for (let i = 0; i < 6; i++) {
-    const t = .2+i*.125, p = at(t), long = .56*(1-.3*Math.abs(t-.5)*2)
-    s.blade(p[0],p[2],(i%2 ? -.45 : 2.75)+span(-.3,.3),long*.42,long*span(.85,1.1),.12,green,mix(grey,straw,span(0,.35)),{droop:.62,y:p[1],belly:.5})
+  s.stem([at(0),at(.45),at(1)],.07,green,'#8b9a58')
+  for (let i = 0; i < 4; i++) {
+    const t = .26+i*.19, p = at(t), long = .62*(1-.3*Math.abs(t-.5)*2)
+    s.blade(p[0],p[2],(i%2 ? -.45 : 2.75)+span(-.3,.3),long*.42,long*span(.85,1.1),.19,mix(deep,green,.7+.1*i),mix(green,grey,span(.5,1)),{droop:.62,y:p[1],belly:.5})
   }
   // The plume: loose tresses, all falling to the lee side.
-  if (plume) for (let i = 0; i < 5; i++) {
-    const p = at(.84+i*.035), side = i%2 ? -.3 : 1, long = .2+.018*i
-    s.strip([p,[p[0]+long*.5*side+.02,p[1]+.13,p[2]+.02],[p[0]+long*side+.06,p[1]+.08-.004*i,p[2]+.05]],.125,'#8a6a56',i%3 ? '#cdb395' : '#a88670',{belly:.7})
+  if (plume) for (let i = 0; i < 3; i++) {
+    const p = at(.84+i*.06), side = i%2 ? -.3 : 1, long = .22+.03*i
+    s.strip([p,[p[0]+long*.5*side+.02,p[1]+.13,p[2]+.02],[p[0]+long*side+.06,p[1]+.08-.004*i,p[2]+.05]],.19,'#8a6a56','#cdb395',{belly:.7})
   }
   return s.done(.95,at(1))
 }
@@ -184,7 +184,7 @@ export function banks(world) {
   // whoever wants to climb out.
   bed(-12.75,-.2,11,5,1.05,.4,.22,{tall:[1,1.2]})
   for (const {stalk} of drift('reed',plumed,-13.5,beside(-13.5,.16),3,.5,.2,{turn:.2,gap:.4,fits:shallows,tip:true,size:[1.1,1.25]})) ripened.push(stalk)
-  drift('reed',reeds,-13.4,beside(-13.4,.12),18,.95,.32,{turn:.2,gap:.18,fits:shallows,size:[1,1.2],tall:[.9,1.12]})
+  drift('reed',reeds,-13.4,beside(-13.4,.12),11,.95,.32,{turn:.2,gap:.26,fits:shallows,size:[1,1.2],tall:[.9,1.12]})
   bed(-8.45,-.04,4,2,.42,.26,0,{size:[.85,1]})
   drift('rush',rushes,-9.3,beside(-9.3,.24),2,.35,.14,{fits:margin,gap:.38,size:[1,1.25]})
   // Low on the near side, so the water stays in view.
