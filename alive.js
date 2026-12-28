@@ -2190,7 +2190,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       // Not from the far side of the meadow: that is all walk and no sea.
       things.dare = player.x < 3 && {at:shore, want:wants('dare',16,135), far:9}
       const find = finds.filter(find => !found.includes(find) && sea.water(find.at.x,find.at.z) < .05).sort((a,b) => flat(a.at,player)-flat(b.at,player))[0]
-      if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,34), with:find}
+      if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,80), with:find}
     }
     let sum = 0
     for (const [name,thing] of Object.entries(things)) {
