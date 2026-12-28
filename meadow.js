@@ -57,7 +57,10 @@ export function meadow(scene, sky) {
   const transform = new THREE.Object3D()
   const palette = ['#fbf0cf', '#f4b94e', '#e98e6c']
   const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({flatShading:true}), 220)
-  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.017,.022,1,4,1,true), new THREE.MeshStandardMaterial({color:'#5d8034',...solid}), 1700)
+  const stalk = new THREE.CylinderGeometry(.017,.022,1,4,1,true)
+  // Lit as if open to the sky, like the grass, or they stand there like burnt sticks.
+  for (let i = 0; i < stalk.attributes.normal.count; i++) stalk.attributes.normal.setXYZ(i,0,1,0)
+  const stems = new THREE.InstancedMesh(stalk, new THREE.MeshStandardMaterial({color:'#6f943c',...solid}), 1700)
   const petals = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshStandardMaterial(solid), 1700)
   // Petals hold a little of the day's light after dark.
   if (sky) petals.material.onBeforeCompile = shader => {
