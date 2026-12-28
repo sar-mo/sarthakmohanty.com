@@ -9,7 +9,7 @@ const style = `
 #debug .row{display:flex;flex-wrap:wrap;gap:4px}
 #debug button{min-height:28px;padding:3px 8px;border:0;border-radius:6px;background:#ffffff1c;color:inherit;font:inherit;cursor:pointer}
 #debug button:hover{background:#ffffff33}#debug button[aria-pressed=true]{background:#c4213a}
-#debug .hour{display:flex;align-items:center;gap:8px}#debug .hour input{flex:1;min-width:0;height:28px;margin:0;accent-color:#c4213a;cursor:pointer}
+#debug .slide{display:flex;align-items:center;gap:8px}#debug .slide input{flex:1;min-width:0;height:28px;margin:0;accent-color:#c4213a;cursor:pointer}
 #debug.small{width:auto}#debug.small>:not(.fps){display:none}
 @media(max-width:720px),(max-height:600px){#debug{top:calc(76px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:210px;max-height:calc(55dvh)}}`
 
@@ -17,7 +17,7 @@ const style = `
  * Numbers and switches for whoever is building this. Opens with #debug in the
  * address, and is only downloaded then. Click the frame rate to fold it away.
  */
-export function debug({renderer, state, acts, act, tools, light}) {
+export function debug({renderer, state, acts, act, tools, switches, light, zoom, canvas}) {
   const sheet = document.createElement('style')
   sheet.textContent = style
   const panel = document.createElement('section')
@@ -25,7 +25,7 @@ export function debug({renderer, state, acts, act, tools, light}) {
   panel.setAttribute('aria-label','Debug panel')
   panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div>
     <canvas class="graph" width="424" height="72"></canvas><dl></dl>
-    <h2>Hour <output></output></h2><div class="hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>World</h2><div class="row tools"></div>`
+    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>World</h2><div class="row tools"></div>`
   document.head.append(sheet)
   document.body.append(panel)
   const find = name => panel.querySelector(name)
@@ -47,7 +47,7 @@ export function debug({renderer, state, acts, act, tools, light}) {
   for (const [name,run] of Object.entries(tools)) button('.tools',name,run)
 
   // Drag through the day. `auto` lets it follow the clock again.
-  const slider = find('.hour input'), told = find('output')
+  const slider = find('.hour input'), told = find('.time')
   const tell = () => {
     const minutes = Math.round(light.hour*60)%1440
     told.textContent = `${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`
@@ -55,6 +55,30 @@ export function debug({renderer, state, acts, act, tools, light}) {
   slider.addEventListener('input',() => { light.hour = Number(slider.value); tell() })
   slider.addEventListener('change',() => slider.blur())
   button('.hour','auto',() => { light.hour = null })
+
+  // Each step of the slider doubles or halves it. The wheel does the same.
+  const lens = find('.zoom input')
+  const look = value => {
+    lens.value = value
+    const times = 2**Number(lens.value)
+    find('.near').textContent = `${times.toFixed(2)}×`
+    zoom(times)
+  }
+  lens.addEventListener('input',() => look(lens.value))
+  lens.addEventListener('change',() => lens.blur())
+  button('.zoom','reset',() => look(0))
+  const wheel = event => { event.preventDefault(); look(Number(lens.value)-event.deltaY*.0025) }
+  canvas.addEventListener('wheel',wheel,{passive:false})
+  look(0)
+
+  for (const [name,flip] of Object.entries(switches)) {
+    const made = button('.tools',name,() => {
+      const on = made.getAttribute('aria-pressed') !== 'true'
+      made.setAttribute('aria-pressed',on)
+      flip(on)
+    })
+    made.setAttribute('aria-pressed',false)
+  }
 
   const values = {}
   function show(name, value) {
@@ -112,6 +136,10 @@ export function debug({renderer, state, acts, act, tools, light}) {
       for (const mark of [16.7,33.3]) pen.fillRect(0,72-mark*1.44,graph.width,1)
     },
     close() {
+      // Nothing it changed about the view outlives it.
+      zoom(1)
+      for (const flip of Object.values(switches)) flip(false)
+      canvas.removeEventListener('wheel',wheel)
       renderer.info.autoReset = true
       panel.remove()
       sheet.remove()

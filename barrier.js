@@ -71,7 +71,7 @@ export function barrier(scene, sky) {
     clock:{value:0}, night:sky.night,
     // Where along the wall, how high, when, and how hard.
     hits:{value:Array.from({length:slots}, () => new THREE.Vector4(0,0,-99,0))},
-    near:{value:new THREE.Vector3(0,1,0)}
+    near:{value:new THREE.Vector3(0,1,0)}, shown:{value:0}
   }
   const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({
     uniforms, side:THREE.DoubleSide, transparent:true, depthWrite:false,
@@ -81,7 +81,7 @@ export function barrier(scene, sky) {
     vertexShader:`attribute vec3 place; varying vec3 at;
       void main() { at = place; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader:`
-      uniform float clock, night;
+      uniform float clock, night, shown;
       uniform vec4 hits[${slots}];
       uniform vec3 near;
       varying vec3 at;
@@ -104,6 +104,7 @@ export function barrier(scene, sky) {
         // The ground is only ever lit from the foot of the wall.
         float d = from(cell,at.z > .5 ? vec2(near.x,0.) : near.xy);
         float lit = near.z*exp(-d*d*.28)*(.7+.3*sin(clock*2.1+luck*6.3));
+        lit += shown*(.5+.08*sin(clock*1.3+luck*6.3));
         float spark = 0.;
         for (int i = 0; i < ${slots}; i++) {
           float age = clock-hits[i].z;
@@ -138,6 +139,9 @@ export function barrier(scene, sky) {
   let slot = 0
   let last = -99
   return {
+    /* Keeps all of it lit, for looking at. */
+    get shown() { return uniforms.shown.value > 0 },
+    set shown(on) { uniforms.shown.value = on ? 1 : 0 },
     /* Something struck it here. */
     hit(x, y, z, force = 1) {
       const r = wallAt(x,z)/Math.hypot(x,z)
@@ -152,7 +156,7 @@ export function barrier(scene, sky) {
       // Nothing gives it away until somebody walks into it.
       const goal = .7*pressing
       near.z += (goal-near.z)*(1-Math.exp(-6*dt))
-      mesh.visible = near.z > .004 || time-last < 2.7
+      mesh.visible = near.z > .004 || time-last < 2.7 || uniforms.shown.value > 0
     }
   }
 }
