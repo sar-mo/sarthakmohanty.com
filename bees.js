@@ -180,7 +180,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
         fly(bee,dt,time,clamp(far*2,.3,2.2*bee.haste),far < .6)
         return
       }
-      if (far < .045) {
+      if (far < .07) {
         // Down the column for the nectar, then back out through the pollen.
         // A spire is worked from the bottom up.
         const plan = bee.dozy ? [[.72,1]] : place.climb ? [[.35,between(1,3)],[.7,between(1,3)],[1,between(1,2)]] : place.meadow ? [[1,between(2,6)]]
@@ -189,7 +189,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
         return
       }
       // Comes at it from in front, and round the bush rather than through it.
-      goal.addScaledVector(axis,clamp((far-.1)*.7,0,.5))
+      goal.addScaledVector(axis,clamp((far-.12)*.45,0,.45))
       const dx = bee.at.x-at.x, dz = bee.at.z-at.z, d = Math.hypot(dx,dz) || 1
       if (far > .8 && d < radius+.7) { goal.x += dx/d*.9; goal.z += dz/d*.9; goal.y += .3 }
       fly(bee,dt,time,clamp(far*2.2,.26,2.3*bee.haste),far < .25)

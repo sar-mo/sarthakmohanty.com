@@ -11,7 +11,7 @@ const between = (a, b) => a+Math.random()*(b-a)
 // Seconds in the life of a stem: up, in flower from the bottom, in seed, gone.
 const life = {up:75, bloom:50, spent:470, silk:500, dry:760, gone:860}
 // Where along the stem the flowers start.
-const low = .5
+const low = .44
 
 /* One stem. x and z are how far off its middle, `along` is how far up it. */
 function stem() {
@@ -20,7 +20,7 @@ function stem() {
   const vertex = (x, y, z, h, part, tint) => { position.push(x,y,z); along.push(h); kind.push(part); tone.set(tint); color.push(tone.r,tone.g,tone.b); return along.length-1 }
   let last = null
   for (const [h,r] of [[0,.017],[.3,.014],[.6,.011],[.85,.008],[1,.003]]) {
-    const ring = [0,1,2].map(i => vertex(Math.cos(i/3*tau)*r,0,Math.sin(i/3*tau)*r,h,0,h < .5 ? '#7d5a3e' : '#8d4a4c'))
+    const ring = [0,1,2].map(i => vertex(Math.cos(i/3*tau)*r,0,Math.sin(i/3*tau)*r,h,0,h < .4 ? '#7d5a3e' : '#8d4a4c'))
     if (last) ring.forEach((_,i) => { const j = (i+1)%3; index.push(last[i],ring[i],ring[j],last[i],ring[j],last[j]) })
     last = ring
   }
@@ -33,10 +33,10 @@ function stem() {
   }
   // Flowers: four notched petals facing out, on the long thin pod to be.
   for (let i = 0; i < 20; i++) {
-    const f = i/19, h = low+.03+(.97-low)*f, a = i*2.4+.7, c = Math.cos(a), s = Math.sin(a), size = .062*(1-.3*f), out = .085*(1-.35*f)
+    const f = i/19, h = low+.03+(.97-low)*f, a = i*2.4+.7, c = Math.cos(a), s = Math.sin(a), size = .088*(1-.35*f), out = .1*(1-.35*f)
     const heart = vertex(c*out,.02,s*out,h,2,'#8f2f63')
     for (let k = 0; k < 4; k++) {
-      const b = k/4*tau+.785, point = (turn, r) => { const u = Math.cos(b+turn)*size*r, v = Math.sin(b+turn)*size*r; return vertex(c*(out+.012)-s*u,.02+v,s*(out+.012)+c*u,h,2,k%2 ? '#bb6a98' : '#ad5a87') }
+      const b = k/4*tau+.785, point = (turn, r) => { const u = Math.cos(b+turn)*size*r, v = Math.sin(b+turn)*size*r; return vertex(c*(out+.012)-s*u,.02+v,s*(out+.012)+c*u,h,2,k%2 ? '#cf6ba6' : '#bd5a93') }
       index.push(heart,point(-.55,1),point(.55,1))
     }
     index.push(vertex(-s*.007,0,c*.007,h,3,'#94506a'),vertex(s*.007,0,-c*.007,h,3,'#94506a'),vertex(c*out*1.35,.075,s*out*1.35,h,3,'#a05a68'))
@@ -81,9 +81,9 @@ export function fireweed(world) {
       } else if (kind > 1.5) {
         // Each waits its turn as a drooping bud, opens, and leaves a pod.
         float f = (along-${low.toFixed(2)})/${(1-low).toFixed(2)}, turn = stage.y*1.7-f;
-        float seen = smoothstep(along*.75,along*.75+.25,rise), open = smoothstep(.04,.2,turn)*(1.-smoothstep(.62,.72,turn));
+        float seen = smoothstep(along*.75,along*.75+.25,rise), open = smoothstep(.04,.2,turn)*(1.-smoothstep(.72,.84,turn));
         if (kind < 2.5) {
-          float bud = 1.-smoothstep(.62,.7,turn);
+          float bud = 1.-smoothstep(.74,.84,turn);
           vec2 out2 = normalize(position.xz+1e-5);
           vec3 shut = vec3(out2*.045,-.035).xzy;
           q = mix(shut+(position-vec3(out2*length(position.xz),.02).xzy)*.2,position,open)*seen*bud;
@@ -137,7 +137,7 @@ export function fireweed(world) {
   const suits = (x, z) => sand(x,z) < .1 && wet(x,z) > 1.6 && verge(x,z) > .25 && shade(x,z) < .05 && glade(x,z) < .3
     && obstacles.every(rock => rock.gap(x,z) > -.45) && [...plants,...coming].every(other => Math.hypot(other.x-x,other.z-z) > .6)
     && !(world.hibiscus && Math.hypot(world.hibiscus.at.x-x,world.hibiscus.at.z-z) < 2)
-  function sow({x, z, age = 0, tall = between(.95,1.25), child = false}) {
+  function sow({x, z, age = 0, tall = between(1.25,1.6), child = false}) {
     if (plants.length >= most) return null
     const y = height(x,z)
     const plant = {x,z,age,tall,child,at:new THREE.Vector3(x,y+tall*.75,z),spin:between(0,tau),tone:Math.random(),haste:between(.85,1.2),lean:new THREE.Vector2(),speed:new THREE.Vector2(),
