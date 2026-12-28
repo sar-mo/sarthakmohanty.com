@@ -85,7 +85,7 @@ export function rainbow(scene, camera, sky, weather, obstacles, random = Math.ra
     for (let i = 0; i < 160; i++) {
       const a = between(-Math.PI,Math.PI), r = between(...far), dx = Math.sin(a)*r, dz = Math.cos(a)*r, x = player.x+dx, z = player.z+dz
       const across = Math.abs(dx*.949-dz*.316), down = dx*.316+dz*.949
-      const cost = Math.max(0,across-wide)+Math.max(0,down-3.5)+.05*Math.hypot(x,z)+(hidden(x,z) ? 5 : 0)+(except && Math.hypot(x-except.x,z-except.z) < 4 ? 3 : 0)+random()
+      const cost = Math.max(0,across-wide)+Math.max(0,down-3.5)+.05*Math.hypot(x,z)+(hidden(x,z) ? 40 : 0)+(except && Math.hypot(x-except.x,z-except.z) < 4 ? 3 : 0)+random()
       if (cost < least && fits(x,z)) { least = cost; to.set(x,height(x,z),z) }
     }
     if (least === Infinity) return false
@@ -95,7 +95,7 @@ export function rainbow(scene, camera, sky, weather, obstacles, random = Math.ra
     return true
   }
   return {
-    foot:foot.value,
+    foot:foot.value, hidden,
     /* 'none', 'standing' off somewhere, 'ending' on him, or 'worn' by him. */
     get phase() { return phase },
     /* How often it has gone from under somebody's nose. */

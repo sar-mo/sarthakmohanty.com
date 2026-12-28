@@ -656,8 +656,9 @@ export function ducks(world) {
   const heel = (s, out) => { const k = Math.max(0,Math.min(trod-1,Math.max(trod-240,Math.floor(s))))%240; out.x = heels[k*2]; out.z = heels[k*2+1]; return out }
   const willing = () => !troop.on && game() && life.now.night < .5 && brood.every(b => b.mode === 'near')
   function adopt() {
-    if (!willing()) return false
-    Object.assign(troop,{on:true,phase:'follow',t:0,until:26,lost:0})
+    // She may have been on the point of leaving. Not any more.
+    if (troop.on || mother.mood !== 'calm' || mother.act === 'sleep' || life.now.night > .5 || !brood.every(b => ['near','line','come'].includes(b.mode))) return false
+    Object.assign(troop,{on:true,phase:'follow',t:0,until:26,lost:0,round:null})
     trod = 0
     ;[...brood].sort((a,b) => flat(a.at,robot.at)-flat(b.at,robot.at)).forEach((b,i) => {
       Object.assign(b,{mode:'adopt',rank:i,s:0,mimic:null,on:null,rush:0,hush:.35+i*.28})
@@ -685,7 +686,11 @@ export function ducks(world) {
   function heelward(b, dt) {
     const {at} = b, behind = 1.05+.42*b.rank, limit = trod-1-behind/.08
     let x, z, gap
-    if (limit < 1) {
+    if (troop.round !== null) {
+      // He has turned to face them. A half circle, and everybody can see.
+      const a = troop.round+(b.rank-2)*.36, r = 1.62+.16*(b.rank%2)
+      x = robot.at.x+Math.sin(a)*r; z = robot.at.z+Math.cos(a)*r; gap = flat(at,{x,z})
+    } else if (limit < 1) {
       // He has not gone anywhere yet. They gather round.
       const d = flat(at,robot.at), a = Math.atan2(at.x-robot.at.x,at.z-robot.at.z)+(b.rank%2 ? .3 : -.3)*(d > 1.5 ? 1 : 0)
       x = robot.at.x+Math.sin(a)*behind; z = robot.at.z+Math.cos(a)*behind; gap = Math.max(0,d-behind)
@@ -1148,9 +1153,11 @@ export function ducks(world) {
     /* The game of following him. */
     troop:{
       state:troop, get on() { return troop.on }, get ready() { return willing() }, get middle() { return troop.middle }, get mood() { return mother.mood },
-      begin:adopt, end:disown,
+      begin:adopt, end:disown, wait:visited,
       /* She looks up. */
       call() { troop.until = Math.min(troop.until,troop.t) },
+      /* Round him, on whichever side they are. */
+      gather() { troop.round = Math.atan2(troop.middle.x-robot.at.x,troop.middle.z-robot.at.z) },
       /* What he does, they do. */
       copy(name, left) { for (const b of brood) if (b.mode === 'adopt') { b.mimic = name; b.mimicFor = left; b.wait = .1+b.rank*.13 } }
     },

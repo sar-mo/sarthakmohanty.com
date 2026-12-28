@@ -5,7 +5,7 @@ import { flat, wrap } from '../range.js'
  * The end of the rainbow. He would only like to stand in it. It is there until he gets
  * there, every time; and when he has given up, everybody can see where it ends but him.
  */
-export function rainbowEnd({blink, body, bow, during, either, intent, now, perk, player, rest, say, travel, viewYaw}) {
+export function rainbowEnd({blink, body, bow, during, either, free, intent, now, perk, player, rest, say, travel, viewYaw}) {
   return {
     *rainbow() {
       if (!bow?.ready) return
@@ -65,6 +65,19 @@ export function rainbowEnd({blink, body, bow, during, either, intent, now, perk,
           perk(1.8)
           yield* act(rest(.7))
         }
+      }
+      // Nobody would see him give up behind a tree. He plods out from there first.
+      if (bow.hidden(player.x,player.z)) {
+        const spot = new THREE.Vector3()
+        let open = null, least = Infinity
+        for (let r = 1; r < 9; r += .8) for (let a = 0; a < 6.2; a += .4) {
+          spot.set(player.x+Math.sin(a)*r,0,player.z+Math.cos(a)*r)
+          if (r < least && free(spot,.2) && !bow.hidden(spot.x,spot.z)) { least = r; open = spot.clone() }
+        }
+        intent.gaze = null
+        intent.height = -.2
+        intent.eye = .9
+        if (open) yield* act(travel(open,2.2,.2))
       }
       // That's that, then. He turns to whoever is watching, and sinks.
       frame.close = 1.3
