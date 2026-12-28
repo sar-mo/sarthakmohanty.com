@@ -451,13 +451,19 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
   // Where to stand to talk to somebody: to one side of them, from which both
   // faces can be seen. Nothing if there is no getting there.
+  // His head sticks out further than the rest of him, and the oak hangs low.
+  function leafy(x, z, at) {
+    const far = Math.hypot(at.x-x,at.z-z) || 1, out = 1.1/far
+    return !!tree && [0,out].some(k => tree.covers(leaf.set(x+(at.x-x)*k,0,z+(at.z-z)*k),1.1))
+  }
+  const leaf = new THREE.Vector3()
   function stance({kind,at}) {
     const keep = shy[kind] ?? 3.5
     const stand = new THREE.Vector3(), spot = new THREE.Vector3(), front = Math.atan2(view.x,view.z)
     let best = 14
     for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
       const angle = front+side*turn, x = at.x-Math.sin(angle)*keep, z = at.z-Math.cos(angle)*keep
-      const cost = Math.hypot(x-player.x,z-player.z)*.7+4*Math.abs(turn-.9)+(visible(spot.set(x,0,z)) ? 0 : 2.5)
+      const cost = Math.hypot(x-player.x,z-player.z)*.7+4*Math.abs(turn-.9)+(visible(spot.set(x,0,z)) ? 0 : 2.5)+(leafy(x,z,at) ? 9 : 0)
       if (within(x,z) > -.6) continue
       // Not through the middle of them.
       const dx = x-player.x, dz = z-player.z, t = clamp(((at.x-player.x)*dx+(at.z-player.z)*dz)/(dx*dx+dz*dz || 1),0,1)
@@ -479,10 +485,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     // Quick while it is far off, and on tiptoe for the last of it: they mind the
     // hurry more than they mind him. Near enough will do, but not with his back
     // to the viewer: then he goes the rest of the way round.
-    const slow = /bird|rabbit/.test(friend.kind) ? 1.35 : 1
+    const slow = {bird:1.35, rabbit:1.35, gull:1.6}[friend.kind] ?? 1
     const seen = () => (at.x-player.x)*view.x+(at.z-player.z)*view.z > .5*flat(at,player)*Math.hypot(view.x,view.z)
     let crept = 0
-    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > (seen() ? 2 : 5) && flat(at,player) < keep+.8,1.4),dt => {
+    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8,1.4),dt => {
       const near = flat(at,player) < keep+2
       if (near) crept += dt
       intent.speed = near ? slow : 2.4
@@ -496,11 +502,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     if (!inSight(friend)) return yield* missed(friend)
     intent.height = -.4
     intent.neck = .06
-    for (let t = 0; t < 1.1; ) {
+    for (let t = 0; t < .8; ) {
       if (!inSight(friend) || flat(at,player) >= 8) return yield* missed(friend)
       intent.face = Math.atan2(player.x-at.x,player.z-at.z)
       intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
-      intent.roll = t < .55 ? .24 : -.22
+      intent.roll = t < .4 ? .24 : -.22
       t += yield
     }
     if (!inSight(friend)) return yield* missed(friend)
@@ -2169,7 +2175,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     if (friend.kind === 'crab' && wild.life.near(friend.at,4.5,['gull'])) return false
     return friend.reply && !friend.asleep && !friend.flying && !friend.panic &&
       !(friend.mood > .5) && !busy.has(friend.mood) && !busy.has(friend.doing) && within(friend.at.x,friend.at.z) < -.6 && inSight(friend) &&
-      friend.game !== false && (flat(friend.at,player) < 6 || !!stance(friend))
+      friend.game !== false && (flat(friend.at,player) < 6 && !leafy(player.x,player.z,friend.at) || !!stance(friend))
   }
   function nearby() {
     return wild?.life.near(player,11,kinds,watched,willing)
