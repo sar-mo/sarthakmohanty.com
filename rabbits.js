@@ -1,4 +1,324 @@
-/* The rabbits. */
+import * as THREE from 'three'
+import { height } from './terrain.js'
+import { burrows, inPlot, within } from './plot.js'
+import { anatomy, warren, poses, I } from './rabbitshape.js'
+
+const {sin, cos, hypot, PI} = Math
+const {clamp, lerp, smoothstep} = THREE.MathUtils
+const between = (a,b) => a+Math.random()*(b-a)
+const wrap = a => Math.atan2(sin(a),cos(a))
+const away = (a,b) => hypot(a.x-b.x,a.z-b.z)
+const down = new THREE.Vector3(0,-1,0), axis = new THREE.Vector3()
+
+// Hips and shoulders are separate so the back can gather before a bound.
+function model(zoo, shapes, i) {
+  const root = new THREE.Group(), trunk = new THREE.Group()
+  root.add(trunk)
+  const part = (name,parent = trunk) => {
+    const node = zoo.part(shapes[name])
+    parent.add(node)
+    return node
+  }
+  const rump = part('rump'), chest = part('chest'), neck = part('neck')
+  const head = part(i ? 'star' : 'head'), tail = part('scut'), carrot = part('carrot',head)
+  const sides = [-1,1].map(side => {
+    const ear = part('earBase',head), tip = part(!i && side < 0 ? 'earTorn' : 'earTip',ear)
+    ear.position.set(.023*side,.033,-.002)
+    tip.position.y = .1
+    return {side,ear,tip,arm:part('arm'),leg:part('haunch'),foot:part('foot')}
+  })
+  const scale = i ? 2.1 : 2.35
+  root.scale.setScalar(scale)
+  zoo.add(root)
+  const p = poses.rest.slice()
+  function show(b,dt,time) {
+    const pose = poses[b.pose], k = 1-Math.exp(-dt*(b.air ? 21 : 11))
+    for (let j=0;j<p.length;j++) p[j] += (pose[j]-p[j])*k
+    const beat = time*3.6+i, breath = .003*sin(beat), yaw = b.yaw
+    const x = sin(yaw)*.37, z = cos(yaw)*.37
+    root.rotation.set(Math.atan2(height(b.at.x-x,b.at.z-z)-height(b.at.x+x,b.at.z+z),.74),yaw,0,'YXZ')
+    const thump = b.doing === 'thump' ? smoothstep(b.age,.11,.32)*(1-smoothstep(b.age,.32,.41)) : 0
+    const stretch = b.air ? sin(b.u*PI) : 0, land = b.land
+    trunk.rotation.set(b.air ? -.24*cos(b.u*PI) : 0,0,p[I.tilt]+b.roll)
+    trunk.position.y = .132*(1-cos(p[I.tilt]))-.023*land
+    rump.position.set(0,p[I.hipY],p[I.hipZ]-.024*stretch)
+    rump.rotation.x = p[I.hipP]
+    chest.position.set(0,p[I.chestY]+breath,p[I.chestZ]+.024*stretch)
+    chest.rotation.x = p[I.chestP]
+    neck.position.copy(chest.position)
+    neck.position.y += .018-.065*sin(p[I.chestP])
+    neck.position.z += .065*cos(p[I.chestP])
+    neck.rotation.x = p[I.neckP]
+    head.position.copy(neck.position)
+    head.position.y += .013-.042*sin(p[I.neckP])
+    head.position.z += .035*cos(p[I.neckP])
+    const nibble = b.pose === 'graze' || b.pose === 'chew' || b.pose === 'hold'
+    head.rotation.set(p[I.headP]+(nibble ? .068*sin(time*22) : .019*sin(beat)),b.look,.04*sin(beat*.7),'YXZ')
+    tail.position.set(0,rump.position.y-.012,rump.position.z-.15)
+    tail.rotation.x = .52+p[I.tail]*.65+.12*sin(beat)
+    carrot.visible = b.food > 0
+    if (carrot.visible) {
+      carrot.position.set(0,-.037,.104)
+      carrot.rotation.set(.44,1.1,.05)
+      carrot.scale.setScalar(Math.sqrt(b.food))
+    }
+    for (const {side,ear,tip,arm,leg,foot} of sides) {
+      const listen = .5+.5*sin(time*2.7+side*1.9)
+      const wash = b.pose === 'wash' ? .5-.5*cos(b.age*6) : 0
+      ear.rotation.set(-p[I.ear]-head.rotation.x-.24*listen+wash*1.45,-side*(.35+.5*listen),-side*p[I.spread],'ZXY')
+      tip.rotation.x = -.06-.14*land+.7*wash
+      const front = p[I.fore], back = p[I.hind]
+      arm.position.set(side*.049,chest.position.y-.034,chest.position.z+.026)
+      axis.set(side*p[I.foreX],lerp(.013,p[I.foreY],front)+stretch*.062+wash*.052,lerp(.14,p[I.foreZ],front)+stretch*(b.u-.3)*.23+wash*.035)
+      if (b.doing === 'dig') {
+        const rake = b.age*19+side*PI/2
+        axis.z += .055*sin(rake); axis.y += .042*Math.max(0,cos(rake))
+      }
+      aim(arm,.134)
+      leg.position.set(side*.089,rump.position.y,rump.position.z)
+      foot.position.set(side*.075,lerp(.004,p[I.hindY],back)+stretch*.078,lerp(rump.position.z-.05,p[I.hindZ],back)+stretch*(b.u-.58)*.37)
+      if (side === 1) foot.position.y += thump*.07
+      foot.rotation.x = p[I.hindP]*back+stretch*(1-b.u)*1.8
+      axis.copy(foot.position)
+      aim(leg,.155)
+    }
+  }
+  function aim(node,length) {
+    axis.sub(node.position)
+    const d = axis.length()
+    node.scale.y = d/length
+    node.quaternion.setFromUnitVectors(down,axis.divideScalar(d || 1))
+  }
+  return {root,show,at:root.position}
+}
+
 export function rabbits(world) {
-  return {update(dt, time) {}}
+  const {zoo,life,robot,trail,garden,obstacles} = world
+  const shapes = anatomy()
+  for (const [i,home] of burrows.entries()) {
+    const {mouth,spill} = warren(home,0,319+i*41)
+    const earth = new THREE.Group()
+    earth.position.copy(home)
+    earth.add(zoo.part(mouth),zoo.part(spill))
+    zoo.add(earth)
+  }
+  const pair = burrows.slice(0,2).map((home,i) => {
+    const b = Object.assign(model(zoo,shapes,i),{
+      i,home,kind:'rabbit',size:.32,pace:0,yaw:i?-1.05:1.1,look:0,roll:0,pose:i?'sit':'rest',
+      doing:'listen',age:0,left:1+i,food:0,land:0,air:false,u:0,hidden:false,
+      hungry:.3+i*.5,trust:0,alarm:0,panic:false,listen:0,turn:0,rest:0,last:'',crop:null,
+      from:new THREE.Vector3(),to:new THREE.Vector3(),goal:null,next:'',think:0,leap:false,
+      startled(from,force,by) {
+        if (b.hidden || b.panic || by?.kind === 'rabbit') return
+        if (by === 'shot' || force > .44) b.alarm = Math.max(b.alarm,.9)
+        else b.turn = wrap(Math.atan2(from.x-b.at.x,from.z-b.at.z)-b.yaw)
+      }
+    })
+    b.at.set(home.x,height(home.x,home.z+1.1),home.z+1.1)
+    return life.add(b)
+  })
+  const opening = inPlot(2.25,-2.4), outside = inPlot(2.25,-3.14)
+  const carrots = garden?.crops.filter(c => c.kind === 'carrot' && c.at.z < 6.25) ?? []
+  const clear = (x,z) => {
+    for (const o of obstacles) if (o.gap(x,z)+.8 < .26) return false
+    return true
+  }
+  function wait(b,doing,pose,seconds) {
+    b.last = b.doing
+    b.doing = doing; b.pose = pose; b.left = seconds; b.age = 0; b.pace = 0
+  }
+  function go(b,goal,next) {
+    b.goal = goal; b.next = next
+    wait(b,b.panic ? 'bolt' : 'bound','rest',.13)
+    b.blocked = 0
+    b.heading = Math.atan2(goal.x-b.at.x,goal.z-b.at.z)
+  }
+  // A takeoff and a landing are separate contacts. Between them the animal
+  // keeps the velocity it left the ground with, even if startled in midair.
+  function launch(b) {
+    const {at,goal,panic} = b, d = away(at,goal)
+    if (d < .13) return arrive(b)
+    if (b.next === 'hide' && away(goal,robot.at) < 1.6) {
+      const refuge = burrows.find(h => h !== pair[1-b.i].home && away(h,robot.at) > 1.8)
+      if (refuge) { b.home = refuge; return go(b,refuge,'hide') }
+    }
+    const angle = Math.atan2(goal.x-at.x,goal.z-at.z)
+    const length = Math.min(d,panic ? 1.15 : b.leap ? 1.05 : between(.56,.89))
+    const mate = pair[1-b.i]
+    for (let i=0;i<9;i++) {
+      const a = angle+(i%2 ? -1 : 1)*Math.ceil(i/2)*.34
+      const dx = sin(a)*length, dz = cos(a)*length, x = at.x+dx, z = at.z+dz
+      if (!clear(x,z) || !clear(at.x+dx*.5,at.z+dz*.5)) continue
+      if (!mate.hidden) {
+        const other = mate.air ? mate.to : mate.at
+        if (hypot(x-other.x,z-other.z) < .68 || hypot(at.x+dx*.5-other.x,at.z+dz*.5-other.z) < .54) continue
+      }
+      if (hypot(goal.x-x,goal.z-z) >= d-.045 && i > 1) continue
+      if (hypot(x-robot.at.x,z-robot.at.z) < Math.min(1.35,away(at,robot.at))) continue
+      if (Math.abs(wrap(a-b.yaw)) > .6) { b.heading = a; b.left = .055; return }
+      b.from.copy(at); b.to.set(x,height(x,z),z)
+      b.heading = a; b.u = 0; b.air = true
+      b.duration = b.leap ? .52 : panic ? .245 : .25+.095*length
+      b.arc = b.leap ? .49 : Math.min(.18,.07+.085*length)
+      b.pace = length/b.duration
+      b.pose = panic ? 'run' : 'hop'
+      return
+    }
+    b.left = .18
+    if (++b.blocked < 4) return
+    if (panic || b.crop || within(at.x,at.z) > 0) {
+      // Hold still under cover if the opening is occupied.
+      b.pose = 'flat'; b.left = .65
+      if (b.next === 'hide') {
+        const refuge = burrows.find(h => h !== b.home && h !== mate.home && away(h,robot.at) > 1.8)
+        if (refuge) { b.home = refuge; go(b,refuge,'hide') }
+      }
+      return
+    }
+    b.goal = null
+    wait(b,'listen','sit',.75)
+  }
+  function fly(b,dt) {
+    const t = b.u = Math.min(1,b.u+dt/b.duration)
+    b.at.lerpVectors(b.from,b.to,t)
+    b.at.y += b.arc*4*t*(1-t)
+    b.roll = b.leap ? .47*sin(t*PI*2)*sin(t*PI) : 0
+    if (t < 1) return
+    b.air = false; b.land = 1; b.leap = false; b.pace = 0
+    b.left = b.panic ? .045 : between(.09,.22)
+    trail.walk(b.at.x,b.at.z,.023)
+    trail.stamp(b.at.x,b.at.z,.45,1,sin(b.yaw),cos(b.yaw))
+    if (away(b.at,b.goal) < .13) arrive(b)
+    else b.pose = b.panic ? 'run' : 'rest'
+  }
+  function homeward(b) {
+    // Go back through the missing rail rather than jumping through the wood.
+    if (within(b.at.x,b.at.z) > .1) go(b,opening,'exit')
+    else if (b.at.z > outside.z+.18) go(b,outside,'return')
+    else go(b,b.home,'hide')
+  }
+  function arrive(b) {
+    b.goal = null
+    switch (b.next) {
+      case 'enter': return go(b,opening,'raid')
+      case 'raid': {
+        if (!b.crop) return homeward(b)
+        const {x,z} = b.crop.at
+        return go(b,{x:x+.52,z:z-.12},'dig')
+      }
+      case 'dig':
+        b.heading = Math.atan2(b.crop.at.x-b.at.x,b.crop.at.z-b.at.z)
+        return wait(b,'dig','dig',.66)
+      case 'exit': return go(b,outside,b.food ? 'supper' : 'return')
+      case 'supper':
+        b.heading = -1.04
+        return wait(b,'eat','hold',1.85)
+      case 'return': return go(b,b.home,'hide')
+      case 'hide':
+        b.heading = PI
+        return wait(b,'dive','flat',.42)
+      default: wait(b,'graze','graze',between(.75,1.55))
+    }
+  }
+  function choose(b) {
+    const mate = pair[1-b.i], night = life.now.night
+    if (b.hungry > .64 && away(robot.at,outside) > 2.1 && !mate.crop && !mate.hidden && !mate.panic && carrots.length) {
+      const crop = carrots.find(c => c.left > .75 && away(robot.at,c.at)>2.1)
+      if (crop) { b.crop = crop; return go(b,outside,'enter') }
+    }
+    if (b.doing !== 'listen' && (mate.crop || Math.random() < .24)) return wait(b,'listen','stand',between(1,2))
+    if (b.doing !== 'wash' && Math.random() < .2) return wait(b,'wash','wash',2.15)
+    if (b.doing !== 'rest' && night < .4 && Math.random() < .16) return wait(b,'rest','flop',between(1.2,2.2))
+    if (b.doing === 'rest') return wait(b,'stretch','stretch',.85)
+    if (b.doing !== 'graze' && Math.random() < .35) return wait(b,'graze','graze',1.25)
+    for (let i=0;i<8;i++) {
+      const x = b.home.x+between(-2.6,1.85), z = between(2.55,4.28)
+      if ((!mate.crop || hypot(x-outside.x,z-outside.z) > 1.35) && clear(x,z) && hypot(x-mate.at.x,z-mate.at.z) > 1 && hypot(x-robot.at.x,z-robot.at.z)>1.8) {
+        b.leap = !b.crop && b.rest <= 0 && Math.random() < .22 && hypot(x-b.at.x,z-b.at.z) > 1.2
+        if (b.leap) b.rest = between(30,80)
+        return go(b,{x,z},'graze')
+      }
+    }
+    wait(b,'listen','sit',1)
+  }
+  function advance(b) {
+    switch (b.doing) {
+      case 'bound': case 'bolt': return launch(b)
+      case 'graze':
+        b.hungry = Math.max(0,b.hungry-.035)
+        return wait(b,'chew','chew',between(.45,.93))
+      case 'dig':
+        if (b.crop?.pull()) {
+          return wait(b,'tug','graze',.85)
+        }
+        b.crop = null
+        return go(b,opening,'exit')
+      case 'tug':
+        b.food = 1; b.hungry = .15
+        return go(b,opening,'exit')
+      case 'eat':
+        b.food = 0; b.hungry = 0; b.crop = null
+        return wait(b,'chew','chew',.65)
+      case 'thump': {
+        const mate = pair[1-b.i]
+        b.land = 1
+        trail.stamp(b.at.x,b.at.z,.47,1)
+        life.startle(b.at,3.4,b,.35)
+        if (!mate.hidden && !mate.panic) mate.alarm = .8
+        return homeward(b)
+      }
+      case 'dive':
+        b.root.visible = false; b.hidden = true
+        return wait(b,'under','flat',between(4,10))
+      case 'under':
+        if (away(b.at,robot.at) < 2.65 || life.weather.rain.value > .45) { b.left = 1; return }
+        b.heading = b.yaw = 0
+        b.hidden = false; b.root.visible = true; b.panic = false
+        return wait(b,'peek','flat',.74)
+      case 'peek': return go(b,{x:b.home.x,z:b.home.z+.93},'graze')
+      default: choose(b)
+    }
+  }
+  function sense(b) {
+    const d = away(b.at,robot.at)
+    if (d < 5 && robot.pace < .2) b.trust = Math.min(1,b.trust+.001)
+    if (b.hidden || b.panic || b.doing === 'dive') return
+    const danger = 1.48+.32*(1-b.i)+Math.min(robot.pace,3)*.9-.5*b.trust
+    if (d < danger || life.weather.rain.value > .45) b.alarm = 1
+    if (d < 5 && robot.pace > .35) b.turn = wrap(Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)-b.yaw)
+    else if (b.listen < 0) { b.listen = between(.3,1.1); b.turn = between(-.52,.52) }
+  }
+  function live(b,dt,time) {
+    b.age += dt; b.left -= dt; b.rest -= dt; b.listen -= dt
+    b.hungry = Math.min(1,b.hungry+dt/105)
+    b.land *= Math.exp(-dt*14)
+    if ((b.think -= dt) <= 0) { b.think = .12; sense(b) }
+    if (b.doing === 'eat') b.food = clamp(b.left/1.85,0,1)
+    if (b.air) fly(b,dt)
+    else if (b.alarm && !b.hidden && !b.panic) {
+      b.panic = true; b.alarm = 0; b.food = 0; b.crop = b.goal = null; b.leap = false
+      if (!pair[1-b.i].panic && away(b.at,robot.at) > 1.1) wait(b,'thump','sit',.42)
+      else homeward(b)
+    } else if (b.left <= 0) advance(b)
+    if (b.hidden) return
+    if (b.doing === 'dig' || b.doing === 'tug') b.crop.press(.06*sin(b.age*24),.02)
+    const turn = b.panic ? 18 : 10
+    if (b.heading !== undefined) b.yaw += clamp(wrap(b.heading-b.yaw),-turn*dt,turn*dt)
+    b.look += ((b.doing === 'listen' ? clamp(b.turn,-.93,.93) : 0)-b.look)*(1-Math.exp(-11*dt))
+    if (b.doing === 'dive' || b.doing === 'peek') {
+      const t = b.doing === 'dive' ? smoothstep(b.age,0,.42) : 1-smoothstep(b.age,0,.74)
+      b.at.y = b.home.y-t*.9
+      b.at.z = b.home.z-.25*t
+    }
+    if (away(b.at,robot.at) > 16) return
+    if (!b.air) trail.stamp(b.at.x,b.at.z,.64,1)
+    b.show(b,dt,time)
+  }
+  let elapsed = 0
+  return {pair,update(dt,time) {
+    elapsed += dt
+    if (robot.at.x < 3 && elapsed < .1) return
+    for (const b of pair) live(b,elapsed,time)
+    elapsed = 0
+  }}
 }
