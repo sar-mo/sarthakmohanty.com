@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { hoop, limb, mirrored, skin, stick } from './facets.js'
+import { hoop, limb, mirrored, skin, stick } from './shellwork.js'
 
 /* One gull, a herring gull or near enough. It faces +z. Its root is the middle
    of its body; standing, that is `tall` above the ground. */
