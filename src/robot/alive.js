@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { solid } from '../drawing/stencil.js'
-import { clearing, height, path, waterline } from '../world/terrain.js'
+import { clearing, height, path, run, waterline } from '../world/terrain.js'
 import { company } from './company.js'
 import { fits } from './fits.js'
 import { moves } from './moves.js'
 import { clamp, flat, home, open, roams, wrap } from './range.js'
+import { leafboat } from './scenes/boat.js'
 import { butterflies } from './scenes/butterflies.js'
 import { fire } from './scenes/fire.js'
 import { hat } from './scenes/hat.js'
@@ -117,14 +118,14 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const {route} = self, {inSight, nearby} = others, {blooming, reflecting} = grass
   const behaviors = {
     ...idling(self), ...butterflies(self), ...fire(self), ...stones(self), ...oak(self), ...water(self),
-    ...grass.scenes, ...others.scenes, ...wet.scenes, ...hat(self), ...up.scenes, ...march.scenes, ...rainbowEnd(self)
+    ...grass.scenes, ...others.scenes, ...wet.scenes, ...hat(self), ...up.scenes, ...march.scenes, ...rainbowEnd(self), ...leafboat(self)
   }
 
   // These do not count as having done something.
   const quietly = ['drop','stroll','scan','pause','follow','watch','shrug','bored','settle','brace','home','greet']
 
   // Nothing short of a fire gets him away from these.
-  const engrossed = ['hatch','chick','parade','rainbow']
+  const engrossed = ['hatch','chick','parade','rainbow','boat']
 
   function start(name, ...details) {
     current?.run.return()
@@ -205,6 +206,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     }
     // It will not be there for long.
     if (bow?.ready) things.rainbow = {at:bow.foot, want:9*wants('rainbow',0,300), far:16}
+    const ship = now.wild?.boat
+    if (ship?.ready && player.z < run(player.x)) things.boat = {at:ship.at, want:7, far:16}
     let sum = 0
     for (const [name,thing] of Object.entries(things)) {
       if (!thing) continue
@@ -233,7 +236,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     rests = 0
     // A little way off, with a butterfly about: that is how it finds it.
     const away = flat(thing.at,player)
-    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
+    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin','boat'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
       flies.find(fly => flat(fly.position,player) < 5.8 && flat(fly.position,player) > .9)
     if (guide && random() < .85) {
       start('follow',guide,guided(name,thing))
@@ -266,6 +269,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     chick:{bump:0, play:.8},
     shelter:{stomp:3, bump:.2},
     hat:{stomp:3, shelter:0},
+    boat:{dare:1.6, comb:1.4, ford:.3},
     twin:{company:.3, chase:1.5},
     blossom:{dare:1.5, comb:1.5}
   }
