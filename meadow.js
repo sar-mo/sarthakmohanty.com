@@ -13,7 +13,7 @@ export function meadow(scene, sky) {
   // Clumps further out, so the edges of the field are not bare.
   const wild = 104
   const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({flatShading:true}), 220)
-  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.014,.018,1,5), new THREE.MeshStandardMaterial({color:'#4a692c',...solid}), 960+wild*6)
+  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.014,.018,1,4,1,true), new THREE.MeshStandardMaterial({color:'#4a692c',...solid}), 960+wild*6)
   const petals = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshStandardMaterial(solid), 960+wild*6)
   // Petals hold a little of the day's light after dark.
   if (sky) petals.material.onBeforeCompile = shader => {
