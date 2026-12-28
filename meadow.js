@@ -282,6 +282,7 @@ export function meadow(scene, sky) {
     pieces.push(painted(new THREE.CylinderGeometry(.92,1.08,2,9).toNonIndexed(),transform.matrix,new THREE.Color('#a59d90')))
   }
   const rockery = new THREE.Mesh(mergeGeometries(pieces),new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}))
+  rockery.name = 'rocks'
   rockery.castShadow = rockery.receiveShadow = true
   scene.add(rockery)
   transform.rotation.set(0,0,0)

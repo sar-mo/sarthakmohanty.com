@@ -5,11 +5,11 @@ import { gathered } from './flora.js'
  * The shape of a small bird, about half a unit from beak to tail, and the
  * joints that move it. It looks along +z and stands on y = 0.
  */
-const size = 1.4
+const size = 1.7
 const hip = .096
 const coats = {
-  he:{cap:'#8ba6c4', cheek:'#eca084', back:'#96604a', breast:'#f2a88c', belly:'#f7e6d6', rump:'#7f8a68', wing:'#3f3a47', edge:'#8c7867', bar:'#fbf3e4', tail:'#37333f', beak:'#7e8ca0'},
-  she:{cap:'#a48b68', cheek:'#d0b48c', back:'#a08761', breast:'#ead2a8', belly:'#eee0c6', rump:'#8f8a5c', wing:'#584a40', edge:'#9c866a', bar:'#fbf0da', tail:'#4e433c', beak:'#a08b76'}
+  he:{cap:'#7fa6d4', cheek:'#f59676', back:'#8c5440', breast:'#ffa582', belly:'#fff0de', rump:'#7f8a68', wing:'#3f3a47', edge:'#8c7867', bar:'#fbf3e4', tail:'#37333f', beak:'#7e8ca0'},
+  she:{cap:'#96784f', cheek:'#dcbc8c', back:'#927449', breast:'#f8dfb0', belly:'#fcf1da', rump:'#8f8a5c', wing:'#463a32', edge:'#9c866a', bar:'#fbf0da', tail:'#4e433c', beak:'#a08b76'}
 }
 
 const shaded = (position, color) => {
