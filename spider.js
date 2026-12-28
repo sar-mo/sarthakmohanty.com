@@ -7,7 +7,7 @@ const {clamp, smoothstep, lerp} = THREE.MathUtils
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
 const between = (a,b) => a+Math.random()*(b-a)
 
-const radii = 17, turns = 7
+const radii = 15, turns = 5
 // Where everything is in the list of knots: on the wood, the corners of the
 // frame, where each radius meets it, the hub, a small ring round it, the spiral.
 const corner = 4, rim = 8, hub = rim+radii, ring = hub+1, coil = ring+radii
@@ -116,12 +116,14 @@ const silk = `
       color += direct*glint*(.6+.5*trait.z);
       color += vec3(.5,.56,.6)*trait.y*dawn*.5;
       color += vec3(1.,.62,.34)*lampLight(mid)*1.6+vec3(1.,.4,.1)*fireLight(mid);
-      tint = vec4(color,trait.w*(.26+.45*glint+.2*trait.y+.1*dawn)*trait.x);
+      // Where the picture is too coarse to part them, together they would make a sheet.
+      float room = trait.w < .93 ? min(1.,.022/grain) : min(1.,.026/grain);
+      tint = vec4(color,trait.w*(.27*room+.45*glint+.16*trait.y*room+.05*dawn)*trait.x);
     } else {
       // Three small drops to a thread at most, each forming in its own time.
       float n = position.z-1., luck = fract(trait.z*7.31+n*.377);
       float full = bead ? 1. : smoothstep(luck*.8,luck*.8+.2,trait.y);
-      if (full < .02 || bead && n > .5) return;
+      if (full < .02 || bead && n > .5 || !bead && fract(luck*17.3) > .011/grain) return;
       vec3 at = bead ? from : mix(from,to,(n+.5+.5*(luck-.5))/3.);
       at.y -= grain*.18;
       vec4 p = viewMatrix*vec4(at,1.);
@@ -131,7 +133,7 @@ const silk = `
       spot = vec3(position.xy,1.);
       // Each one finds the sun for a moment as the web stirs, then loses it.
       float wink = pow(.5+.5*sin(clock*(.35+.5*luck)+trait.z*61.+n*2.4+(at.x-at.z)*9.),14.)*lit;
-      vec3 color = mix(vec3(.62,.7,.78),vec3(1.,.93,.88),luck)*(ambient*1.15+direct*lit*.5)+vec3(1.,.9,.84)*wink*.85;
+      vec3 color = mix(vec3(.6,.72,.8),vec3(.92,.93,.9),luck)*(ambient*1.15+direct*lit*.5)+vec3(1.,.94,.88)*wink;
       tint = vec4(color,trait.x*full*(bead ? .85 : .42+.5*wink));
     }
   }`
@@ -182,7 +184,7 @@ export function spider(world) {
     const start = between(0,.3)
     for (let r = 0; r < radii; r++) {
       const angle = angles[r] = start+(r+between(-.17,.17))/radii*2*Math.PI, met = edge(angle)
-      const outer = Math.min(.425,met.far*.92), dx = Math.cos(angle), dy = Math.sin(angle)
+      const outer = Math.min(.435,met.far*.93), dx = Math.cos(angle), dy = Math.sin(angle)
       meets.push({r,...met})
       lay(rim+r,heart[0]+dx*met.far,heart[1]+dy*met.far)
       lay(ring+r,heart[0]+dx*.042,heart[1]+dy*.042)
@@ -246,8 +248,8 @@ export function spider(world) {
   const from = stream(3), to = stream(3), trait = stream(4)
   mesh.setAttribute('from',from); mesh.setAttribute('to',to); mesh.setAttribute('trait',trait)
   mesh.instanceCount = all
-  const stout = [1.5,1,.95,.82]
-  for (let i = 0; i < all; i++) { trait.array[i*4+2] = Math.random(); trait.array[i*4+3] = i < count ? stout[kind[i]]*between(.85,1.1) : -1 }
+  const stout = [1.1,1.02,1,.85]
+  for (let i = 0; i < all; i++) { trait.array[i*4+2] = Math.random(); trait.array[i*4+3] = i < count ? stout[kind[i]]*between(.92,1.08) : -1 }
   const clock = {value:0}, grain = {value:.03}
   const net = new THREE.Mesh(mesh,new THREE.ShaderMaterial({
     uniforms:{...sky,clock,grain,eye:{value:world.view.clone()}}, vertexShader:silk,
@@ -276,7 +278,7 @@ export function spider(world) {
       const wave = Math.sin(time*(2.1+squall*9)+x*3.4+y*5.1)+.6*Math.sin(time*(5.3+squall*13)-x*7.7+y*3.3)
       const n = blown*(-.75+.62*wave)+quiver*Math.sin(time*47+i*1.7)*9
       const u = blown*(.45+.2*wave)
-      const keep = i >= spare ? .955 : .945
+      const keep = i > tail ? .955 : .945
       P[j] = x+(x-Q[j])*keep+(N.x*n+U.x*u)*h2
       P[j+1] = y+(y-Q[j+1])*keep-(.9+load[i]+wet*2)*h2
       P[j+2] = z+(z-Q[j+2])*keep+(N.z*n+U.z*u)*h2
@@ -406,10 +408,10 @@ export function spider(world) {
     settled = true
     for (let i = 4; i < tail; i++) if (i !== guest.knot) load[i] = 0
     for (let i = 0; i < total; i++) if (held[i]) {
-      if (A[i] !== guest.knot) load[A[i]] += dewy[i]*1.5
-      if (B[i] !== guest.knot) load[B[i]] += dewy[i]*1.5
+      if (A[i] !== guest.knot) load[A[i]] += dewy[i]*.16
+      if (B[i] !== guest.knot) load[B[i]] += dewy[i]*.16
     }
-    for (const bead of drops) if (bead.on) load[bead.t < .5 ? A[bead.i] : B[bead.i]] += bead.size*160
+    for (const bead of drops) if (bead.on) load[bead.t < .5 ? A[bead.i] : B[bead.i]] += bead.size*25
     if (most > .25 && Math.random() < dt*(.6+rain*4)) {
       const bead = drops.find(bead => !bead.on), i = Math.floor(Math.random()*total)
       if (bead && held[i] && dewy[i] > .4) Object.assign(bead,{on:true,i,t:Math.random(),v:0,size:between(.013,.018),hang:0,life:between(4,16)})
@@ -492,7 +494,7 @@ export function spider(world) {
     broken = false
     const add = (to, more) => jobs.push({to,quick:.42,wait:0,...more})
     // Eats the old one first, a mouthful at each stop. Silk is dear.
-    const mouthfuls = [[.32,[5,6]],[.2,[3,4]],[.1,[0,1,2]]]
+    const mouthfuls = [[.34,[3,4]],[.2,[1,2]],[.1,[0]]]
     for (let r = 0; r < radii; r++) for (const [s,ks] of r%2 ? [...mouthfuls].reverse() : mouthfuls) add(onSpoke(r,s),{eat:r,ks,quick:.4,wait:between(.1,.3)})
     add(at2(corner+1),{eat:-1,wait:.8})
     // The bridge goes across the top, along the rail.
@@ -599,7 +601,7 @@ export function spider(world) {
   function invite(what) {
     // Something sticky has to be there to hold it.
     const open = winding.filter(({id}) => held[id] === 1)
-    if (guest.phase !== 'away' || open.length < 40) return false
+    if (guest.phase !== 'away' || open.length < 30) return false
     const {k,r} = open[Math.floor(Math.random()*open.length)]
     Object.assign(guest,{kind:what,knot:coil+r*turns+k,phase:'fly',timer:0,wrapped:0,loop:between(0,9)})
     dress(what)
@@ -645,7 +647,7 @@ export function spider(world) {
         // The net takes up its speed, gives, and holds.
         g.phase = 'stuck'
         g.timer = 0
-        load[g.knot] = g.kind === 'beetle' ? 26 : g.kind === 'leaf' ? 12 : 9
+        load[g.knot] = {beetle:14,leaf:5,fly:4}[g.kind]
         jolt(g.knot,g.velocity.x*.022,g.velocity.y*.022,g.velocity.z*.022)
         rattle(g.kind === 'fly' ? .12 : .4)
         g.until = g.kind === 'beetle' ? between(3.5,6) : 99
@@ -934,7 +936,7 @@ export function spider(world) {
   }
 
   if (import.meta.env.DEV && !world.garden?.perches) {
-    const bar = (x,y,z,w,h,d) => { const root = new THREE.Group(); root.add(zoo.part(patterned(new THREE.BoxGeometry(w,h,d),() => '#8b7458'))); root.position.set(x,y,z); root.rotation.y = .1; zoo.add(root) }
+    const bar = (x,y,z,w,h,d) => { const root = new THREE.Group(); root.add(zoo.part(patterned(new THREE.BoxGeometry(w,h,d),() => '#8b7458'))); root.position.set(x,y,z); root.rotation.y = -.1; zoo.add(root) }
     for (const p of webSpan) bar(p.x,p.y+.4,p.z,.12,1.1,.12)
     for (const v of [.38,.76]) bar((left.x+right.x)/2,(left.y+right.y)/2+v,(left.z+right.z)/2,span,.08,.05)
   }
