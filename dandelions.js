@@ -109,8 +109,8 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         float puff = smoothstep(${stages.close+5}.,${stages.ripe}.,age);
         clock01 = step(flower,puff);
         // What is left after the seeds go is a small pale button.
-        vec3 color = mix(mix(vec3(.5,.55,.3),vec3(1.,.72,.1),flower),vec3(.8,.82,.72),puff);
-        tint = vec4(color*lightOn(p),mix(1.,.5,puff));
+        vec3 color = mix(mix(vec3(.5,.55,.3),vec3(1.,.72,.1),flower),vec3(1.08,1.07,.99),puff);
+        tint = vec4(color*lightOn(p),mix(1.,.9,puff));
         gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
         gl_PointSize = scale*max(.045,mix(flower*.19,trait.y*2.,puff));
       }`,
@@ -122,7 +122,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         float r = length(q);
         if (r > 1.) discard;
         // Clocks are lit from above and brightest at the rim.
-        float shade = mix(1.-.35*r*r,.62+.3*r*r-.34*q.y,clock01);
+        float shade = mix(1.-.35*r*r,.76+.16*r*r-.26*q.y,clock01);
         gl_FragColor = vec4(tint.rgb*shade,tint.a*(1.-smoothstep(.8,1.,r)*clock01*.6));
       }`
   }))
@@ -194,10 +194,11 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
           size = .05*trait.y*smoothstep(0.,.5,grown);
         }
         // Rounded: the underside of each clock sits in its own shade.
-        vec3 light = mix(lightOn(p),ambient*.72+direct*.5,loose*.6)*mix(.92+.42*spoke.y/length(spoke.xyz),1.25,loose);
+        vec3 light = mix(lightOn(p),ambient*.72+direct*.5,loose*.6)*mix(.95+.25*spoke.y/length(spoke.xyz),1.25,loose);
         // Far-off seeds catch the sun from behind.
         light += direct*loose*.35+night*vec3(.05,.07,.12);
-        tint = vec4(vec3(1.,.985,.94)*light,mix(.95,.92,loose));
+        // On the head they are only a texture on the ball; loose, each is its own.
+        tint = vec4(vec3(1.,.985,.94)*light,mix(.5,.92,loose));
         gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
         gl_PointSize = size > .004 ? max(1.,size*scale) : 0.;
       }`,
