@@ -156,7 +156,7 @@ function shrub(sites, random, coarse) {
   // Six stems from the ground and one up the middle, each forking out to its
   // share of the crown.
   const stems = Array.from({length:7}, (_,i) => ({a:i*tau/6+.5*random(), top:i === 6, tips:[]}))
-  const amount = 47
+  const amount = 44
   for (let i = 0; i < amount; i++) {
     const v = lerp(-.62,.98,(i+.5)/amount), a = i*2.39996+random()*.3, flat = Math.sqrt(1-v*v)
     // Lumpy, as a bush that grew in the wind is.
@@ -164,6 +164,8 @@ function shrub(sites, random, coarse) {
     const stem = v > .8 ? stems[6] : stems.slice(0,6).reduce((best,s) => Math.cos(s.a-a) > Math.cos(best.a-a) ? s : best)
     stem.tips.push(new THREE.Vector3(Math.cos(a)*flat*radius*lump,1.12+v*1.03*lump,Math.sin(a)*flat*radius*lump))
   }
+  // And a twig to every place a flower can be.
+  for (const {at,axis} of sites) stems[at.y > 1.85 ? 6 : stems.slice(0,6).reduce((best,s,i) => Math.cos(s.a-Math.atan2(at.z,at.x)) > Math.cos(stems[best].a-Math.atan2(at.z,at.x)) ? i : best,0)].tips.push(at.clone().addScaledVector(axis,-.08))
   const way = new THREE.Vector3(), round = new THREE.Vector3()
   for (const {a,top,tips} of stems) {
     const far = tips.reduce((sum,t) => sum.add(t),new THREE.Vector3()).divideScalar(Math.max(1,tips.length)).multiplyScalar(.72)
@@ -178,13 +180,13 @@ function shrub(sites, random, coarse) {
       limb(twig,.02,.009,3,2,'#6f6a45')
       const count = coarse ? 6 : 7, spin = random()*tau
       for (let i = 0; i < count; i++) {
-        const t = 1-.52*(i/count), at = twig.getPoint(t), along = twig.getTangent(t), turn = spin+i*2.4
+        const t = 1-.6*(i/count), at = twig.getPoint(t), along = twig.getTangent(t), turn = spin+i*2.4
         round.set(Math.cos(turn),0,Math.sin(turn))
         round.addScaledVector(along,-round.dot(along)).normalize()
         way.copy(round).addScaledVector(along,i ? .55 : 1.6)
         way.y -= .22
         way.normalize()
-        const size = (i ? .36 : .27)*(.82+.36*random())
+        const size = (i ? .41 : .28)*(.82+.36*random())
         // Leaves part around a flower.
         p.copy(at).addScaledVector(way,size*.5)
         if (sites.some(s => p.distanceTo(s.disc) < .25)) continue
@@ -221,6 +223,8 @@ function sited(random) {
 
 export function hibiscus(world) {
   const {scene, burn, life, sky, coarse, robot, sea, sparks, wind} = world
+  // Asked of the light itself: nobody has told the animals the time yet.
+  life.now.hour = world.light?.hour ?? life.now.hour
   const random = dice(20)
   const ground = height(spot.x,spot.z)
   const at = new THREE.Vector3(spot.x,ground,spot.z)
@@ -241,6 +245,8 @@ export function hibiscus(world) {
       shader.vertexShader = head+shader.vertexShader
       body(shader)
     }
+    // Told apart by what goes in front, or three would share one program.
+    material.customProgramCacheKey = () => material.type+head.length
     return material
   }
   const swap = (shader, stage, from, to) => { shader[stage] = shader[stage].replace(from,to) }
@@ -317,9 +323,9 @@ export function hibiscus(world) {
       if (abs(c) < .01) c = .01;
       float size = mix(mix(.2,.8,show),1.,open)*(1.-.06*wilt);
       float lean = a+c*u;
-      float r = size*(cos(a)-cos(lean))/c+mix(mix(.05,.035,wilt),.045,open), y = size*(sin(lean)-sin(a))/c;
+      float r = size*(cos(a)-cos(lean))/c+mix(mix(.05,.035,wilt),.02,open), y = size*(sin(lean)-sin(a))/c+.1*open;
       r *= 1.+1.3*traits.x*shut*smoothstep(.15,.6,t);
-      float wide = .5*(.17+.83*pow(sin(1.5708*min(1.,u*1.22)),1.35))*(1.-.1*t*t);
+      float wide = .5*(.3+.7*pow(sin(1.5708*min(1.,u*1.22)),1.35))*(1.-.1*t*t);
       vec2 out1 = vec2(cos(turn),sin(turn)), over = vec2(-out1.y,out1.x);
       float x = s*wide;
       // Each lies over one neighbour and under the other, like a pinwheel.
@@ -350,6 +356,9 @@ export function hibiscus(world) {
         // A bud is mostly calyx, closed over the petals.
         q.xz *= mix(1.,mix(.35,.85,show),(1.-open)*smoothstep(.08,.28,q.y));
         q.xz *= mix(1.25,1.,smoothstep(0.,.5,show));
+        // Pushed back behind them once they are out.
+        float tip = smoothstep(.1,.3,q.y)*open;
+        q.xz *= (1.+.9*tip)*(1.-.3*open*smoothstep(0.,.08,q.y)); q.y -= .13*tip;
         // The stalk comes up out of the leaves in a curve.
         if (q.y < -.1) q.z -= .7*q.y*q.y;
       }
@@ -375,12 +384,12 @@ export function hibiscus(world) {
       float bead = 0.;
       if (silk.z > .5) {
         float s = silk.x, t = silk.y;
-        vec3 coral = mix(vec3(.88,.17,.105),vec3(.93,.235,.15),worn.y);
+        vec3 coral = mix(vec3(.95,.235,.15),vec3(.97,.32,.22),worn.y);
         // Lighter where it thins toward the edge, crimson down in the throat.
-        coral = mix(coral,vec3(.98,.39,.27),smoothstep(.45,1.,t)*.55+.25*s*s*t);
+        coral = mix(coral,vec3(1.,.5,.37),smoothstep(.4,1.,t)*.6+.25*s*s*t);
         float line = abs(fract(s*3.+.5)-.5)*2.;
         float vein = (1.-smoothstep(.1,.42,line))*(1.-smoothstep(.3,.85,t));
-        float throat = 1.-smoothstep(.13,.47,t-.16*vein);
+        float throat = 1.-smoothstep(.17,.56,t-.18*vein);
         vec3 c = mix(coral,vec3(.27,.008,.035),throat);
         c = mix(c,vec3(.5,.03,.06),vein*.45);
         // Yesterday's: darker, bluer, a little dry at the lip.
@@ -550,11 +559,16 @@ export function hibiscus(world) {
   /* Something brushed against it at `from`. Around 1 is the robot in a hurry. */
   function tremble(from, force = 1) {
     const dx = at.x-(from?.x ?? at.x-1), dz = at.z-(from?.z ?? at.z), d = Math.hypot(dx,dz) || 1
-    vx += dx/d*force*.9; vz += dz/d*force*.9
-    lean.z = Math.min(.05,lean.z+.03*force)
+    vx += dx/d*force*1.5; vz += dz/d*force*1.5
+    lean.z = Math.min(.055,lean.z+.045*force)
     if (dew.value > .15) {
       for (const site of sites) if (Math.random() < force*.8) drip(site)
       dry = Math.min(1,dry+force*.6)
+    }
+    // A good hard one brings a flower down, on the side where it is seen.
+    if (force >= .9 && !sites.some(site => site.fall)) {
+      const ripe = sites.filter(site => Math.max(site.open,site.wilt) > .7 && site.health >= 1 && !site.bee).sort((a,b) => b.at.z-a.at.z)
+      if (ripe.length) ripe[Math.floor(Math.random()*Math.min(3,ripe.length))].fall = .3
     }
     // What has had its day may let go.
     for (const site of sites) if (site.wilt > .6 && site.health >= 1 && !site.guest && Math.random() < force*.12) site.fall ||= between(.1,.7)
