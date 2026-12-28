@@ -291,7 +291,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec2 dash = (fract(lay)-.5)*vec2(1.,.62/.15);
         dash.y -= (dice(cell+4.)-.5)*2.4;
         // Each a short fleck that swells and closes, not a whole stroke.
-        float fleck = smoothstep(.5,.8,glint*(.4+luck*.7));
+        float fleck = smoothstep(.5,.8,glint*(.4+luck*.7)-.3*night+.14*shafts*(1.-night))*(1.-.35*night);
         color += direct*lit*mix(.75,1.5,shafts)*step(length(dash*vec2(1.1,.62)),fleck*.5)*smoothstep(.2,1.,d);
         color *= 1.-.3*squall;
 
