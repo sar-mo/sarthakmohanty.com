@@ -61,7 +61,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
     // Lit by whatever is about: the sky, the sun if it is through, a fire, his own eye.
     vec3 glow(vec3 p) {
       float open = cloudLight(p);
-      vec3 light = ambient*mix(1.25,1.9,night)+direct*open*mix(1.35,.9,cover);
+      vec3 light = ambient*mix(1.25,1.9,night)+direct*open*mix(2.3,.9,cover);
       return light+vec3(1.,.62,.34)*lampLight(p)*2.2+vec3(1.,.45,.14)*fireLight(p)*1.3;
     }
   `

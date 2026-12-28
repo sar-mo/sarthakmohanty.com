@@ -193,15 +193,17 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         thick *= .3+.7*smoothstep(1.2,6.5,length(p.xz-centre.xz));
         color = mix(color,haze*mix(.86,1.04,cloudLight(p)),thick*dawn);
       }
-      // Rain hangs between things: the further from him, the paler.
+      // Rain hangs between things: the further from him, the paler. With the sun out it is
+      // hardly there, and what there is of it shines.
+      float sunny = rain*(1.-cover)*(1.-night);
       if (rain > .01) {
         vec3 p = worldAt(at,d);
         float drift = textureLod(cloudMap,p.xz*.035-vec2(clock*.05,-clock*.018),0.).r;
-        color = mix(color,haze*.96,rain*(.02+.14*smoothstep(3.,14.,length(p.xz-centre.xz)))*(.55+.9*drift));
+        color = mix(color,haze*.96,rain*mix(.35,1.,cover)*(.02+.14*smoothstep(3.,14.,length(p.xz-centre.xz)))*(.55+.9*drift));
       }
       vec4 light = texture2D(glow,at);
       color += light.rgb*mix(.55,1.1,night);
-      color += sunColor*light.a*shafts;
+      color += sunColor*light.a*shafts*mix(vec3(1.),vec3(3.3,2.5,1.45),sunny);
       color = mix(color,haze*1.5,mist);
       // A touch more contrast and color by day.
       color = mix(vec3(dot(color,vec3(.3,.59,.11))),color,1.+.1*(1.-night));
