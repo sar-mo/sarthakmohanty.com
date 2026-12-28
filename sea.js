@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { coastShader, flood, floodShader, height, offshore, seaward, shoreline, tide } from './terrain.js'
+import { coastShader, flood, floodShader, height, offshore, seaward, shoreline, tide, waterline } from './terrain.js'
 import { breaker, breaking, shoreShader, wash, water } from './shore.js'
 import { ocean, oceanShader } from './ocean.js'
 import { skyShader } from './sky.js'
@@ -77,6 +77,8 @@ export function coast(coarse) {
         // Water leaves the sand soaked. It drains, then dries from the top down.
         float wet = covered ? 1. : here.w*exp(-dt*mix(.05,.34,smoothstep(-.7,-2.6,s)));
         wet = max(wet,smoothstep(-1.1,-.1,s)*.72);
+        // What a low tide has bared never quite dries.
+        wet = max(wet,smoothstep(-1.4,.9,b)*.5);
 
         // Foam is made where a wave breaks and along the front of the wash.
         vec3 wave = breakerAt(s,z,seaTime);
@@ -253,9 +255,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
       varying float deep;
       ${skyShader}
       ${coastShader}
+      ${beachShader}
       ${shoreShader}
       ${oceanShader}
-      ${beachShader}
       const vec3 view = vec3(.2723,.5083,.8170);
       // Slope and foam of the whole surface, open sea and breakers together.
       vec3 slopeAt(vec2 p, float s, float open) {
@@ -458,7 +460,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       shore.uniforms.seaTime.value = time
       swell.update(time)
       const {n,force} = breaking(player.z,time)
-      if (n !== count) { if (count !== null) this.broke?.(force,{x:shoreline(player.z)+flood.value*11-2.4,y:tide,z:player.z}); count = n }
+      if (n !== count) { if (count !== null) this.broke?.(force,{x:waterline(player.z)-2.4,y:tide+flood.value,z:player.z}); count = n }
       reached = Math.max(wash(player.z,time),reached-dt*.12)
 
       let made = 0

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { solid } from './stencil.js'
-import { clearing, height, offshore, pools, shoreline } from './terrain.js'
+import { clearing, height, pools, seaward, waterline } from './terrain.js'
 
 const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -10,7 +10,7 @@ const home = 14
 // And the beach, down to where its feet get wet.
 // The stretch of beach with nothing on it to trip over.
 const open = [-9.5,4.6]
-const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 && offshore(x,z) < 1.1
+const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 && seaward(x,z) < 1.1
 
 // A damped spring. Damping below one leaves a little overshoot.
 function spring(value, frequency, damping) {
@@ -1100,9 +1100,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     *dare() {
       const z = clamp(player.z+between(-1.5,1.5),...open)
       const spot = new THREE.Vector3(), edge = new THREE.Vector3()
-      const place = up => spot.set(shoreline(z)+up,0,z)
+      const place = up => spot.set(waterline(z)+up,0,z)
       const watch = () => {
-        const x = shoreline(z)+sea.wash(z)
+        const x = waterline(z)+sea.wash(z)
         intent.gaze = edge.set(x-.5,height(x,z)+.1,z)
       }
       if (!(yield* during(travel(place(3.6),2.3,.25),watch))) return
@@ -1151,7 +1151,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.height = -.2
       intent.eye = .5
       intent.roll = .1
-      for (let t = 0; t < 3.2 && sea.wash(z) < player.x-shoreline(z)+.3;) { t += yield; watch() }
+      for (let t = 0; t < 3.2 && sea.wash(z) < player.x-waterline(z)+.3;) { t += yield; watch() }
       perk(2.8)
       intent.eye = 1.6
       intent.height = .16
@@ -1182,15 +1182,15 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.gaze = null
       const way = player.z > 2.2 ? -1 : 1
       const far = player.z+way*between(2.4,3.4)
-      yield* travel(spot.set(shoreline(far)+.1,0,far),1.5,.3)
-      yield* travel(spot.set(shoreline(far)+4.3,0,far+way),1.9,.3)
+      yield* travel(spot.set(waterline(far)+.1,0,far),1.5,.3)
+      yield* travel(spot.set(waterline(far)+4.3,0,far+way),1.9,.3)
       yield* shake()
     },
 
     // Nothing to do but look at it.
     *horizon() {
       const z = clamp(player.z+between(-1.5,1.5),...open)
-      const spot = new THREE.Vector3(shoreline(z)+between(3.7,4.4),0,z)
+      const spot = new THREE.Vector3(waterline(z)+between(3.7,4.4),0,z)
       if (!(yield* travel(spot,1.8,.25))) return
       const out = new THREE.Vector3(player.x-30,3,z-between(2,9))
       intent.face = Math.PI/2+.15
@@ -1707,11 +1707,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       chase:fly && {at:fly.position, want:.7*wants('chase',3,62), with:fly}
     }
     if (sea) {
-      const z = clamp(player.z,...open), shore = new THREE.Vector3(shoreline(z)+3.6,0,z)
+      const z = clamp(player.z,...open), shore = new THREE.Vector3(waterline(z)+3.6,0,z)
       const low = (sky?.shafts.value ?? 0) > .3 ? 2 : 1
       things.dare = {at:shore, want:wants('dare',16,135), far:9}
       things.horizon = {at:shore, want:.55*low*wants('horizon',45,150), far:9}
-      const find = finds.filter(find => !found.includes(find)).sort((a,b) => flat(a.at,player)-flat(b.at,player))[0]
+      const find = finds.filter(find => !found.includes(find) && sea.water(find.at.x,find.at.z) < .05).sort((a,b) => flat(a.at,player)-flat(b.at,player))[0]
       if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,34), with:find}
     }
     let sum = 0

@@ -17,7 +17,7 @@ const style = `
  * Numbers and switches for whoever is building this. Opens with #debug in the
  * address, and is only downloaded then. Click the frame rate to fold it away.
  */
-export function debug({renderer, state, acts, act, tools, switches, light, zoom, canvas}) {
+export function debug({renderer, state, acts, act, tools, switches, light, moon, zoom, canvas}) {
   const sheet = document.createElement('style')
   sheet.textContent = style
   const panel = document.createElement('section')
@@ -25,7 +25,7 @@ export function debug({renderer, state, acts, act, tools, switches, light, zoom,
   panel.setAttribute('aria-label','Debug panel')
   panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div>
     <canvas class="graph" width="424" height="72"></canvas><dl></dl>
-    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>World</h2><div class="row tools"></div>`
+    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>World</h2><div class="row tools"></div>`
   document.head.append(sheet)
   document.body.append(panel)
   const find = name => panel.querySelector(name)
@@ -55,6 +55,16 @@ export function debug({renderer, state, acts, act, tools, switches, light, zoom,
   slider.addEventListener('input',() => { light.hour = Number(slider.value); tell() })
   slider.addEventListener('change',() => slider.blur())
   button('.hour','auto',() => { light.hour = null })
+
+  // The sea takes a moment to follow. `auto` gives it back to the moon.
+  const float = find('.tide input'), depth = find('.level')
+  const sound = () => {
+    const level = moon.level
+    depth.textContent = `${level < 0 ? '−' : '+'}${Math.abs(level).toFixed(2)} ${moon.held ? 'held' : moon.rising ? 'rising' : 'falling'}`
+  }
+  float.addEventListener('input',() => { moon.level = Number(float.value) })
+  float.addEventListener('change',() => float.blur())
+  button('.tide','auto',() => { moon.level = null })
 
   // Each step of the slider doubles or halves it. The wheel does the same.
   const lens = find('.zoom input')
@@ -122,6 +132,8 @@ export function debug({renderer, state, acts, act, tools, switches, light, zoom,
       for (const [name,value] of Object.entries(state())) show(name,value)
       if (document.activeElement !== slider) slider.value = light.hour
       tell()
+      if (document.activeElement !== float && !moon.held) float.value = moon.level
+      sound()
       since = last
       frames = worst = work = 0
       if (panel.classList.contains('small')) return
@@ -138,6 +150,7 @@ export function debug({renderer, state, acts, act, tools, switches, light, zoom,
     close() {
       // Nothing it changed about the view outlives it.
       zoom(1)
+      moon.level = null
       for (const flip of Object.values(switches)) flip(false)
       canvas.removeEventListener('wheel',wheel)
       renderer.info.autoReset = true

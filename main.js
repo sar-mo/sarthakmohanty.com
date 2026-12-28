@@ -1,7 +1,7 @@
 import { laser } from './laser.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { height, offshore, sand, surface } from './terrain.js'
+import { flood, height, sand, surface } from './terrain.js'
 import { meadow, post as roundPost, rockCollision } from './meadow.js'
 import { grass } from './grass.js'
 import { gait } from './gait.js'
@@ -29,6 +29,7 @@ import { jaw as chin } from './jaw.js'
 import { streaks } from './streaks.js'
 import { trails } from './trail.js'
 import { barrier, wallAt } from './barrier.js'
+import { tides } from './moon.js'
 import { finishBody } from './finish.js'
 import { cable } from './cable.js'
 import { flames } from './flames.js'
@@ -82,6 +83,7 @@ function resize() {
 window.addEventListener('resize', resize)
 
 const light = daylight(scene,coarse)
+const moon = tides(flood,light)
 const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)
 const burn = burnField()
@@ -361,7 +363,7 @@ new GLTFLoader().load(import.meta.env.BASE_URL + 'robot.glb', ({scene: robot}) =
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({blaze, robot, head, flock, flowers, pollen:dust, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle], tree:oak, swing:plank, clocks, puddles, sea, finds:buried.things, say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), jaw, view, yaw:heading, pebbles:stones, wind:gusts, sky:light.uniforms})
-  if (import.meta.env.DEV) window.robot = {blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, undefined, () => { document.querySelector('#error').textContent = 'Could not load the robot.' })
 
 // Whatever is loose goes with the wind, and flowers bow as the front passes.
@@ -502,7 +504,7 @@ async function debugging() {
   const {debug} = await import('./debug.js')
   if (panel || location.hash !== '#debug') return
   panel = debug({
-    light, renderer, canvas,
+    light, moon, renderer, canvas,
     zoom(value) {
       wide = 1/value
       sea.always = wide > 1.05
@@ -510,6 +512,7 @@ async function debugging() {
     },
     state:() => ({
       picture:post.size,
+      moon:moon.moon,
       detail:['full','reduced','low'][keepUp.level],
       doing:mind?.asleep ? 'asleep' : mind?.activity ?? 'loading',
       speed:`${pacing.toFixed(1)} m/s`,
@@ -621,6 +624,7 @@ renderer.setAnimationLoop(now => {
   tread(dt)
   wasAt.copy(player)
   puddles.update(dt,time,pacing)
+  moon.update(dt)
   sea.update(dt,player,walk?.yaw ?? 0)
   buried.update(dt,time)
   glints.update(focus,light.uniforms,camera)

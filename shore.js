@@ -22,7 +22,8 @@ const travel = s => 2.5*(Math.sqrt(Math.max(0,s)+.35)-.5916)
 export function wash(z, time) {
   const u = (time+slant(z))/period, n = Math.floor(u), p = (u-n)*period/run
   if (p >= 1) return 0
-  const far = 2.7*strength(n,z)*(1+.2*Math.sin(z*.9+n*2.1)+.12*Math.sin(z*2.3+n*4.7)+.045*Math.sin(z*6.1+n*1.3))
+  // A high tide meets the steeper sand, and the waves run less far up it.
+  const far = 2.7*(1-1.4*Math.max(0,flood.value))*strength(n,z)*(1+.2*Math.sin(z*.9+n*2.1)+.12*Math.sin(z*2.3+n*4.7)+.045*Math.sin(z*6.1+n*1.3))
   return far*(p < .34 ? 1-(1-p/.34)**2 : 1-((p-.34)/.66)**1.7)
 }
 /* The height of the breakers at a place, above the resting sea. */
@@ -52,7 +53,7 @@ export const shoreShader = `
   float washAt(float z, float t) {
     float u = (t+slant(z))/${period}, n = floor(u), p = (u-n)*${(period/run).toFixed(5)};
     if (p >= 1.) return 0.;
-    float far = 2.7*strengthOf(n,z)*(1.+.2*sin(z*.9+n*2.1)+.12*sin(z*2.3+n*4.7)+.045*sin(z*6.1+n*1.3));
+    float far = 2.7*(1.-1.4*max(0.,flood))*strengthOf(n,z)*(1.+.2*sin(z*.9+n*2.1)+.12*sin(z*2.3+n*4.7)+.045*sin(z*6.1+n*1.3));
     return far*(p < .34 ? 1.-(1.-p/.34)*(1.-p/.34) : 1.-pow((p-.34)/.66,1.7));
   }
   // x: height, y: seconds since the crest went by, z: how big it is.
