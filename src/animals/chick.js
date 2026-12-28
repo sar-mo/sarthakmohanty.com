@@ -324,7 +324,8 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     hatch() { if (phase !== 'egg') return false; run('hatch',hatching()); return true },
     /* Have it do one of its tricks now, facing whoever asked. */
     play(name, detail) {
-      if (!api.hatched || kind === 'hatch' && phase !== 'out') return false
+      // Not in mid-air: it would stay up there.
+      if (!api.hatched || flying) return false
       if (name !== 'launch' && name !== 'back') face = toward(robot.at)
       run('trick',tricks[name](detail))
       return true

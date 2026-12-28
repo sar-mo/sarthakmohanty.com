@@ -47,6 +47,7 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
     scenes:{
       // An egg. It moved. It moved again.
       *hatch() {
+        if (!birds()) return
         const {young} = birds(), side = 1
         if (!(yield* peer())) return
         intent.roll = .16*side
@@ -139,6 +140,7 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
 
       // It remembers him.
       *chick() {
+        if (!birds()) return
         const {young} = birds()
         now.calls = (now.calls ?? 0)+1
         if (!(yield* peer())) return
