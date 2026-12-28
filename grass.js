@@ -151,6 +151,12 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   const step = coarse ? .4 : .33
   const squares = 14
   const plots = Array.from({length:squares*squares}, () => ({spot:[],trait:[],low:99,high:-99}))
+  const rocks = obstacles.filter(o => o.radius > 1.26).map(o =>
+    ({x:o.center.x,z:o.center.z,r2:((o.radius-1.26)*.72)**2}))
+  function onRock(x,z) {
+    for (const rock of rocks) if ((rock.x-x)**2+(rock.z-z)**2 < rock.r2) return true
+    return false
+  }
   let count = 0
   for (let gx = -half; gx < half; gx += step) for (let gz = -half; gz < half; gz += step) {
     const x = Math.min(half-.01,gx+random()*step*1.1)
@@ -169,9 +175,9 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     if (dry > .02 && (dry > .93 || b < dry*1.15)) continue
     const bare = Math.hypot(x-cairn.x,z-cairn.z)
     if (bare < .75 || random() > bare-.55) continue
-    if (obstacles.some(rock => Math.hypot(rock.center.x-x,rock.center.z-z) < (rock.radius-1.26)*.72)) continue
+    if (onRock(x,z)) continue
     if (bank(x,z) < .06) continue
-    if (pools.some(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz) < 1.15)) continue
+    if (pools.some(pool => ((x-pool.x)/pool.rx)**2+((z-pool.z)/pool.rz)**2 < 1.15**2)) continue
     const broad = .5+.28*Math.sin(x*.55+z*.31+1.2)+.22*Math.sin(z*.73-x*.4)
     const small = .5+.25*Math.sin(x*1.3+z)+.25*Math.cos(z*1.8-x)
     const lush = broad*.55+small*.45
