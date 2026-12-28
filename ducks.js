@@ -689,14 +689,16 @@ export function ducks(world) {
     for (const b of family) { const d = flat(b.at,robot.at); if (d < min) { min = d; closest = b } }
     near = min
     const pace = robot.pace ?? 0
+    // The faster he comes the sooner they go, tame or not.
+    const bolt = 1.5+.4*Math.min(pace,6.5)
     const keepOff = lerp(3,.95,tame)+pace*(1-.45*tame)
     if (mother.mood === 'calm' && near < keepOff) {
       danger.x = robot.at.x; danger.z = robot.at.z
-      if (pace > 1.5 && near < 2.1) flee()
+      if (pace > 1.5 && near < bolt) flee()
       else { mood('alarm'); mother.alarmFor = between(.7,1.3); mother.queue = []; mother.step = null }
     } else if (mother.mood !== 'calm' && mother.mood !== 'rush') {
       danger.x = robot.at.x; danger.z = robot.at.z
-      if (pace > 1.8 && near < 1.7 && mother.moodFor > .5) flee()
+      if (pace > 1.8 && near < bolt-.4 && mother.moodFor > (pace > 4 ? .15 : .5)) flee()
     }
     mother.safe = near > keepOff+.8
     if (mother.mood === 'calm') neighbours()

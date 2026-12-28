@@ -46,6 +46,8 @@ import { solid, glowing as additive } from './stencil.js'
 const scene = new THREE.Scene()
 const coarse = matchMedia('(pointer: coarse)').matches
 const renderer = new THREE.WebGLRenderer({antialias:false})
+// Asking each shader whether it is all right makes the page wait for the answer.
+renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = shadowType
 document.body.prepend(renderer.domElement)
@@ -53,6 +55,7 @@ const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, .1, 120)
 const offset = new THREE.Vector3(3, 5.6, 9).setLength(45)
 camera.position.copy(offset)
 camera.lookAt(0, 0, 0)
+let hummed = false
 let struggling = false
 // How many times more of the world is in view than usual. Only #debug asks.
 let wide = 1
@@ -430,7 +433,15 @@ function collide(speed) {
   touched = time
   const force = Math.min(1,speed/6)
   if (thing === oak.obstacle) oak.bump(direction.x,direction.z,.45+.75*force)
-  else listen.knock(force,thing.center)
+  else if (thing === wild?.kinds.garden?.scarecrow?.obstacle) {
+    // Light, and only tied on: round he goes, away from the shoulder.
+    const {at,knock} = wild.kinds.garden.scarecrow
+    const side = direction.x*(player.z-at.z)-direction.z*(player.x-at.x)
+    knock((side < 0 ? -1 : 1)*(3+7*force))
+    listen.creak(at)
+  } else listen.knock(force,thing.center)
+  // Everyone nearby feels it, and whoever is sitting up there more than most.
+  life.startle(thing.center,3+5*force,'thump',.3+.6*force)
   if (!calm.matches && force > .5) { shake = Math.max(shake,.22*force); kick.copy(direction).multiplyScalar(.08) }
 }
 
@@ -742,6 +753,9 @@ renderer.setAnimationLoop(now => {
     wire.update(dt)
   }
   fire.update(dt,head,firing && driven)
+  // The hum of it winding up lifts every head for a moment before the shot.
+  if (fire.charge > .3 && !hummed && !fire.locked) { hummed = true; life.startle(player,9,'hum',.42) }
+  else if (fire.charge < .1) hummed = false
   blaze.lend(fire.flash,player)
   thumb.charge(fire.charge,fire.locked)
   burn.uniforms.blastLight.value = fire.light
