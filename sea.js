@@ -1,13 +1,13 @@
 import * as THREE from 'three'
-import { coastShader, deep, height, offshore, shoreline, tide } from './terrain.js'
+import { coastShader, flood, floodShader, height, offshore, seaward, shoreline, tide } from './terrain.js'
 import { breaker, breaking, shoreShader, wash, water } from './shore.js'
 import { ocean, oceanShader } from './ocean.js'
 import { skyShader } from './sky.js'
 import { field } from './stencil.js'
 
-// The strip of beach that remembers things: from far up the sand to past the
-// wading line, along the whole coast. Measured across from the waterline.
-const strip = {from:-6.4, to:3.6, along:48}
+// The strip of beach that remembers things: from far up the sand to the edge of
+// the world, along the whole coast. Measured across from the usual waterline.
+const strip = {from:-10.4, to:18, along:48}
 const most = 8
 const clamp = THREE.MathUtils.clamp
 
@@ -27,7 +27,7 @@ export function coast(coarse) {
   }
   let old = page(), fresh = page()
   const uniforms = {
-    seaTime:{value:0}, shoreMap:{value:null}, printMap:{value:null}
+    seaTime:{value:0}, flood, shoreMap:{value:null}, printMap:{value:null}
   }
   const hits = Array.from({length:most}, () => new THREE.Vector4(0,0,1,0))
   const soles = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
@@ -35,7 +35,7 @@ export function coast(coarse) {
   const stands = Array.from({length:most+4}, () => new THREE.Vector4(0,0,0,0))
   const material = new THREE.ShaderMaterial({
     depthTest:false, depthWrite:false, glslVersion:THREE.GLSL3,
-    uniforms:{seaTime:uniforms.seaTime, was:{value:null}, marks:{value:null}, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, stands:{value:stands}},
+    uniforms:{seaTime:uniforms.seaTime, flood, was:{value:null}, marks:{value:null}, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, stands:{value:stands}},
     vertexShader:`out vec2 at; void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }`,
     fragmentShader:`
       layout(location = 0) out vec4 shore;
@@ -45,10 +45,12 @@ export function coast(coarse) {
       uniform float seaTime, dt;
       uniform vec4 hits[${most}], soles[4], stands[${most+4}];
       ${coastShader}
+      ${floodShader}
       ${shoreShader}
       void main() {
         const vec2 cell = vec2(${(1/wide).toFixed(8)},${(1/tall).toFixed(8)});
-        float s = mix(${strip.from.toFixed(2)},${strip.to.toFixed(2)},at.x), z = (at.y*2.-1.)*${strip.along.toFixed(1)};
+        // b is the place on the beach, s how far that is from the water's edge now.
+        float b = mix(${strip.from.toFixed(2)},${strip.to.toFixed(2)},at.x), s = b+flood*11., z = (at.y*2.-1.)*${strip.along.toFixed(1)};
         float edge = washAt(z,seaTime), before = washAt(z,seaTime-dt);
         float over = s+edge, move = (edge-before)/max(dt,.001);
         bool covered = over > 0.;
@@ -63,7 +65,7 @@ export function coast(coarse) {
         float beat = min(dt,.026);
         rise = (rise+around*beat*${(1.3/(cell*cell)).toFixed(2)})*exp(-1.7*dt);
         for (int i = 0; i < ${most}; i++) {
-          vec2 d = vec2(s-hits[i].x,z-hits[i].y)/hits[i].z;
+          vec2 d = vec2(b-hits[i].x,z-hits[i].y)/hits[i].z;
           float q = dot(d,d);
           if (q < 7.) rise -= hits[i].w*(1.-q)*exp(-q);
         }
@@ -92,7 +94,7 @@ export function coast(coarse) {
         // A little froth clings to anything standing in it, more as it goes by.
         if (covered) for (int i = 0; i < ${most+4}; i++) {
           if (stands[i].w <= 0.) continue;
-          float ring = length(vec2(s-stands[i].x,z-stands[i].y))-stands[i].z;
+          float ring = length(vec2(b-stands[i].x,z-stands[i].y))-stands[i].z;
           foam = max(foam,exp(-ring*ring*90.)*stands[i].w*(.34+.5*smoothstep(.05,.3,wave.x)+.3*min(1.,abs(move))));
         }
         shore = vec4(level,rise,foam,wet);
@@ -100,7 +102,7 @@ export function coast(coarse) {
         // Footprints: a hollow with the sand pushed up around it.
         float print = texture(marks,at).x;
         print *= exp(-dt*(covered ? 1.7+2.*smoothstep(0.,.8,over) : .012));
-        float x = shoreline(z)-s;
+        float x = shoreline(z)-b;
         for (int i = 0; i < 4; i++) {
           if (soles[i].w <= 0.) continue;
           vec2 d = vec2(x,z)-soles[i].xy;
@@ -159,6 +161,7 @@ export function coast(coarse) {
 export const beachShader = `
   uniform sampler2D shoreMap, printMap;
   uniform float seaTime;
+  ${floodShader}
   vec2 onStrip(vec2 p) { return vec2((offshore(p)-(${strip.from.toFixed(2)}))/${(strip.to-strip.from).toFixed(2)},p.y/${(strip.along*2).toFixed(1)}+.5); }
   bool inStrip(vec2 q) { return all(greaterThan(q,vec2(.002))) && all(lessThan(q,vec2(.998))); }
   float dice(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); }
@@ -222,16 +225,17 @@ export function sea(scene, sky, shore, sparks, coarse) {
       varying vec3 at;
       varying float deep;
       ${coastShader}
+      ${floodShader}
       ${shoreShader}
       ${oceanShader}
       void main() {
         vec2 p = position.xz;
-        float s = offshore(p);
+        float s = seaward(p);
         float open = smoothstep(1.4,9.,s);
         vec4 swell = swellAt(p)*open;
         vec3 wave = breakerAt(s,p.y,seaTime);
         float film = .025+.055*smoothstep(0.,1.2,washAt(p.y,seaTime)+s);
-        float y = max(${tide}+wave.x+swell.x*.62,bed+film);
+        float y = max(${tide}+flood+wave.x+swell.x*.62,bed+film);
         spot = p;
         deep = y-bed;
         // Crests lean the way they are going.
@@ -271,7 +275,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         return vec3(slope,froth);
       }
       void main() {
-        float s = offshore(spot);
+        float s = seaward(spot);
         float edge = washAt(spot.y,seaTime);
         if (s+edge < 0.) discard;
         float open = smoothstep(1.4,9.,s);
@@ -284,13 +288,13 @@ export function sea(scene, sky, shore, sparks, coarse) {
         float luck = dice(cell);
         vec2 middle = vec2((row+.5)*.15-.25*sin(spot.y*.5),(cell.y+.5-dice(vec2(row,3.))*7.)*.62);
         vec2 stroke = mix(spot,middle,.62);
-        vec3 lie = slopeAt(stroke,offshore(stroke),open);
+        vec3 lie = slopeAt(stroke,seaward(stroke),open);
         vec2 slope = lie.xy;
 
         vec2 q = onStrip(spot);
         vec4 memory = inStrip(q) ? texture2D(shoreMap,q) : vec4(0.);
         if (inStrip(q)) {
-          vec2 c = vec2(${(1/160).toFixed(6)},${(1/800).toFixed(6)});
+          const vec2 c = vec2(${(.0625/(strip.to-strip.from)).toFixed(6)},${(.0625/(strip.along*2)).toFixed(6)});
           slope += 2.*vec2(texture2D(shoreMap,q-vec2(c.x,0.)).x-texture2D(shoreMap,q+vec2(c.x,0.)).x,texture2D(shoreMap,q+vec2(0.,c.y)).x-texture2D(shoreMap,q-vec2(0.,c.y)).x)/.125;
         }
         // A gust darkens the water and roughens it as it crosses.
@@ -305,8 +309,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // Green over sand, teal further out, ink in the troughs.
         float d = max(0.,deep);
         vec3 body = mix(vec3(.17,.55,.4),vec3(.02,.27,.27),smoothstep(.12,1.1,d));
-        body = mix(body,vec3(.006,.115,.17),smoothstep(.8,4.2,d));
-        float lift = at.y-(${tide.toFixed(2)});
+        body = mix(body,vec3(.006,.115,.17),smoothstep(.7,2.6,d));
+        float lift = at.y-(${tide.toFixed(2)})-flood;
         body *= (.86+1.7*clamp(lift,-.3,.4))*(.91+.18*luck);
         // Thin crests let the light through from behind.
         float thin = smoothstep(.06,.34,lift)*smoothstep(-.1,-.6,slope.x);
@@ -354,7 +358,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // On the darkest nights something in the water answers a footstep.
         color += vec3(.05,.55,.6)*night*smoothstep(.012,.12,abs(memory.x))*.55;
 
-        float cover = mix(.18+.27*smoothstep(0.,1.4,s+edge),1.,smoothstep(.03,.66,d)*smoothstep(0.,.9,s));
+        float cover = mix(.18+.27*smoothstep(0.,1.4,s+edge),1.,smoothstep(.03,.6,d)*smoothstep(0.,.9,s));
         cover = max(cover,dab*.96);
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
@@ -365,11 +369,11 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
   // Fine across the beach, coarse out at sea, and cut into lengths so that only
   // the stretch on screen is drawn.
-  const across = [-4.4]
+  const across = [-9]
   while (across.at(-1) < 44) across.push(across.at(-1)+Math.min(1.1,(coarse ? .15 : .1)+Math.max(0,across.at(-1)-4)*.035))
   const step = coarse ? .42 : .3, length = 11
   const meshes = []
-  const split = across.findIndex(s => s > 11)
+  const split = across.findIndex(s => s > 18)
   for (const span of [across.slice(0,split+1),across.slice(split)]) for (let from = -44; from < 44; from += length) {
     const position = [], bed = [], index = [], rows = Math.round(length/step)
     for (let j = 0; j <= rows; j++) for (let i = 0; i < span.length; i++) {
@@ -422,7 +426,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     wash:z => wash(z,time),
     /* Which way the wash is carrying things here, up the sand or back. */
     drag:(x,z) => {
-      const s = offshore(x,z)
+      const s = seaward(x,z)
       if (s > 1.8) return .16+.5*(breaker(s,z,time) > .1 ? 1 : 0)
       return (wash(z,time)-wash(z,time-.05))/.05*(1-THREE.MathUtils.smoothstep(s,-.2,1.8))
     },
@@ -454,7 +458,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       shore.uniforms.seaTime.value = time
       swell.update(time)
       const {n,force} = breaking(player.z,time)
-      if (n !== count) { if (count !== null) this.broke?.(force,{x:shoreline(player.z)-2.4,y:tide,z:player.z}); count = n }
+      if (n !== count) { if (count !== null) this.broke?.(force,{x:shoreline(player.z)+flood.value*11-2.4,y:tide,z:player.z}); count = n }
       reached = Math.max(wash(player.z,time),reached-dt*.12)
 
       let made = 0

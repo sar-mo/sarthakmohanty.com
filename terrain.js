@@ -17,12 +17,22 @@ function hill(x, z) {
 export const tide = -1.15
 export const shoreline = z => -20.6 + 1.15 * Math.sin(z * .17 + .6) + .5 * Math.sin(z * .43 + 2.1)
 export const offshore = (x, z) => shoreline(z) - x
-// As far out as it will wade.
+// How far out things stop being carried by the wash.
 export const deep = 2.3
+
+// How far the sea stands above or below its usual level just now, and what that
+// does to the waterline. The beach keeps its shape; only the water moves.
+export const flood = {value:0}
+export const seaward = (x, z) => offshore(x, z) + flood.value * 11
+export const floodShader = `
+  uniform float flood;
+  float seaward(vec2 p) { return offshore(p)+flood*11.; }
+`
 
 // The bed, from the shallows up to where the meadow takes over.
 function beach(s, z) {
-  if (s > 0) return tide - .15 * s - .012 * s * s
+  // Shallow enough to wade as far as the edge of the world, then it drops away.
+  if (s > 0) return tide - .07 * s + .001 * s * s - .03 * Math.max(0, s - 17) ** 2
   return tide - .1 * s + .035 * smooth(0, 3, -s) * Math.sin(z * .7 + s * 1.3) + .016 * Math.max(0, -s - 3) ** 2
 }
 // How sandy the ground is, from 0 to 1. The meadow gives out unevenly.

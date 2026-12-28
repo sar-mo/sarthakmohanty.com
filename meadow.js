@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height, shade, path, sand, wet, bounds, offshore, shoreline, deep } from './terrain.js'
+import { height, shade, path, sand, wet, bounds } from './terrain.js'
 import { solid } from './stencil.js'
 import { charred, regrow } from './burn.js'
 
@@ -165,13 +165,6 @@ export function meadow(scene, sky) {
 
 // Half the width of the body. The feet look after themselves.
 export const hull = .8
-// It wades in to its knees and no further. The sea counts as one more thing to
-// walk around, so it slides along the depth line instead of sticking to it.
-export const depths = {center:new THREE.Vector3(-400,0,0), radius:1, gap(x, z, normal) {
-  const slope = (shoreline(z+.1)-shoreline(z-.1))/.2, l = Math.hypot(1,slope)
-  normal?.set(1/l,0,-slope/l)
-  return (deep-offshore(x,z))/l
-}}
 
 /* Something round to walk around. The radius already includes the robot. */
 export const post = (center, radius) => ({center, radius, gap(x, z, normal) {
