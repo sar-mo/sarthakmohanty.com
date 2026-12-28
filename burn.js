@@ -10,6 +10,10 @@ const smooth = (a,b,x) => { x = Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*
 // How burnt something is, by seconds since the fire reached it.
 export const charred = age => smooth(0,.3,age)*(1-smooth(regrow.start,regrow.end,age))
 
+// How far off the ground a beam is by the time it has gone this far. Clearing
+// a hill can carry it well over whatever lies beyond.
+export const above = (from, direction, s) => from.y+direction.y*s-height(from.x+direction.x*s,from.z+direction.z*s)
+
 /*
  * A top-down map of the field. Each cell stores when the fire arrives and how
  * hard it burns, so the shaders can work out everything after that by age.
@@ -49,7 +53,7 @@ export function burnField() {
       for (let s = .5; s < length; s += cell*.7) {
         const x = from.x+direction.x*s
         const z = from.z+direction.z*s
-        const over = Math.max(0,from.y+direction.y*s-height(x,z))
+        const over = Math.max(0,above(from,direction,s))
         const heat = Math.min(1,1.3-.2*over)*Math.max(0,Math.min(1,(3.4-over)/1.2))
         if (heat < .1) continue
         const reach = .74*heat + .07*Math.sin(s*1.9) + .06*Math.sin(s*5.3)

@@ -4,6 +4,7 @@ import { breaker, breaking, shoreShader, wash as washed, water as standing } fro
 import { ocean, oceanShader } from './ocean.js'
 import { surge, surgeShader } from './surge.js'
 import { skyShader } from './sky.js'
+import { above } from './burn.js'
 import { field } from './stencil.js'
 
 // The strip of beach that remembers things: from far up the sand to the edge of
@@ -526,7 +527,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
       const spots = []
       for (let s = .5; s < Math.min(length,26); s += .17) {
         const x = from.x+direction.x*s, z = from.z+direction.z*s
-        if (water(x,z,time) > .015) spots.push({x,z,s})
+        const over = water(x,z,time)
+        // From up the hill it can pass far overhead, and the sea never knows.
+        if (over > .015 && above(from,direction,s)-over < 3.4) spots.push({x,z,s})
       }
       if (!spots.length) return
       const first = spots[0].s
