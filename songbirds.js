@@ -217,7 +217,7 @@ export function songbirds(world) {
       if (b.flying || b.flee || b.asleep || !idling(b)) return 0
       // From the ground, up onto something first, to be seen. Then it stays put
       // for a while, in case there is more.
-      const to = lookout(b), up = to ? airtime(b.at.distanceTo(to.at(spot))) : 0
+      const to = b.plan === 'answer' ? null : lookout(b), up = to ? airtime(b.at.distanceTo(to.at(spot))) : 0
       call(b,'answer',[...(to ? [fly(to)] : []),{act:'sing',n:1,soon:true},{act:'wait',time:between(5,6.5),up:true}])
       return up+2.4
     }, startled(from, force, by) {
