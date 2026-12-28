@@ -190,6 +190,8 @@ export function ground(scene, burn, sky, shore, trail, weather) {
     const mesh = new THREE.Mesh(tile,soil)
     mesh.rotation.x = -Math.PI / 2
     mesh.updateMatrixWorld()
+    // It never moves, so that need not be worked out again every frame.
+    mesh.matrixAutoUpdate = false
     mesh.receiveShadow = true
     scene.add(mesh)
   }

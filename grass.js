@@ -8,9 +8,14 @@ import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
 
 const half = 41
 const blades = 9
+// Beds run away from the camera, which always looks the same way, so a narrow
+// screen takes in few that it only shows a part of.
+const facing = Math.atan2(3,9)
+const across = {x:Math.cos(facing), z:-Math.sin(facing)}, away = {x:Math.sin(facing), z:Math.cos(facing)}
+const wide = 2.8, long = 6.5
 
 /*
- * One tuft, drawn many times. The field is cut into squares so that only the
+ * One tuft, drawn many times. The field is cut into beds so that only the
  * ones on screen are drawn, which pays for the extra density.
  */
 export function grass(scene, burn, sky, obstacles, trail, coarse) {
@@ -149,8 +154,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
 
   // Sow a jittered grid, thinner on phones.
   const step = coarse ? .4 : .33
-  const squares = 14
-  const plots = Array.from({length:squares*squares}, () => ({spot:[],trait:[],low:99,high:-99}))
+  const plots = new Map()
   const rocks = obstacles.filter(o => o.radius > 1.26).map(o =>
     ({x:o.center.x,z:o.center.z,r2:((o.radius-1.26)*.72)**2}))
   function onRock(x,z) {
@@ -190,17 +194,19 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const inside = within(x,z), dug = inside > 0 ? tilled(x,z) : 0
     if (inside > .15 && a*7.3%1 < Math.max(.3,dug*.93)) continue
     const y = height(x,z)
-    const plot = plots[Math.floor((x+half)/(2*half)*squares)*squares+Math.floor((z+half)/(2*half)*squares)]
+    const column = Math.floor((x*across.x+z*across.z)/wide), row = Math.floor((x*away.x+z*away.z)/long)
+    const key = column+','+row
+    let plot = plots.get(key)
+    if (!plot) plots.set(key,plot = {spot:[],trait:[],low:99,high:-99,size:0,column,row})
     plot.spot.push(x,y,z,size)
     plot.trait.push(a*2*Math.PI,THREE.MathUtils.clamp(1.05-broad*1.05+(b-.5)*.35+.6*dry,0,1),(height(x+.1,z)-y)*10,(height(x,z+.1)-y)*10)
     plot.low = Math.min(plot.low,y)
     plot.high = Math.max(plot.high,y)
+    plot.size = Math.max(plot.size,size)
     count++
   }
-  const side = 2*half/squares
   const fields = []
-  plots.forEach((plot,i) => {
-    if (!plot.spot.length) return
+  plots.forEach(plot => {
     // Shuffled, so drawing only some of them thins the field evenly.
     for (let a = plot.spot.length/4-1; a > 0; a--) {
       const b = Math.floor(random()*(a+1))
@@ -217,11 +223,35 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const amount = plot.spot.length/4
     geometry.setAttribute('rank',new THREE.InstancedBufferAttribute(Float32Array.from({length:amount},(_,i) => i/amount),1))
     geometry.instanceCount = amount
-    fields.push({geometry,full:geometry.instanceCount})
-    const center = new THREE.Vector3((Math.floor(i/squares)+.5)*side-half,(plot.low+plot.high)/2+.3,(i%squares+.5)*side-half)
-    geometry.boundingSphere = new THREE.Sphere(center,Math.hypot(side*.71,(plot.high-plot.low)/2)+1)
-    scene.add(new THREE.Mesh(geometry,material))
+    const u = (plot.column+.5)*wide, v = (plot.row+.5)*long
+    const center = new THREE.Vector3(u*across.x+v*away.x,(plot.low+plot.high)/2,u*across.z+v*away.z)
+    const mesh = new THREE.Mesh(geometry,material)
+    geometry.boundingSphere = new THREE.Sphere(center,Math.hypot(wide/2,long/2,(plot.high-plot.low)/2)+4)
+    fields.push({mesh,geometry,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
+    // It never moves, so its place is not worked out again every frame.
+    mesh.matrixAutoUpdate = false
+    scene.add(mesh)
   })
+  // A bed is far longer than it is wide, so its round bounds would let in many
+  // that are out of the picture. Compare its real shape with the frame instead.
+  const right = new THREE.Vector3(), up = new THREE.Vector3(), ahead = new THREE.Vector3(), from = new THREE.Vector3()
+  scene.onBeforeRender = (renderer, _, camera) => {
+    camera.matrixWorld.extractBasis(right,up,ahead)
+    from.setFromMatrixPosition(camera.matrixWorld)
+    // Blades lean out of their bed, and further in a gust or a blast.
+    const {gust,blastAge} = uniforms
+    const lean = 1.8+1.7*gust.value.w+2.2*Math.exp(-2.6*blastAge.value)
+    const inside = (axis, low, high, {center,rise,size}) => {
+      const at = center.dot(axis)-from.dot(axis), spill = .25+size*lean
+      const room = (wide/2+spill)*Math.abs(axis.x*across.x+axis.z*across.z)+(long/2+spill)*Math.abs(axis.x*away.x+axis.z*away.z)+rise*Math.abs(axis.y)
+      // They stand up from the ground, never below it.
+      const tall = size*2.4*axis.y
+      return at+room+Math.max(0,tall) > low/camera.zoom && at-room+Math.min(0,tall) < high/camera.zoom
+    }
+    // While everything is being shown to the graphics card, leave nothing out.
+    for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled
+      || inside(right,camera.left,camera.right,field) && inside(up,camera.bottom,camera.top,field)
+  }
   return {
     tufts:count,
     thin(share) {
