@@ -68,7 +68,7 @@ export function stream(scene, sky, clock) {
         color *= ambient*.9+direct*lit*.6;
         // It breaks white only where it is squeezed: round the stones, and
         // where it hurries down to the beach.
-        float quick = smoothstep(.76,.55,breadthAt(p.x))*.5+smoothstep(-13.6,-15.2,p.x)*smoothstep(-18.6,-16.4,p.x);
+        float quick = smoothstep(.92,.68,breadthAt(p.x))*.6+smoothstep(-13.6,-15.2,p.x)*smoothstep(-18.6,-16.4,p.x);
         float white = quick*smoothstep(.56,.72,fold)*smoothstep(.02,-.25,e);
         if (abs(p.x) < 3.) for (int i = 0; i < ${steps.length}; i++) {
           vec2 d = p-stones[i].xy;

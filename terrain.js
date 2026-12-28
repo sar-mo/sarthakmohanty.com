@@ -61,7 +61,7 @@ const heading = x => .364*Math.cos(x*.28)+.305*Math.cos(x*.61)
 const bell = (x, middle, wide) => Math.exp(-(((x-middle)/wide)**2))
 export const pond = {x:-11, z:run(-11), rx:2.3, rz:2.2}
 // Half its width, how deep it is in the middle, and where its surface lies.
-export const breadth = x => .62+.1*Math.sin(x*1.1)+.06*Math.sin(x*2.7+1)+1.75*bell(x,-11,2.1)+.74*bell(x,-.2,1.6)+.5*smooth(-16.5,-20.5,x)
+export const breadth = x => .88+.17*Math.sin(x*1.1)+.07*Math.sin(x*2.7+1)+1.65*bell(x,-11,2.1)+.52*bell(x,-.2,1.6)+.5*smooth(-16.5,-20.5,x)
 const depth = x => .17+.24*bell(x,-11,2.4)-.08*smooth(-14,-17,x)
 export function level(x) {
   const high = -.3-.008*Math.max(0,20-Math.max(x,-8))
@@ -86,7 +86,7 @@ function carve(x, z, y) {
 export const streamShader = `
   float bell(float x, float m, float w) { float d = (x-m)/w; return exp(-d*d); }
   float runAt(float x) { return 15.8+1.3*sin(x*.28)+.5*sin(x*.61); }
-  float breadthAt(float x) { return .62+.1*sin(x*1.1)+.06*sin(x*2.7+1.)+1.75*bell(x,-11.,2.1)+.74*bell(x,-.2,1.6)+.5*(1.-smoothstep(-20.5,-16.5,x)); }
+  float breadthAt(float x) { return .88+.17*sin(x*1.1)+.07*sin(x*2.7+1.)+1.65*bell(x,-11.,2.1)+.52*bell(x,-.2,1.6)+.5*(1.-smoothstep(-20.5,-16.5,x)); }
   float streamLevel(float x) {
     float high = -.3-.008*max(0.,20.-max(x,-8.));
     return mix(high,${tide.toFixed(2)}+.08*(x+20.75)-.04,1.-smoothstep(-16.5,-13.5,x));

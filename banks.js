@@ -10,18 +10,18 @@ const green = '#5f8a4c', deep = '#2a4a30', grey = '#8fae78', straw = '#c0a868', 
 function bulrush(span, heads, {broken = false, ripe = false} = {}) {
   const s = sprig()
   // Everything springs from a short line of rootstock, not from a point.
-  for (let i = 0; i < 9; i++) {
-    const k = i/8*2-1, old = i%4 === 3, tall = span(1.05,1.6)*(1-.22*k*k), x = k*.13, z = span(-.07,.07)
+  for (let i = 0; i < 7; i++) {
+    const k = i/6*2-1, old = i%4 === 3, tall = span(1.05,1.6)*(1-.22*k*k), x = k*.15, z = span(-.07,.07)
     const turn = k > 0 ? span(-.5,.5) : 3.14+span(-.5,.5)
-    s.blade(x,z,turn,tall*(old ? .8 : 1),.05+Math.abs(k)*span(.16,.42),.08,old ? husk : deep,old ? straw : mix(green,grey,span(0,1)),{joints:3,droop:old ? span(.3,.5) : span(.02,.2),belly:.15})
+    s.blade(x,z,turn,tall*(old ? .8 : 1),.05+Math.abs(k)*span(.16,.42),.115,old ? husk : deep,old ? straw : mix(green,grey,span(0,1)),{joints:3,droop:old ? span(.3,.5) : span(.02,.2),belly:.15})
   }
   let tip
   for (let i = 0; i < heads; i++) {
     const x = span(-.09,.09)+(i-.5)*.05, z = span(-.05,.05), h = i ? span(1.12,1.25) : span(1.38,1.52), lx = span(-.07,.07), lz = span(-.04,.04)
     const at = y => [x+lx*y,y,z+lz*y]
-    s.stem([at(0),at(h*.5),at(h+.05)],.036,deep,'#a3a05c')
+    s.stem([at(0),at(h*.5),at(h+.05)],.045,deep,'#a3a05c')
     s.thin = 0
-    s.turned(at(h),[[0,.018],[.035,.054],[.17,.058],[.27,.05],[.305,.014]],6,['#3f2416','#58331e','#6b4128','#7a4d30','#8c5f3c'],{lean:[lx,lz]})
+    s.turned(at(h),[[0,.024],[.035,.07],[.18,.076],[.28,.064],[.32,.018]],6,['#3f2416','#58331e','#6b4128','#7a4d30','#8c5f3c'],{lean:[lx,lz]})
     // Gone to seed: the head has burst and the down hangs out of it.
     if (ripe && !i) s.turned([at(h)[0]+.02,h+.1,at(h)[2]+.01],[[0,.03],[.05,.085],[.12,.075],[.2,.09],[.25,.02]],5,['#a48a64','#d8c7a4','#c2ab84','#e6d9bc','#b79f78'],{lean:[lx+.12,lz]})
     s.thin = 1
@@ -43,15 +43,15 @@ function bulrush(span, heads, {broken = false, ripe = false} = {}) {
 function reed(span, plume) {
   const s = sprig(), tall = span(1.3,1.62), lean = span(-.05,.2)
   const at = t => [lean*t*t,tall*t,.05*t*t]
-  s.stem([at(0),at(.45),at(1)],.036,husk,'#a9a662')
-  for (let i = 0; i < 7; i++) {
-    const t = .2+i*.105, p = at(t), long = .56*(1-.3*Math.abs(t-.5)*2)
-    s.blade(p[0],p[2],(i%2 ? -.45 : 2.75)+span(-.3,.3),long*.42,long*span(.85,1.1),.085,green,mix(grey,straw,span(0,.35)),{droop:.62,y:p[1],belly:.5})
+  s.stem([at(0),at(.45),at(1)],.05,husk,'#a9a662')
+  for (let i = 0; i < 6; i++) {
+    const t = .2+i*.125, p = at(t), long = .56*(1-.3*Math.abs(t-.5)*2)
+    s.blade(p[0],p[2],(i%2 ? -.45 : 2.75)+span(-.3,.3),long*.42,long*span(.85,1.1),.12,green,mix(grey,straw,span(0,.35)),{droop:.62,y:p[1],belly:.5})
   }
   // The plume: loose tresses, all falling to the lee side.
-  if (plume) for (let i = 0; i < 8; i++) {
-    const p = at(.84+i*.023), side = i%2 ? -.3 : 1, long = .2+.018*i
-    s.strip([p,[p[0]+long*.5*side+.02,p[1]+.13,p[2]+.02],[p[0]+long*side+.06,p[1]+.08-.004*i,p[2]+.05]],.075,'#8a6a56',i%3 ? '#cdb395' : '#a88670',{belly:.7})
+  if (plume) for (let i = 0; i < 5; i++) {
+    const p = at(.84+i*.035), side = i%2 ? -.3 : 1, long = .2+.018*i
+    s.strip([p,[p[0]+long*.5*side+.02,p[1]+.13,p[2]+.02],[p[0]+long*side+.06,p[1]+.08-.004*i,p[2]+.05]],.125,'#8a6a56',i%3 ? '#cdb395' : '#a88670',{belly:.7})
   }
   return s.done(.95,at(1))
 }
@@ -59,12 +59,12 @@ function reed(span, plume) {
 /* Soft rush: a sheaf of dark round spikes, each with a brown tuft on its side. */
 function rush(span) {
   const s = sprig()
-  for (let i = 0; i < 20; i++) {
-    const turn = i*2.4, out = Math.sqrt((i+.3)/20), tall = span(.62,.92)*(1-.32*out*out), reach = .05+out*span(.16,.36)
+  for (let i = 0; i < 13; i++) {
+    const turn = i*2.4, out = Math.sqrt((i+.3)/13), tall = span(.62,.92)*(1-.32*out*out), reach = .05+out*span(.16,.36)
     const dx = Math.cos(turn), dz = Math.sin(turn), dead = i%7 === 5
     const mid = [dx*(.07*out+reach*.35),tall*.58,dz*(.07*out+reach*.35)]
-    s.strip([[dx*.07*out,0,dz*.07*out],mid,[dx*reach,tall,dz*reach]],.045,dead ? husk : '#28452a',dead ? straw : mix('#557c44','#6f8f4a',span(0,1)))
-    if (i%4 === 1) s.leaf([mid[0]*1.35,tall*.77,mid[2]*1.35],[.065*Math.sign(dx),.05,.03],.055,'#5f4128','#8d673a')
+    s.strip([[dx*.07*out,0,dz*.07*out],mid,[dx*reach,tall,dz*reach]],.07,dead ? husk : '#28452a',dead ? straw : mix('#557c44','#6f8f4a',span(0,1)))
+    if (i%4 === 1) s.leaf([mid[0]*1.35,tall*.77,mid[2]*1.35],[.09*Math.sign(dx),.07,.03],.08,'#5f4128','#8d673a')
   }
   return s.done(.55)
 }
@@ -72,11 +72,11 @@ function rush(span) {
 /* Pendulous sedge: a fountain of leaves, and arching stems hung with catkins. */
 function sedge(span) {
   const s = sprig()
-  for (let i = 0; i < 14; i++) s.blade(0,0,i*2.4+span(-.2,.2),span(.26,.5),span(.24,.5),.06,'#2f5029',mix('#6b9640','#a2a853',span(0,.7)),{joints:3,droop:span(.35,.72),belly:.4})
+  for (let i = 0; i < 11; i++) s.blade(0,0,i*2.4+span(-.2,.2),span(.26,.5),span(.24,.5),.095,'#2f5029',mix('#6b9640','#a2a853',span(0,.7)),{joints:3,droop:span(.35,.72),belly:.4})
   for (let i = 0; i < 3; i++) {
     const side = [1,-1,.4][i], tall = span(.66,.84)
-    s.stem([[0,0,0],[side*.07,tall*.68,.03],[side*.2,tall*.97,.06],[side*.36,tall*.93,.08]],.022,'#5c7a3c','#8a9150')
-    for (let k = 0; k < 3; k++) s.leaf([side*(.34-k*.09),tall*(.93+.02*k),.07],[side*.03,-.17+.02*k,.02],.04,'#7b5a34','#4b3524')
+    s.stem([[0,0,0],[side*.07,tall*.68,.03],[side*.2,tall*.97,.06],[side*.36,tall*.93,.08]],.034,'#5c7a3c','#8a9150')
+    for (let k = 0; k < 3; k++) s.leaf([side*(.34-k*.09),tall*(.93+.02*k),.07],[side*.03,-.18+.02*k,.02],.065,'#7b5a34','#4b3524')
   }
   return s.done(.7)
 }
@@ -86,7 +86,7 @@ function sedge(span) {
 function kingcup(span) {
   const s = sprig()
   for (let i = 0; i < 11; i++) {
-    const a = i*2.4, r = .05+.082*Math.sqrt(i), y = .19-r*.42+span(0,.05), size = span(.085,.125)
+    const a = i*2.4, r = .05+.082*Math.sqrt(i), y = .19-r*.42+span(0,.05), size = span(.1,.14)
     const n = [Math.cos(a)*.45,1,Math.sin(a)*.45+.15], c = mix('#4a7d33','#6a9c42',span(0,1))
     const hub = s.put([Math.cos(a)*(r-size*.5),y+.01,Math.sin(a)*(r-size*.5)],'#35602a',n), ring = []
     // Kidney shaped: a round leaf with a bite out of it where the stalk joins.
@@ -99,7 +99,7 @@ function kingcup(span) {
   for (let i = 0; i < 5; i++) {
     const a = i*2.1+.5, r = .05+.055*i, y = .33-r*.25+span(-.03,.03), p = [Math.cos(a)*r,y,Math.sin(a)*r]
     s.stem([[p[0]*.4,.05,p[2]*.4],p],.022,'#5d8a3c')
-    s.bloom(p,.088,5,.6,'#f3bd32','#c98f1c',[Math.cos(a)*.25,1,Math.sin(a)*.25+.4],{cup:.35,turn:a,shuts:true})
+    s.puff(p,.08,'#f7c63c','#d1941f',{flat:.6,turn:a})
   }
   return s.done(.22)
 }
@@ -200,6 +200,12 @@ export function banks(world) {
   drift('flag',flags,14.6,beside(14.6,.12),6,.6,.2,{gap:.24,fits:margin})
   drift('rush',rushes,18.6,beside(18.6,.2),3,.6,.2,{gap:.42,fits:margin,size:[1.05,1.35]})
   bed(22.4,.04,5,2,.7,.25,0,{size:[.9,1.05]})
+
+  // Between the stones at each bend, low things fill in along the far side; on
+  // the near one there is only a cushion here and there.
+  for (const [x,side,name,shapes,n,long] of [[-7.6,-1,'sedge',sedges,3,.7],[-4.4,-1,'kingcup',cups,3,.4],[4.7,-1,'sedge',sedges,3,.6],[8.1,-1,'rush',rushes,3,.6],[11.4,-1,'kingcup',cups,4,.5],[12.6,-1,'sedge',sedges,2,.5],
+    [16.4,-1,'sedge',sedges,3,.6],[20.2,-1,'flag',flags,5,.6],[-4.2,1,'kingcup',cups,3,.4],[7.7,1,'kingcup',cups,3,.4],[13.4,1,'kingcup',cups,3,.4],[24.4,-1,'rush',rushes,3,.6]])
+    drift(name,shapes,x,beside(x,.24,side),n,long,.17,{gap:name === 'flag' ? .24 : .34,fits:margin,size:side > 0 ? [.75,.9] : [.95,1.2]})
 
   // Round the puddles: a clump at the back of each and a few stones at the lip,
   // as if the water had been coming back here for years.

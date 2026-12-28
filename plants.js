@@ -25,31 +25,32 @@ function daisy(span, stems = 1) {
   return s.done(.6,tip)
 }
 
-/* Cow parsley. A ribbed hollow stem that forks, each fork ending in a flat
-   umbel of umbels, so that the whole plant is a cloud on spokes. */
+/* Cow parsley: a stout ribbed stalk that forks, each fork ending in a full
+   dome of blossom made of smaller ones, with nothing to be seen through it. */
 function parsley(span, seeding = false) {
-  const s = sprig(), stalk = seeding ? '#a08a58' : '#5d7f40', white = seeding ? '#7a5c3a' : '#f4f0dc'
-  function umbel(p, size) {
-    const n = 8
+  const s = sprig(), stalk = seeding ? '#a08a58' : '#5d7f40', white = seeding ? '#a5825a' : '#faf4df', under = seeding ? '#6b4f34' : '#c3cf9a'
+  function umbel([x,y,z], size) {
+    // The spokes close up into a cup that carries the blossom.
+    s.thin = 0
+    s.turned([x,y-size*.5,z],[[0,.016],[size*.5,size*.62]],6,[stalk,'#a3b872'],{turn:x*9})
+    s.thin = 1
+    const n = size > .24 ? 12 : 8, r = size*(n > 8 ? .36 : .42)
     for (let i = 0; i < n; i++) {
-      const [c,d] = round(i*2.4+.3,size*Math.sqrt((i+.4)/n)), q = [p[0]+c,p[1]+size*.42-(c*c+d*d)*.9,p[2]+d]
-      // The spokes, then a little ragged plate of blossom on each.
-      s.strip([p,q],.014,stalk,'#8fa565')
-      s.bloom(q,size*span(.2,.34),3,.62,white,seeding ? '#5e4630' : '#d3d9a4',[c*1.2,1,d*1.2+.25],{turn:i})
+      const [c,d] = round(i*2.4+.3,size*.84*Math.sqrt(i/n)), k = (c*c+d*d)/(size*size)
+      s.puff([x+c,y+size*(.3-.36*k)+span(-.008,.008),z+d],r*span(.88,1.1),mix(white,under,.22*k),under,{turn:i,flat:.62})
     }
-    return [p[0],p[1]+size*.44,p[2]]
+    return [x,y+size*.62,z]
   }
-  const h = span(1.02,1.2), fork = [span(-.04,.04),h*.55,0]
-  s.stem([[0,0,0],fork],.045,'#4b6a38',stalk)
-  const ends = [[span(-.05,.05),h,.02,.27],[.29,h*span(.78,.88),.1,.2],[-.3,h*span(.68,.8),.03,.19]]
+  const h = span(.98,1.14), fork = [span(-.04,.04),h*.5,0]
+  s.stem([[0,0,0],fork],.062,'#4b6a38',stalk)
+  const ends = [[span(-.04,.04),h,.02,.29],[.33,h*span(.74,.82),.12,.21],[-.32,h*span(.62,.72),.06,.2]]
   let tip
   ends.forEach(([x,y,z,size],i) => {
-    s.stem([fork,[(fork[0]+x)*.5+x*.12,(fork[1]+y)*.5,z*.5],[x,y,z]],.028,stalk)
+    s.stem([fork,[(fork[0]+x)*.5+x*.12,(fork[1]+y)*.5-.06,z*.5],[x,y-size*.4,z]],.042,stalk)
     const top = umbel([x,y,z],size)
     if (!i) tip = top
   })
-  // Leaves like small ferns, cut three times over.
-  if (!seeding) for (let i = 0; i < 4; i++) fernlet(s,[0,.12+.12*i,0],i*2.4+.4,.46-.06*i,.2,'#3f6a2f','#7a9f4a',4)
+  if (!seeding) for (let i = 0; i < 5; i++) fernlet(s,[0,.08+.07*i,0],i*2.4+.4,.5-.05*i,.2,'#3f6a2f','#7a9f4a',3,.46)
   return s.done(.7,tip)
 }
 
@@ -73,37 +74,37 @@ function fernlet(s, p, turn, long, rise, from, to, teeth = 5, broad = .34) {
    widest a third of the way along, with one still unrolling. */
 function fern(span) {
   const s = sprig()
-  for (let i = 0; i < 9; i++) {
-    const a = i*2.4+span(-.2,.2), inner = i/9, long = span(.62,.82)*(1-.25*inner)
-    fernlet(s,[Math.cos(a)*.04,.03,Math.sin(a)*.04],a,long,span(.4,.52)*(1+.35*inner),'#24482a',mix('#5f9440','#9cc257',inner),9,.27)
+  for (let i = 0; i < 8; i++) {
+    const a = i*2.4+span(-.15,.15), inner = i/8, long = span(.66,.8)*(1-.22*inner)
+    fernlet(s,[Math.cos(a)*.04,.03,Math.sin(a)*.04],a,long,span(.4,.5)*(1+.35*inner),'#2c5630',mix('#5d9440','#93bb55',inner),6,.4)
   }
-  s.strip([[.02,0,0],[.04,.34,0],[.06,.5,.02],[.1,.54,.03],[.14,.5,.03],[.1,.47,.03]],.024,'#6b7a3a','#a9b85c',{end:.02})
+  s.strip([[.02,0,0],[.04,.34,0],[.06,.5,.02],[.12,.55,.03],[.16,.49,.03]],.045,'#6b7a3a','#a9b85c',{end:.05})
   return s.done(.4)
 }
 
 /*
- * A round shrub: leaves in clumps, each clump lit on top and dark beneath, so
- * that it has lobes and hollows and not the outline of a ball.
+ * A round shrub: solid lobes, each lit on top and dark beneath, with broad
+ * leaves breaking their outline. Mostly shape, and only then leaves.
  */
-function shrub(span, {from, to, old, flower}) {
+function shrub(span, {from, to, old, flower, berry}) {
   const s = sprig(), lobes = []
-  for (let i = 0; i < 10; i++) {
-    const [x,z] = round(i*2.4+span(-.2,.2),i < 1 ? 0 : i < 4 ? .36 : .62)
-    lobes.push([x,i < 1 ? .92 : i < 4 ? span(.7,.84) : span(.3,.44),z,span(.32,.4)])
+  for (let i = 0; i < 8; i++) {
+    const [x,z] = round(i*2.4+span(-.2,.2),i < 1 ? 0 : i < 4 ? .4 : .66)
+    lobes.push([x,i < 1 ? .86 : i < 4 ? span(.62,.76) : span(.3,.4),z,i < 1 ? .44 : span(.38,.46)])
   }
+  const dark = mix(from,'#18230f',.4)
   for (const [x,y,z,r] of lobes) {
-    // The mass of the lobe, dark enough underneath to part it from the next.
     s.thin = 0
-    const shade = mix(from,'#18230f',.45)
-    s.turned([x,y-r*.8,z],[[0,r*.4],[r*.55,r*.82],[r*1.1,r*.66],[r*1.4,0]],5,[shade,shade,from,mix(from,to,.3)],{turn:x*7})
+    s.turned([x,y-r*.8,z],[[0,r*.5],[r*.5,r*.96],[r*1.05,r*.86],[r*1.45,r*.5],[r*1.62,0]],7,[dark,from,mix(from,to,.34),mix(from,to,.55),mix(from,to,.62)],{turn:x*7})
     s.thin = .8
-    for (let k = 0; k < 30; k++) {
-      const up = 1-1.45*(k+.5)/30, flat = Math.sqrt(1-up*up), [c,d] = round(k*2.4+x*9,flat)
+    for (let k = 0; k < 17; k++) {
+      const up = 1-1.2*(k+.5)/17, flat = Math.sqrt(1-up*up), [c,d] = round(k*2.4+x*9,flat)
       // Nobody ever sees the back of the bottom.
       if (d < -.35 && up < .5) continue
-      const p = [x+c*r*.9,y+up*r*.78,z+d*r*.9], light = Math.min(1,.3+.5*up+.3*y+span(-.2,.2))
-      s.leaf(p,[c*.12+span(-.06,.06),.16*up-.1*(1-up),d*.12+span(-.06,.06)],.14,mix(from,to,light*.6),k%13 === 3 ? old : mix(from,to,light+.15),{n:[c*.6,up*.7+.4,d*.6+.1]})
-      if (flower && up > .1 && k%10 === 1 && d > -.3) s.bloom([p[0]+c*.11,p[1]+.11,p[2]+d*.11],.08,5,.72,flower,'#e2b04a',[c*.6,.8,d*.6+.4],{turn:k,cup:.2,shuts:true})
+      const p = [x+c*r*.86,y+up*r*.72,z+d*r*.86], light = Math.min(1,.42+.45*up+.2*y+span(-.08,.08))
+      s.leaf(p,[c*.17,.13*up+.02,d*.17],.17,mix(from,to,light*.7),k === 6 ? old : mix(from,to,light+.1),{n:[c*.6,up*.7+.4,d*.6+.1]})
+      if (flower && k%5 === 1 && d > -.3) s.puff([p[0]+c*.1,p[1]+.08,p[2]+d*.1],.085,flower,'#d99a86',{flat:.6,turn:k})
+      if (berry && k%4 === 1 && d > -.4) for (const e of [-.05,.05]) s.puff([p[0]+c*.1+e,p[1]+.05-e*.5,p[2]+d*.1],.045,berry,'#c4641f',{flat:1.05,turn:k,sides:4})
     }
   }
   return s.done(.12)
@@ -113,17 +114,33 @@ function shrub(span, {from, to, old, flower}) {
    off the sea, the outer ones dead and pale; and last summer's ears. */
 function marram(span, ears = 1) {
   const s = sprig()
-  for (let i = 0; i < 24; i++) {
-    const a = i*2.4, inner = i/24, tall = span(.5,.72)+.34*inner, out = span(.3,.46)*(1.15-.5*inner)
-    const lee = .3, dx = Math.cos(a)*out+lee*.94, dz = Math.sin(a)*out-lee*.2, dead = i < 5 || i%8 === 6
-    s.blade(Math.cos(a)*.07,Math.sin(a)*.07,Math.atan2(dz,dx),tall,Math.hypot(dx,dz),.046,dead ? '#9c8a5c' : '#4f6b45',dead ? '#d9c790' : mix('#93a673','#b9bd86',span(0,1)),{joints:3,droop:span(.28,.5)-.2*inner})
+  for (let i = 0; i < 15; i++) {
+    const a = i*2.4, inner = i/15, tall = span(.5,.7)+.32*inner, out = span(.3,.46)*(1.15-.5*inner)
+    const lee = .3, dx = Math.cos(a)*out+lee*.94, dz = Math.sin(a)*out-lee*.2, dead = i < 3 || i%8 === 6
+    s.blade(Math.cos(a)*.08,Math.sin(a)*.08,Math.atan2(dz,dx),tall,Math.hypot(dx,dz),.075,dead ? '#9c8a5c' : '#5a7a4c',dead ? '#d9c790' : mix('#93a96f','#b6bf82',span(0,1)),{joints:3,droop:span(.28,.5)-.2*inner})
   }
   for (let i = 0; i < ears; i++) {
-    const x = .12-.2*i, h = span(1.02,1.16)
-    s.stem([[0,0,0],[x*.5,h*.6,0],[x+.1,h,0]],.026,'#8f8a58','#cdb980')
-    s.turned([x+.1,h-.05,0],[[0,.012],[.08,.034],[.2,.026],[.27,0]],4,['#c4a86c','#dcc68c','#e4d3a0'],{lean:[.25,0]})
+    const x = .12-.2*i, h = span(1,1.12)
+    s.stem([[0,0,0],[x*.5,h*.6,0],[x+.1,h,0]],.036,'#8f8a58','#cdb980')
+    s.turned([x+.1,h-.05,0],[[0,.018],[.08,.05],[.2,.04],[.28,0]],5,['#c4a86c','#dcc68c','#e4d3a0'],{lean:[.25,0]})
   }
   return s.done(.75)
+}
+
+/* Something that creeps down onto the sand: runners with round thick leaves in
+   pairs, and a few pink trumpets among them. */
+function creeper(span) {
+  const s = sprig()
+  for (const [turn,long] of [[2.5,1.5],[3.15,1.15],[1.8,1.2],[3.9,.8]]) {
+    const at = t => { const a = turn+.35*Math.sin(t*4+turn), r = long*t; return [Math.cos(a)*r,.03,Math.sin(a)*r*.9] }
+    s.strip([at(0),at(.33),at(.66),at(1)],.045,'#7a6a3c','#9aa35a',{end:.03,across:[-Math.sin(turn),0,Math.cos(turn)]})
+    for (let i = 1; i < 8; i++) {
+      const p = at(i/7.2), side = i%2 ? 1 : -1, size = span(.17,.22)*(1-.35*i/8), a = turn+side*1.1
+      s.leaf([p[0],p[1]+.02,p[2]],[Math.cos(a)*size,.05,Math.sin(a)*size],size*.95,'#4c7d43',mix('#6fa04f','#9dbd62',i/8),{at:.55})
+      if (i === 3 && long > 1.1) s.bloom([p[0]-Math.cos(a)*.07,.12,p[2]-Math.sin(a)*.07],.105,5,.82,'#ee9fb4','#c2557d',[.1,1,.5],{cup:.35,turn:i,shuts:true})
+    }
+  }
+  return s.done(.03)
 }
 
 /* Everything else that grows here. */
@@ -134,7 +151,7 @@ export function plants(world) {
   const daisies = [daisy(span),daisy(span),daisy(span,2),daisy(span)]
   const parsleys = many(3,() => parsley(span)), gone = [parsley(span,true)]
   const ferns = many(2,() => fern(span)), marrams = [marram(span,1),marram(span,2),marram(span,0)]
-  const hawthorn = shrub(span,{from:'#2f5228',to:'#93b254',old:'#cfa94e'}), rose = shrub(span,{from:'#33573a',to:'#94b46a',old:'#c08d52',flower:'#f3cdbf'})
+  const hawthorn = shrub(span,{from:'#2f5228',to:'#93b254',old:'#cfa94e'}), rose = shrub(span,{from:'#33573a',to:'#94b46a',old:'#c08d52',flower:'#f6d3c6'}), buckthorn = shrub(span,{from:'#4a6650',to:'#a9ba80',old:'#c9b46a',berry:'#f0933a'})
   // Some of each drift move on their own, so they can be landed on and sniffed.
   const heads = [], perches = [], shelter = [], obstacles = []
   const live = (name, shapes, x, z, count, long, wide, how) => drift(name,shapes,x,z,count,long,wide,{...how,tip:true}).forEach(({stalk}) => stalk && heads.push(stalk))
@@ -166,13 +183,20 @@ export function plants(world) {
 
   // Shrubs: a pair by the garden, one of them in flower, and one on its own to
   // the west. Solid enough to walk round.
-  for (const [shape,x,z,size,squat] of [[hawthorn,12.1,4.3,1.12,1],[rose,11.2,5.5,.8,.92],[hawthorn,-10.6,-6.3,1.05,.85]]) {
+  for (const [shape,x,z,size,squat] of [[hawthorn,12.1,4.3,1.12,1],[rose,11.2,5.5,.8,.92],[hawthorn,-10.6,-6.3,1.05,.85],
+    // The hibiscus is the showpiece of a thicket: buckthorn at its back keeps
+    // the wind off it, as it does wherever a garden meets a beach.
+    [buckthorn,-13.1,2.95,.86,.86],[buckthorn,-11.75,3.75,.62,.8]]) {
     set('shrub',[shape],x,z,{size:[size,size],tall:[squat,squat],spin:0,tilt:0})
     const y = height(x,z)
     perches.push({kind:'shrub',at:new THREE.Vector3(x,y+1.2*size*squat,z),free:true,sit() {}})
     shelter.push({x,z:z+.2,reach:.6*size})
     obstacles.push(post(new THREE.Vector3(x,y,z),.75*size+.62))
   }
+
+  // Its other side runs down onto the sand.
+  set('creeper',[creeper(span)],-15,6.1,{size:[1,1],tall:[1,1],spin:0,tilt:0})
+  drift('marram',marrams,-15.3,3.7,3,.45,.4,{gap:.4,spin:.35,size:[.85,1.05],fits:(x,z) => sand(x,z) < .97})
 
   // Marram where the meadow gives way to sand, in stands with gaps for a view.
   const dune = (x, z) => sand(x,z) > .2 && sand(x,z) < .97 && dry(x,z) && Math.hypot(x+14.4,z-5) > 2.5

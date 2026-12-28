@@ -5,6 +5,7 @@ import { height } from './terrain.js'
  * the rows, the scarecrow, the web, and the burrows in the bank to the north.
  */
 export const plot = {x:17, z:7.4, wide:7.2, deep:4.8, turn:-.1}
+const smooth = (a, b, x) => { x = Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*(3-2*x) }
 const c = Math.cos(plot.turn), s = Math.sin(plot.turn)
 // From along and across the plot to a place in the world.
 export const inPlot = (u, v) => { const x = plot.x+u*c+v*s, z = plot.z-u*s+v*c; return {x,z,y:height(x,z)} }
@@ -27,7 +28,14 @@ export function beforeWeb(x, z) {
 }
 export const scarecrow = inPlot(.9,-.5)
 export const rows = [-1.5,-.5,.55,1.5].map(v => ({from:inPlot(-3,v),to:inPlot(3,v)}))
-// Ways into the warren, in the bank north-east of the garden.
+// Where the rabbits live: a ledge of rock north-east of the garden, with the
+// lawn in front of it nibbled down to nothing. 1 in the middle, 0 outside.
+export const lawn = {x:21.3, z:3.5, wide:3.7, deep:2.1}
+export const cropped = (x, z) => {
+  const a = Math.atan2(z-lawn.z,x-lawn.x), d = Math.hypot((x-lawn.x)/lawn.wide,(z-lawn.z)/lawn.deep)/(1+.09*Math.sin(a*3+1)+.06*Math.sin(a*5))
+  return 1-smooth(.62,1.05,d)
+}
+// Ways into the warren, under the ledge.
 export const burrows = [{x:19.4,z:2.3},{x:21.6,z:2.0},{x:23.2,z:1.1}].map(at => ({...at,y:height(at.x,at.z)}))
 
 // The rows were never straight. How far across the plot each one is, by how far
@@ -36,7 +44,6 @@ export const dugTo = .95
 const beds = [-1.5,-.5,.55,1.5]
 export const crook = (row, u) => beds[row]+.12*Math.sin(u*1.05+row*2.1)+.05*Math.sin(u*2.6+row)
 export const inRow = (row, u, off = 0) => inPlot(u,crook(row,u)+off)
-const smooth = (a, b, x) => { x = Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*(3-2*x) }
 export function tilled(x, z) {
   const dx = x-plot.x, dz = z-plot.z
   if (Math.abs(dx) > 4.6 || Math.abs(dz) > 3.6) return 0
