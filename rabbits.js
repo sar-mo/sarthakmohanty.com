@@ -111,7 +111,11 @@ export function rabbits(world) {
       startled(from,force,by) {
         if (b.hidden || b.panic || by?.kind === 'rabbit') return
         if (by === 'shot' || force > .44) b.alarm = Math.max(b.alarm,.9)
-        else b.turn = wrap(Math.atan2(from.x-b.at.x,from.z-b.at.z)-b.yaw)
+        else {
+          b.turn = wrap(Math.atan2(from.x-b.at.x,from.z-b.at.z)-b.yaw)
+          // Up on its haunches, ears to it, whatever it was doing.
+          if (force > .12 && !b.air && !b.crop && b.doing !== 'listen' && b.doing !== 'peek' && b.doing !== 'dive') { wait(b,'listen','stand',between(1.2,2)) }
+        }
       }
     })
     b.at.set(home.x,height(home.x,home.z+1.1),home.z+1.1)

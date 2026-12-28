@@ -1599,11 +1599,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       }
       intent.height = -.4
       intent.neck = .06
-      for (let t = 0; t < 2.6; ) {
+      for (let t = 0; t < 1.7; ) {
         if (!inSight(friend) || flat(at,player) >= 8) return
         intent.face = Math.atan2(player.x-at.x,player.z-at.z)
         intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
-        intent.roll = t < 1.1 ? .24 : -.22
+        intent.roll = t < .85 ? .24 : -.22
         t += yield
       }
       if (!inSight(friend)) return
@@ -1613,7 +1613,33 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       say?.('happy')
       wiggle = .9
       perk(2.6)
-      yield* rest(.6)
+      yield* rest(.45)
+      // It was heard. Up comes a head, and now somebody is looking back.
+      wild.life.startle(player,8,'hello',.3)
+      intent.height = -.3
+      intent.eye = 1.7
+      yield* rest(.5)
+      if (!inSight(friend)) return
+      // So it does what they do, as well as something that shape can.
+      const {kind} = friend
+      if (kind === 'rabbit') {
+        for (const height of [.16,-.3,.16]) {
+          intent.height = height
+          intent.lean = height > 0 ? -.1 : .06
+          yield* rest(height > 0 ? .55 : .28)
+        }
+      } else if (kind === 'crab') {
+        for (const side of [.36,-.36,.36,0]) { intent.height = -.34; intent.shift = side; intent.roll = -side*.6; yield* rest(.3) }
+      } else if (kind === 'duck' || kind === 'duckling') {
+        // The waddle.
+        for (const side of [1,-1,1,-1]) { intent.roll = .36*side; intent.shift = -.16*side; intent.height = -.2; yield* rest(.17); intent.height = -.06; yield* rest(.15) }
+      } else {
+        for (const nod of [.2,-.04,.2,-.04]) { intent.lean = nod; intent.height = -nod*1.6; yield* rest(.24) }
+      }
+      intent.roll = intent.shift = intent.lean = 0
+      intent.height = 0
+      blink()
+      yield* rest(.35)
     },
 
     // Over the stream, one stone at a time, with a look at the water halfway.
@@ -1808,7 +1834,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     }
     // Only from the side the gate is on. Round the back there is a fence.
     const him = wild?.garden?.scarecrow
-    if (him && player.z < 6.5 && player.x > -4) things.twin = {at:him.at, want:wants('twin',34,230), far:11}
+    if (him && player.z < 6.5 && player.x > -4) things.twin = {at:him.at, want:wants('twin',34,320), far:11}
     if (sea) {
       const z = clamp(player.z,...open), shore = new THREE.Vector3(waterline(z)+3.6,0,z)
       things.dare = {at:shore, want:wants('dare',16,135), far:9}
