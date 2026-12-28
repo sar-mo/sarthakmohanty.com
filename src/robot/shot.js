@@ -17,6 +17,7 @@ export function shot({camera, watcher, burn, sparks, flowers, edge, flock, glowi
     sparks.smoulder(origin,direction,length)
     burn.uniforms.blast.value.set(origin.x,origin.z,origin.x+direction.x*length,origin.z+direction.z*length)
     burn.uniforms.blastAge.value = 0
+    burn.uniforms.blastPush.value = 1
     for (const flower of flowers) {
       const [along,across] = beside(flower)
       const struck = hit ? Math.hypot(flower.x-hit.x,flower.z-hit.z) : Infinity

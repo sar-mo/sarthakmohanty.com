@@ -1,0 +1,61 @@
+import * as THREE from 'three'
+import { height, surface } from '../world/terrain.js'
+
+/*
+ * What a visitor's touch does, wherever it lands. It is nothing to do with the robot,
+ * and he carries on. But the grass shivers, water rings, clocks come apart, and whoever
+ * was sitting there finds somewhere else to sit.
+ */
+export function poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen}) {
+  const from = new THREE.Vector3(), way = new THREE.Vector3(), at = new THREE.Vector3(), across = new THREE.Vector3()
+  const near = (thing, reach) => Math.hypot(thing.x-at.x,thing.z-at.z) < reach
+  // Down along the line of sight until there is ground, or water, in the way.
+  function land(x, y) {
+    from.set(x/innerWidth*2-1,1-y/innerHeight*2,-1).unproject(camera)
+    camera.getWorldDirection(way)
+    let last = 0
+    for (let far = 0; far < 80; far += .3) {
+      at.copy(from).addScaledVector(way,far)
+      if (at.y > surface(at.x,at.z)) { last = far; continue }
+      for (let i = 0, far_ = far; i < 7; i++) {
+        const middle = (last+far_)/2
+        at.copy(from).addScaledVector(way,middle)
+        if (at.y > surface(at.x,at.z)) last = middle
+        else far_ = middle
+      }
+      return true
+    }
+    return false
+  }
+  // How far the line of sight passes from something.
+  const past = point => across.subVectors(point,from).addScaledVector(way,-across.dot(way)).length()
+
+  return (x, y) => {
+    if (!land(x,y)) return
+    for (const fly of flock.flock) if (past(fly.position) < .7 && !fly.seat) flock.shoo(fly,at)
+    if (past(plank.seat) < .7) return plank.nudge(.7)
+    if (past(oak.crown) < 2.1 && at.z < oak.base.z+1.5) {
+      // Up in the leaves, and a few come down.
+      oak.bump(way.x*.4,way.z*.4,.16)
+      life.startle(oak.base,2.5,null,.3)
+      return
+    }
+    const wet = at.y > height(at.x,at.z)+.02
+    if (wet || puddles.holds(at.x,at.z)) {
+      sparks.landed(at.x,at.z)
+      puddles.push(at.x,at.z,.14,2.2)
+      puddles.splash(at.x,at.z,5)
+      listen.dab(at)
+    } else {
+      burn.breathe(at.x,at.z)
+      stones.disturb(at,.45,Math.random()-.5,Math.random()-.5,1.3)
+      listen.touch(at)
+    }
+    clocks.puff(at,1,Math.random()*2-1,Math.random()*2-1)
+    for (const flower of flowers) if (near(flower,1.5)) {
+      const dx = flower.x-at.x, dz = flower.z-at.z, d = Math.hypot(dx,dz) || 1
+      flower.nudge(dx/d*(1.7-d)*1.6,dz/d*(1.7-d)*1.6)
+    }
+    life.startle(at,1.7,null,.55)
+  }
+}

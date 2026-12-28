@@ -25,7 +25,9 @@ export function burnField() {
   map.needsUpdate = true
   const uniforms = {
     scorch:{value:map}, clock:{value:0},
-    blast:{value:new THREE.Vector4()}, blastAge:{value:99}, blastLight:{value:0}
+    blast:{value:new THREE.Vector4()}, blastAge:{value:99}, blastLight:{value:0},
+    // How hard it pushes: 1 for a shot, and hardly at all for a fingertip.
+    blastPush:{value:1}
   }
 
   function touch(x, z, birth, strength) {
@@ -47,6 +49,13 @@ export function burnField() {
 
   return {
     uniforms,
+    /* A small breath of air, outward from one spot. It gives way to anything bigger. */
+    breathe(x, z) {
+      if (uniforms.blastPush.value === 1 && uniforms.blastAge.value < .8) return
+      uniforms.blast.value.set(x,z,x,z)
+      uniforms.blastAge.value = 0
+      uniforms.blastPush.value = .3
+    },
     /* Scorch beneath a beam, less where it passes high overhead. */
     line(from, direction, length) {
       const now = uniforms.clock.value
@@ -85,6 +94,7 @@ export const burnShader = `
   uniform vec4 blast;
   uniform float blastAge;
   uniform float blastLight;
+  uniform float blastPush;
   // x: seconds since ignition, y: strength.
   vec2 burnAt(vec2 p) {
     if (max(abs(p.x),abs(p.y)) > ${size/2-.2}) return vec2(99.,0.);

@@ -108,7 +108,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         // The shot's pressure wave rolls outward and flattens the field.
         vec2 away;
         float beam = fromBeam(root.xz,away);
-        float blastWave = exp(-abs(beam-blastAge*10.)*.9)*exp(-blastAge*2.6);
+        // A fingertip sends out the same ring as a shot does, only smaller and slower.
+        float blastWave = blastPush*exp(-abs(beam-blastAge*mix(4.5,10.,step(.9,blastPush)))*mix(2.2,.9,step(.9,blastPush)))*exp(-blastAge*2.6);
         p.xz += away*weight*blastWave*2.1;
         p.y -= weight*blastWave*.55;
 

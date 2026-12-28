@@ -8,6 +8,7 @@ import { finish } from './drawing/post.js'
 import { readying, within } from './drawing/ready.js'
 import { shadowType } from './drawing/shadows.js'
 import { watcher as watching } from './interface/camera.js'
+import { poking } from './interface/poke.js'
 import { controls as controlling } from './interface/controls.js'
 import { intro } from './interface/intro.js'
 import { panels } from './interface/panel.js'
@@ -133,8 +134,9 @@ const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
-const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open})
+const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
+const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,
@@ -245,7 +247,7 @@ function frame(now) {
 
   // Who is in charge, and where that takes him.
   const steering = controls.read(), firing = controls.firing
-  const taken = robot.taken(dt,steering,firing) || panel.still
+  const taken = robot.taken(dt,steering || controls.calling,firing) || panel.still
   if (taken !== driven) document.body.classList.toggle('driven',driven = taken)
   if (mind) {
     if (!driven) controls.locate(dt,head)
