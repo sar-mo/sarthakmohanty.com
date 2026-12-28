@@ -82,6 +82,15 @@ export function water(sky, sparks, stones) {
 
   return {
     map, push,
+    /* How far the surface stands above or below flat here, for what floats. */
+    level(x, z) {
+      for (const {pool,level,active} of sheets) {
+        if (active <= 0) continue
+        const i = Math.floor((x-pool.x)/pool.cell+columns/2), j = Math.floor((z-pool.z)/pool.cell+rows/2)
+        if (i > 0 && j > 0 && i < columns-1 && j < rows-1) return level[j*columns+i]*Math.min(1,active/1.2)
+      }
+      return 0
+    },
     /* Something slapped the surface. */
     splash(x, z, amount) { drops(x,z,amount,1.3,2.6) },
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true})) },

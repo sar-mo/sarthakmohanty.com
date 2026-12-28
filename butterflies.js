@@ -257,6 +257,8 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
 
   return {
     flock, update,
+    /* More flowers have come up. */
+    welcome(more) { blooms.push(...more) },
     /* This one is off that way, unhurried, for as long as it takes. */
     lead(fly, point, left = 12) {
       if (fly.state === 'dance') return false
