@@ -496,6 +496,9 @@ async function populate() {
   renderer.setRenderTarget(post.frame)
   await renderer.compileAsync(scene,camera).catch(() => {})
   renderer.setRenderTarget(null)
+  const solid = Object.values(made.kinds).flatMap(kind => kind.obstacles ?? [])
+  obstacles.push(...solid)
+  mind.meet(made.world,solid)
   wild = made
 }
 
