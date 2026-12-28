@@ -45,6 +45,7 @@ import { coast, sea as ocean } from './world/sea.js'
 import { daylight } from './world/sky.js'
 import { streaks } from './world/streaks.js'
 import { rainfall } from './world/rain.js'
+import { rainbow } from './world/rainbow.js'
 import { runoff } from './world/runoff.js'
 import { stream } from './world/stream.js'
 import { swing as ropeSwing } from './world/swing.js'
@@ -120,6 +121,7 @@ const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
 sea.around(buried.wet)
 const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
+const bow = rainbow(scene,light.uniforms,weather,obstacles)
 const blow = gusty({gusts,flowers,sparks,focus})
 
 // The visitor, and the robot they came to see. He has a head and a mind once he
@@ -170,10 +172,10 @@ const arrival = loadRobot().then(made => {
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({
     robot:him, head, jaw, player, cursor, view, yaw:robot.heading, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle],
-    blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, finds:buried.things, wind:gusts, sky:light.uniforms,
+    blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {wetness, dripping, weather, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
@@ -208,7 +210,7 @@ function nameToggle() {
 }
 toggle.addEventListener('click', () => { light.toggle(); nameToggle(); toggle.blur(); listen.dusk(light.dark) })
 nameToggle()
-const panel = panels({weather, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind})
+const panel = panels({weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind})
 
 // The animals and the taller plants. Fetched while the ground is being laid.
 const fetched = import('./wildlife.js')
@@ -258,6 +260,7 @@ function frame(now) {
   // The world, and what he does to it.
   gusts.update(dt,focus)
   weather.update(dt)
+  bow.update(dt,player,robot.pacing,(at,slips) => listen.tiny(slips ? 'shimmer' : 'settle',at,1))
   if (body) rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
   rain.update(dt,time,focus)
   lawn.update(time)

@@ -12,6 +12,7 @@ import { meadow } from './scenes/meadow.js'
 import { nest } from './scenes/nest.js'
 import { oak } from './scenes/oak.js'
 import { parade } from './scenes/parade.js'
+import { rainbowEnd } from './scenes/rainbow.js'
 import { rain } from './scenes/rain.js'
 import { stones } from './scenes/stones.js'
 import { water } from './scenes/water.js'
@@ -24,7 +25,7 @@ import { spring } from './spring.js'
  * interrupted at any moment without a visible cut.
  */
 export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, view, yaw, pebbles, tree, swing, clocks,
-  puddles, sea, weather, soak, drips, finds = [], say, dab, burst, jaw, wind, sky, random = Math.random,
+  puddles, sea, weather, soak, drips, bow, finds = [], say, dab, burst, jaw, wind, sky, random = Math.random,
   player, cursor}) {
   const between = (a,b) => a + random()*(b-a)
   const either = value => random() < .5 ? value : -value
@@ -100,7 +101,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // each of these can use the ones before it.
   const self = {
     // The world.
-    weather, soak, drips, head,
+    weather, soak, drips, bow, head,
     blaze, burst, clocks, dab, flock, flowers, obstacles, pebbles, pollen, puddles, random, say, sea, swing, tree, view, wind,
     // The two in it.
     player, cursor,
@@ -115,7 +116,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const {route} = self, {inSight, nearby} = others, {blooming, reflecting} = grass
   const behaviors = {
     ...idling(self), ...butterflies(self), ...fire(self), ...stones(self), ...oak(self), ...water(self),
-    ...grass.scenes, ...others.scenes, ...wet.scenes, ...up.scenes, ...march.scenes
+    ...grass.scenes, ...others.scenes, ...wet.scenes, ...up.scenes, ...march.scenes, ...rainbowEnd(self)
   }
 
   // These do not count as having done something.
@@ -195,6 +196,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       if (weather.pouring && weather.age < 24 && wet.roof()) things.shelter = {at:tree.base, want:4*wants('shelter',0,200), far:14}
       for (const name of ['nap','chase','stack','romp','twin']) things[name] = false
     }
+    // It will not be there for long.
+    if (bow?.ready) things.rainbow = {at:bow.foot, want:9*wants('rainbow',0,300), far:16}
     let sum = 0
     for (const [name,thing] of Object.entries(things)) {
       if (!thing) continue
@@ -250,6 +253,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     company:{mirror:1.5, chase:.8, bump:.4},
     ford:{company:1.6, mirror:.5, stomp:.3},
     stomp:{romp:1.8, dare:.4, ford:.4, mirror:1.4},
+    rainbow:{romp:1.8, mirror:2, parade:0, hatch:0},
     parade:{company:0, mirror:.4, ford:.3},
     hatch:{bump:0, play:.4, romp:1.5},
     chick:{bump:0, play:.8},
