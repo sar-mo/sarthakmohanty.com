@@ -9,15 +9,15 @@ import { skin } from './finch.js'
  * of feet brings them up instead: it sounds like rain.
  */
 const links = 7
-const long = .34
-const thick = .029
+const long = .41
+const thick = .035
 const between = (a, b) => a+Math.random()*(b-a)
 const clamp = THREE.MathUtils.clamp
 const Z = new THREE.Vector3(0,0,1)
 
 export function worms({zoo, life, robot, obstacles, coarse}) {
   const flesh = '#f8bcae', tail = '#e0a89c'
-  const ring = skin([[-.62,0,.72,.72],[-.15,0,1,1],[.2,0,1,1],[.62,0,.72,.72]],5,(x, y, z) => z > 0 ? flesh : '#dc8f84')
+  const ring = skin([[-.62,0,.72,.72],[-.15,0,1,1],[.2,0,1,1],[.62,0,.72,.72]],5,(x, y, z) => z > 0 ? flesh : '#c86b63')
   const end = skin([[-.6,0,.75,.75],[.1,0,.85,.85],[.75,0,.0,0]],5,flesh)
   const steps = 64, gap = .03
   const list = Array.from({length:coarse ? 4 : 6}, () => {
@@ -139,7 +139,6 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
     /* Someone has it by one end and is pulling: `tip` is where that end is. */
     pull(worm, tip) {
       // Out of its hole, it grips the soil with its tail instead.
-      if (worm.state !== 'held' && worm.head-worm.home > worm.long) along(worm,worm.head-worm.long,worm.hole)
       worm.state = worm.doing = 'held'; worm.free = false; worm.tip.copy(tip)
     },
     /* It came out, and hangs from there now. */
@@ -208,6 +207,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
           let s = worm.head+.012*push
           along(worm,s,from)
           worm.at.copy(from)
+          // Once clear of the burrow, the bird must aim at the moving tail.
+          if (!hide && out > worm.long) along(worm,worm.head-worm.long,worm.hole)
           worm.free = worm.state === 'out' && out > .05
           for (let i = 0; i < links; i++) {
             // Where it bunches up it is short and fat, where it reaches, thin.
@@ -226,7 +227,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
           if (worm.age > .6) { bury(worm); continue }
         }
         if (worm.state === 'held' || worm.state === 'recoil') {
-          const reach = from.subVectors(worm.tip,worm.hole).length(), stretch = clamp(reach/worm.long,.25,3), fat = thick*clamp(1/Math.sqrt(stretch),.62,1.25)
+          const reach = from.subVectors(worm.tip,worm.hole).length(), stretch = clamp(reach/worm.long,.25,3), fat = thick*clamp(1/Math.sqrt(stretch),.78,1.2)
           from.copy(worm.tip)
           for (let i = 0; i < links; i++) {
             const t = (i+1)/links
@@ -247,9 +248,9 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
         worm.at.copy(worm.tip)
         worm.swing *= Math.exp(-dt*.5)
         const hang = t => {
-          const u = (t-.42)*worm.long*left, wag = Math.sin(worm.age*9+t*5)*(.012+.02*worm.swing)*Math.abs(t-.42)*2
-          to.copy(worm.tip).addScaledVector(worm.side,Math.sign(u)*Math.min(.045,Math.abs(u))+wag)
-          to.y -= Math.max(0,Math.abs(u)-.025)
+          const u = (t-.42)*worm.long*left, wag = Math.sin(worm.age*9+t*5)*(.016+.034*worm.swing)*Math.abs(u)*5
+          to.copy(worm.tip).addScaledVector(worm.side,Math.sign(u)*Math.min(.068,Math.abs(u))+wag)
+          to.y -= Math.max(0,Math.abs(u)-.04)
           return to
         }
         from.copy(hang(0))
