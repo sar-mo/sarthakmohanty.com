@@ -80,6 +80,13 @@ export function sprig() {
       }
       ring.forEach((v,i) => index.push(hub,v,ring[(i+1)%ring.length]))
     },
+    /* A small solid head of blossom, like the ones in the meadow. */
+    puff(p, r, light, shade = light, {flat = .75, turn = 0, sides = 5} = {}) {
+      const was = api.thin
+      api.thin = 0
+      api.turned([p[0],p[1]-r*flat*.8,p[2]],[[0,r*.35],[r*flat*.75,r],[r*flat*1.45,r*.66],[r*flat*1.75,0]],sides,[shade,mix(shade,light,.75),light,light],{turn})
+      api.thin = was
+    },
     /* Something round, given as [height, radius] from the bottom up. */
     turned(p, profile, sides, colors, {turn = 0, lean = [0,0]} = {}) {
       const rings = profile.map(([y,r],k) => {

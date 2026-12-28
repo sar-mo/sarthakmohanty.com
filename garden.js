@@ -82,7 +82,7 @@ export function garden(world) {
     })
   })
 
-  // The gate, in the way in from the trail. Its other half lies where it fell.
+  // The gate, in the way in from the trail.
   const leaf = () => {
     const made = shape().paint('#aaa69c',{sway:-1,vary:.1}), wide = 1.16
     for (const y of [.2,.72]) made.beam([[0,y,0],[wide,y-.035,0]],[.036],{rough:.2,flat:1.5})
@@ -95,8 +95,6 @@ export function garden(world) {
   leafing.rotation.order = 'YXZ'
   leafing.add(zoo.part(leaf()))
   zoo.add(leafing)
-  const lost = inPlot(-3.75,-.35)
-  flora.add(leaf(),{x:lost.x-.1,z:lost.z,y:lost.y+.1,spin:-1.95,tilt:1.45})
   // Along the fence line to the next post, seen from the hinge.
   const shut = Math.atan2(-(posts[9].z-hinge.z),posts[9].x-hinge.x)
   const gate = {at:leafing.position, open:1.05, turning:0, quiet:0, side:1}

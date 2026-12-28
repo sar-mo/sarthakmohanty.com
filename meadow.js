@@ -3,18 +3,62 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from './terrain.js'
 import { solid } from './stencil.js'
 import { charred, regrow } from './burn.js'
-import { within } from './plot.js'
+import { cropped, within } from './plot.js'
+
+// The big rocks, and how big.
+const boulderSpots = [[4.1,-7.8,1.88],[-5.5,5.8,1.46],[-3.3,-7.9,1.32],
+  [-7,-3,1.9],[6,-10,1.68],[-6,-12,1.45],[8,8,1.75],[-9,0,1.24],[8,13,1.52]]
+
+/*
+ * A rock with its edges worn: the same twelve-sided stone, each side drawn in a
+ * little and the gaps between them closed with narrow facets, which catch the
+ * light the way the robot's edges do.
+ */
+export function worn(k = .13) {
+  const from = new THREE.DodecahedronGeometry(1).attributes.position, corners = [], v = new THREE.Vector3()
+  for (let i = 0; i < from.count; i++) {
+    v.fromBufferAttribute(from,i)
+    if (!corners.some(c => c.distanceTo(v) < .01)) corners.push(v.clone())
+  }
+  const middles = new THREE.IcosahedronGeometry(1).attributes.position, sides = []
+  for (let i = 0; i < middles.count; i++) {
+    // The two shapes are each other's opposite, once turned to match.
+    v.set(middles.getY(i),middles.getX(i),middles.getZ(i)).normalize()
+    if (sides.some(side => side.way.distanceTo(v) < .01)) continue
+    const way = v.clone(), ring = [...corners.keys()].sort((a,b) => corners[b].dot(way)-corners[a].dot(way)).slice(0,5)
+    const middle = ring.reduce((sum,c) => sum.add(corners[c]),new THREE.Vector3()).divideScalar(5)
+    const u = corners[ring[0]].clone().sub(middle), w = way.clone().cross(u), turn = c => { const d = corners[c].clone().sub(middle); return Math.atan2(d.dot(w),d.dot(u)) }
+    ring.sort((a,b) => turn(a)-turn(b))
+    sides.push({way,ring,at:c => corners[c].clone().lerp(middle,k)})
+  }
+  const position = [], edge = [], n = new THREE.Vector3(), e = new THREE.Vector3()
+  const tri = (a, b, c, thin) => {
+    n.crossVectors(e.subVectors(b,a),v.subVectors(c,a))
+    if (n.dot(a) < 0) [b,c] = [c,b]
+    for (const p of [a,b,c]) { position.push(p.x,p.y,p.z); edge.push(thin) }
+  }
+  for (const {ring,at} of sides) for (let i = 2; i < 5; i++) tri(at(ring[0]),at(ring[i-1]),at(ring[i]),0)
+  for (let a = 0; a < 20; a++) for (let b = a+1; b < 20; b++) {
+    const both = sides.filter(side => side.ring.includes(a) && side.ring.includes(b))
+    const beside = both.length === 2 && both.every(({ring}) => { const d = Math.abs(ring.indexOf(a)-ring.indexOf(b)); return d === 1 || d === 4 })
+    if (!beside) continue
+    tri(both[0].at(a),both[0].at(b),both[1].at(b),1); tri(both[0].at(a),both[1].at(b),both[1].at(a),1)
+  }
+  for (let a = 0; a < 20; a++) tri(...sides.filter(side => side.ring.includes(a)).map(side => side.at(a)),1)
+  const shape = new THREE.BufferGeometry()
+  shape.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
+  shape.setAttribute('edge',new THREE.Float32BufferAttribute(edge,1))
+  return shape
+}
 
 export function meadow(scene, sky) {
   let seed = 35
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const transform = new THREE.Object3D()
   const palette = ['#fbf0cf', '#f4b94e', '#e98e6c']
-  // Clumps further out, so the edges of the field are not bare.
-  const wild = 104
   const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({flatShading:true}), 220)
-  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.014,.018,1,4,1,true), new THREE.MeshStandardMaterial({color:'#4a692c',...solid}), 960+wild*6)
-  const petals = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshStandardMaterial(solid), 960+wild*6)
+  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(.017,.022,1,4,1,true), new THREE.MeshStandardMaterial({color:'#5d8034',...solid}), 1700)
+  const petals = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshStandardMaterial(solid), 1700)
   // Petals hold a little of the day's light after dark.
   if (sky) petals.material.onBeforeCompile = shader => {
     shader.uniforms.night = sky.night
@@ -40,46 +84,60 @@ export function meadow(scene, sky) {
   const flowers = []
   const moving = new Set()
   let index = 0
-  for (let i = 0; i < 160; i++) {
-    const z = random() * 38 - 19
-    const x = (random() < .5 ? -1 : 1) * (2.25 + random() * 14)
-    const color = palette[Math.floor(random()*palette.length)]
-    for (let j = 0; j < 6; j++) {
-      const px = x + random() - .5
-      const pz = z + random() - .5
-      const y = height(px,pz)
-      // Nothing this bright grows in the tree's shade, in a puddle, or in the garden.
-      const length = (.38 + random() * .46)*(shade(px,pz) > .3 || wet(px,pz) < 1.25 || sand(px,pz) > .15 || within(px,pz) > -.15 ? .01 : 1)
-      place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff')
-      const wide = length > .1 ? 1 : .001
-      place(petals,index,px,y+length,pz,.108*wide,.078*wide,.108*wide,color)
-      if (length > .1) flowers.push(flower(index,px,y,pz,length,color))
-      index++
-    }
-  }
+  // They grow in drifts, each mostly of one colour, with quiet grass between:
+  // coral gathers toward the beach, amber along the trail, cream up on the hill.
+  // Where, how long and wide, which way it lies, which colour, how many.
+  const [cream,amber,coral] = [0,1,2]
+  const drifts = [
+    [-11.2,7,2.3,.95,.5,coral,54],[-12.3,2,1.8,.85,-.9,coral,38],[-13.1,-3.6,2.4,.9,1.2,amber,44],[-12,-8.6,2,.9,.9,coral,36],
+    [-4.8,13.1,1.8,.55,.1,amber,30],[-6.4,19.6,2.6,1,.1,cream,44],[-13.4,19.8,1.8,.8,0,amber,30],[3.8,19,2.4,.9,-.15,coral,44],[11,19.2,2.6,1,.1,cream,44],
+    [-3.4,8.2,.95,.6,1.2,cream,16],[3.4,9.4,1.7,.65,-.9,coral,34],[5.2,11.5,1.6,.65,-.5,amber,34],[5.5,6.2,1.6,.7,.3,amber,32],
+    [11,1.7,1.8,.8,.4,amber,34],[3.2,-3.7,1.5,.65,1.1,cream,30],[-5,-9.8,1.9,.8,.2,coral,36],[-8,-7.2,1.4,.8,.5,amber,30],[-8.4,-13.8,2.4,1,0,cream,44],
+    [3.4,-13,1.8,.8,.2,coral,36],[9.2,-7.5,2,.9,.4,amber,40],[13,-11,2.6,1.1,.2,cream,46],[14.6,-4.6,2.2,.9,-.3,coral,42],[12.4,10.4,1.1,.6,1.3,coral,22],
+    [-3.7,1.7,1.3,.7,.8,amber,30],[-9.6,-16.4,2,.9,.2,coral,36],[5,-16.8,2.2,.9,-.2,cream,54]
+  ]
+  // The old scattering used up this many throws, and the rocks come after it.
+  for (let i = 0; i < 160*34; i++) random()
   // These keep their own dice, so nothing nearer in moves.
   let roll = 4177
   const dice = () => (roll = roll*16807%2147483647)/2147483647
-  for (let i = 0; i < wild; i++) {
-    let x, z
-    do {
-      const angle = dice()*2*Math.PI, away = 17+17*Math.sqrt(dice())
-      x = Math.sin(angle)*away
-      z = Math.cos(angle)*away
-    } while (Math.abs(x-path(z)) < 2.4 || Math.abs(x) < 16.5 && Math.abs(z) < 19 || sand(x-1,z) > .05 || bank(x,z) < .8)
-    const color = palette[Math.floor(dice()*palette.length)]
-    for (let j = 0; j < 6; j++) {
-      const px = x+dice()-.5, pz = z+dice()-.5, y = height(px,pz), length = .38+dice()*.46
-      if (within(px,pz) > -.15) { index++; continue }
+  // Not in the tree's shade, in water, in the sand, or in the garden.
+  const free = (x, z) => shade(x,z) < .3 && wet(x,z) > 1.25 && bank(x,z) > .3 && sand(x,z) < .15 && within(x,z) < -.15 && cropped(x,z) < .1 && Math.abs(x-path(z)) > 1.75 &&
+    boulderSpots.every(([a,b,r]) => Math.hypot(x-a,z-b) > r*1.05)
+  function drift(x, z, long, wide, turn, tone, count) {
+    const c = Math.cos(turn), s = Math.sin(turn), taken = []
+    for (let i = 0; i < count; i++) {
+      let px, pz, tries = 0, ok = false
+      while (!ok && tries++ < 40) {
+        const a = dice()*2*Math.PI, r = dice()**.62*(dice() < .1 ? 1.5 : 1), u = Math.cos(a)*r*long, v = Math.sin(a)*r*wide
+        px = x+u*c-v*s; pz = z+u*s+v*c
+        ok = free(px,pz) && taken.every(p => Math.hypot(p[0]-px,p[1]-pz) > .17)
+      }
+      if (!ok) continue
+      taken.push([px,pz])
+      // Tallest in the thick of it, and now and then a stray from next door.
+      const y = height(px,pz), edge = Math.min(1,Math.hypot(px-x,pz-z)/long), length = (.42+dice()*.34+.14*(1-edge))*(.62+.38*Math.min(1,Math.max(0,(bank(px,pz)-.3)/2.2)))
+      const color = palette[dice() < .07 ? (tone+1+Math.floor(dice()*2))%3 : tone], size = .92+.3*dice()
       place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff',0)
-      place(petals,index,px,y+length,pz,.108,.078,.108,color,0)
-      flowers.push(flower(index,px,y,pz,length,color))
+      place(petals,index,px,y+length,pz,.108*size,.078*size,.108*size,color,0)
+      flowers.push(flower(index,px,y,pz,length,color,size))
       index++
     }
   }
+  for (const one of drifts) drift(...one)
+  for (let i = 0; i < 19; i++) {
+    let x, z
+    do {
+      const angle = dice()*2*Math.PI, away = 17+15*Math.sqrt(dice())
+      x = Math.sin(angle)*away
+      z = Math.cos(angle)*away
+    } while (Math.abs(x-path(z)) < 4 || Math.abs(x) < 16.5 && Math.abs(z) < 19 || sand(x-2,z) > .05 || bank(x,z) < 1.6 || within(x,z) > -2 || cropped(x,z) > 0)
+    drift(x,z,2+dice()*1.2,.8+dice()*.5,dice()*3-1.5,i%3,33)
+  }
+  for (const mesh of [stems,petals]) mesh.count = Math.min(index,mesh.count)
 
   // Each flower can bend from its root, burn, and grow back.
-  function flower(index,x,y,z,length,color) {
+  function flower(index,x,y,z,length,color,size = 1) {
     const petal = new THREE.Color(color)
     const tone = new THREE.Color()
     const ash = new THREE.Color('#1c1517')
@@ -130,7 +188,7 @@ export function meadow(scene, sky) {
         top(transform.position)
         // The bloom opens last.
         const bloom = Math.max(.02,age < 1 ? 1-.75*burnt : (bloomer.health-.45)/.55)
-        transform.scale.set(.108,.078,.108).multiplyScalar(bloom)
+        transform.scale.set(.108,.078,.108).multiplyScalar(bloom*size)
         transform.updateMatrix()
         petals.setMatrixAt(index,transform.matrix)
         stems.setColorAt(index,tone.set('#ffffff').lerp(ash,burnt))
@@ -145,8 +203,7 @@ export function meadow(scene, sky) {
   const rocks = []
   const stone = new THREE.DodecahedronGeometry(1, 0)
   const colors = ['#938d86','#aaa397','#777783']
-  for (const [x,z,size] of [[4.1,-7.8,1.88],[-5.5,5.8,1.46],[-3.3,-7.9,1.32],
-    [-7,-3,1.9],[6,-10,1.68],[-6,-12,1.45],[8,8,1.75],[-9,0,1.24],[8,13,1.52]]) {
+  for (const [x,z,size] of boulderSpots) {
     const cluster = new THREE.Group()
     cluster.position.set(x,height(x,z),z)
     cluster.rotation.y = random()*Math.PI
@@ -163,34 +220,49 @@ export function meadow(scene, sky) {
   }
   // Stones along the stream, some with their feet in it, and the ones across
   // the ford. All the rock there is gets drawn as a single piece.
-  const pieces = rocks.map(rock => painted(rock.geometry,rock.matrixWorld,rock.material.color))
-  function painted(shape,matrix,color) {
+  const smoothed = worn(), chipped = worn(.09)
+  const pieces = rocks.map(rock => painted(smoothed,rock.matrixWorld,rock.material.color,rock.position.y > .7 || rock.scale.x > 1 ? 1 : .4))
+  // Lighter along its worn edges, darker toward the ground, and with moss on
+  // whatever faces up and away from the sun.
+  function painted(shape,matrix,color,mossy = 0) {
     const piece = shape.clone().applyMatrix4(matrix)
-    const at = piece.attributes.position, tone = new Float32Array(at.count*3)
-    for (let i = 0; i < at.count; i++) {
+    const at = piece.attributes.position, tone = new Float32Array(at.count*3), shade = new THREE.Color(), moss = new THREE.Color('#6f8443')
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+    let low = 99, high = -99
+    for (let i = 0; i < at.count; i++) { low = Math.min(low,at.getY(i)); high = Math.max(high,at.getY(i)) }
+    for (let i = 0; i < at.count; i += 3) {
+      a.fromBufferAttribute(at,i); b.fromBufferAttribute(at,i+1); c.fromBufferAttribute(at,i+2)
+      const x = (a.x+b.x+c.x)/3, y = (a.y+b.y+c.y)/3, z = (a.z+b.z+c.z)/3
+      b.sub(a); c.sub(a); a.crossVectors(b,c).normalize()
+      const thin = piece.attributes.edge?.getX(i) ?? 0, up = (y-low)/(high-low || 1)
+      const grown = mossy*THREE.MathUtils.smoothstep(a.y*.8-a.z*.55-a.x*.3+.12*Math.sin(x*3.1+z*2.3),.62,.95)
       // Dark where the water keeps it wet.
-      const damp = bank(at.getX(i),at.getZ(i)) < .3 && at.getY(i) < height(at.getX(i),at.getZ(i))+.16 ? .62 : 1
-      color.clone().multiplyScalar(damp).toArray(tone,i*3)
+      const damp = bank(x,z) < .3 && y < height(x,z)+.16 ? .62 : 1
+      shade.copy(color).multiplyScalar(damp*(.86+.16*up)*(1+.16*thin)).lerp(moss,.62*grown)
+      for (let k = 0; k < 9; k += 3) shade.toArray(tone,i*3+k)
     }
     piece.setAttribute('color',new THREE.BufferAttribute(tone,3))
-    piece.deleteAttribute('uv')
+    for (const name of ['uv','edge','normal']) piece.deleteAttribute(name)
     return piece
   }
-  const boulder = (x,z,r,flat,color) => {
-    transform.position.set(x,height(x,z)+r*flat*.3,z)
+  const large = []
+  const boulder = (x,z,r,flat,color,y = height(x,z)) => {
+    transform.position.set(x,y+r*flat*.3,z)
     transform.rotation.set(dice()*.4-.2,dice()*Math.PI*2,dice()*.4-.2)
     transform.scale.set(r*(.9+.35*dice()),r*flat,r)
     transform.updateMatrix()
-    pieces.push(painted(stone,transform.matrix,new THREE.Color(color)))
+    pieces.push(painted(r > .2 ? chipped : stone,transform.matrix,new THREE.Color(color),r > .3 ? .8 : 0))
     boulders.push({x,z,r})
+    if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8+.62))
   }
-  for (let i = 0; i < 46; i++) {
-    const x = -15+dice()*42, side = dice() < .5 ? -1 : 1, near = dice()**1.6
-    const z = run(x)+side*(breadth(x)+near*1.5-.12)*1.05, r = .09+.3*dice()**2.2
-    if (Math.abs(x-path(z)) < 1.5 || i%3 === 0 && Math.abs(x+11) < 3) continue
-    boulder(x,z,r,.62+.3*dice(),colors[i%3])
-    // Rocks lie in company.
-    if (r > .2) for (let k = 0; k < 2; k++) boulder(x+(dice()-.5)*r*4,z+(dice()-.5)*r*3,r*(.25+.25*dice()),.7,colors[(i+k)%3])
+  // Stones lie in company where the stream bends, one or two big ones and then
+  // smaller, some with their feet in the water. Between them the bank is clear.
+  for (const [x,side,big,count] of [[-16.2,-1,.4,5],[-14.2,1,.46,6],[-7.4,-1,.55,7],[-4,1,.36,5],[4.6,-1,.62,8],[7.4,1,.38,5],[10.9,-1,.5,6],[13,1,.42,6],[17.4,-1,.66,8],[20.4,1,.4,5],[24.6,-1,.5,6]]) {
+    for (let i = 0; i < count; i++) {
+      const r = i ? i < 3 ? big*(.42+.2*dice()) : .08+.1*dice() : big, a = dice()*6.28, d = i ? big*(.75+.32*i) : 0
+      const px = x+Math.cos(a)*d*1.5, pz = run(px)+side*(breadth(px)+(i%3 === 2 ? -.22 : .16)+Math.abs(Math.sin(a))*d*.45)*1.05
+      boulder(px,pz,r,.6+.25*dice(),colors[(i+Math.round(x))%3 < 0 ? 0 : (i+Math.abs(Math.round(x)))%3])
+    }
   }
   for (const {x,z,r,top,turn} of steps) {
     transform.position.set(x,top-.17,z)
@@ -203,7 +275,7 @@ export function meadow(scene, sky) {
   rockery.castShadow = rockery.receiveShadow = true
   scene.add(rockery)
   transform.rotation.set(0,0,0)
-  return {rocks, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
+  return {rocks, large, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
 }
 
 // The loose stones along the stream, for whoever is small enough to walk into one.
