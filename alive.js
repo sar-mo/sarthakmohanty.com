@@ -468,7 +468,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.slow = true
       yield* rest(.7)
       const side = either(.07)
-      const lasts = between(1.6,3)
+      const lasts = between(1.2,2.2)
       for (let t = 0; t < lasts;) {
         intent.height = -.06+.03*Math.sin(t*1.5)
         intent.roll = side
@@ -679,19 +679,20 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.face = viewYaw
       intent.fuss = true
       intent.neck = .1
-      yield* rest(1)
+      yield* rest(.55)
       const side = either(.24)
       intent.roll = side
       intent.eye = 1.3
-      yield* rest(1.05)
+      yield* rest(.5)
       blink(true)
-      yield* rest(.45)
+      yield* rest(.3)
       intent.roll = -side*.8
       // A wave, near enough.
       const hand = new THREE.Vector3()
-      const which = Math.sign(side)*.55
+      // Well out to the side, where it can be seen for what it is.
+      const which = Math.sign(side)*1.2
       for (let t = 0; t < 1.35;) {
-        intent.paw = before(1.05,which+.12*Math.sin(t*10),1.12+.07*Math.cos(t*10),hand)
+        intent.paw = before(.55,which+.2*Math.sin(t*11),1.3+.12*Math.cos(t*11),hand)
         t += yield
       }
       intent.paw = null
@@ -886,9 +887,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         yield* rest(.5)
       }
       // It is out. Up on its toes with one long breath in, and then everything
-      // it was holding goes at once: head, shoulders, eyelids.
+      // it was holding goes at once: head, shoulders, eyelids. All of it to us.
       intent.gaze = null
-      intent.yaw = look.yaw.value
+      intent.yaw = viewYaw
       intent.eye = 1.25
       yield* ease(.5,k => { intent.height = .15*k; intent.pitch = .24*k; intent.shift = -.1*k })
       yield* rest(.12)
