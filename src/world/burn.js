@@ -23,8 +23,13 @@ export function burnField() {
   const data = new Float32Array(cells*cells*2)
   const map = new THREE.DataTexture(data,cells,cells,THREE.RGFormat,THREE.FloatType)
   map.needsUpdate = true
+  const clock = {value:0}
+  let last = -Infinity
   const uniforms = {
-    scorch:{value:map}, clock:{value:0},
+    scorch:{value:map}, clock,
+    // Whether there is any use in looking at the map. Most of the time nothing has burnt,
+    // and every bit of ground and every blade would ask in vain.
+    singed:{get value() { return clock.value-last < 60 ? 1 : 0 }},
     blast:{value:new THREE.Vector4()}, blastAge:{value:99}, blastLight:{value:0},
     // How hard it pushes: 1 for a shot, and hardly at all for a fingertip.
     blastPush:{value:1}
@@ -58,7 +63,7 @@ export function burnField() {
     },
     /* Scorch beneath a beam, less where it passes high overhead. */
     line(from, direction, length) {
-      const now = uniforms.clock.value
+      const now = last = uniforms.clock.value
       const cell = size/cells
       for (let s = .5; s < length; s += cell*.7) {
         const x = from.x+direction.x*s
@@ -77,7 +82,7 @@ export function burnField() {
       map.needsUpdate = true
     },
     disc(center, radius) {
-      const now = uniforms.clock.value
+      const now = last = uniforms.clock.value
       const cell = size/cells*.8
       for (let x = -radius; x <= radius; x += cell) for (let z = -radius; z <= radius; z += cell) {
         const edge = Math.hypot(x,z)/(radius*(.85+.15*Math.sin(Math.atan2(z,x)*5)))
@@ -90,14 +95,14 @@ export function burnField() {
 
 export const burnShader = `
   uniform sampler2D scorch;
-  uniform float clock;
+  uniform float clock, singed;
   uniform vec4 blast;
   uniform float blastAge;
   uniform float blastLight;
   uniform float blastPush;
   // x: seconds since ignition, y: strength.
   vec2 burnAt(vec2 p) {
-    if (max(abs(p.x),abs(p.y)) > ${size/2-.2}) return vec2(99.,0.);
+    if (singed < .5 || max(abs(p.x),abs(p.y)) > ${size/2-.2}) return vec2(99.,0.);
     vec2 cell = texelFetch(scorch, ivec2(clamp((p/${size}.+.5)*${cells}.,vec2(0.),vec2(${cells-1}.))), 0).rg;
     return vec2(clock-cell.x, clock < cell.x ? 0. : cell.y);
   }

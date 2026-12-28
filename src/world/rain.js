@@ -34,10 +34,12 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
     // Where this drop comes down this time round, how long it has been going, and on what
     // it lands: 0 ground, 1 water, 2 leaves, 3 him.
     vec3 land; float gone, onto;
-    bool falling() {
+    bool falling(bool landed) {
       if (luck.w > pow(rain,.85)) return false;
       float period = ${f(fall+spray)}+.35*luck.y, t = clock/period+luck.z*7., turn = floor(t);
       gone = fract(t)*period;
+      // It is either on its way or it has landed, and the other mesh draws the other one.
+      if (landed != (gone > ${f(fall)})) return false;
       vec2 throw_ = fract(vec2(luck.x+turn*.7548777,luck.y+turn*.5698403)+fract(luck.z*vec2(17.,31.)));
       vec2 size = vec2(${f(box.x)},${f(box.z)}), corner = middle.xz-size*vec2(.5,.56);
       vec2 p = corner+mod(throw_*size-corner,size);
@@ -89,7 +91,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
     varying float along;
     void main() {
       ${nowhere}
-      if (!falling() || gone > ${f(fall)}) return;
+      if (!falling(false)) return;
       // A few are nearer and heavier, most are only a glint going by.
       float near = fract(luck.x*13.+luck.z*5.), heavy = smoothstep(.78,1.,near);
       float length_ = mix(.34,.72,near)*(.65+.5*rain)+.35*heavy;
@@ -114,7 +116,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
     varying vec3 at;
     void main() {
       ${nowhere}
-      if (!falling() || gone < ${f(fall)}) return;
+      if (!falling(true)) return;
       float age = (gone-${f(fall)})/${f(spray)};
       if (age > 1.) return;
       float size = (.13+.1*luck.y)*(onto == 1. ? 1.25 : onto == 2. ? .7 : 1.);
@@ -148,6 +150,8 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
       slant.set(gusts.direction.x,gusts.direction.z).multiplyScalar(.15+.05*Math.sin(time*.43)+.1*sky.rain.value+.5*pushed)
       lean.value.lerp(slant,1-Math.exp(-2*dt))
       streaks.visible = splashes.visible = sky.rain.value > .001
+      // The last of them only fall when it is hardest, so there is no need to ask the rest.
+      streaks.geometry.instanceCount = splashes.geometry.instanceCount = Math.min(amount,Math.ceil(amount*sky.rain.value**.85))
     }
   }
 }

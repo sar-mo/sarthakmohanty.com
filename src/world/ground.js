@@ -84,7 +84,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         float dug = tilledAt(p);
         if (dug > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.175,.105)*(.62+.6*n),smoothstep(.1,.6,dug+.5*(n-.65)));
         // Leaf litter: overlapping flecks, thickest near the trunk.
-        float litter = shadeOf(p);
+        float litter = roof;
         vec2 fleck = mat2(.8,.6,-.6,.8)*p*6.5;
         float pick = hash(floor(fleck)), pick2 = hash(floor(fleck.yx*.83+4.));
         vec3 leaves = mix(vec3(.2,.105,.045),vec3(.6,.3,.075),pick*pick2);
@@ -120,7 +120,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.61,.57),wetted*sandy*(1.-drying));
         damp = smoothstep(.55,1.,damp)*sandy;
       }
-      vec4 fire = smoothSoot(p+.12*vec2(grain(p*5.)-.5,grain(p*5.+9.)-.5));
+      vec4 fire = singed < .5 ? vec4(0.) : smoothSoot(p+.12*vec2(grain(p*5.)-.5,grain(p*5.+9.)-.5));
       float black = smoothstep(.1,.6,fire.x+.35*(n-.65));
       if (black > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p*11.)*.55),black*.9);
       // Mud along the stream, and under it a bed of silt and small stones.
@@ -189,9 +189,11 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         smolder += gleam*wetted*max(bare,sandy*.6)*(1.-wet)*(direct*cloudLight(field)*shadowAt(field)*.9+ambient*.18+vec3(1.,.62,.34)*lampLight(field)*1.2);
       }
       smolder += (diffuseColor.rgb+.015)*vec3(1.,.4,.12)*fireLight(field)*mix(.9,1.3,night);
-      vec2 away;
-      float beam = fromBeam(p,away);
-      smolder += (vec3(1.,.36,.1)*.75*exp(-beam*1.25)+vec3(.8,.12,.2)*.2*exp(-beam*.5))*blastLight;
+      if (blastLight > 0.) {
+        vec2 away;
+        float beam = fromBeam(p,away);
+        smolder += (vec3(1.,.36,.1)*.75*exp(-beam*1.25)+vec3(.8,.12,.2)*.2*exp(-beam*.5))*blastLight;
+      }
     `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += smolder;')
       // The final pass reads this to know where to put reflections.
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet;')
