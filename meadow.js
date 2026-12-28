@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from './terrain.js'
 import { solid } from './stencil.js'
 import { charred, regrow } from './burn.js'
+import { within } from './plot.js'
 
 export function meadow(scene, sky) {
   let seed = 35
@@ -47,8 +48,8 @@ export function meadow(scene, sky) {
       const px = x + random() - .5
       const pz = z + random() - .5
       const y = height(px,pz)
-      // Nothing this bright grows in the tree's shade, or in a puddle.
-      const length = (.38 + random() * .46)*(shade(px,pz) > .3 || wet(px,pz) < 1.25 || sand(px,pz) > .15 ? .01 : 1)
+      // Nothing this bright grows in the tree's shade, in a puddle, or in the garden.
+      const length = (.38 + random() * .46)*(shade(px,pz) > .3 || wet(px,pz) < 1.25 || sand(px,pz) > .15 || within(px,pz) > -.15 ? .01 : 1)
       place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff')
       const wide = length > .1 ? 1 : .001
       place(petals,index,px,y+length,pz,.108*wide,.078*wide,.108*wide,color)
@@ -69,6 +70,7 @@ export function meadow(scene, sky) {
     const color = palette[Math.floor(dice()*palette.length)]
     for (let j = 0; j < 6; j++) {
       const px = x+dice()-.5, pz = z+dice()-.5, y = height(px,pz), length = .38+dice()*.46
+      if (within(px,pz) > -.15) { index++; continue }
       place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff',0)
       place(petals,index,px,y+length,pz,.108,.078,.108,color,0)
       flowers.push(flower(index,px,y,pz,length,color))

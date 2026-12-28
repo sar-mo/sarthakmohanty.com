@@ -30,7 +30,7 @@ export function vegetables({zoo, sparks, sky}, dice) {
     for (let i = 0; i+1 < lines.length; i++) for (let k = 0; k < 4; k++)
       made.quad(lines[i][k],lines[i+1][k],lines[i+1][k+1],lines[i][k+1],{both,from:both ? undefined : at(-.1,.12),colors:[tone(i,k),tone(i+1,k),tone(i+1,k+1),tone(i,k+1)]})
   }
-  const blue = ['#cddcc4','#7fa79b','#9dbfae'], cool = ['#d2dfc0','#8bb498','#a9caa8']
+  const blue = ['#d3dfbf','#84a98f','#a6c4a6'], cool = ['#d8e2ba','#92b88e','#b2cfa2']
   const skirt = first => {
     const made = shape().paint('#ffffff',{vary:.06})
     for (let i = 0; i < 3; i++) cupped(made,(first+i*2)/6*2*PI+between(-.14,.14),
@@ -83,7 +83,7 @@ export function vegetables({zoo, sparks, sky}, dice) {
 
   // What the night leaves standing in the hollows of a cabbage.
   const drops = shape().paint('#ffffff')
-  for (const [angle,r,y,s] of [[.2,.31,.2,.032],[1.35,.24,.15,.024],[2.3,.33,.2,.036],[3.6,.29,.18,.026],[4.4,.34,.2,.03],[5.5,.22,.33,.022]]) {
+  for (const [angle,r,y,s] of [[.2,.31,.2,.042],[1.35,.24,.15,.03],[2.3,.33,.2,.046],[3.6,.29,.18,.034],[4.4,.34,.2,.04],[5.5,.22,.33,.028]]) {
     const at = spoke(angle), ring = [0,1,2,3].map(k => at(r+cos(k*PI/2)*s,y,sin(k*PI/2)*s))
     ring.forEach((p,k) => drops.tri(p,ring[(k+1)%4],at(r,y+s),{from:at(r,y-.1)}))
   }

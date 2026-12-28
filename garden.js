@@ -172,13 +172,13 @@ export function garden(world) {
       pad(a.x+(b.x-a.x)*t+off,a.z+(b.z-a.z)*t+off*.8,between(.21,.31)*(i > 6 ? .7 : 1),between(.2,.32)+(i > 1 ? .12 : 0),i+k)
     }
   }
-  for (const [u,v] of [[1.55,1.2],[2.05,1.98],[2.95,1.75],[2.3,1.12],[1.62,2.1]]) { const p = inPlot(u,v); pad(p.x,p.z,between(.24,.33),between(.2,.32),u*10|0) }
+  for (const [u,v] of [[1.5,1.32],[2.95,1.95],[2.5,1.02],[2.3,1.72]]) { const p = inPlot(u,v); pad(p.x,p.z,between(.24,.33),between(.2,.32),u*10|0) }
 
   // They swell and colour from one visit to the next, each in its own time.
   const gourd = shape().paint('#ffffff',{vary:.05}).turned([[.12,.02],[.31,.09],[.37,.22],[.29,.36],[.08,.35]],14,{wave:k => k%2 ? .9 : 1.02,caps:[false,true]}).done()
   const stub = shape().paint('#8b8a55').beam([[0,.33,0],[.02,.43,.01],[.08,.47,.02]],[.045,.03,.035],{sides:4}).done()
   const skins = ['#7f9a52','#c2ae4c','#dd9a42','#d8803a'].map(c => new THREE.Color(c)), skin = new THREE.Color()
-  const pumpkins = [[1.86,1.52,.62,1.16],[2.68,1.4,.34,1],[3.5,3.02,.12,.95]].map(([u,v,start,most],i) => {
+  const pumpkins = [[2.02,1.22,.66,1.3],[2.86,1.5,.38,1.05],[3.5,3.02,.12,.95]].map(([u,v,start,most],i) => {
     const p = inPlot(u,v), group = new THREE.Group(), ripe = min(1,start+season*.95), body = zoo.part(gourd)
     group.position.set(p.x,p.y+.02,p.z)
     group.rotation.set(.1,i*2.1,.08)
@@ -248,7 +248,7 @@ export function garden(world) {
       node.rotation.y = i*1.3+k*2.2
       node.visible = false
       vines.add(node)
-      turns.push({node,t,size:1.15-.4*t,turn:node.rotation.y})
+      turns.push({node,t,size:1.6-.6*t,turn:node.rotation.y})
     }
     const end = zoo.part(feeler)
     vines.add(end)
@@ -258,7 +258,7 @@ export function garden(world) {
   zoo.add(vines)
 
   /* ---- Sunflowers, gone to seed and bowed ---- */
-  const seedheads = [[3.18,-.95,1.95,.35],[2.98,-1.55,1.52,-.3]].map(([u,v,tall,spin]) => {
+  const seedheads = [[3.18,-.95,1.95,.35],[-3.3,-1.9,1.55,.5]].map(([u,v,tall,spin]) => {
     const p = inPlot(u,v), group = new THREE.Group(), stalk = shape().paint('#9a8a56',{vary:.06})
     stalk.beam([[0,0,0],[.03,tall*.5,.02],[0,tall*.9,.02],[0,tall,.07]],[.038,.034,.028,.024],{sides:4,caps:[false,false]})
     for (const [t,turn] of [[.34,.4],[.5,3.3],[.68,1.9]]) {
@@ -268,11 +268,11 @@ export function garden(world) {
     }
     // The face looks out and down, on a neck that has bent under it.
     const face = shape().paint('#9a8a56').beam([[0,0,0],[0,.04,.09],[0,-.02,.16]],[.024,.024,.04],{sides:4,caps:[false,false]})
-    const on = (r, a, d = 0) => [cos(a)*r,-.05+.88*sin(a)*r-.47*d,.19+.47*sin(a)*r+.88*d]
+    const on = (r, a, d = 0) => [cos(a)*r,-.03+.97*sin(a)*r-.24*d,.19+.24*sin(a)*r+.97*d]
     for (let i = 0; i < 12; i++) {
-      const a = i/12*2*PI, b = (i+1)/12*2*PI, m = (a+b)/2+between(-.1,.1), l = between(.27,.36)
-      face.paint(i%3 ? '#c9963f' : '#a97c3c',{vary:.1}).tri(on(.15,a),on(.15,b),on(l,m,between(-.02,.12)),{both:true})
-      face.paint('#5a4130',{vary:.12}).tri(on(.185,a,.02),on(.185,b,.02),on(0,0,.07),{from:on(0,0,-.3)})
+      const a = i/12*2*PI, b = (i+1)/12*2*PI, m = (a+b)/2+between(-.1,.1), l = between(.29,.38)
+      face.paint(i%3 ? '#c9963f' : '#a97c3c',{vary:.1}).quad(on(.16,a-.04),on(l*.72,a-.02,.03),on(l,m,between(-.02,.12)),on(.16,b),{both:true})
+      face.paint('#5a4130',{vary:.12}).tri(on(.172,a,.02),on(.172,b,.02),on(0,0,.07),{from:on(0,0,-.3)})
       face.paint('#8b8750').tri(on(.185,a,.01),on(.185,b,.01),on(0,0,-.07),{from:on(0,0,.3)})
     }
     const head = zoo.part(face.done())

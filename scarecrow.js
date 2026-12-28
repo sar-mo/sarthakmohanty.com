@@ -61,14 +61,16 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
   const front = flap([[-.31,.02],[-.3,.13],[-.2,.215],[-.01,.22]],[.25,.31,.24,.33])
   const front2 = flap([[.015,.22],[.2,.215],[.3,.13],[.31,.02]],[.27,.34,.26,.3])
   const back = flap([[-.31,.02],[-.3,-.13],[-.1,-.215],[.12,-.215],[.3,-.13],[.31,.02]],[.25,.33,.36,.29,.35,.3])
+  // Pushed back off his face, and gone soft at the edge.
+  const brim = (k, i) => .05*(1+i*.5)*sin(k/11*2*PI)+.02*i*sin(k*1.9)
   // A sack with its corners still square, one dark opening across it, and his hat.
-  const head = hang(shape().paint(sacking,{vary:.04}).skin([box(0,-.02,.1,.09),box(0,.07,.235,.2,.16),box(0,.36,.255,.215,.14),box(0,.44,.2,.17,.2)])
+  const head = hang(shape().paint(sacking,{vary:.04}).skin([box(0,-.02,.1,.09),box(0,.07,.25,.21,.16),box(0,.4,.27,.225,.14),box(0,.48,.21,.18,.2)])
     .paint(twine).skin([box(0,-.03,.115,.105),box(0,.02,.12,.11)])
-    .paint('#b3a4a6').quad([-.165,.105,.209],[.165,.105,.209],[.172,.35,.222],[-.172,.35,.222],{from:[0,.2,0]})
-    .paint('#4a4150').quad([-.125,.225,.222],[.125,.21,.222],[.122,.262,.226],[-.125,.28,.226],{from:[0,.2,0]})
-    .paint('#ccab62',{vary:.09}).turned([[.24,.4],[.44,.375],[.47,.35]],11,{wave:(k,i) => i === 2 ? 1+.06*sin(k*2.6)-(k === 3 ? .14 : 0) : 1,sag:(k,i) => .035*i*sin(k*1.15+.6),caps:[false,false],both:true})
-    .paint('#7a6a8c').turned([[.25,.395],[.243,.46]],9,{caps:[false,false]})
-    .paint('#d3b46d',{vary:.08}).turned([[.243,.46],[.215,.59],[.12,.64]],9,{caps:[false,true],wave:k => 1+.05*sin(k*2)}).done(),0,1.52,.03)
+    .paint('#b3a4a6').quad([-.18,.1,.215],[.18,.1,.215],[.19,.375,.228],[-.19,.375,.228],{from:[0,.2,0]})
+    .paint('#4a4150').quad([-.135,.2,.225],[.135,.185,.225],[.13,.255,.23],[-.135,.275,.23],{from:[0,.2,0]})
+    .paint('#ccab62',{vary:.09}).turned([[.24,.44],[.38,.42],[.42,.4]],11,{wave:(k,i) => i === 2 ? 1+.06*sin(k*2.6)-(k === 3 ? .14 : 0) : 1,sag:brim,caps:[false,false],both:true})
+    .paint('#7a6a8c').turned([[.25,.435],[.243,.5]],9,{caps:[false,false],sag:brim})
+    .paint('#d3b46d',{vary:.08}).turned([[.243,.5],[.215,.64],[.12,.69]],9,{caps:[false,true],sag:brim,wave:k => 1+.05*sin(k*2)}).done(),0,1.52,.03)
   stuffing.push(hang(bundle([0,-.03,.08],[0,-.7,.4],6,.15,.08),0,0,0,head))
 
   // A seed among the straw. Come back often enough and it finds the light.
@@ -92,7 +94,7 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
   let known = recall('scarecrow',0)
   let angle = 0, spin = 0, rest = 0, wait = 20, char = 0, thought = 0, saved = known
   const loads = [0,0,0], dips = [0,0,0], sinks = [0,0,0]
-  const local = [[-.62,1.49,0],[.62,1.47,0],[0,2.17,.03]].map(at => new THREE.Vector3(...at))
+  const local = [[-.62,1.49,0],[.62,1.47,0],[0,2.22,-.02]].map(at => new THREE.Vector3(...at))
   const perches = local.map(at => at.clone()), pale = new THREE.Color('#ffffff'), tone = new THREE.Color()
   const place = () => {
     him.updateMatrixWorld(true)
@@ -153,7 +155,7 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
       sleeves[0].rotation.set(squall*.05*sin(time*17),0,.1+.2*east+.012*flutter+dips[0])
       sleeves[1].rotation.set(-squall*.05*sin(time*16),0,-.1+.2*east-.012*sin(time*1.9)-dips[1])
       legs[0].rotation.z = legs[1].rotation.z = east*.12
-      head.rotation.set(.13+.015*sin(time*.6)+squall*.05*sin(time*6)+dips[2]*2,.12-angle*.25,.06+east*.12)
+      head.rotation.set(.02+.015*sin(time*.6)+squall*.05*sin(time*6)+dips[2]*2,.12-angle*.25,.06+east*.12)
       place()
     }
   }

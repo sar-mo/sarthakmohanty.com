@@ -175,7 +175,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const broad = .5+.28*Math.sin(x*.55+z*.31+1.2)+.22*Math.sin(z*.73-x*.4)
     const small = .5+.25*Math.sin(x*1.3+z)+.25*Math.cos(z*1.8-x)
     const lush = broad*.55+small*.45
-    const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)*(1-.45*short)*(1-.42*under)*(1-.35*dry)*(1-.4*THREE.MathUtils.smoothstep(within(x,z),0,.6))
+    const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)*(1-.45*short)*(1-.42*under)*(1-.35*dry)*(1-.42*THREE.MathUtils.smoothstep(within(x,z),-1.5,.2))
     // The old garden keeps some of its earth clear, and is thin between the rows.
     const inside = within(x,z), dug = inside > 0 ? tilled(x,z) : 0
     if (inside > .15 && a*7.3%1 < Math.max(.3,dug*.93)) continue

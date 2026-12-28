@@ -46,10 +46,10 @@ export function facets(dice = Math.random) {
       return api.tri(p,r,s,{...how,colors:colors && [colors[0],colors[2],colors[3]]})
     },
     /* Skin between rings of points, one ring to the next, closed at the ends. */
-    skin(rings, {caps = [true,true], both = false} = {}) {
+    skin(rings, {caps = [true,true], both = false, heart} = {}) {
       const middle = ring => [0,1,2].map(k => ring.reduce((sum,p) => sum+p[k],0)/ring.length)
       for (let i = 0; i+1 < rings.length; i++) {
-        const low = rings[i], high = rings[i+1], m = middle([...low,...high])
+        const low = rings[i], high = rings[i+1], m = heart ?? middle([...low,...high])
         low.forEach((p,k) => { const l = (k+1)%low.length; api.quad(p,low[l],high[l],high[k],{from:m,both}) })
       }
       for (const [on,ring,next] of [[caps[0],rings[0],rings[1]],[caps[1],rings.at(-1),rings.at(-2)]]) {
@@ -72,12 +72,13 @@ export function facets(dice = Math.random) {
         return [p[0]+across.x*x+over.x*y,p[1]+across.y*x+over.y*y,p[2]+across.z*x+over.z*y]
       })),{caps})
     },
-    /* Something round, from [radius,height] pairs. */
+    /* Something round and full, from [radius,height] pairs. */
     turned(profile, sides, {wave = () => 1, sag = () => 0, caps, both} = {}) {
+      const heart = [0,profile.reduce((sum,p) => sum+p[1],0)/profile.length,0]
       return api.skin(profile.map(([r,y],i) => Array.from({length:sides},(_,k) => {
         const angle = k/sides*2*Math.PI, w = r*wave(k,i)
         return [Math.cos(angle)*w,y+sag(k,i),Math.sin(angle)*w]
-      })),{caps,both})
+      })),{caps,both,heart})
     },
     /* Everything so far, optionally moved by a function of a point. */
     done(move) {
