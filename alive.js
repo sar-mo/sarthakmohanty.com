@@ -1096,7 +1096,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
     // The sea keeps coming at it and then thinking better of it.
     *dare() {
-      const z = clamp(player.z+between(-2,2),-3,9)
+      const z = clamp(player.z+between(-1.5,1.5),-.2,4.6)
       const spot = new THREE.Vector3(), edge = new THREE.Vector3()
       const place = up => spot.set(shoreline(z)+up,0,z)
       const watch = () => {
@@ -1178,8 +1178,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       // A few steps through it, just to feel it go round its legs.
       intent.face = null
       intent.gaze = null
-      const way = player.z > 3 ? -1 : 1
-      const far = player.z+way*between(3,4.5)
+      const way = player.z > 2.2 ? -1 : 1
+      const far = player.z+way*between(2.4,3.4)
       yield* travel(spot.set(shoreline(far)+.1,0,far),1.5,.3)
       yield* travel(spot.set(shoreline(far)+4.3,0,far+way),1.9,.3)
       yield* shake()
@@ -1187,7 +1187,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
     // Nothing to do but look at it.
     *horizon() {
-      const z = clamp(player.z+between(-2.5,2.5),-2,9)
+      const z = clamp(player.z+between(-1.5,1.5),-.2,4.6)
       const spot = new THREE.Vector3(shoreline(z)+between(3.7,4.4),0,z)
       if (!(yield* travel(spot,1.8,.25))) return
       const out = new THREE.Vector3(player.x-30,3,z-between(2,9))
@@ -1705,9 +1705,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       chase:fly && {at:fly.position, want:.7*wants('chase',3,62), with:fly}
     }
     if (sea) {
-      const z = clamp(player.z,-3,9), shore = new THREE.Vector3(shoreline(z)+3.6,0,z)
+      const z = clamp(player.z,-.2,4.6), shore = new THREE.Vector3(shoreline(z)+3.6,0,z)
       const low = (sky?.shafts.value ?? 0) > .3 ? 2 : 1
-      things.dare = {at:shore, want:wants('dare',16,95), far:9}
+      things.dare = {at:shore, want:wants('dare',16,135), far:9}
       things.horizon = {at:shore, want:.55*low*wants('horizon',45,150), far:9}
       const find = finds.filter(find => !found.includes(find)).sort((a,b) => flat(a.at,player)-flat(b.at,player))[0]
       if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,34), with:find}
