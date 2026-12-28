@@ -182,6 +182,7 @@ export function meadow(scene, sky) {
     transform.scale.set(r*(.9+.35*dice()),r*flat,r)
     transform.updateMatrix()
     pieces.push(painted(stone,transform.matrix,new THREE.Color(color)))
+    boulders.push({x,z,r})
   }
   for (let i = 0; i < 46; i++) {
     const x = -15+dice()*42, side = dice() < .5 ? -1 : 1, near = dice()**1.6
@@ -204,6 +205,9 @@ export function meadow(scene, sky) {
   transform.rotation.set(0,0,0)
   return {rocks, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
 }
+
+// The loose stones along the stream, for whoever is small enough to walk into one.
+export const boulders = []
 
 // Half the width of the body. The feet look after themselves.
 export const hull = .8
