@@ -5,13 +5,14 @@ import { trailShader } from './trail.js'
 import { skyShader } from './sky.js'
 import { beachShader } from './sea.js'
 import { plotShader } from '../plants/plot.js'
+import { runoffShader } from './runoff.js'
 import { field as open } from '../drawing/stencil.js'
 
 /* The soil, the trail, scorch marks, and puddles. */
-export function ground(scene, burn, sky, shore, trail, weather) {
+export function ground(scene, burn, sky, shore, trail, drains) {
   const soil = new THREE.MeshStandardMaterial(open)
   soil.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,burn.uniforms,sky,shore,{trailMap:{value:trail.map},wearMap:{value:trail.wear},soaked:weather.wet})
+    Object.assign(shader.uniforms,burn.uniforms,sky,shore,{trailMap:{value:trail.map},wearMap:{value:trail.wear},runoffMap:{value:drains.map}})
     shader.vertexShader = 'varying vec3 field;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nfield = vec3(position.x,position.z,-position.y);')
     shader.fragmentShader = `
@@ -26,7 +27,7 @@ export function ground(scene, burn, sky, shore, trail, weather) {
       ${streamShader}
       ${trailShader}
       ${plotShader}
-      uniform float soaked;
+      ${runoffShader}
       // How black, how hot, how long a puddle stays boiled away here, and how
       // much soot is still afloat once the water has come back.
       vec4 soot(vec2 p) {
@@ -53,12 +54,21 @@ export function ground(scene, burn, sky, shore, trail, weather) {
       vec2 p = field.xz;
       float n = grain(p*1.3) + .3*grain(p*8.);
       // Each kind of ground is only worked out where some of it shows.
-      float sandy = sandAt(p), froth = 0., damp = 0.;
+      float sandy = sandAt(p), froth = 0., damp = 0., bare = 1., cover_ = 0.;
+      // The first drops each leave a dark spot. The spots join up, and when it dries it
+      // dries in patches. Under the oak little of it ever gets this far.
+      float roof = shadeOf(p), wetted = 0.;
+      if (soaked > 0.) {
+        float spots = mix(hash(floor(p*7.)+.5*floor(p.yx*3.)),grain(p*.8)*.7+.3*grain(p*4.),max(smoothstep(.0,.02,.02-rain),smoothstep(.45,.8,soaked)));
+        wetted = smoothstep(0.,.2,soaked*1.35*(1.-.78*roof)-spots*.95);
+      }
       if (sandy < .9) {
         float edge = vergeAt(p)+.75*(n-.65);
         float moss = reclaimedAt(p)*smoothstep(.35,.95,n+.25*reclaimedAt(p));
         vec3 lawn = mix(vec3(.075,.13,.04),vec3(.25,.31,.085),n*.7);
-        diffuseColor.rgb = mix(vec3(.48,.33,.19)*(.75+.36*n),lawn,max(smoothstep(-.5,.3,edge),moss*.7));
+        cover_ = max(smoothstep(-.5,.3,edge),moss*.7);
+        bare = 1.-cover_;
+        diffuseColor.rgb = mix(vec3(.48,.33,.19)*(.75+.36*n),lawn,cover_);
         // A patch it has worn bare around the tower.
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.46,.33,.2)*(.75+.36*n),1.-smoothstep(.6,1.35,length(p-vec2(${cairn.x.toFixed(3)},${cairn.z.toFixed(3)}))+.5*(n-.6)));
         // Where the animals have made a way of their own.
@@ -100,6 +110,8 @@ export function ground(scene, burn, sky, shore, trail, weather) {
         // Pale sand would burn out under its eye at night.
         grit /= 1.+1.3*lampLight(field);
         diffuseColor.rgb = mix(diffuseColor.rgb,grit,smoothstep(.3,.62,sandy+.35*(n-.65)));
+        // Rain goes straight in: it darkens sand, and never makes it shine.
+        diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.61,.57),wetted*sandy*(1.-drying));
         damp = smoothstep(.55,1.,damp)*sandy;
       }
       vec4 fire = smoothSoot(p+.12*vec2(grain(p*5.)-.5,grain(p*5.+9.)-.5));
@@ -119,14 +131,30 @@ export function ground(scene, burn, sky, shore, trail, weather) {
         }
         diffuseColor.rgb *= mix(1.,.72,smoothstep(.34,.02,side+.2*(n-.65)));
       }
-      // Rain darkens everything. There is none yet.
-      diffuseColor.rgb *= 1.-.32*soaked;
+      // Bare earth drinks it and goes dark and rich, fallen leaves deepen, and the roots of
+      // the grass hardly change.
+      if (wetted > 0.) diffuseColor.rgb *= mix(vec3(1.),mix(vec3(.82,.86,.84),mix(vec3(.5,.46,.45),vec3(.74,.62,.52),roof),bare),wetted*(1.-sandy)*(1.-black));
       // Cloud shadow drifts over; puddles darken the mud around them.
       diffuseColor.rgb *= mix(.68,1.06,cloudLight(field));
       float q = poolAt(p);
       if (q < 1.7) q += .32*(grain(p*2.6)-.5)+.08*(grain(p*9.)-.5);
+      // It rises in the puddles there are, and finds every other hollow.
+      float rills = 0.;
+      if (brim > .01) {
+        q -= brim*.3*smoothstep(1.7,1.2,q);
+        vec4 r = runoffAt(p+.18*vec2(grain(p*2.1)-.5,grain(p*2.1+5.)-.5));
+        float open_ = max(smoothstep(.35,.75,bare),.0)*(1.-smoothstep(.1,.4,sandy))*(1.-.9*roof)*smoothstep(.1,.5,side);
+        q = min(q,1.5-.85*smoothstep(-.02,.3,r.x+.1*(grain(p*6.)-.5)-(1.-brim*.8))*open_);
+        // What cannot stand runs on down in threads, as long as more is coming.
+        rills = smoothstep(.36,.62,r.y+.12*(grain(p*vec2(5.,5.))-.5))*open_*smoothstep(.1,.5,rain)*brim*(1.-smoothstep(.0,.4,r.x));
+        if (rills > .01) {
+          vec2 way = r.zw*1.7;
+          float s = fract(clock*.8), a = grain((p-way*s*.6)*vec2(9.)), b = grain((p-way*(fract(s+.5))*.6)*9.+3.7);
+          rills *= .35+.65*smoothstep(.42,.72,mix(a,b,abs(2.*s-1.)));
+        }
+      }
       diffuseColor.rgb *= mix(.52,1.,smoothstep(.95,1.4,q));
-      wet = max(smoothstep(1.,.93,q),damp*.34);
+      wet = max(max(smoothstep(1.,.93,q),damp*.34),max(wetted*bare*(1.-sandy)*(1.-roof)*(.1+.2*brim*smoothstep(.45,.8,n)),rills*.55));
       float puddle = smoothstep(1.,.93,q);
       // A shot boils its way through a puddle. The burnt bed shows until the
       // water closes over it from both sides, and leaves its soot on top.
@@ -148,6 +176,12 @@ export function ground(scene, burn, sky, shore, trail, weather) {
         smolder = vec3(1.,.2,.02)*fire.y*(veins*1.9*patches+.3*fire.y*patches+.08)*(1.-wet);
       }
       smolder += diffuseColor.rgb*vec3(.75,.85,.2)*flyLight(field)*1.6;
+      // Wet grit catches the light a grain at a time.
+      if (wetted > .3) {
+        vec2 bit = floor(p*24.);
+        float gleam = step(.982,hash(bit))*(.5+.5*sin(clock*1.7+hash(bit+3.)*40.));
+        smolder += gleam*wetted*max(bare,sandy*.6)*(1.-wet)*(direct*cloudLight(field)*shadowAt(field)*.9+ambient*.18+vec3(1.,.62,.34)*lampLight(field)*1.2);
+      }
       smolder += (diffuseColor.rgb+.015)*vec3(1.,.4,.12)*fireLight(field)*mix(.9,1.3,night);
       vec2 away;
       float beam = fromBeam(p,away);
