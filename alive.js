@@ -1749,7 +1749,7 @@ for (let t = 0; t < 2.6 && flat(at,player) < 8;) {
     things.ford = Math.abs(player.x) < 13 && player.z > 3 && {at:new THREE.Vector3(path(13),0,player.z < 15.7 ? 13 : 18.4), want:.8*wants('ford',26,170), far:8}
     if (wild) {
       const friend = nearby(), flower = blooming()
-      if (friend) things.company = {at:friend.at, want:1.5*wants('company',8,80), with:friend, far:10}
+      if (friend) things.company = {at:friend.at, want:1.5*wants('company',8,150), with:friend, far:10}
       if (flower) things.blossom = {at:flower.at, want:.8*wants('blossom',0,190), far:7, with:flower}
     }
     if (sea) {
