@@ -1,6 +1,5 @@
 node_modules/
 dist/
-.astro/
 .vercel/
 
 # Contains local paths. robot.py rebuilds it.
