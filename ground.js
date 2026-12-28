@@ -1,14 +1,15 @@
 import * as THREE from 'three'
-import { height, poolShader, vergeShader, shadeShader, cairn } from './terrain.js'
+import { height, poolShader, vergeShader, shadeShader, coastShader, cairn } from './terrain.js'
 import { burnShader } from './burn.js'
 import { skyShader } from './sky.js'
+import { beachShader } from './sea.js'
 import { field as open } from './stencil.js'
 
 /* The soil, the trail, scorch marks, and puddles. */
-export function ground(scene, burn, sky) {
+export function ground(scene, burn, sky, shore) {
   const soil = new THREE.MeshStandardMaterial(open)
   soil.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,burn.uniforms,sky)
+    Object.assign(shader.uniforms,burn.uniforms,sky,shore)
     shader.vertexShader = 'varying vec3 field;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nfield = vec3(position.x,position.z,-position.y);')
     shader.fragmentShader = `
@@ -18,6 +19,8 @@ export function ground(scene, burn, sky) {
       ${poolShader}
       ${vergeShader}
       ${shadeShader}
+      ${coastShader}
+      ${beachShader}
       // How black, how hot, how long a puddle stays boiled away here, and how
       // much soot is still afloat once the water has come back.
       vec4 soot(vec2 p) {
@@ -56,6 +59,32 @@ export function ground(scene, burn, sky) {
       vec3 leaves = mix(vec3(.2,.105,.045),vec3(.6,.3,.075),pick*pick2);
       leaves = mix(leaves,vec3(.74,.47,.12),step(.86,pick));
       diffuseColor.rgb = mix(diffuseColor.rgb,leaves,smoothstep(.15,.95,litter+.5*(n-.65)+.35*(pick2-.5)));
+      // Sand: pale and plain, darker where the sea has just been.
+      float sandy = sandAt(p), froth = 0., damp = 0.;
+      if (sandy > .001) {
+        float s = offshore(p);
+        float ripple = sin(s*7.+1.6*sin(p.y*1.3+s*.7)+n*3.)*smoothstep(-1.6,-2.6,s);
+        vec3 grit = mix(vec3(.7,.5,.275),vec3(.83,.63,.37),n*.75+.05*ripple);
+        float speck = hash(floor(p*17.));
+        grit *= 1.-.2*step(.965,speck);
+        grit = mix(grit,vec3(.86,.76,.6),step(.988,hash(floor(p*15.)+7.)));
+        vec2 q = onStrip(p);
+        if (inStrip(q)) {
+          vec4 memory = texture2D(shoreMap,q);
+          damp = memory.w;
+          froth = memory.z;
+          // A print is only ever seen by its lit and shaded sides.
+          vec2 e = vec2(.045);
+          float print = texture2D(printMap,q).x;
+          vec2 lean = vec2(texture2D(printMap,onStrip(p+vec2(e.x,0.))).x-print,texture2D(printMap,onStrip(p+vec2(0.,e.y))).x-print);
+          grit *= clamp(1.-dot(lean,normalize(toSun.xz+vec2(.0001)))*mix(.75,.35,night)+min(print,0.)*.2,.5,1.35);
+        }
+        // Soaked sand is dark and cool, then goes pale in patches as it dries.
+        float soaked = smoothstep(.16,.62,damp+.16*(n-.65));
+        grit = mix(grit,grit*vec3(.5,.49,.5),soaked);
+        diffuseColor.rgb = mix(diffuseColor.rgb,grit,smoothstep(.3,.62,sandy+.35*(n-.65)));
+        damp = smoothstep(.55,1.,damp)*sandy;
+      }
       vec4 fire = smoothSoot(p+.12*vec2(grain(p*5.)-.5,grain(p*5.+9.)-.5));
       float black = smoothstep(.1,.6,fire.x+.35*(n-.65));
       diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p*11.)*.55),black*.9);
@@ -63,12 +92,15 @@ export function ground(scene, burn, sky) {
       diffuseColor.rgb *= mix(.68,1.06,cloudLight(field));
       float q = poolAt(p)+.32*(grain(p*2.6)-.5)+.08*(grain(p*9.)-.5);
       diffuseColor.rgb *= mix(.52,1.,smoothstep(.95,1.4,q));
-      wet = smoothstep(1.,.93,q);
+      wet = max(smoothstep(1.,.93,q),damp*.34);
+      float puddle = smoothstep(1.,.93,q);
       // A shot boils its way through a puddle. The burnt bed shows until the
       // water closes over it from both sides, and leaves its soot on top.
       wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));
-      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.055,.05,.042),wet*.8);
-      if (wet*fire.w > .01) {
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.055,.05,.042),min(wet,puddle)*.8);
+      // What the wash leaves behind on the sand.
+      if (froth > .02 && offshore(p) < .3) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.93,.94,.9),dabs(p,froth*.95-.05,.13)*.85);
+      if (puddle*wet*fire.w > .01) {
         vec2 drift = p+.09*vec2(sin(clock*.31+p.y*2.3),cos(clock*.27+p.x*1.9));
         float scum = smoothstep(0.,.14,fire.w-.1-.78*(.62*grain(drift*3.6)+.38*grain(drift*12.)));
         float ash = grain(drift*15.+3.);
