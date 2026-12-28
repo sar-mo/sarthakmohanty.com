@@ -16,6 +16,9 @@ export function trails() {
   map.needsUpdate = true
   const live = new Set()
   let due = 0
+  // Dew that has been knocked off takes the rest of the morning to settle again.
+  const shaken = new Float32Array(cells*cells)
+  let settling = 0
 
   function stamp(x, z, radius, strength, dx = 0, dz = 0) {
     const reach = Math.ceil(radius/cell)
@@ -27,6 +30,8 @@ export function trails() {
         if (d >= 1) continue
         const force = strength*(1-d*d)
         const k = j*cells+i
+        shaken[k] = Math.max(shaken[k],Math.min(1,force*2.2))
+        live.add(k)
         if (force < press[k]) continue
         press[k] = force
         // Outward from the middle, and along with whatever is passing.
@@ -42,6 +47,14 @@ export function trails() {
     map, stamp,
     update(dt) {
       due += dt
+      if ((settling += dt) > 1) {
+        for (let k = 0; k < shaken.length; k++) if (shaken[k] > 0) {
+          shaken[k] = Math.max(0,shaken[k]-settling/150)
+          data[k*4+3] = 255*shaken[k]
+          map.needsUpdate = true
+        }
+        settling = 0
+      }
       // Recovery is slow, so half the frames are plenty.
       if (due < .03 || !live.size) return
       for (const k of live) {
@@ -51,6 +64,7 @@ export function trails() {
         data[k*4] = 128+127*lean[k*2]
         data[k*4+1] = 128+127*lean[k*2+1]
         data[k*4+2] = 255*Math.min(1,press[k])
+        data[k*4+3] = 255*shaken[k]
       }
       due = 0
       map.needsUpdate = true
@@ -60,6 +74,7 @@ export function trails() {
 
 export const trailShader = `
   uniform sampler2D trailMap;
+  float shakenAt(vec2 p) { return textureLod(trailMap,p/${size}.+.5,0.).a; }
   // xy: which way it lies, z: how flat.
   vec3 trailAt(vec2 p) {
     vec3 t = textureLod(trailMap,p/${size}.+.5,0.).rgb;

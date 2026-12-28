@@ -319,10 +319,13 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color = mix(color,above,sheen);
         // Low sun lies along the sea: strokes tipped toward it go copper, and the
         // ones tipped away keep the violet of the sky behind.
-        float late = smoothstep(.2,.52,shafts)*smoothstep(.1,.8,d);
+        float late = smoothstep(.1,.9,dusk)*smoothstep(.1,.8,d);
         float west = smoothstep(-.06,.27,slope.x+(luck-.5)*.16);
         color *= 1.-.5*late;
         color = mix(color,mix(ambient*vec3(.3,.25,.44),direct*vec3(.34,.3,1.05)*(.5+.5*lit),west),late*mix(.5,.55,west));
+        // At first light it is milky, with pink on the sides that face the land.
+        float east = smoothstep(-.04,.24,-slope.x+(luck-.5)*.14);
+        color = mix(color,mix(ambient*vec3(.62,.78,.88),direct*vec3(.72,.64,.74)*(.4+.6*lit),east),dawn*smoothstep(.1,.8,d)*mix(.34,.5,east));
         // And the sun, broken up: whole strokes catch it or do not.
         vec3 low = normalize(mix(reflect(-view,vec3(0.,1.,0.)),toSun,.3));
         float glint = pow(max(0.,dot(reflect(-view,normal),low)),30.);

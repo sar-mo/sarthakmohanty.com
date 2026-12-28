@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { skyShader } from './sky.js'
-import { poolShader } from './terrain.js'
+import { coastShader, hillShader, poolShader } from './terrain.js'
 import { waterShader } from './water.js'
 
 const screen = `
@@ -31,7 +31,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     image:{value:frame.texture}, depth:{value:frame.depthTexture},
     toWorld:{value:new THREE.Matrix4()}, toScreen:{value:new THREE.Matrix4()},
     view:{value:new THREE.Vector3()}, sideways:{value:new THREE.Vector3()}, upward:{value:new THREE.Vector3()}, texel:{value:new THREE.Vector2()},
-    sunColor:{value:sun.color}, haze:{value:scene.background}, clock:{value:0}, focus:{value:.4}, simple:{value:0}
+    sunColor:{value:sun.color}, haze:{value:scene.background}, clock:{value:0}, centre:{value:new THREE.Vector3()}, focus:{value:.4}, simple:{value:0}
   }
   const common = `
     varying vec2 at;
@@ -128,6 +128,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${common}
     ${sane}
     uniform sampler2D glow;
+    uniform vec3 centre;
+    ${coastShader}
+    ${hillShader}
     ${poolShader}
     ${waterShader}
     // Damp sand only shows what stands right on it; open water shows it all.
@@ -177,6 +180,17 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         float facing = -dot(slope,normalize(toSun.xz));
         color *= 1.+wet*clamp(facing*1.5,-.36,.6);
         color += wet*sunColor*pow(max(0.,facing),3.)*.5;
+      }
+      // Fog lies in the low places before the sun has got to it. Whatever stands
+      // up out of it stays clear, and so does the air around the robot.
+      if (dawn > .02) {
+        vec3 p = worldAt(at,d);
+        float above = max(0.,p.y-hillAt(p.xz));
+        vec2 drift = p.xz*.021+vec2(clock*.0042,-clock*.0016);
+        float bank = textureLod(cloudMap,drift,0.).r*.65+textureLod(cloudMap,drift*2.7+.3,0.).r*.35;
+        float thick = (.07+.44*smoothstep(.4,.68,bank))*exp(-above*1.25);
+        thick *= .3+.7*smoothstep(1.2,6.5,length(p.xz-centre.xz));
+        color = mix(color,haze*mix(.86,1.04,cloudLight(p)),thick*dawn);
       }
       vec4 light = texture2D(glow,at);
       color += light.rgb*mix(.55,1.1,night);
@@ -236,6 +250,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     },
     render(time, focus) {
       shared.clock.value = time
+      shared.centre.value.copy(focus)
       const slide = enlarge.uniforms.slide.value.set(0,0)
       if (this.steady) {
         const pixel = (camera.top-camera.bottom)/camera.zoom/frame.height
