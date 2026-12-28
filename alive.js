@@ -15,10 +15,10 @@ const open = [-9.5,4.6]
 const roams = ({x,z}) => Math.hypot(x,z) < home || x < -9 && Math.abs(z) < 13 && seaward(x,z) < 1.1 ||
   Math.abs(x+3) < 11 && z > 0 && z < 19.4 || Math.hypot(x-17,z-6) < 6.5
 // Who it likes to watch, and how close it dares to come.
-const shy = {rabbit:3.5, bird:3.6, gull:4, crab:2.6, duck:3.5, duckling:3.4, snail:2}
+const shy = {rabbit:3.5, bird:3.6, gull:4, crab:3.5, duck:4.1, duckling:4, snail:2}
 const kinds = Object.keys(shy)
 // What they are up to, or the mood they are in, when they will not play.
-const busy = new Set(['flying','flee','defend','under','peek','dive','bound','alarm','lure','lead','rush','chase'])
+const busy = new Set(['flying','flee','defend','under','peek','dive','bound','alarm','lure','lead','rush','chase','travelling','resting','sleeping'])
 
 // A damped spring. Damping below one leaves a little overshoot.
 function spring(value, frequency, damping) {
@@ -380,6 +380,33 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     } else {
       for (const nod of [.2,-.04,.2,-.04]) { intent.lean = nod; intent.height = -nod*1.6; yield* rest(.24) }
     }
+  }
+
+  // They left before it could say hello. It watches them go, and wilts.
+  function* missed({at,hidden}) {
+    // Somebody else will do, and sooner than usual.
+    last.company = clock-34
+    intent.goal = null
+    intent.gaze = hidden ? null : at
+    intent.roll = 0
+    intent.height = .1
+    intent.neck = .16
+    intent.eye = 1.6
+    perk(1.6)
+    for (let t = 0; t < .8;) {
+      if (!hidden) intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+      t += yield
+    }
+    intent.gaze = null
+    intent.yaw = intent.face = viewYaw+either(.5)
+    intent.neck = 0
+    yield* ease(.45,k => { intent.height = .1-.4*k; intent.pitch = -.35*k; intent.lid = 1-.4*k })
+    yield* rest(.45)
+    intent.lid = 1
+    intent.pitch = intent.height = 0
+    wiggle = .5
+    blink()
+    yield* rest(.3)
   }
 
   const behaviors = {
@@ -1672,7 +1699,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.eye = 1.4
       intent.roll = either(.16)
       yield* rest(.35)
-      if (!inSight(friend)) return
+      if (!inSight(friend)) return yield* missed(friend)
       intent.roll = 0
       intent.height = -.16
       // Round to a side of them from which both faces can be seen.
@@ -1680,30 +1707,38 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       let best = Infinity
       for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
         const angle = front+side*turn, x = at.x-Math.sin(angle)*keep, z = at.z-Math.cos(angle)*keep
-        const cost = Math.hypot(x-player.x,z-player.z)*.7+2.4*Math.abs(turn-.9)
+        const cost = Math.hypot(x-player.x,z-player.z)*.7+2.4*Math.abs(turn-.9)+(visible(spot.set(x,0,z)) ? 0 : 2.5)
         if (within(x,z) > -.6) continue
         // Not through the middle of them.
         const dx = x-player.x, dz = z-player.z, t = clamp(((at.x-player.x)*dx+(at.z-player.z)*dz)/(dx*dx+dz*dz || 1),0,1)
         if (cost >= best || Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) < keep*.72 || !free(spot.set(x,0,z),.05)) continue
         best = cost; stand.set(x,0,z)
       }
-      if (best < 9) yield* travel(stand,1.7,.15,() => !inSight(friend) || flat(at,player) < keep*.7,1.4)
+      // Quick while it is far off, and on tiptoe for the last of it: they mind the
+      // hurry more than they mind him.
+      let crept = 0
+      if (best < 9) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > 2.6 && flat(at,player) < keep+.8,1.4),dt => {
+        const near = flat(at,player) < keep+2
+        if (near) crept += dt
+        intent.speed = near ? 1 : 2.4
+        intent.height = near ? -.24 : -.05
+      })
       else if (flat(at,player) > keep+.6) {
         const away = flat(at,player), go = away-keep
         stand.set(player.x+(at.x-player.x)/away*go,0,player.z+(at.z-player.z)/away*go)
         if (free(stand)) yield* travel(stand,1.6,.12,() => !inSight(friend) || flat(at,player) < keep,1.2)
       }
-      if (!inSight(friend)) return
+      if (!inSight(friend)) return yield* missed(friend)
       intent.height = -.4
       intent.neck = .06
       for (let t = 0; t < 1.1; ) {
-        if (!inSight(friend) || flat(at,player) >= 8) return
+        if (!inSight(friend) || flat(at,player) >= 8) return yield* missed(friend)
         intent.face = Math.atan2(player.x-at.x,player.z-at.z)
         intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
         intent.roll = t < .55 ? .24 : -.22
         t += yield
       }
-      if (!inSight(friend)) return
+      if (!inSight(friend)) return yield* missed(friend)
       // It cannot help itself.
       intent.roll = 0
       intent.height = .05
@@ -1716,7 +1751,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       intent.height = -.3
       intent.eye = 1.7
       yield* rest(.5)
-      if (!inSight(friend)) return
+      if (!inSight(friend)) return yield* missed(friend)
       // Its turn, then theirs: it does what they do, as well as something that
       // shape can, and they show it how that really goes.
       const {kind} = friend
@@ -1891,13 +1926,13 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   }
 
   // Someone to watch, who is on the ground and was not the last one either.
-  function inSight({at,hidden}) {
-    return !hidden && at.y > -1.4 && at.y-height(at.x,at.z) < 1.4
+  function inSight({at,hidden,out,here}) {
+    return !hidden && out !== false && here !== false && at.y > -1.4 && at.y-height(at.x,at.z) < 1.4
   }
   // Worth walking up to: someone who is up, about, able to answer, and not
   // already leaving. A crab down its hole and a gull out at sea are on the list too.
   function willing(friend) {
-    return friend.reply && !friend.asleep && friend.out !== false && friend.here !== false && !friend.flying && !friend.panic &&
+    return friend.reply && !friend.asleep && !friend.flying && !friend.panic &&
       !(friend.mood > .5) && !busy.has(friend.mood) && !busy.has(friend.doing) && within(friend.at.x,friend.at.z) < -.6 && inSight(friend)
   }
   function nearby() {
