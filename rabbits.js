@@ -134,7 +134,7 @@ export function rabbits(world) {
   }
   function refugeFor(b) {
     const mate = pair[1-b.i]
-    const safe = h => h !== b.home && away(h,robot.at) > 1.8
+    const safe = h => h !== b.home && away(h,robot.at) > 1.8 && !life.hot(h.x,h.z+.4)
     // Both can shelter underground through one entrance when the others are guarded.
     return burrows.find(h => h !== mate.home && safe(h)) || (mate.hidden && safe(mate.home) ? mate.home : null)
   }
@@ -142,7 +142,7 @@ export function rabbits(world) {
   function launch(b) {
     const {at,goal,panic} = b, d = away(at,goal)
     if (d < .13) return arrive(b)
-    if (b.next === 'hide' && away(goal,robot.at) < 1.6) {
+    if (b.next === 'hide' && (away(goal,robot.at) < 1.6 || life.hot(goal.x,goal.z+.4))) {
       const refuge = refugeFor(b)
       if (refuge) { b.home = refuge; return go(b,refuge,'hide') }
     }
@@ -153,6 +153,7 @@ export function rabbits(world) {
       const a = angle+(i%2 ? -1 : 1)*Math.ceil(i/2)*.34
       const dx = sin(a)*length, dz = cos(a)*length, x = at.x+dx, z = at.z+dz
       if (!clear(x,z) || !clear(at.x+dx*.5,at.z+dz*.5)) continue
+      if (life.hot(x,z,.9) && !life.hot(at.x,at.z,.9)) continue
       if (!mate.hidden) {
         const other = mate.air ? mate.to : mate.at
         if (mate.air && hypot(x-mate.at.x,z-mate.at.z)<.68) continue
@@ -297,7 +298,7 @@ export function rabbits(world) {
           b.left = .5
           return
         }
-        if (away(b.at,robot.at) < 2.65 || life.weather.rain.value > .45) { b.left = 1; return }
+        if (away(b.at,robot.at) < 2.65 || life.hot(b.home.x,b.home.z+.6,2) || life.weather.rain.value > .45) { b.left = 1; return }
         b.heading = b.yaw = 0
         b.hidden = false; b.root.visible = true; b.panic = false
         return wait(b,'peek','flat',.74)

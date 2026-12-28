@@ -75,9 +75,9 @@ export function songbirds(world) {
   const beside = [inTree('near',-1.62,.36,3.5), inTree('nearer',-1.92,.4,3.6)]
   places.push(...beside)
   const cup = {key:'nest', kind:'nest', high:true, at:out => out.copy(home.at).setY(home.at.y+home.rim*1.2)}
-  // A place on the edge of the nest, on the side the leaves leave open to view.
+  // A place on the edge of the nest, on the side that stands out against the grass below.
   const rimmed = () => {
-    const side = front-1.57+between(-.4,.4)
+    const side = front+1.9+between(-.3,.3)
     return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at:out => out.copy(home.at).add(sway.set(Math.sin(side)*.3,home.rim-.015,Math.cos(side)*.3))}
   }
   // Bulrush heads and the tops of bushes. A stalk dips when someone settles.
@@ -102,7 +102,7 @@ export function songbirds(world) {
 
   const clear = (x, z, size = .16) => { for (const o of obstacles) if (o.gap(x,z)+.8 < size) return false; return true }
   // Ground low enough to see and be seen on.
-  const bare = (x, z) => wet(x,z) > 1.02 && sand(x,z) < .7 && clear(x,z) && (verge(x,z) < -.3 && reclaimed(x,z) < .55 || shade(x,z) > .5 && Math.abs(Math.hypot(x-grove.x,z-grove.z)-2) < .6 || within(x,z) > .4)
+  const bare = (x, z) => wet(x,z) > 1.02 && !life.hot(x,z) && sand(x,z) < .7 && clear(x,z) && (verge(x,z) < -.3 && reclaimed(x,z) < .55 || shade(x,z) > .5 && Math.abs(Math.hypot(x-grove.x,z-grove.z)-2) < .6 || within(x,z) > .4)
   /* A patch of ground around somewhere, or null. */
   function patch(around, reach, test = bare, tries = 40) {
     for (let i = 0; i < tries; i++) {

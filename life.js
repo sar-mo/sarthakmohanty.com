@@ -7,11 +7,30 @@
 export function living() {
   const all = []
   const holds = new Map()
+  const singed = new Map()
+  let fires = [], look = 0, clock = 0
   // No rain yet. Everything that would care already asks: `rain` is how hard it
   // is coming down and `wet` is how soaked the ground is, both from 0 to 1.
   const weather = {rain:{value:0}, wet:{value:0}}
   return {
     all, weather,
+    /* Is something burning within reach of a spot? */
+    hot(x, z, reach = 1.4) { return fires.some(flame => Math.hypot(flame.x-x,flame.z-z) < reach) },
+    /* Nobody stays beside a fire. Each is told now and then, not every frame. */
+    heat(dt, blaze) {
+      clock += dt
+      if ((look += dt) < .4) return
+      look = 0
+      fires = blaze.burning.filter(flame => flame.age > flame.wait)
+      if (!fires.length) return
+      for (const thing of [...all]) {
+        if (!thing.startled || thing.hidden || clock-(singed.get(thing) ?? -9) < 2.5) continue
+        const flame = fires.find(({x,y,z}) => Math.hypot(x-thing.at.x,z-thing.at.z) < 1.5 && Math.abs(thing.at.y-y) < 1.4)
+        if (!flame) continue
+        singed.set(thing,clock)
+        thing.startled(flame,.7,'fire')
+      }
+    },
     /* The ground soaks in a couple of minutes and takes many more to dry. */
     update(dt) {
       const {rain,wet} = weather
