@@ -120,7 +120,15 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     const along = (center.x-point.x)*view.x + (center.z-point.z)*view.z
     const across = (center.x-point.x)*view.z - (center.z-point.z)*view.x
     return along < 0 || along > 3.2 || Math.abs(across) > radius - .9
-  })
+  }) && !shaded(point)
+  // The hibiscus is wider than the part of it he can bump into.
+  const shaded = point => {
+    const bush = wild?.hibiscus
+    if (!bush?.at) return false
+    const far = Math.hypot(view.x,view.z), dx = bush.at.x-point.x, dz = bush.at.z-point.z
+    const along = (dx*view.x+dz*view.z)/far, across = (dx*view.z-dz*view.x)/far
+    return along > 0 && along < 3.4 && Math.abs(across) < 1.9
+  }
 
   // Fan out from the direct route and take the smallest detour that is open.
   function route(goal) {
@@ -2039,7 +2047,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     guest:{chase:4, sniff:1.4},
     company:{mirror:1.5, chase:.8, bump:.4},
     ford:{company:1.6, mirror:.5},
-    twin:{company:3, chase:1.5},
+    twin:{company:.3, chase:1.5},
     blossom:{dare:1.5, comb:1.5}
   }
 
