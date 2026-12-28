@@ -127,6 +127,16 @@ export const tread = (x, z) => {
 // and the one to the east is where the rabbits dig.
 const knolls = [[7.3,-.6,27,.72],[20.5,.6,24,.95],[12.5,21,30,.8],[-4.5,21.5,34,.95],[26,13,30,.8],[-13.5,-4,26,.55],[15,-6,34,.7]]
 
+// A step in the ground on its south side, turf on top and rock in its face, with
+// the rabbits' front doors along the foot of it. 1 is how high it stands.
+export const ledge = {x:21.3, wide:3.9, tall:.92}
+export const ledgeFoot = x => 1.76-.13*(x-19.4)+.1*Math.sin(x*2.1)
+const ledgeRise = (x, z) => {
+  const back = ledgeFoot(x)-z, side = Math.abs(x-ledge.x)
+  if (back < 0 || back > 6 || side > ledge.wide) return 0
+  return ledge.tall*smooth(0,.75,back)*(1-smooth(1,6,back))*(1-smooth(2.3,ledge.wide,side))
+}
+
 // The lie of the land without its small dips, for whatever has to follow it.
 export const hillShader = `
   ${streamShader}
@@ -139,6 +149,8 @@ export const hillShader = `
       float k = max(0.,1.-dot(d,d)/knolls[i].z);
       y += knolls[i].w*k*k*(3.-2.*k);
     }
+    float back = 1.76-.13*(p.x-19.4)+.1*sin(p.x*2.1)-p.y;
+    if (back > 0. && back < 6.) y += ${ledge.tall.toFixed(2)}*smoothstep(0.,.75,back)*(1.-smoothstep(1.,6.,back))*(1.-smoothstep(2.3,${ledge.wide.toFixed(2)},abs(p.x-${ledge.x.toFixed(2)})));
     return carved(p,mix(y,${tide.toFixed(2)},smoothstep(-9.5,-4.2,offshore(p))));
   }
 `
@@ -174,6 +186,7 @@ export function height(x, z) {
     const k = 1-d2/mound[2]
     y += mound[3]*k*k*(3-2*k)
   }
+  if (x > 17) y += ledgeRise(x,z)
   for (const pool of pools) {
     if (Math.abs(x-pool.x) > 1.8*pool.rx || Math.abs(z-pool.z) > 1.8*pool.rz) continue
     const q = Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)

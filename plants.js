@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { burrows, cropped, within } from './plot.js'
 import { height, sand, shoreline } from './terrain.js'
 import { post } from './meadow.js'
 import { mix, planter, sprig } from './sprig.js'
@@ -175,15 +176,22 @@ export function plants(world) {
   live('parsley',parsleys,12.2,6.6,1,.4,.6,tall)
   drift('parsley',parsleys,12.1,7,4,.6,1.5,tall)
 
+  // The rabbits' lawn: whatever is left is short, or tastes bad.
+  const lawnful = (x, z) => cropped(x,z) > .35 && within(x,z) < -.35 && burrows.every(b => Math.hypot(x-b.x,(z-b.z-.6)*.8) > .95)
+  drift('daisy',daisies,21.9,3.75,15,2.5,1,{gap:.3,size:[.75,.9],tall:[.42,.55],fits:lawnful})
+
   // Ferns in the cool between the boulders and on their shaded side.
   const shaded = {gap:.62,spin:3,size:[1.55,2],fits:dry}
   drift('fern',ferns,5.7,-8.6,5,.8,.7,shaded)
   drift('fern',ferns,-4.6,-2.6,4,.45,.8,shaded)
   drift('fern',ferns,9.6,7.3,3,.4,.7,shaded)
 
+  drift('fern',ferns,17.7,2.2,3,.4,.5,{...shaded,size:[1.3,1.6]})
+  drift('fern',ferns,25,1.2,2,.4,.4,{...shaded,size:[1.2,1.5]})
+
   // Shrubs: a pair by the garden, one of them in flower, and one on its own to
   // the west. Solid enough to walk round.
-  for (const [shape,x,z,size,squat] of [[hawthorn,12.1,4.3,1.12,1],[rose,11.2,5.5,.8,.92],[hawthorn,-10.6,-6.3,1.05,.85],
+  for (const [shape,x,z,size,squat] of [[hawthorn,12.1,4.3,1.12,1],[rose,11.2,5.5,.8,.92],[hawthorn,-10.6,-6.3,1.05,.85],[rose,22.9,-.55,.95,.8],
     // The hibiscus is the showpiece of a thicket: buckthorn at its back keeps
     // the wind off it, as it does wherever a garden meets a beach.
     [buckthorn,-13.1,2.95,.86,.86],[buckthorn,-11.75,3.75,.62,.8]]) {
