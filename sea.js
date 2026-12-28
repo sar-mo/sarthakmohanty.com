@@ -31,9 +31,11 @@ export function coast(coarse) {
   }
   const hits = Array.from({length:most}, () => new THREE.Vector4(0,0,1,0))
   const soles = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
+  // Whatever stands in the water: four legs, and then rocks.
+  const stands = Array.from({length:most+4}, () => new THREE.Vector4(0,0,0,0))
   const material = new THREE.ShaderMaterial({
     depthTest:false, depthWrite:false, glslVersion:THREE.GLSL3,
-    uniforms:{seaTime:uniforms.seaTime, was:{value:null}, marks:{value:null}, dt:{value:0}, hits:{value:hits}, soles:{value:soles}},
+    uniforms:{seaTime:uniforms.seaTime, was:{value:null}, marks:{value:null}, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, stands:{value:stands}},
     vertexShader:`out vec2 at; void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }`,
     fragmentShader:`
       layout(location = 0) out vec4 shore;
@@ -41,7 +43,7 @@ export function coast(coarse) {
       in vec2 at;
       uniform sampler2D was, marks;
       uniform float seaTime, dt;
-      uniform vec4 hits[${most}], soles[4];
+      uniform vec4 hits[${most}], soles[4], stands[${most+4}];
       ${coastShader}
       ${shoreShader}
       void main() {
@@ -87,6 +89,12 @@ export function coast(coarse) {
         foam = max(foam,lip*.8);
         float front = covered ? exp(-over*4.2) : 0.;
         foam = max(foam,front*(move > 0. ? .92 : .5*smoothstep(-1.4,-.1,move)));
+        // A little froth clings to anything standing in it, more as it goes by.
+        if (covered) for (int i = 0; i < ${most+4}; i++) {
+          if (stands[i].w <= 0.) continue;
+          float ring = length(vec2(s-stands[i].x,z-stands[i].y))-stands[i].z;
+          foam = max(foam,exp(-ring*ring*90.)*stands[i].w*(.34+.5*smoothstep(.05,.3,wave.x)+.3*min(1.,abs(move))));
+        }
         shore = vec4(level,rise,foam,wet);
 
         // Footprints: a hollow with the sand pushed up around it.
@@ -113,7 +121,7 @@ export function coast(coarse) {
   let used = 0
   let started = false
   return {
-    uniforms, soles,
+    uniforms, soles, stands,
     /* Shove the surface down at a point. */
     push(x, z, radius, force) {
       const s = offshore(x,z)
@@ -305,7 +313,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // On the darkest nights something in the water answers a footstep.
         color += vec3(.05,.55,.6)*night*smoothstep(.05,.22,abs(memory.x))*.5;
 
-        float cover = s < 0. ? .18+.27*smoothstep(0.,1.4,s+edge) : mix(.45,1.,smoothstep(.02,.62,d));
+        float cover = mix(.18+.27*smoothstep(0.,1.4,s+edge),1.,smoothstep(.03,.66,d)*smoothstep(0.,.9,s));
         cover = max(cover,dab*.96);
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
@@ -372,6 +380,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
       return (wash(z,time)-wash(z,time-.05))/.05*(1-THREE.MathUtils.smoothstep(s,-.2,1.8))
     },
     push:shore.push, drops,
+    /* Rocks and such, which stay where they are. */
+    around(things) { things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true,pace:0})) },
 
     /* A shot out over the water: it tears a line of spray along the surface. */
@@ -428,10 +438,12 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
       feet.forEach((foot,i) => {
         const {position,at} = foot
-        const s = offshore(position.x,position.z)
+        const s = offshore(position.x,position.z), stand = shore.stands[i]
+        stand.w = 0
         if (s < strip.from || s > strip.to) { foot.down = true; at.copy(position); return }
         const up = position.y-height(position.x,position.z)-.185, over = water(position.x,position.z,time)
         const down = up < .03
+        if (over > .03 && up < over) stand.set(s,position.z,.17,.85)
         const pace = Math.hypot(position.x-at.x,position.z-at.z)/dt
         if (down && over < .012) shore.soles[i].set(position.x,position.z,yaw,foot.down ? .12 : 1)
         if (over > .012 && up < over) {
