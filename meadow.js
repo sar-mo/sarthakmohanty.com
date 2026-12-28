@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from './terrain.js'
 import { solid } from './stencil.js'
 import { charred, regrow } from './burn.js'
@@ -61,7 +61,9 @@ export function meadow(scene, sky) {
   // Lit as if open to the sky, like the grass, or they stand there like burnt sticks.
   for (let i = 0; i < stalk.attributes.normal.count; i++) stalk.attributes.normal.setXYZ(i,0,1,0)
   const stems = new THREE.InstancedMesh(stalk, new THREE.MeshStandardMaterial({color:'#6f943c',...solid}), 1700)
-  const petals = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), new THREE.MeshStandardMaterial(solid), 1700)
+  // Twelve shared corners, not sixty: there are well over a thousand of these.
+  const bead = new THREE.IcosahedronGeometry(1).deleteAttribute('normal').deleteAttribute('uv')
+  const petals = new THREE.InstancedMesh(mergeVertices(bead), new THREE.MeshStandardMaterial({flatShading:true,...solid}), 1700)
   // Petals hold a little of the day's light after dark.
   if (sky) petals.material.onBeforeCompile = shader => {
     shader.uniforms.night = sky.night
