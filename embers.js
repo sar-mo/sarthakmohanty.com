@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height, surface, tide } from './terrain.js'
+import { flood, height, surface, tide } from './terrain.js'
 import { glowing } from './stencil.js'
 
 const limit = 1000
@@ -118,7 +118,7 @@ export function embers(scene) {
           const x = fire.x+fire.dx*s-fire.dz*w
           const z = fire.z+fire.dz*s+fire.dx*w
           // Water does not smoulder.
-          if (height(x,z) > tide+.05) spawn(x,height(x,z)+between(.05,.3),z)
+          if (height(x,z) > tide+flood.value+.05) spawn(x,height(x,z)+between(.05,.3),z)
         }
         for (; fire.hot > 1; fire.hot--) somewhere((x,y,z) => ember(x,y,z,between(-.3,.4),between(.5,1.8),between(-.3,.3)))
         for (; fire.grey > 1; fire.grey--) somewhere((x,y,z) => smoke(x,y,z))

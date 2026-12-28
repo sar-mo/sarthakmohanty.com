@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { deep, height, offshore, shoreline } from './terrain.js'
+import { deep, height, seaward, waterline } from './terrain.js'
 
 /*
  * Leaves that have ended up in the sea. The wash picks them up, carries them in
@@ -18,7 +18,7 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
     const leaf = {at:new THREE.Vector3(), turn:new THREE.Euler(0,0,0,'YXZ'), speed:new THREE.Vector3(), spin:0, size:between(.17,.27), phase:between(0,9), air:false, age:between(0,60), lasts:between(60,140)}
     // Mostly in little gatherings, the way things wash up together.
     const z = -13+26*((i%5)+.5)/5+between(-2.2,2.2), s = i%3 ? between(-2.9,-.4) : between(.1,3.4)
-    leaf.at.set(shoreline(z)-s,0,z)
+    leaf.at.set(waterline(z)-s,0,z)
     leaf.at.y = height(leaf.at.x,z)
     leaf.turn.set(-Math.PI/2+between(-.2,.2),between(0,6.3),between(-.2,.2))
     mesh.setColorAt(i,tint.copy(tones[i%tones.length]).multiplyScalar(between(.7,1)))
@@ -72,7 +72,7 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
         } else {
           if (over > .012) {
             // Afloat: it goes where the water goes, turning as it does.
-            const s = offshore(at.x,at.z)
+            const s = seaward(at.x,at.z)
             speed.x += (sea.drag(at.x,at.z)*(s < 1.8 ? 1 : .55)+.05*Math.sin(time*.3+leaf.phase)-speed.x)*(1-Math.exp(-5*dt))
             speed.z += (.1*Math.sin(time*.23+leaf.phase*2)+.12*speed.x*Math.sin(at.z*1.3)-speed.z)*(1-Math.exp(-2*dt))
             if (s > deep+2.5) speed.x += dt*.5
@@ -99,12 +99,12 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
           if (squall > .35 && Math.random() < dt*squall*(over > .012 ? .5 : 1.3)) throwUp(leaf,gusts.direction.x*4,between(.6,1.8),gusts.direction.z*4)
           // Far enough up the beach that nothing will come for it, or old: it
           // goes, and another drifts in from out at sea.
-          if (leaf.age > leaf.lasts || at.x > shoreline(at.z)+7) leaf.fading = (leaf.fading ?? 0)+dt/2
+          if (leaf.age > leaf.lasts || at.x > waterline(at.z)+7) leaf.fading = (leaf.fading ?? 0)+dt/2
           if (leaf.fading >= 1) {
             leaf.fading = 0
             leaf.age = 0
             at.z = between(-15,16)
-            at.x = shoreline(at.z)-deep-between(1,2.4)
+            at.x = waterline(at.z)-deep-between(1,2.4)
             at.y = height(at.x,at.z)+sea.water(at.x,at.z)
           }
         }

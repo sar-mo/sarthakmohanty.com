@@ -24,6 +24,8 @@ export const deep = 2.3
 // does to the waterline. The beach keeps its shape; only the water moves.
 export const flood = {value:0}
 export const seaward = (x, z) => offshore(x, z) + flood.value * 11
+// Where the water's edge is now, between waves.
+export const waterline = z => shoreline(z) + flood.value * 11
 export const floodShader = `
   uniform float flood;
   float seaward(vec2 p) { return offshore(p)+flood*11.; }
@@ -32,7 +34,7 @@ export const floodShader = `
 // The bed, from the shallows up to where the meadow takes over.
 function beach(s, z) {
   // Shallow enough to wade as far as the edge of the world, then it drops away.
-  if (s > 0) return tide - .07 * s + .001 * s * s - .03 * Math.max(0, s - 17) ** 2
+  if (s > 0) return tide - .09 * s + .0027 * s * s - .03 * Math.max(0, s - 17) ** 2
   return tide - .1 * s + .035 * smooth(0, 3, -s) * Math.sin(z * .7 + s * 1.3) + .016 * Math.max(0, -s - 3) ** 2
 }
 // How sandy the ground is, from 0 to 1. The meadow gives out unevenly.
@@ -98,7 +100,7 @@ export function height(x, z) {
   return y
 }
 // Where something falling would land: the ground, or the sea lying over it.
-export const surface = (x, z) => Math.max(height(x,z),tide)
+export const surface = (x, z) => Math.max(height(x,z),tide+flood.value)
 
 export const poolShader = `
   const vec4 pools[${pools.length}] = vec4[](${pools.map(p => `vec4(${[p.x,p.z,p.rx,p.rz].map(v => v.toFixed(3)).join(',')})`).join(',')});

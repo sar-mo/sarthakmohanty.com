@@ -1,7 +1,7 @@
 import { atmosphere } from './atmosphere.js'
 import { effects } from './effects.js'
 import { surf } from './surf.js'
-import { height, offshore, reclaimed, sand, seaward, shade, shoreline, tide, verge, wet } from './terrain.js'
+import { flood, height, reclaimed, sand, seaward, shade, tide, verge, waterline, wet } from './terrain.js'
 
 /*
  * Listens to the world and gives it a voice. Browsers stay silent until the
@@ -148,9 +148,9 @@ export function sound({feet, side, oak, plank, edge, blaze, stones, clocks, pudd
       clock += dt
       if (!heard()) return
       air.update(dt,{night,wind:Math.min(1,wind),fire:Math.min(1,fires.reduce((sum,fire) => sum+fire.w,0)*.4)})
-      near = Math.max(0,Math.min(1,1+(offshore(player.x,player.z)+1)/13))
-      const coast = shoreline(player.z)-1.5
-      swell.update(dt,{near,side:Math.max(-1,Math.min(1,side({x:coast,y:tide,z:player.z}))),night,wind:Math.min(1,wind)})
+      near = Math.max(0,Math.min(1,1+(seaward(player.x,player.z)+1)/13))
+      const coast = waterline(player.z)-1.5
+      swell.update(dt,{near,side:Math.max(-1,Math.min(1,side({x:coast,y:tide+flood.value,z:player.z}))),night,wind:Math.min(1,wind)})
       play.charge(charge)
 
       if (clock > hello) {
