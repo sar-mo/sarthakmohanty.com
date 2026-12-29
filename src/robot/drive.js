@@ -10,8 +10,8 @@ import { wrap } from './range.js'
 const {clamp, smoothstep} = THREE.MathUtils
 // Seconds since the last command. Past the grace period the robot is on its own.
 const grace = 1.2
-// From inside he waits longer: whoever stands still in there is looking at something.
-const patience = 9
+// From inside he waits a little longer: whoever stands still in there may be looking at something.
+const patience = 3.5
 // How far his lens is ahead of him, and how much closer than his body it may come to anything.
 const nose = .95, slim = .55
 

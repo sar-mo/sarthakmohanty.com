@@ -8,6 +8,8 @@ import { within } from './ready.js'
  * until the graphics card has built all of it; see eyes.js.
  */
 const worn = new Set(), waiting = [], brought = new Set()
+// A layer for drawing one thing by itself.
+const alone = 9
 let on = false, joined = false, built = null
 const dress = (material, much) => {
   if (much) material.defines.INSIDE = ''
@@ -56,7 +58,31 @@ export const inside = {
         await new Promise(requestAnimationFrame)
       }
       const fresh = renderer.info.programs.filter(program => !known.has(program))
-      await within((async () => { while (!fresh.every(program => program.isReady())) await new Promise(done => setTimeout(done,20)) })(),6)
+      await within((async () => { while (!fresh.every(program => program.isReady())) await new Promise(done => setTimeout(done,20)) })(),20)
+      // A shader is only really finished the first time something is drawn with it, and what it
+      // draws has to be sent over first. So that is done too, one a frame, and painted over at once.
+      const lit = []
+      scene.traverse(thing => { if (thing.isLight) lit.push(thing) })
+      for (const thing of jobs.values()) {
+        const {material, visible, frustumCulled} = thing, change = worn.has(material) && !on
+        const {autoUpdate} = renderer.shadowMap, layers = camera.layers.mask, parents = []
+        for (let up = thing.parent; up; up = up.parent) { parents.push([up,up.visible]); up.visible = true }
+        if (change) dress(material,true)
+        for (const one of [thing,...lit]) one.layers.enable(alone)
+        camera.layers.set(alone)
+        thing.visible = true
+        thing.frustumCulled = renderer.shadowMap.autoUpdate = false
+        renderer.setRenderTarget(post.frame)
+        renderer.render(scene,camera)
+        renderer.setRenderTarget(null)
+        renderer.shadowMap.autoUpdate = autoUpdate
+        for (const one of [thing,...lit]) one.layers.disable(alone)
+        camera.layers.mask = layers
+        for (const [up,was] of parents) up.visible = was
+        Object.assign(thing,{visible,frustumCulled})
+        if (change) dress(material,false)
+        await new Promise(requestAnimationFrame)
+      }
     })()
   }
 }

@@ -15,8 +15,8 @@ const lean = .42
  * whenever there is water for him to be in. From his eyes the rocks and trees are too,
  * for the most of them that is seen in a puddle is above the edge of the picture.
  */
-export function twin(renderer, scene) {
-  const target = (w, h) => new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:4})
+export function twin(renderer, scene, coarse) {
+  const target = (w, h) => new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:coarse ? 2 : 4})
   const small = target(208,208), full = target(4,4), around = target(4,4)
   const inside = new THREE.PerspectiveCamera(), above = new THREE.OrthographicCamera(-1.9,1.9,1.9,-1.9,1,40)
   const ahead = new THREE.Vector3(), up = new THREE.Vector3(), to = new THREE.Vector3(), eyeAt = new THREE.Vector3()
@@ -25,8 +25,11 @@ export function twin(renderer, scene) {
   const plane = new THREE.Plane(), clip = new THREE.Vector4(), corner = new THREE.Vector4()
   // `ownHere` says how much there is of the pictures taken through the same frame as the view,
   // and `ownPart` which piece of that frame is being drawn: a photograph is not all of it.
-  const shown = {ownMap:{value:small.texture}, ownScreen:{value:new THREE.Matrix4()}, ownLevel:{value:-99}, ownHere:{value:0}, aroundMap:{value:around.texture}, ownPart:{value:new THREE.Vector4(0,0,1,1)}}
-  let him = null, face = null, neck = null, glow = null, level = null, things = null
+  const shown = {ownMap:{value:small.texture}, ownScreen:{value:new THREE.Matrix4()}, ownLevel:{value:-99}, ownHere:{value:0}, aroundMap:{value:around.texture}, aroundScreen:{value:new THREE.Matrix4()}, ownPart:{value:new THREE.Vector4(0,0,1,1)}}
+  let him = null, face = null, neck = null, glow = null, things = null
+  // The water he is in: how high it stands, and how much there is to see in it. `through` is who
+  // looks, and `cold` until they have seen the first of it.
+  let level = null, here = 0, then = 0, through = null, cold = true, round = 0, found = null, stale = true
 
   function draw(camera, into, layer) {
     const {background} = scene, alpha = renderer.getClearAlpha(), shadows = renderer.shadowMap.autoUpdate
@@ -62,11 +65,50 @@ export function twin(renderer, scene) {
     e[2] = clip.x; e[6] = clip.y; e[10] = clip.z+1; e[14] = clip.w
     inside.projectionMatrixInverse.copy(inside.projectionMatrix).invert()
   }
-  /* How high the water stands that is nearest to a spot, how much there is to see in it, and
-     whether it is in the picture at all. Both go over from one water to the next bit by bit. */
+  /* Puts a spot with whichever water it belongs to. A puddle and the stream beside it stand at
+     two heights, and halfway between them there is nothing. */
+  const waters = []
+  function wet(high, share, much) {
+    let water = waters.find(water => Math.abs(water.high-high) < .1)
+    if (!water) waters.push(water = {high,share:0,much:0})
+    water.share += share
+    water.high += (high-water.high)*share/water.share
+    water.much = Math.max(water.much,much)
+  }
+  // The one he is in now is kept until another is plainly nearer.
+  function best() {
+    let most = null, much = 0
+    for (const water of waters) {
+      const share = water.share*(level !== null && Math.abs(water.high-level) < .1 ? 1.6 : 1)
+      if (share > much) { most = water; much = share }
+    }
+    waters.length = 0
+    return most
+  }
+  /* From one water to the next he goes out of the one first, and then comes into the other. */
+  function settle(time) {
+    const dt = Math.min(.1,Math.max(0,time-then)), near = found && level !== null && Math.abs(found.high-level) < .1
+    then = time
+    if (near) level += (found.high-level)*(1-Math.exp(-7*dt))
+    else if (found && (cold || here < .02)) level = found.high
+    const goal = found && Math.abs(found.high-level) < .1 ? found.much : 0
+    here = cold ? goal : here+(goal-here)*(1-Math.exp(-(goal > here ? 6 : 11)*dt))
+    cold = false
+    if (here < .01 && !goal) level = null
+    shown.ownLevel.value = level ?? -99
+    shown.ownHere.value = level === null ? 0 : here
+    return level !== null
+  }
+  function begin(who) {
+    if (through !== who) { cold = true; level = null; here = round = 0 }
+    through = who
+    // The water does not go anywhere, so it need not be looked for every time.
+    return round++%3 === 0
+  }
+  /* The water round a spot, and whether any of it is in the picture at all. */
   const rings = [[0,1],[.9,8],[2,12],[3.6,16],[5.6,20],[8,24]]
   function standing(x, z, view) {
-    let sum = 0, all = 0, near = 0, seen = false
+    let seen = false
     for (const [far,count] of rings) for (let i = 0; i < count; i++) {
       const a = (i+far)/count*2*Math.PI, px = x+Math.sin(a)*far, pz = z+Math.cos(a)*far
       const deep = depthAt(px,pz)
@@ -77,11 +119,11 @@ export function twin(renderer, scene) {
         corner.set(px,high,pz,1).applyMatrix4(view)
         seen = corner.w > -.5 && Math.abs(corner.x) < corner.w+1.5 && Math.abs(corner.y) < corner.w+1.5
       }
-      sum += high*share
-      all += share
-      near = Math.max(near,Math.min(1,share*count*(.2+far*far))*(1-far/9))
+      wet(high,share,Math.min(1,2.5*Math.min(1,deep*20)*(1-far/9)))
     }
-    return all ? {high:sum/all,much:Math.min(1,near*2.5),seen} : null
+    const water = best()
+    if (water) water.seen = seen
+    return water
   }
   /* What is worth seeing twice: anything solid that is near enough. */
   function choose() {
@@ -113,52 +155,55 @@ export function twin(renderer, scene) {
     },
     resize(width, height) { full.setSize(width,height); around.setSize(Math.ceil(width/2),Math.ceil(height/2)) },
     /* For whoever looks down at him from over there. */
-    from(eye) {
-      shown.ownLevel.value = -99
-      shown.ownHere.value = 0
+    from(eye, time) {
       shown.ownMap.value = small.texture
-      level = null
       if (!him) return
       eye.getWorldDirection(ahead)
       const {x,y,z} = him.position, l = Math.hypot(ahead.x,ahead.z)
-      // What is reflected of him lies between him and them.
-      for (let far = 0; far < 3.3; far += .4) for (const side of [0,.7,-.7]) {
-        const px = x+(-ahead.x*far-ahead.z*side)/l, pz = z+(-ahead.z*far+ahead.x*side)/l
-        if (depthAt(px,pz) < .01) continue
-        shown.ownLevel.value = surface(px,pz)
-        to.set(x,y+.95,z)
-        above.position.copy(to).addScaledVector(ahead.setY(-ahead.y),-20)
-        above.up.set(0,1,0)
-        above.lookAt(to)
-        above.updateMatrixWorld()
-        shown.ownScreen.value.multiplyMatrices(above.projectionMatrix,above.matrixWorldInverse)
-        return draw(above,small,his)
+      // What is reflected of him lies between him and them. It is looked for a little further out
+      // than he reaches, so that he is there before there is anything to see him in.
+      if (begin(above)) {
+        for (let far = -.4; far < 4.2; far += .4) for (let side = -1.5; side < 1.6; side += .5) {
+          const px = x+(-ahead.x*far-ahead.z*side)/l, pz = z+(-ahead.z*far+ahead.x*side)/l
+          if (depthAt(px,pz) > .005) wet(surface(px,pz),1/(1+Math.abs(far)+Math.abs(side)),1)
+        }
+        found = best()
       }
+      if (!settle(time)) return
+      to.set(x,y+.95,z)
+      above.position.copy(to).addScaledVector(ahead.setY(-ahead.y),-20)
+      above.up.set(0,1,0)
+      above.lookAt(to)
+      above.updateMatrixWorld()
+      shown.ownScreen.value.multiplyMatrices(above.projectionMatrix,above.matrixWorldInverse)
+      draw(above,small,his)
     },
     /* Out of his own eyes. */
-    within(eye) {
-      shown.ownLevel.value = -99
+    within(eye, time) {
       if (!him) return
       eyeAt.setFromMatrixPosition(eye.matrixWorld)
       eye.getWorldDirection(ahead)
       const l = Math.hypot(ahead.x,ahead.z) || .001, x = ahead.x/l, z = ahead.z/l
-      const found = standing(eyeAt.x+x*1.1,eyeAt.z+z*1.1,basis.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
-      if (!found) { level = null; return }
-      // From one water to the next, the picture must not jump.
-      level = level === null ? found.high : level+(found.high-level)*.12
-      if (!found.seen) return
-      shown.ownLevel.value = level
-      shown.ownHere.value = found.much
+      const fresh = through !== inside, stood = level
+      if (begin(inside)) found = standing(eyeAt.x+x*1.1,eyeAt.z+z*1.1,basis.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
       shown.ownMap.value = full.texture
+      if (!settle(time) || found && !found.seen) { stale = true; return }
       foot.set(eyeAt.x,level,eyeAt.z)
-      mirrored(eye,normal.set(0,1,0),foot)
-      choose()
-      // Upside down, in ripples and half as sharp, nobody can tell a blade from a finer one. The
-      // plain ones do, all the way up to him.
-      const close = near.lensTo.value.z
-      near.lensTo.value.z = 0
-      draw(inside,around,theirs)
-      near.lensTo.value.z = close
+      // All that stands about is as much to draw as the view itself. A phone does it every other
+      // time, and finds it again by where he looked from then.
+      stale ||= fresh || stood === null || Math.abs(level-stood) > .05
+      if (!coarse || stale || round%2) {
+        stale = false
+        mirrored(eye,normal.set(0,1,0),foot)
+        choose()
+        // Upside down, in ripples and half as sharp, nobody can tell a blade from a finer one. The
+        // plain ones do, all the way up to him.
+        const close = near.lensTo.value.z
+        near.lensTo.value.z = 0
+        draw(inside,around,theirs)
+        near.lensTo.value.z = close
+        shown.aroundScreen.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+      }
       // Still water shows one's own face straight below, where nobody looks. For him alone it
       // leans toward him a little, hinged where his feet are, so that they stay together.
       const low = Math.atan2(-ahead.y,l)+eye.fov*Math.PI/360

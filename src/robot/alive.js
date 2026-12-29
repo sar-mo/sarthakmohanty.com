@@ -399,8 +399,6 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     lantern:1,
     /* Where that can be seen from in here, or null while nobody is. */
     set sill(place) { sill = place },
-    /* How far his eye is open. */
-    lid:1,
     /* Bent over the water, looking at himself. */
     get peering() { return !controlled && current?.name === 'mirror' && !!intent.gaze && intent.face !== null },
     get asleep() { return now.dreaming && !controlled && current?.name === 'nap' },
@@ -625,7 +623,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       droop += ((controlled ? 1 : intent.squint ? .42 : intent.lid)-droop)*(1-Math.exp(-(intent.lid < 1 ? 4 : 14)*dt))
       const lid = droop*(eyelid.age < .17 ? 1 - .92*Math.sin(Math.PI*eyelid.age/.17) : 1)
       const bright = Math.max(.4,body.eye.step(dt,controlled ? 1.15+1.5*glare : intent.eye))
-      eye.scale.y = this.lid = lid
+      eye.scale.y = lid
       const dark = sky?.night.value ?? 0
       eye.material.emissiveIntensity = lamp.emissive*bright*(1+.5*dark)
       this.lantern = lid*bright

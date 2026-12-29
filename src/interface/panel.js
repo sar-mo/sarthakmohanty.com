@@ -7,7 +7,7 @@ import { foam } from '../world/foam.js'
 const places = {start:[0,4], ford:[.2,13], pond:[-8.2,12.8], beach:[-17.2,3], hibiscus:[-11.8,6.6], garden:[13.4,10.2], burrows:[18.4,4.6], tree:[4.6,2.8], hill:[1,-8]}
 const acts = ['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','comb','ford','company','blossom','twin','drop','stomp','shelter','hatch','chick','parade','rainbow']
 
-export function panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, arrive, resize, mind}) {
+export function panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, arrive, resize, mind, prepare}) {
   let panel = null, request = null, still = false
   async function toggled() {
     const wanted = location.hash === '#debug'
@@ -15,6 +15,9 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
     if (panel) return
     const {debug} = await import('./debug.js')
     if (panel || location.hash !== '#debug') return
+    // His eyes can only be had from here, and on a phone they take a while. So it starts now, and
+    // goes on in the background, one small thing a frame.
+    prepare()
     panel = debug({
       eyes,
       light, moon, renderer, canvas:renderer.domElement,

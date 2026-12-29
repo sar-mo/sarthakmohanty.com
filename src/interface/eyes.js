@@ -28,7 +28,7 @@ export function eyes(scene, above, shutters, calm) {
   // A step, or a bump: down, forward and a nod, each on a soft spring.
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
-  const steps = [], blink = {age:9, next:6}
+  const steps = []
   let shut = 0, closing = 0, wish = null, before = null, held = 0
   // The ground around him, without its small bumps.
   const floor = ({x,z}) => (height(x-.8,z)+height(x+.8,z)+height(x,z-.8)+height(x,z+.8))/4
@@ -138,7 +138,6 @@ export function eyes(scene, above, shutters, calm) {
       push.z.velocity -= z*force*1.1
       dip.velocity -= .25+force*.75
       nod.velocity -= .3+force*1.1
-      if (force > .7) blink.age = 0
     },
     /* `at` is where he stands, `driven` whether the visitor turns his head, and `room` how
        much space there is round a spot. `down` is where a scene has him look, if it matters, `crane`
@@ -231,7 +230,6 @@ export function eyes(scene, above, shutters, calm) {
 
       facing = wrap(yaw)
       if (!driven) { look.yaw = facing; look.pitch = pitch }
-      const spun = Math.abs(wrap(facing-(before?.yaw ?? facing)))/dt
       before = {yaw:facing, pitch}
       // He tips his head into every turn, which from in here tips the whole world.
       turned.set(pitch+nod.value,facing,calm.matches ? 0 : view.roll*(.35-.2*own)-sway.value*.4)
@@ -246,30 +244,19 @@ export function eyes(scene, above, shutters, calm) {
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       above.update(dt,time)
-      api.spun = spun
     },
-    /* How fast the view is turning. */
-    spun:0,
-    /* His lids, last of all. `lid` is how far his own are open. */
-    over(dt, {time, lid = 1, driven, light}) {
+    /* His lids, last of all. */
+    over(dt, {time, asleep, light}) {
       if (wish !== null) {
         closing = Math.min(1,closing+dt/.17)
         if (closing === 1 && !(wish && held === null)) { api.on = wish; wish = null; held = 4 }
       // And over the first few pictures, which take the longest.
       } else if (held > 0) held--
       else closing = Math.max(0,closing-dt/.34)
-      let goal = 0
-      if (on) {
-        // The visitor's eyes blink with his: now and then, and in a quick turn.
-        blink.age += dt
-        blink.next -= dt*(api.spun > 3.5 ? 8 : 1)
-        if (blink.next < 0) { blink.next = 7+Math.random()*7; if (driven && !calm.matches) blink.age = 0 }
-        goal = Math.max(Math.max(0,1-lid)**1.6,blink.age < .15 ? .66 : 0)
-        // Asleep there is a slit left, and it goes with his breath.
-        goal = Math.min(goal,.9+.035*Math.sin(time*1.4))
-      }
-      // A blink is over before they are all the way down. Sleep is not.
-      shut += (goal-shut)*easing(goal > shut ? 11 : 15,dt)
+      // He blinks, but nobody notices their own. Only sleep closes them, all but a slit that goes
+      // with his breath.
+      const goal = asleep ? .9+.035*Math.sin(time*1.4) : 0
+      shut += (goal-shut)*easing(asleep ? 1.6 : 6,dt)
       const turn = closing*closing*(3-2*closing)
       shutters.close(Math.max(on ? shut : 0,turn),light)
       shutters.render()

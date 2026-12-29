@@ -152,7 +152,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       gl_FragColor = sum;
     }`)
 
-  const own = twin(renderer,scene)
+  const own = twin(renderer,scene,coarse)
   const compose = pass({...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()},glare:{value:new THREE.Vector3()}},`
     ${common}
     ${sane}
@@ -170,7 +170,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${airShader}
     #endif
     uniform sampler2D ownMap, aroundMap;
-    uniform mat4 ownScreen;
+    uniform mat4 ownScreen, aroundScreen;
     uniform float ownLevel, ownHere;
     uniform vec4 ownPart;
     uniform vec3 glare;
@@ -208,17 +208,18 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       if (inside) {
         if (ownHere < .004) return vec4(sky,0.);
         // Water that stands higher or lower than the one the picture was made for.
-        vec4 q = toScreen*vec4(p.x,2.*ownLevel-p.y,p.z,1.);
-        vec2 there = ownPart.xy+(q.xy/q.w*.5+.5)*ownPart.zw, push = vec2(dot(normal.xz,sideways.xz),dot(normal.xz,normalize(upward.xz-view.xz)))*.11;
+        vec4 q = aroundScreen*vec4(p.x,2.*ownLevel-p.y,p.z,1.);
+        vec2 there = q.xy/q.w*.5+.5, push = vec2(dot(normal.xz,sideways.xz),dot(normal.xz,normalize(upward.xz-view.xz)))*.11;
         there = vec2(1.-there.x-push.x,there.y+push.y);
-        // Past the edge of that picture there is only sky.
+        // Ripples and a quick turn reach a little past the edge of that picture, and further on
+        // there is only sky.
         vec2 off_ = abs(there-.5);
-        vec4 stands = texture2D(aroundMap,there)*(1.-smoothstep(.46,.5,max(off_.x,off_.y)));
+        vec4 stands = texture2D(aroundMap,clamp(there,.004,.996))*(1.-smoothstep(.53,.62,max(off_.x,off_.y)));
         // Ground says in its alpha how wet it is. It is there all the same.
         vec3 shown = mix(sky,sky*(1.-min(1.,stands.a*1.6))+min(stands.rgb,vec3(4.)),ownHere);
         there = ownPart.xy+at*ownPart.zw;
         there = vec2(1.-there.x-push.x,there.y+push.y);
-        vec4 him = texture2D(ownMap,clamp(there,vec2(0.),vec2(1.)))*(1.-smoothstep(.2,.4,abs(p.y-ownLevel)));
+        vec4 him = texture2D(ownMap,clamp(there,vec2(0.),vec2(1.)))*ownHere*(1.-smoothstep(.1,.25,p.y-ownLevel))*(1.-smoothstep(.55,.85,ownLevel-p.y));
         him.a = clamp(him.a,0.,1.);
         // His glow has no edge, and lies over what is there already.
         return vec4(shown*(1.-him.a)+him.rgb*mix(min(1.,him.r*1.4),1.,him.a),him.a);
@@ -248,11 +249,12 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       }
       vec3 shown = sum+sky*left;
       // And himself, who is too big and too close to be found that way in one piece.
-      if (abs(p.y-ownLevel) > .3) return vec4(shown,0.);
+      float where = ownHere*(1.-smoothstep(.3,.45,abs(p.y-ownLevel)));
+      if (where < .004) return vec4(shown,0.);
       // From the top of the water, which is a little way up from the bottom of it.
       vec4 q = ownScreen*vec4(p+back*((ownLevel-p.y)/max(back.y,.2)),1.);
       vec2 there = q.xy/q.w*.5+.5+normal.xz*.09, edge = step(vec2(0.),there)*step(there,vec2(1.));
-      vec4 him = texture2D(ownMap,there)*edge.x*edge.y;
+      vec4 him = texture2D(ownMap,there)*edge.x*edge.y*where;
       him.a = clamp(him.a,0.,1.);
       return vec4(mix(shown,him.rgb,him.a),him.a);
     }
@@ -346,38 +348,25 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         color = mix(color,color*vec3(.5,.22,.12)+ember,rim*min(1.,hot*1.3)*.85);
         color += vec3(1.,.5,.18)*glare.z*(.05+.32*smoothstep(.4,1.4,ring_));
       }
-      gl_FragColor = vec4(color+(weave(gl_FragCoord.xy+7.)-.5)*.004,1.);
+      // How far out of focus it is goes along for the lens: by distance from the robot, and toward
+      // the rim. Looking out of his own eyes all of it is sharp.
+      vec2 out2 = corner*2.;
+      float soft = eyeAt.w > .5 ? 0. : max(smoothstep(.62,1.25,length(out2*vec2(.92,1.))),smoothstep(.04,.12,abs(d-focus))*.6);
+      gl_FragColor = vec4(color+(weave(gl_FragCoord.xy+7.)-.5)*.004,soft);
     }`)
 
   // Out of focus, every point of light becomes a disc the shape of the opening
   // it came through. Dull things only go soft; anything bright enough shows its
   // disc, and that is all there is to it.
-  const lens = pass({image:{value:finished.texture},depth:shared.depth,texel:shared.texel,focus:shared.focus,simple:shared.simple,range:shared.range},`
+  const lens = pass({image:{value:finished.texture},texel:shared.texel,simple:shared.simple},`
     varying vec2 at;
-    uniform sampler2D image, depth;
+    uniform sampler2D image;
     uniform vec2 texel;
-    uniform float focus, simple;
-    #ifdef INSIDE
-    uniform vec2 range;
-    // Looking out of his own eyes, only what nearly touches them goes soft, and past its edge too.
-    float brushing(vec2 uv) { return 1.-smoothstep(.24,.6,range.x*range.y/(range.y-texture2D(depth,uv).r*(range.y-range.x))); }
-    float softness(vec2 uv) {
-      float most = brushing(uv);
-      for (int i = 0; i < 5; i++) most = max(most,brushing(uv+vec2(cos(float(i)*1.257),sin(float(i)*1.257))*texel*4.)*.8);
-      return most;
-    }
-    #else
-    // How far out of focus: by distance from the robot, and toward the rim.
-    float softness(vec2 uv) {
-      vec2 out2 = (uv-.5)*2.;
-      float rim = smoothstep(.62,1.25,length(out2*vec2(.92,1.)));
-      float far = smoothstep(.04,.12,abs(texture2D(depth,uv).r-focus));
-      return max(rim,far*.6);
-    }
-    #endif
+    uniform float simple;
     void main() {
-      vec3 here = texture2D(image,at).rgb;
-      float wide = softness(at)*${coarse ? '4.' : '5.'}*(1.-simple);
+      vec4 looked = texture2D(image,at);
+      vec3 here = looked.rgb;
+      float wide = looked.a*${coarse ? '4.' : '5.'}*(1.-simple);
       gl_FragColor = vec4(here,1.);
       if (wide < .6) return;
       // A small disc covers few pixels, so it needs fewer looks to fill it.
@@ -387,9 +376,10 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       for (int i = 0; i < taps; i++) {
         float r = sqrt((float(i)+.5)/float(taps)), a = float(i)*2.3999632;
         vec2 uv = at+vec2(cos(a),sin(a))*r*wide*texel;
-        vec3 c = min(texture2D(image,uv).rgb,vec3(12.));
+        vec4 next = texture2D(image,uv);
+        vec3 c = min(next.rgb,vec3(12.));
         // Something in focus does not spill over what is behind it.
-        float weight = smoothstep(r*wide-1.,r*wide,softness(uv)*${coarse ? '4.' : '5.'}+.5);
+        float weight = smoothstep(r*wide-1.,r*wide,next.a*${coarse ? '4.' : '5.'}+.5);
         weight *= 1.+4.*smoothstep(1.1,3.5,max(c.r,max(c.g,c.b)));
         sum += c*weight;
         all += weight;
@@ -412,13 +402,15 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       #include <colorspace_fragment>
     }`)
 
-  for (const material of [gather,compose,lens]) inside.wears(material)
+  for (const material of [gather,compose]) inside.wears(material)
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2),gather)
   quad.frustumCulled = false
   const right = new THREE.Vector3()
   const up = new THREE.Vector3()
   const ahead = new THREE.Vector3()
   const flat = new THREE.OrthographicCamera(-1,1,1,-1,0,1)
+  // Whether the last picture had fresh shadows, and whether it was out of his eyes.
+  let shaded = false, inwards = false
   function run(material, into) {
     quad.material = material
     renderer.setRenderTarget(into)
@@ -473,11 +465,15 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       shared.toWorld.value.copy(shared.toScreen.value).invert()
       seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
       shared.focus.value = (camera.position.clone().sub(focus).dot(shared.view.value)-camera.near)/(camera.far-camera.near)
-      if (eye) own.within(eye)
-      else own.from(camera)
-      renderer.setRenderTarget(frame)
-      renderer.render(scene,seen)
       const shadows = renderer.shadowMap.autoUpdate
+      if (eye) own.within(eye,time)
+      else own.from(camera,time)
+      renderer.setRenderTarget(frame)
+      // The shadows are a third of all there is to draw. On a phone they are made every other time.
+      renderer.shadowMap.autoUpdate = !coarse || !shaded || inwards !== !!eye
+      shaded = renderer.shadowMap.autoUpdate
+      inwards = !!eye
+      renderer.render(scene,seen)
       renderer.shadowMap.autoUpdate = false
       run(gather,glows[0])
       const {along,image} = soften.uniforms
@@ -490,7 +486,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         run(soften,glows[0])
       }
       run(compose,finished)
-      run(lens,focused)
+      if (!eye) run(lens,focused)
+      enlarge.uniforms.image.value = (eye ? finished : focused).texture
       run(enlarge,null)
       renderer.shadowMap.autoUpdate = shadows
       shared.simple.value = simple
