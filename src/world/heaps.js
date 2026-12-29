@@ -94,7 +94,7 @@ export function heaps(scene, uniforms, beach) {
       float x = shoreline(z);
       for (int i = 0; i < 3; i++) b = still-textureLod(printMap,onStrip(vec2(x-b,z)),0.).y;
       vec2 p = vec2(x-b,z);
-      float size = (.11+.17*other.x*other.y)*smoothstep(luck*.45+.2,luck*.45+.6,textureLod(shoreMap,onStrip(p),0.).z);
+      float size = (.12+.17*other.x*other.y)*smoothstep(luck*.45+.12,luck*.45+.45,textureLod(shoreMap,onStrip(p),0.).z);
       if (size < .012) { gl_Position = vec4(0.,0.,9.,1.); return; }
       float s = seaward(p), edge = washAt(z,seaTime)+surgeAt(p).y;
       size *= smoothstep(0.,.25,s+edge);

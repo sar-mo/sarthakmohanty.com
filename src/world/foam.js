@@ -99,26 +99,27 @@ const hearty = `
   }
 `
 
-// Rounds of paper, laid over each other in three tones with a paler sheet under them. They
-// are cut smaller and smaller, until each lies by itself, and then it is gone.
+// Rounds of paper, laid over each other, with a bluer sheet of the same shape under them, a
+// little to one side. They are cut smaller and smaller, until each lies by itself, and then it is gone.
 const paper = `
   vec3 rounds(vec2 p, float amount, float front, vec2 sunny) {
     if (amount < .02) return vec3(0.);
-    vec2 home = floor(p), lean = vec2(0.);
-    float near = 9., top = -1., tone = 0.;
+    vec2 home = floor(p);
+    float near = 9., below = 9., top = -1., tone = 0.;
     for (int i = 0; i < 9; i++) {
       vec2 spot = home+vec2(i%3-1,i/3-1), luck = vec2(dice(spot),dice(spot+17.));
       // Neighbours last about as long as each other, so it comes apart in islands.
-      float due = .5*mix(luck.y,soft(spot*.37+3.),.85)+.02, grown = smoothstep(due,due+.3,amount);
+      float due = .62*mix(luck.y,soft(spot*.45+3.),.8)-.02, grown = smoothstep(due,due+.3,amount);
       if (grown <= 0.) continue;
       vec2 d = p-spot-.5-.62*(luck-.5);
       float r = (.42+.5*luck.x*luck.x)*(.3+.7*grown), far = length(d)-r;
-      if (far < near) { near = far; lean = d; }
+      near = min(near,far);
+      below = min(below,length(d+.15*sunny)-r);
       if (far < 0. && luck.y > top) { top = luck.y; tone = far > -.12 && dot(d,sunny) < -.12 ? .34 : 1.; }
     }
     near = max(near,-front);
-    float cast_ = near < .34 && dot(lean,sunny) < .05 ? .2 : 0.;
-    if (near > .13) return vec3(0.,0.,cast_);
+    below = max(below,-front);
+    if (near > 0. && below > 0.) return vec3(0.,0.,below < .1 ? .16 : 0.);
     return vec3(1.,near > 0. ? 0. : tone,0.);
   }
   vec3 foamOnSea(vec2 p, vec2 ride, float s, float edge, float amount, vec3 wave, float time, vec2 sunny) {
@@ -181,10 +182,12 @@ const lace = `
 const blocks = `
   #define BLOCKY
   // Turned to lie square to the usual view, and as deep as they look tall in it.
-  const mat2 square = mat2(.949,.316,-.316,.949);
-  const vec2 block = vec2(.093,.183);
-  vec2 blockAt(vec2 p) { return floor(p*square/block); }
-  vec2 foamSpot(vec2 p) { return square*((blockAt(p)+.5)*block); }
+  const mat2 square = mat2(.949,-.316,.316,.949);
+  const vec2 block = vec2(.125,.244);
+  // From down there they would be paving stones.
+  float fine() { return isOrthographic ? 1. : .32; }
+  vec2 blockAt(vec2 p) { return floor(p*square/block/fine()); }
+  vec2 foamSpot(vec2 p) { return square*((blockAt(p)+.5)*block*fine()); }
 `
 
 const crumbs = `
@@ -194,14 +197,14 @@ const crumbs = `
     return (mod(2.*b.x+3.*b.y,4.)*4.+mod(2.*a.x+3.*a.y,4.)+.5)/16.;
   }
   vec3 crumbs(vec2 ride, vec2 c, float amount) {
-    float want = .06+.16*order(c)+.6*(soft(ride*vec2(1.6,1.2))*.65+soft(ride*vec2(4.3,3.4)+5.)*.35), over = amount-want;
+    float want = .2*order(c)+.08*dice(c)+.56*(soft(ride*vec2(1.6,1.2))*.65+soft(ride*vec2(4.3,3.4)+5.)*.35), over = amount-want;
     if (over < 0. || amount < .03) return vec3(0.);
-    return vec3(1.,over > .3 ? 1. : over > .1 ? .67 : .34,0.);
+    return vec3(1.,over > .13 ? 1. : over > .05 ? .67 : .3,0.);
   }
   vec3 foamOnSea(vec2 p, vec2 ride, float s, float edge, float amount, vec3 wave, float time, vec2 sunny) {
     return crumbs(ride,blockAt(p),spilt(p,s,amount,wave,time));
   }
-  vec3 foamOnBrook(vec2 way, float amount, float time, vec2 sunny) { vec2 c = floor(way/vec2(.06,.09)); return crumbs((c*vec2(.06,.09)+vec2(time*.4,0.))*1.8,c,amount); }
+  vec3 foamOnBrook(vec2 way, float amount, float time, vec2 sunny) { vec2 c = floor(way/vec2(.08,.13)); return crumbs((c*vec2(.08,.13)+vec2(time*.4,0.))*1.8,c,amount); }
   vec2 foamOverStep(vec2 way, float past, float held, float drop, float time) {
     float cord = floor(way.y/.075+drop*31.), luck = dice(vec2(cord,3.)), bit = dice(vec2(cord,floor(past*5.+time*(2.+.8*luck)+luck*7.)));
     return held*(.55+drop) > .2+.6*bit*luck ? vec2(1.,bit > .6 ? 1. : bit > .25 ? .67 : .34) : vec2(0.);

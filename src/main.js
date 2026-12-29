@@ -127,7 +127,7 @@ blaze.roof = oak.roof
 const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
 const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
-sea.around(buried.wet)
+sea.around(buried.wet,buried.afloat)
 const mud = prints(scene,light.uniforms,sparks)
 const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
 const bow = rainbow(light.uniforms,weather,view,life)

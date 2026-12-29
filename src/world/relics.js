@@ -32,7 +32,7 @@ export function relics(scene, sky, coarse) {
   const group = new THREE.Group()
   scene.add(group)
   const clock = {value:0}
-  const things = [], obstacles = [], targets = [], wet = [], drifts = [], tufts = [], perches = []
+  const things = [], obstacles = [], targets = [], wet = [], afloat = [], drifts = [], tufts = [], perches = []
   const notice = (name, at, look, near) => things.push({name,at:vec(at.x,height(at.x,at.z),at.z),look,near})
   const block = (x, z, radius) => obstacles.push(post(vec(x,height(x,z),z),radius+.8))
 
@@ -223,6 +223,7 @@ export function relics(scene, sky, coarse) {
     perches.push({kind:'boat',at:tip.clone().add(vec(0,.07,-.02)).applyMatrix4(pose)},{kind:'boat',at:flip(hull(.62,1,-.01)).add(vec(0,.075,0)).applyMatrix4(pose)})
     const bow = vec(0,-.2,1.5).applyMatrix4(pose), stern = vec(0,-.2,-1.3).applyMatrix4(pose), mid = vec(0,-.2,.1).applyMatrix4(pose)
     block(bow.x,bow.z,.62)
+    afloat.push({x:bow.x,z:bow.z,r:.42},{x:mid.x,z:mid.z,r:.72})
     block(mid.x,mid.z,1)
     block(stern.x,stern.z,.95)
     notice('boat',vec(mid.x-.5,0,mid.z+2.3),vec(mid.x,mid.y+.35,mid.z),2.3)
@@ -535,5 +536,5 @@ export function relics(scene, sky, coarse) {
     }
     board.mesh.rotation.set(board.z,0,-board.x)
   }
-  return {board,things,obstacles,targets,wet,perches,update}
+  return {board,things,obstacles,targets,wet,afloat,perches,update}
 }

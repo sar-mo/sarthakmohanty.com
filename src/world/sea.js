@@ -49,8 +49,9 @@ export function coast(coarse) {
   const soles = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
   // Webbed feet: where, which way, and how long.
   const webs = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
-  // Whatever stands in the water: four legs, and then rocks.
-  const stands = Array.from({length:most+4}, () => new THREE.Vector4(0,0,0,0))
+  // Whatever stands in the water: four legs, then rocks, and then the boat, which only the
+  // later kinds of foam know about.
+  const stands = Array.from({length:most+6}, () => new THREE.Vector4(0,0,0,0))
   const material = new THREE.ShaderMaterial({
     depthTest:false, depthWrite:false, glslVersion:THREE.GLSL3,
     uniforms:{seaTime:uniforms.seaTime, flood, ...surge.uniforms, was:{value:null}, marks:{value:null}, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, webs:{value:webs}, stands:{value:stands}},
@@ -61,7 +62,7 @@ export function coast(coarse) {
       in vec2 at;
       uniform sampler2D was, marks;
       uniform float seaTime, dt;
-      uniform vec4 hits[${most}], soles[4], webs[4], stands[${most+4}];
+      uniform vec4 hits[${most}], soles[4], webs[4], stands[${most+6}];
       ${coastShader}
       ${floodShader}
       ${shoreShader}
@@ -93,7 +94,7 @@ export function coast(coarse) {
         drag += .5*smoothstep(.1,.35,wave.x)*smoothstep(-.4,1.8,s);
         #ifdef HEARTY
         // Drawing back, the water runs out from under it, and some is left lying.
-        if (move < 0.) drag *= .6;
+        if (move < 0.) drag *= .3;
         #endif
         vec4 here = texture(was,at);
         vec2 from = at+vec2(drag*dt/${(strip.to-strip.from).toFixed(2)},0.);
@@ -150,13 +151,16 @@ export function coast(coarse) {
         float front = covered ? exp(-over*2.6) : 0.;
         foam = max(foam,front*(move > 0. ? mix(.62,1.,patchy) : .4*smoothstep(-1.2,-.05,move)));
         // A little froth clings to anything standing in it, more as it goes by.
-        if (covered) for (int i = 0; i < ${most+4}; i++) {
+        if (covered) for (int i = 0; i < ${most+6}; i++) {
+          #ifndef HEARTY
           if (stands[i].w <= 0.) continue;
+          #endif
           float ring = max(0.,length(vec2(b-stands[i].x,z-stands[i].y))-stands[i].z);
           #ifdef HEARTY
-          foam = max(foam,(1.-smoothstep(.02,.2,ring))*stands[i].w*(.5+.4*smoothstep(.03,.2,wave.x)+.3*min(1.,abs(move))));
-          #endif
+          foam = max(foam,(1.-smoothstep(.03,.22,ring))*abs(stands[i].w)*(.6+.4*smoothstep(.03,.2,wave.x)+.3*min(1.,abs(move))));
+          #else
           foam = max(foam,exp(-ring*ring*110.)*stands[i].w*(.4+.4*smoothstep(.05,.3,wave.x)+.2*min(1.,abs(move))));
+          #endif
         }
         shore = vec4(level,rise,foam,wet);
 
@@ -188,7 +192,9 @@ export function coast(coarse) {
         #ifdef HEARTY
         // How far the water here has come. It is forgotten where nobody would see: where there
         // is no foam, or nothing but foam.
-        float come = covered ? texture(marks,from).y+drag*dt : texture(marks,at).y;
+        // At the front it is asked of the water just behind, never of the dry sand.
+        vec2 behind = vec2(max(from.x,at.x+(1.5*cell.x-(s+before)/${(strip.to-strip.from).toFixed(2)})),at.y);
+        float come = covered ? texture(marks,s+before < ${(cell*1.5).toFixed(3)} ? behind : from).y+drag*dt : texture(marks,at).y;
         marked.y = come*exp(-dt*(.04+3.*(1.-smoothstep(.0,.06,foam))+2.5*smoothstep(.85,1.,foam)*smoothstep(1.,2.,s)));
         #endif
       }`
@@ -571,7 +577,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     },
     push:shore.push, web:shore.web, drops, flow:surge.flow,
     /* Rocks and such, which stay where they are. */
-    around(things) { surge.rocks(things); things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
+    around(things, boat) { surge.rocks(things); boat.forEach(({x,z,r},i) => shore.stands[i+most+4].set(offshore(x,z),z,r,-1)); things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
     get waded() { return waded },
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true,pace:0,dx:0,dz:0})) },
 
