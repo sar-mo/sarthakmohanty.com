@@ -20,9 +20,7 @@ export function eyes(scene, above, glass, calm) {
   let led = false, own = 0, bent = 0, drawn = 0, fast = 0, was = 0, surge = 0
   // A step, or a bump: down, forward and a nod, each on a soft spring.
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
-  // The lamp in his lens, and its glow: from behind they would be all he saw. And the rest of
-  // his head, for when he has drawn back into it.
-  let lamp = null, skull = [], hollow = false
+  let known = false
   const steps = [], blink = {age:9, next:6}
   let shut = 0, closing = 0, wish = null, before = null
   // The ground around him, without its small bumps.
@@ -45,11 +43,22 @@ export function eyes(scene, above, glass, calm) {
     if (pace > 2.2 && surface(x,z)-height(x,z) > .1 && Math.random() < .2) glass.splash(1)
   }
 
-  const hide = (parts, hidden) => { for (const part of parts) hidden ? part.layers.disable(0) : part.layers.enable(0) }
-  const shade = () => {
-    hollow = on && drawn > .03
-    hide(skull,hollow)
-    hide(lamp ?? [],on)
+  // His own head is never in the picture, wherever the view has had to draw back to. It still
+  // throws its shadow, and still shows in the water, so it is only left out for this one camera.
+  function unseen(head) {
+    known = true
+    head.traverse(part => {
+      if (!part.isMesh && !part.isSprite || part.userData.held) return
+      let kept = null
+      part.onBeforeRender = (_, scene, seen, shape, material) => {
+        if (seen !== camera) return
+        kept = [material.colorWrite,material.depthWrite]
+        material.colorWrite = material.depthWrite = false
+      }
+      part.onAfterRender = (_, scene, seen, shape, material) => {
+        if (seen === camera) [material.colorWrite,material.depthWrite] = kept
+      }
+    })
   }
 
   const api = {
@@ -62,7 +71,6 @@ export function eyes(scene, above, glass, calm) {
       led = false
       carry.yaw = carry.pitch = drawn = 0
       above.shown = on
-      shade()
       glass.clear()
       if (on) { fog.near = scene.fog.near; fog.far = scene.fog.far }
       scene.fog.near = on ? 14 : fog.near
@@ -105,11 +113,7 @@ export function eyes(scene, above, glass, calm) {
     update(dt, time, {head, at, driven, feet, pace, going, room, tip = 0}) {
       const body = head.parent
       bent += (tip-bent)*easing(4,dt)
-      if (!lamp) {
-        lamp = [head.getObjectByName('Light'),...head.children.filter(child => child.isSprite)]
-        head.traverse(part => { if (part.isMesh) skull.push(part) })
-        shade()
-      }
+      if (!known) unseen(head)
       head.updateWorldMatrix(true,false)
       head.localToWorld(neck.set(0,0,0))
       head.localToWorld(camera.position.copy(lens))
@@ -128,12 +132,12 @@ export function eyes(scene, above, glass, calm) {
       // His steps are felt, but they do not shake the picture.
       const ground = floor(body.position), now = neck.y-ground
       const fresh = rise === null
-      rise = fresh ? now : rise+(now-rise)*easing(7,dt)
+      rise = fresh ? now : rise+(now-rise)*easing(16-9*own,dt)
       camera.position.y += ground+rise-neck.y
       // Nor does all of his swinging about over his feet, while somebody else is steering.
       to.subVectors(body.position,at)
       if (fresh) loose.copy(to)
-      loose.lerp(to,easing(12,dt))
+      loose.lerp(to,easing(24-12*own,dt))
       camera.position.x += loose.x*(1-.6*own)-to.x
       camera.position.z += loose.z*(1-.6*own)-to.z
       if (!calm.matches) tread(feet,pace,at)
@@ -158,9 +162,9 @@ export function eyes(scene, above, glass, calm) {
       }
       drawn += (back-drawn)*easing(back > drawn ? 28 : 5,dt)
       if (drawn > .01) camera.position.lerp(neck,drawn)
-      if (drawn > .03 !== hollow) shade()
-      const {x,z} = camera.position
-      camera.position.y = Math.max(camera.position.y,surface(x,z)+.34)
+      // Nor under the ground or the water, though he may well dip his nose in.
+      const {x,y,z} = camera.position
+      camera.position.y = Math.max(y,surface(x,z)+.14+.2*own)
 
       facing = wrap(yaw+carry.yaw)
       const up = pitch+carry.pitch

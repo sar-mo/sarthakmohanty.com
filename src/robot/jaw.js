@@ -35,6 +35,9 @@ export function jaw(head) {
   rail.position.y = -.055
   arm.add(rail)
 
+  // He sees these himself, though nothing else of his own head.
+  arm.traverse(part => { part.userData.held = true })
+
   const point = new THREE.Vector3()
   const slack = new THREE.Vector3()
   const before = new THREE.Vector3()
