@@ -4,6 +4,8 @@ import { burnShader, regrow } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
 import { field } from '../drawing/stencil.js'
 import { trailShader } from '../world/trail.js'
+import { parted, partedShader } from './parted.js'
+import { near, nearShader } from './near.js'
 import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
 
 const half = 48
@@ -25,44 +27,63 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     return seed / 4294967296
   }
 
-  const shape = {position:[], stem:[], index:[]}
-  for (let i = 0; i < blades; i++) {
-    const angle = (i+random()*.8)*2*Math.PI/blades
-    const dx = Math.cos(angle), dz = Math.sin(angle)
-    const out = .04+.2*Math.sqrt(random())
-    const x = dx*out, z = dz*out
-    const tall = .62+random()*.62
-    const wide = tall*(.075+random()*.05)
-    const lean = tall*(.16+random()*.5)
-    const luck = random()
-    const first = shape.position.length/3
-    // Three tapering joints give each blade a curved silhouette.
-    for (const t of [0,.52,1]) for (const side of t < 1 ? [-1,1] : [0]) {
-      const w = wide*(1-t*.55)*side
-      shape.position.push(dx*lean*t*t-dz*w,t*tall*(1-.12*t),dz*lean*t*t+dx*w)
-      shape.stem.push(x,z,luck,t)
+  // `joints` are how far up a blade bends, and `slim` how narrow it is.
+  function tuft(blades, joints, slim, random) {
+    const shape = {position:[], stem:[], broad:[], index:[]}
+    for (let i = 0; i < blades; i++) {
+      const angle = (i+random()*.8)*2*Math.PI/blades
+      const dx = Math.cos(angle), dz = Math.sin(angle)
+      const out = .04+.2*Math.sqrt(random())
+      const x = dx*out, z = dz*out
+      const tall = .62+random()*.62
+      const wide = tall*(.075+random()*.05)*slim
+      const lean = tall*(.16+random()*.5)
+      const luck = random()
+      const first = shape.position.length/3
+      // Tapering joints give each blade a curved silhouette.
+      for (const t of joints) for (const side of t < 1 ? [-1,1] : [0]) {
+        const w = wide*(1-t*(slim < 1 ? t*.7 : .55))*side
+        shape.position.push(dx*lean*t*t-dz*w,t*tall*(1-.12*t),dz*lean*t*t+dx*w)
+        shape.stem.push(x,z,luck,t)
+        shape.broad.push(-dz*w,dx*w,side)
+      }
+      for (let k = first; k < first+joints.length*2-4; k += 2) shape.index.push(k,k+1,k+2,k+2,k+1,k+3)
+      const last = first+joints.length*2-4
+      shape.index.push(last,last+1,last+2)
     }
-    shape.index.push(first,first+1,first+2,first+2,first+1,first+3,first+2,first+3,first+4)
+    const geometry = new THREE.BufferGeometry()
+    for (const [name,wide] of [['position',3],['stem',4],['broad',3]]) geometry.setAttribute(name,new THREE.Float32BufferAttribute(shape[name],wide))
+    return geometry.setIndex(shape.index)
   }
-  const position = new THREE.Float32BufferAttribute(shape.position,3)
-  const stem = new THREE.Float32BufferAttribute(shape.stem,4)
+  const plain = tuft(blades,[0,.52,1],1,random)
+  // For between those, right in front of him.
+  let own = 88
+  const slender = tuft(15,[0,.3,.58,.82,1],.42,() => (own = own*16807%2147483647)/2147483647)
 
   const uniforms = {
-    ...burn.uniforms, ...sky,
+    ...burn.uniforms, ...sky, ...parted, ...near,
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     density:{value:1}, sparse:{value:0}, time:{value:0}, trailMap:{value:trail.map}, wearMap:{value:trail.wear}
   }
-  const material = new THREE.ShaderMaterial({
-    uniforms, fog:true, side:THREE.DoubleSide, ...field,
+  /* LENS is for looking out over it from among it: blades have two sides and a rib, light comes
+     through them, and one sees the wind come. FINE is for the slender ones in between. */
+  const made = defines => new THREE.ShaderMaterial({
+    defines, uniforms, fog:true, side:THREE.DoubleSide, ...field,
     vertexShader:`
       #include <fog_pars_vertex>
       uniform float time, density, sparse;
       attribute float rank;
       attribute vec4 stem, spot, trait;
+      #ifdef LENS
+        attribute vec3 broad;
+        varying vec3 blade;
+      #endif
       centroid varying vec3 tint;
       ${burnShader}
       ${skyShader}
       ${trailShader}
+      ${partedShader}
+      ${nearShader}
       void main() {
         float c = cos(trait.x), s = sin(trait.x);
         mat2 turn = mat2(c,s,-s,c);
@@ -78,7 +99,18 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         float size = spot.w*(.8+.4*luck)*(1.+.75*seedling)*(1.-smoothstep(most,most+.15,rank));
         // Short and sparse where animals keep passing.
         size *= 1.-smoothstep(.25,.95,wornAt(root.xz)+.3*(luck-.5))*.85;
-        vec3 p = root+vec3(turn*position.xz*size*(1.-.5*seedling),position.y*size).xzy;
+        size *= partedAt(root.xz,partedWide.x);
+        vec2 flat2 = position.xz;
+        #ifdef LENS
+          // Broad ones suit someone up in the air. Beside him they are slender.
+          float close = closeTo(root,2.,9.);
+          #ifdef FINE
+            size *= (.8+.5*fract(luck*7.3))*close;
+          #else
+            flat2 -= broad.xy*.42*close;
+          #endif
+        #endif
+        vec3 p = root+vec3(turn*flat2*size*(1.-.5*seedling),position.y*size).xzy;
         float weight = t*t*size*.8;
 
         // Burn to stubble, hold, then grow back blade by blade.
@@ -93,6 +125,12 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         float shiver = sin(root.x*3.1+root.z*2.3-time*3.4+luck*5.);
         float squall = gustAt(root.xz);
         vec2 breeze = vec2(.94,-.34)*(smoothstep(.35,.75,swell)*.5+.06*shiver+.05);
+        #ifdef LENS
+          // From in here one sees it coming, one long wave after another.
+          float paw = textureLod(cloudMap,root.xz*vec2(.021,.03)-vec2(time*.052,-time*.026),0.).r;
+          paw = smoothstep(.48,.72,paw)*(.8+.2*sin(time*5.+root.x*1.3+luck*3.));
+          breeze += vec2(.94,-.34)*paw*.42;
+        #endif
         breeze += gust.xy*squall*(1.25+.32*sin(time*17.+root.x*2.+luck*6.));
         p.xz += weight*breeze;
         p.y -= weight*squall*.42;
@@ -107,6 +145,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
           p.y -= weight*(.2*soaked+.42*hit);
           p.xz += weight*hit*.3*vec2(sin(luck*50.),cos(luck*50.));
         }
+        p += aside(root.xz,p)*t;
         // The shot's pressure wave rolls outward and flattens the field.
         vec2 away;
         float beam = fromBeam(root.xz,away);
@@ -136,6 +175,13 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         // Blades glow a little when the light is behind them.
         float through = 1.+.5*t*(1.-smoothstep(-.5,.35,toSun.z));
         tint = color*(ambient*(.72+.28*t)+direct*lit*(.55+.6*t)*through)*1.12;
+        #ifdef LENS
+          blade = vec3(broad.z,t,close);
+          // Deep down between them it is dark, and toward the sun every tip is a small lamp.
+          tint *= mix(1.,.62+.5*smoothstep(0.,.75,t),close*.8+.2);
+          tint += color*vec3(1.2,1.1,.42)*direct*lit*against(root)*t*(1.5+.7*paw);
+          tint += (ambient*.1+direct*lit*.16)*paw*t*vec3(.9,1.,.75);
+        #endif
         tint += color*vec3(1.,.62,.34)*lampLight(at)*3.4*(.3+.7*t);
 
         tint += (color*2.1+.015)*vec3(.75,.85,.2)*flyLight(at)*(.3+.7*t);
@@ -158,12 +204,23 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     fragmentShader:`
       #include <fog_pars_fragment>
       centroid varying vec3 tint;
+      #ifdef LENS
+        varying vec3 blade;
+      #endif
       void main() {
-        gl_FragColor = vec4(max(tint,0.),1.);
+        vec3 color = max(tint,0.);
+        #ifdef LENS
+          // Folded along the middle: one half has the light, the other has not.
+          float rib = 1.-smoothstep(.06,.16,abs(blade.x));
+          color *= 1.+blade.z*(mix(-.15,.1,step(0.,blade.x))*smoothstep(0.,.1,blade.y)+.16*rib*(1.-blade.y));
+        #endif
+        gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`
   })
+
+  const material = made({}), among = made({LENS:''}), fine = made({LENS:'',FINE:''})
 
   // Sow a jittered grid, thinner on phones.
   const step = coarse ? .4 : .33
@@ -230,9 +287,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       }
     }
     const geometry = new THREE.InstancedBufferGeometry()
-    geometry.setAttribute('position',position)
-    geometry.setAttribute('stem',stem)
-    geometry.setIndex(shape.index)
+    for (const [name,list] of Object.entries(plain.attributes)) geometry.setAttribute(name,list)
+    geometry.setIndex(plain.index)
     geometry.setAttribute('spot',new THREE.InstancedBufferAttribute(new Float32Array(plot.spot),4))
     geometry.setAttribute('trait',new THREE.InstancedBufferAttribute(new Float32Array(plot.trait),4))
     const amount = plot.spot.length/4
@@ -242,7 +298,16 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const center = new THREE.Vector3(u*across.x+v*away.x,(plot.low+plot.high)/2,u*across.z+v*away.z)
     const mesh = new THREE.Mesh(geometry,material)
     geometry.boundingSphere = new THREE.Sphere(center,Math.hypot(wide/2,long/2,(plot.high-plot.low)/2)+4)
-    fields.push({mesh,geometry,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
+    const between = new THREE.InstancedBufferGeometry()
+    for (const [name,list] of Object.entries(slender.attributes)) between.setAttribute(name,list)
+    for (const name of ['spot','trait','rank']) between.setAttribute(name,geometry.attributes[name])
+    between.setIndex(slender.index)
+    between.instanceCount = amount
+    between.boundingSphere = geometry.boundingSphere
+    const thicket = new THREE.Mesh(between,fine)
+    thicket.matrixAutoUpdate = thicket.visible = false
+    scene.add(thicket)
+    fields.push({mesh,thicket,geometry,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
     // It never moves, so its place is not worked out again every frame.
     mesh.matrixAutoUpdate = false
     scene.add(mesh)
@@ -265,14 +330,17 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     }
     // While everything is being shown to the graphics card, or he is looking out
     // over it himself, leave nothing out here.
-    const within = camera.isPerspectiveCamera, sparse = within ? .25 : 0
-    for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || within
+    const inIt = camera.isPerspectiveCamera, sparse = inIt ? .25 : 0
+    for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || inIt
       || inside(right,camera.left,camera.right,field) && inside(up,camera.bottom,camera.top,field)
-    if (!within && !uniforms.sparse.value) return
+    if (!inIt && !uniforms.sparse.value) return
     uniforms.sparse.value = sparse
-    for (const {geometry,full,center} of fields) {
-      const near = Math.hypot(center.x-from.x,center.z-from.z)-long/2-wide/2
-      geometry.instanceCount = count(full,within ? THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(near,9,34)) : 1)
+    const eyed = near.lensTo.value.z > .5
+    for (const {mesh,thicket,geometry,full,center} of fields) {
+      mesh.material = eyed ? among : material
+      const off = Math.hypot(center.x-from.x,center.z-from.z)-long/2-wide/2
+      thicket.visible = eyed && off < 9
+      geometry.instanceCount = count(full,inIt ? THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34)) : 1)
     }
   }
   return {

@@ -19,6 +19,7 @@ import { panels } from './interface/panel.js'
 import { dandelions } from './plants/dandelions.js'
 import { grass } from './plants/grass.js'
 import { meadow, post as roundPost, rockCollision } from './plants/meadow.js'
+import { nearing } from './plants/near.js'
 import { pads, tree } from './plants/tree.js'
 import { alive } from './robot/alive.js'
 import { cable } from './robot/cable.js'
@@ -372,6 +373,8 @@ function frame(now) {
   }
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
+  if (eyes.on && head) eyes.update(dt,time,head,controls.lift)
+  nearing.look(eyes.on && head ? eyes.camera : null)
   spots.update(dt)
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, water:eyes.on ? eyes.water : null})
   eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, light:1-.6*light.night})
