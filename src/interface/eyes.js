@@ -29,7 +29,7 @@ export function eyes(scene, above, glass, calm) {
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
   const steps = [], blink = {age:9, next:6}
-  let shut = 0, closing = 0, wish = null, before = null, held = 0
+  let shaken = false, shut = 0, closing = 0, wish = null, before = null, held = 0
   // The ground around him, without its small bumps.
   const floor = ({x,z}) => (height(x-.8,z)+height(x+.8,z)+height(x,z-.8)+height(x,z+.8))/4
   const easing = (rate, dt) => 1-Math.exp(-rate*dt)

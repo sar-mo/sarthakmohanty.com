@@ -6,7 +6,7 @@ import { solid } from '../drawing/stencil.js'
  * animals are drawn in one go. A part is an ordinary Object3D: hang it on a
  * group, move it, turn it, and it is drawn wherever it ends up.
  */
-export function menagerie(scene, {parts = 900, vertices = 40000, material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85,...solid})} = {}) {
+export function menagerie(scene, {parts = 900, vertices = 66000, material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85,...solid})} = {}) {
   const mesh = new THREE.BatchedMesh(parts,vertices,0,material)
   mesh.sortObjects = false
   mesh.perObjectFrustumCulled = false
@@ -19,23 +19,28 @@ export function menagerie(scene, {parts = 900, vertices = 40000, material = new 
   const find = ({root:own, at}) => roots.find(({root}) => root === own || root.position === at)
     ?? roots.filter(({root,nodes}) => root.visible && nodes.length > 4 && root.position.distanceTo(at) < .3)
       .sort((a,b) => a.root.position.distanceTo(at)-b.root.position.distanceTo(at))[0]
+  const shape = geometry => {
+    let id = known.get(geometry)
+    if (id === undefined) {
+      const flat = geometry.index ? geometry.toNonIndexed() : geometry.clone()
+      if (!flat.attributes.normal) flat.computeVertexNormals()
+      if (!flat.attributes.color) flat.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(flat.attributes.position.count*3).fill(1),3))
+      for (const name of Object.keys(flat.attributes)) if (!['position','normal','color'].includes(name)) flat.deleteAttribute(name)
+      known.set(geometry,id = mesh.addGeometry(flat))
+    }
+    return id
+  }
   const api = {
     mesh,
     /* A part of an animal. Geometry may have its own vertex colours. */
     part(geometry, color = '#ffffff') {
-      let id = known.get(geometry)
-      if (id === undefined) {
-        const flat = geometry.index ? geometry.toNonIndexed() : geometry.clone()
-        if (!flat.attributes.normal) flat.computeVertexNormals()
-        if (!flat.attributes.color) flat.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(flat.attributes.position.count*3).fill(1),3))
-        for (const name of Object.keys(flat.attributes)) if (!['position','normal','color'].includes(name)) flat.deleteAttribute(name)
-        known.set(geometry,id = mesh.addGeometry(flat))
-      }
       const node = new THREE.Object3D()
-      node.slot = mesh.addInstance(id)
+      node.slot = mesh.addInstance(shape(geometry))
       mesh.setColorAt(node.slot,tone.set(color))
       mesh.setVisibleAt(node.slot,false)
       node.tint = color => mesh.setColorAt(node.slot,tone.set(color))
+      // The same part, made some other way.
+      node.shape = geometry => { mesh.setGeometryIdAt(node.slot,shape(geometry)) }
       return node
     },
     /* Put a whole animal, a group with parts hanging on it, into the world.

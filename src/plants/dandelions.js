@@ -3,6 +3,8 @@ import { height, clearing, surface, wet } from '../world/terrain.js'
 import { above, burnShader } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
 import { boulderSpots } from './boulders.js'
+import { inside } from '../drawing/inside.js'
+import { near, nearShader } from './near.js'
 
 const seeds = 8
 // Seconds after losing its seeds: bare, then a yellow flower, then a clock.
@@ -62,12 +64,15 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
   for (const head of clocks) if (!head.worn && random() < .1) head.blown = -between(4,46)
   const count = heads.length
 
-  const uniforms = {...burn.uniforms,...sky,scale,time:{value:0},feet:{value:[0,1,2,3].map(() => new THREE.Vector2(99,99))}}
+  const uniforms = {...burn.uniforms,...sky,...near,scale,time:{value:0},feet:{value:[0,1,2,3].map(() => new THREE.Vector2(99,99))}}
   const shared = `
     uniform float time, scale;
     uniform vec2 feet[4];
     ${burnShader}
     ${skyShader}
+    #ifdef INSIDE
+    ${nearShader}
+    #endif
     // How far a stalk is pushed over: by the wind, and by any leg beside it.
     // Only a leg pushes a stalk aside; the body passes over the top.
     vec2 pushed(vec2 root, float luck) {
@@ -88,7 +93,11 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
     // Where a stalk is right now, this far up.
     vec3 stalk(vec4 root, float luck, float t) {
       vec2 fire = burnAt(root.xz);
-      return bent(root,luck,t,time,pushed(root.xz,luck),root.w*(1.-.9*charred(fire.x)*step(.12,fire.y)));
+      vec3 p = bent(root,luck,t,time,pushed(root.xz,luck),root.w*(1.-.9*charred(fire.x)*step(.12,fire.y)));
+      #ifdef INSIDE
+      p += aside(root.xz,p,1.8)*t;
+      #endif
+      return p;
     }
     vec3 lightOn(vec3 p) {
       return ambient*.72+direct*shadowAt(p)*mix(.45,1.,cloudLight(p))*.62
@@ -106,7 +115,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
   stalks.setAttribute('root',new THREE.InstancedBufferAttribute(roots,4))
   stalks.setAttribute('luck',new THREE.InstancedBufferAttribute(lucks,1))
   stalks.instanceCount = count
-  const stalkMesh = new THREE.Mesh(stalks,new THREE.ShaderMaterial({uniforms,
+  const stalkMesh = new THREE.Mesh(stalks,inside.wears(new THREE.ShaderMaterial({uniforms,
     vertexShader:`
       ${shared}
       attribute vec4 root;
@@ -118,7 +127,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`varying vec3 tint; void main() { gl_FragColor = vec4(tint,1.); }`
-  }))
+  })))
 
   // One soft disc per head: the bud, the yellow flower, or the haze of the clock.
   const blownHeads = new THREE.BufferAttribute(Float32Array.from(heads.map(head => head.blown)),1).setUsage(THREE.DynamicDrawUsage)
@@ -127,13 +136,16 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
   discs.setAttribute('root',new THREE.BufferAttribute(roots,4))
   discs.setAttribute('trait',new THREE.BufferAttribute(Float32Array.from(heads.flatMap(({luck,size,stage,worn}) => [luck,size,stage,worn])),4))
   discs.setAttribute('blown',blownHeads)
-  const discPoints = new THREE.Points(discs,new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
+  const discPoints = new THREE.Points(discs,inside.wears(new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
     vertexShader:`
       ${shared}
       attribute vec4 root, trait;
       attribute float blown;
       varying vec3 lit;
       varying vec4 state;
+      #ifdef INSIDE
+      varying float beside;
+      #endif
       void main() {
         vec3 p = stalk(root,trait.x,1.);
         float since = time-blown, age = since/(.85+.45*trait.x);
@@ -149,6 +161,9 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         vec2 fire = burnAt(root.xz);
         float here = 1.-charred(fire.x)*step(.12,fire.y);
         lit = lightOn(p);
+        #ifdef INSIDE
+        beside = closeTo(p,2.2,5.);
+        #endif
         state = vec4(flower,puff,gone,trait.x);
         gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
         gl_PointSize = scale*here*max(.075,max(flower*(.2+.05*trait.x),trait.y*2.1*puff))/(isOrthographic ? 1. : gl_Position.w);
@@ -156,6 +171,33 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
     fragmentShader:`
       varying vec3 lit;
       varying vec4 state;
+      #ifdef INSIDE
+      varying float beside;
+      float dice(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); }
+      // Three rounds of thin rays, one over the other, with blunt tips.
+      vec4 rays(float r, float turn, float luck) {
+        vec4 flower = vec4(0.);
+        for (int k = 0; k < 3; k++) {
+          float ring = float(k), cell = (turn/6.2832+.5)*(23.-6.*ring), f = abs(fract(cell)-.5)*2.;
+          float own = dice(vec2(floor(cell),ring+luck*9.)), tip = (.97-.29*ring)*(.84+.16*own)*(1.-.13*f*f*f);
+          if (r > tip) continue;
+          vec3 tone = mix(vec3(.93,.5,.03),vec3(1.,.83,.16),smoothstep(.2,1.,r/tip)*.8+.2*own);
+          flower = vec4(tone*(.84+.2*own)*(1.-.34*f*f*f)*(1.-.1*smoothstep(.9,1.,r/tip)),1.);
+        }
+        return flower;
+      }
+      // A ball of little parasols, each a star of hairs, crowding together toward its rim.
+      float stars(vec2 q, float r, float luck) {
+        vec2 p = q*(asin(min(r,.98))/max(r,.01))*3.1+luck*7.;
+        float sum = 0.;
+        for (int k = 0; k < 2; k++) {
+          vec2 s = p+float(k)*vec2(.5,.5), cell = floor(s), own = vec2(dice(cell+float(k)*17.),dice(cell+5.3)), v = fract(s)-.5-(own-.5)*.3;
+          float d = length(v), hair = abs(fract((atan(v.y,v.x)/6.2832+own.x)*8.)-.5)*2.;
+          sum += (1.-smoothstep(.09,.24,(1.-hair)*(.3+d)))*(1.-smoothstep(.38,.52,d))+.8*(1.-smoothstep(.03,.07,d));
+        }
+        return min(1.,sum);
+      }
+      #endif
       void main() {
         vec2 q = gl_PointCoord*2.-1.;
         float r = length(q), turn = atan(q.y,q.x);
@@ -170,6 +212,13 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
           float middle = 1.-smoothstep(.17,.3,r);
           vec3 down = vec3(1.1,1.08,1.)*(1.-.16*q.y);
           color = vec4(mix(down,vec3(.52,.44,.27),middle*.75),max(haze,middle*.85));
+          #ifdef INSIDE
+          if (beside > .01) {
+            float star = stars(q,r,state.w), seeds = (1.-smoothstep(.05,.09,abs(r-.32)))*step(.35,rays);
+            color.a = mix(color.a,max(haze*(.5+.75*star),max(middle,seeds*.7)*.9*step(state.z,.99)),beside);
+            color.rgb = mix(color.rgb,mix(mix(down*.86,down*1.12,star),vec3(.42,.32,.18),max(middle*.75,seeds*.6)),beside);
+          }
+          #endif
         } else {
           // Flowers are seen from above and to one side: a ragged yellow dish.
           float open = smoothstep(.35,.8,state.x);
@@ -177,11 +226,14 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
           vec3 yellow = mix(vec3(.98,.55,.05),vec3(1.,.8,.14),smoothstep(.1,.6,rim))*(1.08-.18*q.y);
           vec3 green = mix(vec3(.36,.48,.2),vec3(.95,.72,.16),(1.-smoothstep(-.6,-.1,q.y))*step(.05,state.x));
           color = vec4(mix(state.x < .05 ? vec3(.62,.6,.42) : green,yellow,open),1.-smoothstep(.82,1.,rim));
+          #ifdef INSIDE
+          if (open > .5) color = mix(color,rays(length(vec2(q.x,q.y*1.22)),turn,state.w),beside);
+          #endif
         }
         if (color.a < .03) discard;
         gl_FragColor = vec4(color.rgb*lit,color.a);
       }`
-  }))
+  })))
 
   // And the seeds, which are only drawn once they are in the air.
   const total = clocks.length*seeds

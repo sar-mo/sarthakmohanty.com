@@ -3,6 +3,8 @@ import { height, sand, seaward } from '../world/terrain.js'
 import { burnShader, regrow } from '../world/burn.js'
 import { bumblebees } from '../animals/bees.js'
 import { solid } from '../drawing/stencil.js'
+import { inside } from '../drawing/inside.js'
+import { clearOf, near, nearShader } from './near.js'
 
 const spot = {x:-14.4, z:5.2}
 const tall = 2.2, radius = 1.3
@@ -241,7 +243,7 @@ export function hibiscus(world) {
   const lean = uniforms.lean.value, press = uniforms.press.value, dew = uniforms.dew
   const paint = (material, head, body) => {
     material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms,burn.uniforms,uniforms)
+      Object.assign(shader.uniforms,burn.uniforms,uniforms,near)
       shader.vertexShader = head+shader.vertexShader
       body(shader)
     }
@@ -250,6 +252,9 @@ export function hibiscus(world) {
     return material
   }
   const swap = (shader, stage, from, to) => { shader[stage] = shader[stage].replace(from,to) }
+  // From within the bush: twigs give way, and nothing is drawn right at his eye.
+  const parted = root => `#ifdef INSIDE\ntransformed += aside(${root}.xz,transformed,1.8)*.7;\n#endif`
+  const unblotted = `#ifdef INSIDE\n${clearOf}\n#endif\n`
   const ash = 'diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.03,.024,.026),charring);'
 
   /* ---- Leaves and stems ---- */
@@ -260,6 +265,9 @@ export function hibiscus(world) {
     varying float charring, sunny, leafiness;
     ${burnShader}
     ${bending}
+    #ifdef INSIDE
+    ${nearShader}
+    #endif
     vec3 grown(vec3 p) {
       vec2 fire = burnAt(joint.xz);
       charring = charred(fire.x)*smoothstep(.12,.45,fire.y);
@@ -271,10 +279,11 @@ export function hibiscus(world) {
       return q;
     }
   `
-  const leafing = paint(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.4,...solid}),foliage,shader => {
-    swap(shader,'vertexShader','#include <begin_vertex>','vec3 transformed = grown(position);')
+  const leafing = paint(inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.4,...solid})),foliage,shader => {
+    swap(shader,'vertexShader','#include <begin_vertex>',`vec3 transformed = grown(position);\n${parted('joint')}`)
     shader.fragmentShader = 'uniform float dew;\nvarying float charring, sunny, leafiness;\n'+shader.fragmentShader
     swap(shader,'fragmentShader','#include <color_fragment>',`#include <color_fragment>
+      ${unblotted}
       diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*.75+vec3(.05,.075,.07),dew*leafiness);
       ${ash}`)
     swap(shader,'fragmentShader','#include <roughnessmap_fragment>','float roughnessFactor = mix(1.,roughness,leafiness*(1.-charring));')
@@ -308,6 +317,9 @@ export function hibiscus(world) {
     varying float charring, sunny;
     ${burnShader}
     ${bending}
+    #ifdef INSIDE
+    ${nearShader}
+    #endif
     vec3 spun(vec3 v) { return v+2.*cross(turned.xyz,cross(turned.xyz,v)+turned.w*v); }
     vec3 petalAt(float s, float t, float k, float frill) {
       float open = looks.x, wilt = looks.y, show = looks.z, shut = 1.-open;
@@ -371,9 +383,9 @@ export function hibiscus(world) {
       n = spun(n);
     }
   `
-  const flowering = paint(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.68,...solid}),opening,shader => {
+  const flowering = paint(inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.68,...solid})),opening,shader => {
     swap(shader,'vertexShader','#include <beginnormal_vertex>','vec3 formed, objectNormal;\nbloomed(formed,objectNormal);')
-    swap(shader,'vertexShader','#include <begin_vertex>','vec3 transformed = formed;')
+    swap(shader,'vertexShader','#include <begin_vertex>',`vec3 transformed = formed;\n${parted('holder')}`)
     shader.fragmentShader = `
       uniform float dew;
       varying vec4 silk;
@@ -381,6 +393,7 @@ export function hibiscus(world) {
       varying float charring, sunny;
     `+shader.fragmentShader
     swap(shader,'fragmentShader','#include <color_fragment>',`#include <color_fragment>
+      ${unblotted}
       float bead = 0.;
       if (silk.z > .5) {
         float s = silk.x, t = silk.y;

@@ -49,7 +49,12 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     uniform vec3 view, sideways, upward, sunColor, haze;
     uniform vec2 texel;
     uniform float clock, focus, simple;
+    // Nobody looks out from in there while it is seen from above, and all that is for him falls away.
+    #ifdef INSIDE
     uniform vec4 eyeAt;
+    #else
+    const vec4 eyeAt = vec4(0.);
+    #endif
     uniform vec2 range;
     ${skyShader}
     vec3 worldAt(vec2 uv, float d) { vec4 p = toWorld*vec4(vec3(uv,d)*2.-1.,1.); return p.xyz/p.w; }
@@ -117,7 +122,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       fade *= 1.-.7*(1.-smoothstep(-25.,-19.5,p.x));
       shaft = (.12+1.5*smoothstep(.47,.64,streak))*shaft*(.1*smoothstep(-25.,-19.5,p.x)+fade)*(1.-simple);
       #ifdef INSIDE
-      if (eyeAt.w > 1.5) shaft = beamsAt(p,jitter);
+      shaft = beamsAt(p,jitter);
       #endif
       // The lantern hangs in the damp air too.
       if (lamp > .01) {
@@ -289,7 +294,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         color += dimples.z*(ambient*.42+direct*.2*cloudLight(p));
       }
       #ifdef INSIDE
-      if (eyeAt.w > 1.5 && d < .99999) { vec3 p = worldAt(at,d); color = airOver(color,p,toEye(p),distance(p,eyeAt.xyz)); }
+      if (d < .99999) { vec3 p = worldAt(at,d); color = airOver(color,p,toEye(p),distance(p,eyeAt.xyz)); }
       #endif
       // Fog lies in the low places before the sun has got to it. Whatever stands
       // up out of it stays clear, and so does the air around the robot.
@@ -454,7 +459,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       const seen = eye ?? camera, simple = shared.simple.value
       // Shafts and blur are worked out for looking down from afar.
       if (eye) shared.simple.value = 1
-      shared.eyeAt.value.setFromMatrixPosition(seen.matrixWorld).w = eye ? 2 : 0
+      shared.eyeAt.value.setFromMatrixPosition(seen.matrixWorld).w = eye ? 1 : 0
       shared.range.value.set(seen.near,seen.far)
       shared.toScreen.value.multiplyMatrices(seen.projectionMatrix,seen.matrixWorldInverse)
       shared.toWorld.value.copy(shared.toScreen.value).invert()

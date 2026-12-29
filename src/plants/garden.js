@@ -5,6 +5,7 @@ import { charred } from '../world/burn.js'
 import { post } from './meadow.js'
 import { facets } from '../drawing/facets.js'
 import { smooth, spoke, soot, vegetables } from './crops.js'
+import { nearing } from './near.js'
 import { strawman } from './scarecrow.js'
 import { keep, recall } from '../keep.js'
 
@@ -274,12 +275,27 @@ export function garden(world) {
       face.paint('#8b8750').tri(on(.185,a,.01),on(.185,b,.01),on(0,0,-.07),{from:on(0,0,.3)})
     }
     const head = zoo.part(face.done())
+    // From close by there is a second round of petals, and seeds in spirals that can be counted.
+    const rich = facets(() => .5)
+    for (let i = 0; i < 13; i++) {
+      const m = (i+.5)/13*2*PI, l = .3+.05*sin(i*7.3)
+      rich.paint(i%2 ? '#dba23c' : '#f0c45c').quad(on(.15,m-.1,.012),on(l*.7,m-.08,.045),on(l,m,.05+.03*sin(i*3.1)),on(l*.7,m+.08,.045),{both:true})
+    }
+    for (let i = 0; i < 46; i++) {
+      const a = i*2.39996, r = .023*Math.sqrt(i+.4), d = .073-.05*r/.17, w = .0085+.003*r/.17
+      rich.paint(i%8 < 3 ? '#3a271f' : i > 34 ? '#8a6238' : '#6d4c34')
+      const top = on(r,a,d+.012)
+      ;[0,1,2].forEach(k => { const p = n => { const t = n/3*2*PI+a, x = cos(a)*r+cos(t)*w, y = sin(a)*r+sin(t)*w; return on(Math.hypot(x,y),Math.atan2(y,x),d) }; rich.tri(p(k),p(k+1),top,{from:on(0,0,-.3)}) })
+    }
+    const whole = zoo.part(rich.done())
+    whole.visible = false
+    head.add(whole)
     head.position.set(0,tall,.07)
     group.position.set(p.x,p.y,p.z)
     group.rotation.set(0,spin,between(-.06,.06))
     group.add(zoo.part(stalk.done()),head)
     zoo.add(group)
-    const flower = {at:new THREE.Vector3(), seeds:1, load:0, dip:0, sink:0, group, head, tilt:group.rotation.z, luck:dice()*9,
+    const flower = {at:new THREE.Vector3(), seeds:1, load:0, dip:0, sink:0, group, head, whole, tilt:group.rotation.z, luck:dice()*9,
       /* One seed. false when the head is empty for now. */
       peck() {
         if (flower.seeds < .04) return false
@@ -356,6 +372,7 @@ export function garden(world) {
     leafing.rotation.set(0,shut+gate.open,-.03+.015*sin(gate.open*2))
   }
 
+  let among = false
   const heat = crops.map(() => 0), aloft = new THREE.Vector3(0,.12,.16)
   let slow = 1, black = 0, ready = false
   const tone = new THREE.Color(), pale = new THREE.Color('#ffffff')
@@ -385,6 +402,11 @@ export function garden(world) {
     // The shape of one, for whoever carries it off.
     carrot:patch.carrot,
     update(dt, time) {
+      if (among !== nearing.on) {
+        among = nearing.on
+        patch.closer(among)
+        for (const {whole} of seedheads) whole.visible = among
+      }
       slow += dt
       if (slow > .25) { think(slow); slow = 0 }
       const near = hypot(robot.at.x-plot.x,robot.at.z-plot.z)

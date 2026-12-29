@@ -18,6 +18,39 @@ export function vegetables({zoo, sparks, sky}, dice) {
   const between = (a, b) => a+(b-a)*dice()
   const shape = () => facets(dice)
 
+  // What each is like from close by, by what it is like otherwise. Made when somebody first gets there.
+  const finer = new Map(), nodes = []
+  const mix = (a, b, t) => '#'+new THREE.Color(a).lerp(new THREE.Color(b),max(0,min(1,t))).getHexString()
+  const curve = (points, t) => {
+    const i = min(points.length-2,Math.floor(t)), u = t-i, [a,b,c,d] = [points[max(0,i-1)],points[i],points[i+1],points[min(points.length-1,i+2)]]
+    return b.map((_,k) => b[k]+.5*u*(c[k]-a[k]+u*(2*a[k]-5*b[k]+4*c[k]-d[k]+u*(3*(b[k]-c[k])+d[k]-a[k]))))
+  }
+  /* The same leaves with a round to them: a rib, veins that branch from it, blisters between them
+     and a crumpled edge. `lines` run across each leaf, one behind the other from its foot. */
+  const across = [0,.4,.85,1.3,1.68,1.9,2.1,2.32,2.7,3.15,3.6,4]
+  const veined = (leaves, [rib,mid,edge], crumple) => {
+    const made = facets(() => .5).paint('#ffffff')
+    for (const lines of leaves) {
+      const long = lines.length-1, steps = long*3, wide = lines[0].length-1
+      const spot = (i, k) => {
+        const u = across[k]/4*wide, t = i/3, out = abs(across[k]-2)/2, p = curve(lines.map(line => curve(line,u)),t)
+        p[1] += sin(t*7.3+across[k]*4.1)*.009*(1-out)*min(1,t)+crumple*out**3*sin(t*8.7+across[k]*3.3)*min(1,t)-(k === 5 || k === 6 ? .008 : 0)
+        return p
+      }
+      const tone = (i, k) => {
+        const out = abs(across[k]-2)/2, t = i/steps
+        if (out < .06) return mix(rib,mid,t*.55)
+        // Every other row is where a vein runs out to the edge, a little ahead of the rib.
+        const vein = (i+(out > .55 ? 1 : 0))%2 ? 0 : .42*(1-out*.7)
+        return mix(mix(mid,edge,out**2*.8+t**3*.7),rib,vein)
+      }
+      const grid = Array.from({length:steps+1}, (_,i) => across.map((_,k) => spot(i,k)))
+      for (let i = 0; i < steps; i++) for (let k = 0; k+1 < across.length; k++)
+        made.quad(grid[i][k],grid[i+1][k],grid[i+1][k+1],grid[i][k+1],{both:true,colors:[tone(i,k),tone(i+1,k),tone(i+1,k+1),tone(i,k+1)]})
+    }
+    return made.done()
+  }
+
   /* A leaf with a pale rib, hollowed like a hand; `both` if it lies open and
      the underside of its tip shows. Rows are [out, up, half width, how far the
      edges rise, how far they lean back in]. */
@@ -30,29 +63,37 @@ export function vegetables({zoo, sparks, sky}, dice) {
     const tone = (i,k) => k === 2 ? rib : k%4 ? i === rows.length-1 ? edge : mid : edge
     for (let i = 0; i+1 < lines.length; i++) for (let k = 0; k < 4; k++)
       made.quad(lines[i][k],lines[i+1][k],lines[i+1][k+1],lines[i][k+1],{both:both && i > 1,from:both ? i > 1 ? undefined : at(.2,-1) : at(-.1,.12),colors:[tone(i,k),tone(i+1,k),tone(i+1,k+1),tone(i,k+1)]})
+    return lines
   }
   const blue = ['#d3dfbf','#84a98f','#a6c4a6'], cool = ['#d8e2ba','#92b88e','#b2cfa2']
   const skirt = first => {
-    const made = shape().paint('#ffffff',{vary:.06})
-    for (let i = 0; i < 3; i++) cupped(made,(first+i*2)/6*2*PI+between(-.14,.14),
-      [[.05,.02,.045,.01],[.19,between(.05,.09),.19,.1,.03],[.33,between(.14,.19),.2,.09,.05],[.43,between(.11,.17),.1,-.01,.03]],blue,true)
-    return made.done()
+    const made = shape().paint('#ffffff',{vary:.06}), leaves = []
+    for (let i = 0; i < 3; i++) leaves.push(cupped(made,(first+i*2)/6*2*PI+between(-.14,.14),
+      [[.05,.02,.045,.01],[.19,between(.05,.09),.19,.1,.03],[.33,between(.14,.19),.2,.09,.05],[.43,between(.11,.17),.1,-.01,.03]],blue,true))
+    const plain = made.done()
+    finer.set(plain,() => veined(leaves,blue,.022))
+    return plain
   }
-  const wrap = shape().paint('#ffffff',{vary:.05})
-  for (let i = 0; i < 4; i++) cupped(wrap,i/4*2*PI+.5,[[.06,.03,.07,.01],[.19,.15,.18,.05,.05],[.215,.3,.13,.03,.05],[.275,.335,.05,0]],cool,true)
+  const loose = shape().paint('#ffffff',{vary:.05}), wrapped = []
+  for (let i = 0; i < 4; i++) wrapped.push(cupped(loose,i/4*2*PI+.5,[[.06,.03,.07,.01],[.19,.15,.18,.05,.05],[.215,.3,.13,.03,.05],[.275,.335,.05,0]],cool,true))
+  const wrap = loose.done()
+  finer.set(wrap,() => veined(wrapped,cool,.014))
   const heart = shape().paint('#bfd3a6',{vary:.07}).turned([[.09,.05],[.17,.15],[.155,.27],[.06,.35]],7,{wave:(k,i) => 1+.08*sin(k*2.4+i),caps:[false,true]}).done()
 
   const frill = (amount, reach, tall, [low,mid,edge]) => {
-    const made = shape().paint('#ffffff',{vary:.08})
+    const made = shape().paint('#ffffff',{vary:.08}), leaves = []
     for (let i = 0; i < amount; i++) {
       const at = spoke((i+between(-.15,.15))/amount*2*PI), w = reach*between(.5,.62), h = tall*between(.85,1.15), both = true
       const root = at(.02,.02), waist = [at(reach*.5,h*.6,-w*.72),at(reach*.58,h*.45),at(reach*.5,h*.6,w*.72)]
       const rim = [-1,-.62,-.25,.1,.45,.75,1].map((s,k) => at(reach*(1.02-.34*s*s),h*(k%2 ? 1.08 : .86)*(1-.12*s*s),w*s*1.12))
       made.tri(root,waist[0],waist[1],{both,colors:[low,mid,low]}).tri(root,waist[1],waist[2],{both,colors:[low,low,mid]})
+      leaves.push([[-1,-.5,0,.5,1].map(s => at(.02,.02,.03*s)),[-1,-.5,0,.5,1].map(s => at(reach*(.55-.05*s*s),h*(.45+.15*s*s),w*.72*s)),[0,1,3,5,6].map(k => rim[k])])
       for (let k = 0; k < 6; k++) made.tri(waist[k < 2 ? 0 : k < 4 ? 1 : 2],rim[k],rim[k+1],{both,colors:[mid,edge,edge]})
       made.tri(waist[0],rim[2],waist[1],{both,colors:[mid,edge,low]}).tri(waist[1],rim[4],waist[2],{both,colors:[low,edge,mid]})
     }
-    return made.done()
+    const plain = made.done()
+    finer.set(plain,() => veined(leaves,[mix(low,'#ffffff',.25),mid,edge],reach*.16))
+    return plain
   }
 
   // Carrot leaves are cut so fine that each is a feather.
@@ -92,13 +133,17 @@ export function vegetables({zoo, sparks, sky}, dice) {
 
   // [geometry, starts to show, whole, gone again], by how much plant is left.
   const kinds = {
-    cabbage:[seed,[heart,.12,.3],[wrap.done(),.22,.52],[skirt(1),.42,.76],[skirt(0),.68,1]],
+    cabbage:[seed,[heart,.12,.3],[wrap,.22,.52],[skirt(1),.42,.76],[skirt(0),.68,1]],
     lettuce:[seed,[frill(4,.17,.27,['#e2e8b0','#c3d57c','#b3cc68']),.1,.55],[frill(5,.3,.15,['#d5dfa0','#a9c45f','#9dbd55']),.48,1]],
     carrot:[seed,[root,.05,.25],[feather.done(),.16,1]]
   }
   const water = new THREE.Color('#dceeff'), low = new THREE.Color('#ffd27a'), tone = new THREE.Color()
 
   return {
+    closer(on) {
+      for (const [plain,make] of finer) if (typeof make === 'function') finer.set(plain,make())
+      for (const [node,plain] of nodes) if (finer.has(plain)) node.shape(on ? finer.get(plain) : plain)
+    },
     carrot:{root, tops:kinds.carrot[2][0]},
     /* Plant one. `most` is as big as it will get this year. */
     sow(kind, at, {size = 1, tint = '#ffffff', left = 1, most = 1, bolted = false} = {}) {
@@ -109,6 +154,7 @@ export function vegetables({zoo, sparks, sky}, dice) {
       const own = new THREE.Color(tint), parts = []
       for (const [geometry,from,to,out = 9] of bolted ? [...kinds[kind],flowering] : kinds[kind]) {
         const node = zoo.part(geometry,own)
+        nodes.push([node,geometry])
         group.add(node)
         parts.push({node,from,to,out,full:geometry === flowering[0] ? .9 : 1})
       }
