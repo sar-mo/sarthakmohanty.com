@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
-import { gathered } from '../plants/flora.js'
+import { beeShapes } from './tinyshapes.js'
 
 const {clamp, smoothstep:smooth} = THREE.MathUtils
 const between = (a, b) => a+Math.random()*(b-a)
@@ -8,52 +8,42 @@ const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
 // They live in the ground, in the long grass under the big rock.
 const nest = new THREE.Vector3(-9.6,0,.35)
 
-function shapes() {
-  const furry = new THREE.LatheGeometry([[0,-.05],[.034,-.044],[.045,-.015],[.045,.02],[.036,.05],[.018,.068],[0,.074]].map(([r,y]) => new THREE.Vector2(r,y)),6).rotateX(Math.PI/2)
-  const chest = new THREE.IcosahedronGeometry(.04,0).scale(1,.92,1).translate(0,.004,-.07)
-  const face = new THREE.OctahedronGeometry(.023,0).translate(0,-.01,-.112)
-  // Head toward -z: a yellow collar, black, a yellow band, black, a white tail.
-  const body = gathered([
-    {geometry:furry,color:(x,y,z) => z > .044 ? '#f3ecdc' : z > .005 ? '#2a2226' : z > -.03 ? '#e9b13b' : '#2a2226'},
-    {geometry:chest,color:(x,y,z) => z < -.085 || y > .035 ? '#e9b13b' : '#2f262a'}, {geometry:face,color:'#231c20'},
-    ...[-1,1].map(s => ({geometry:new THREE.ConeGeometry(.004,.035,3).rotateX(-1.1).translate(s*.012,.004,-.135),color:'#231c20'}))])
-  const blade = new THREE.BufferGeometry()
-  const wing = [[0,0,0],[.078,0,.008],[.074,0,.036],[.03,0,.042]]
-  blade.setAttribute('position',new THREE.Float32BufferAttribute([0,2,1,0,3,2,0,1,2,0,2,3].flatMap(i => wing[i]),3))
-  const load = new THREE.OctahedronGeometry(.017,0).scale(.8,1.2,1.3)
-  const legs = gathered([[-.05,.05],[-.03,.055],[0,.06]].flatMap(([z,w]) => [-1,1].map(s => ({geometry:new THREE.ConeGeometry(.0055,.05,3).rotateZ(s*2.2).translate(s*(w-.012),-.034,z),color:'#241c1f'}))))
-  return {body,blade,load,legs}
-}
-
 /*
  * Bumblebees. Each has a load to fill before it goes home, a temper, and a
  * memory of where it has just been. They work the hibiscus first, then whatever
  * else is in flower: a spire of fireweed, or the meadow.
  */
 export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
-  const {zoo, life, robot, coarse, wind, flowers = []} = world
+  const {zoo, gauze, life, robot, coarse, wind, flowers = []} = world
   const bees = []
   nest.y = height(nest.x,nest.z)+.12
-  const goal = new THREE.Vector3(), axis = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3(), step = new THREE.Vector3()
+  const goal = new THREE.Vector3(), axis = new THREE.Vector3(), up = new THREE.Vector3(), facingTo = new THREE.Vector3(), side = new THREE.Vector3(), step = new THREE.Vector3()
   const basis = new THREE.Matrix4(), turn = new THREE.Quaternion(), euler = new THREE.Euler(0,0,0,'YXZ')
   const dusty = new THREE.Color(), brown = new THREE.Color('#5a4020'), pollen = new THREE.Color('#ffc53a')
   // Flowers of the meadow, dressed up to be visited like the rest.
-  const patch = flowers.filter(flower => Math.hypot(flower.x-at.x,flower.z-at.z) < 9)
-    .map(flower => ({at:flower, meadow:true, seat:(h,into) => flower.top(into), good:() => flower.health > .85}))
+  const patch = flowers.filter(flower => flower.open && Math.hypot(flower.x-at.x,flower.z-at.z) < 16)
+    .map(flower => ({at:flower, meadow:true, lie:new THREE.Vector3(0,1,0), good:() => flower.health > .85 && !life.holder(flower),
+      seat(h, into) { return flower.seat(into,this.lie).addScaledVector(this.lie,.1) }}))
   let hour = life.now.hour, gale = 0, busy = false
 
-  const parts = zoo ? shapes() : null
-  for (let i = 0; parts && i < (coarse ? 2 : 3); i++) {
+  const parts = zoo ? beeShapes() : null
+  for (let i = 0; parts && i < (coarse ? 3 : 4); i++) {
     const root = new THREE.Group(), body = zoo.part(parts.body)
     root.add(body,zoo.part(parts.legs))
-    const wings = [1,-1].map(s => { const wing = zoo.part(parts.blade,'#c9c3cc'); wing.position.set(.014*s,.038,-.066); wing.scale.x = s; root.add(wing); return wing })
-    const loads = [1,-1].map(s => { const load = zoo.part(parts.load,'#5a4020'); load.position.set(.046*s,-.026,.012); root.add(load); return load })
+    const wings = [1,-1].map(s => { const wing = zoo.part(parts.frame[s > 0 ? 0 : 1]); wing.position.set(.014*s,.044,-.066); root.add(wing); return wing })
+    const loads = [1,-1].map(s => { const load = zoo.part(parts.load,'#5a4020'); load.position.set(.056*s,-.05,.006); root.add(load); return load })
     root.scale.setScalar(between(1.25,1.45))
     root.visible = false
     zoo.add(root)
-    const bee = {kind:'bee', at:root.position, size:.1, root, body, wings, loads, speed:new THREE.Vector3(), state:'nest', timer:between(1,6)+i*between(6,14),
+    wings.forEach((wing,k) => gauze.hang(root,wing,parts.clear[k],'#dcd8e4'))
+    const bee = {kind:'bee', at:root.position, size:.25, root, body, wings, loads, speed:new THREE.Vector3(), state:'nest', timer:between(1,6)+i*between(6,14),
       goal:null, been:[], load:0, dusted:-1, weight:0, tired:Math.random()*.4, bold:Math.random(), haste:between(.8,1.25), way:new THREE.Quaternion(), yaw:0, beat:i*2, seed:i*7.3,
-      h:0, nose:-1, plan:[], fooled:0, effort:0, dozy:false, asleep:false, doing:'home',
+      h:0, nose:-1, plan:[], fooled:0, effort:0, loop:0, dozy:false, asleep:false, doing:'home',
+      get facing() { return Math.atan2(facingTo.set(0,0,1).applyQuaternion(bee.way).x,facingTo.z) },
+      // Deep in a flower there is nothing to see of it, nor once that has shut.
+      get shown() { return root.visible && !bee.asleep && (bee.state !== 'feed' || bee.goal.meadow || bee.goal.climb || bee.h > .3) },
+      // Up, over backwards and down again to what it was doing.
+      reply() { if (!bee.shown || bee.loop > 0) return 0; bee.loop = 1; return 1.1 },
       startled(from, force) {
         if (bee.state !== 'nest' && force > (bee.asleep ? .5 : .35+.5*bee.bold)) flee(bee,from)
       }}
@@ -62,7 +52,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
   }
 
   const openTo = goal => goal.good ? goal.good() : goal.open > .72 && goal.health >= 1
-  const facing = (goal, into) => goal.turn ? into.set(0,1,0).applyQuaternion(goal.turn) : into.set(0,1,0)
+  const facing = (goal, into) => goal.turn ? into.set(0,1,0).applyQuaternion(goal.turn) : goal.lie ? into.copy(goal.lie) : into.set(0,1,0)
   function release(bee) {
     if (bee.goal?.bee === bee) bee.goal.bee = null
     bee.goal = null; bee.weight = 0; bee.asleep = bee.dozy = false
@@ -92,9 +82,9 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
       else if (site.show > .55 && site.open < .1 && site.wilt < .1 && site.health >= 1 && !bee.fooled) consider(site,.35)
     }
     for (const spire of world.fireweed?.spires ?? []) if (openTo(spire) && Math.hypot(spire.at.x-at.x,spire.at.z-at.z) < 22) consider(spire,2)
-    if (!best || Math.random() < .12) for (let i = 0; i < 4 && patch.length; i++) {
+    if (!best || Math.random() < .45) for (let i = 0; i < 6 && patch.length; i++) {
       const flower = patch[Math.floor(Math.random()*patch.length)]
-      if (flower.good()) consider(flower,.7)
+      if (flower.good()) consider(flower,2)
     }
     return best
   }
@@ -124,7 +114,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
     speed.lerp(step,1-Math.exp(-6*dt))
     if (gale > .1) speed.addScaledVector(wind.direction,gale*5*dt)
     bee.at.addScaledVector(speed,dt)
-    bee.at.y = Math.max(bee.at.y,height(bee.at.x,bee.at.z)+.1)
+    bee.at.y = Math.max(bee.at.y,height(bee.at.x,bee.at.z)+.13)
     if (Math.hypot(speed.x,speed.z) > .12 && !still) bee.yaw += wrap(Math.atan2(-speed.x,-speed.z)-bee.yaw)*(1-Math.exp(-7*dt))
     turn.setFromEuler(euler.set(-.18+clamp(speed.y*.12,-.3,.3),bee.yaw,-.12*Math.sin(t*5.1+bee.seed)))
     aim(bee,dt,12)
@@ -137,6 +127,16 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
   function fold(bee, time) {
     const flick = Math.max(0,Math.sin(time*1.3+bee.seed)-.96)*20
     bee.wings[0].rotation.set(0,-1.05+flick*.5,.1+flick*.3); bee.wings[1].rotation.set(0,1.05-flick*.5,-.1-flick*.3)
+  }
+
+  // Only what is seen of it goes round; the bee itself is where it was, and nothing is lost.
+  function somersault(bee, dt) {
+    bee.loop = Math.max(0,bee.loop-dt/1.1)
+    const a = smooth(1-bee.loop,0,1)*2*Math.PI
+    // Off the flower, where there is room for it.
+    if (bee.state === 'feed') bee.at.y += .3*Math.sin(Math.PI*(1-bee.loop))
+    bee.root.quaternion.multiply(turn.setFromAxisAngle(axis.set(1,0,0),a))
+    bee.wings[0].rotation.set(0,0,.3+.8*Math.sin(bee.loop*90)); bee.wings[1].rotation.set(0,0,-.3-.8*Math.sin(bee.loop*90))
   }
 
   const states = {
@@ -183,7 +183,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
       if (far < .07) {
         // Down the column for the nectar, then back out through the pollen.
         // A spire is worked from the bottom up.
-        const plan = bee.dozy ? [[.72,1]] : place.climb ? [[.35,between(1,3)],[.7,between(1,3)],[1,between(1,2)]] : place.meadow ? [[1,between(2,6)]]
+        const plan = bee.dozy ? [[.72,1]] : place.climb ? [[.35,between(1,3)],[.7,between(1,3)],[1,between(1,2)]] : place.meadow ? [[1,between(4,10)]]
           : [[.1,between(3,7)],[.5,between(1,2)],[.85,between(1,3)]]
         Object.assign(bee,{state:'feed',doing:'feed',plan,timer:0,weight:place.climb ? .5 : 1,h:place.climb ? 0 : .78})
         return
@@ -215,7 +215,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
       if (bee.h > .4 && !bee.asleep) bee.load = Math.min(1,bee.load+dt*.035*bee.haste)
       place.seat(bee.h,bee.at)
       if (place.climb) along(step.set(.12*Math.cos(bee.seed),1,.12*Math.sin(bee.seed)).normalize(),up.set(.35,0,.94))
-      else if (place.meadow) along(step.set(Math.cos(bee.seed),.1,Math.sin(bee.seed)).normalize(),up.set(0,1,0))
+      else if (place.meadow) along(step.set(Math.cos(bee.seed+time*.5),0,Math.sin(bee.seed+time*.5)).addScaledVector(place.lie,-step.dot(place.lie)).normalize(),place.lie)
       // Head first down the throat, and round again to come out.
       else along(facing(place,step).multiplyScalar(bee.dozy ? -1 : bee.nose),up.set(0,0,1).applyQuaternion(place.turn))
       aim(bee,dt,walking ? 5 : 8)
@@ -251,6 +251,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
         states[bee.state](bee,dt,time)
         if (!bee.root.visible) continue
         bee.root.quaternion.copy(bee.way)
+        if (bee.loop > 0) somersault(bee,dt)
         // The back end works while it drinks, and rises and falls in its sleep.
         bee.body.scale.z = bee.asleep ? 1+.03*Math.sin(time*1.1) : bee.state === 'feed' ? 1+.05*Math.sin(time*9) : 1
         if (Math.abs(bee.dusted-bee.load) < .04) continue

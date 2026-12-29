@@ -1,3 +1,4 @@
+import { seated } from '../plants/seats.js'
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { menagerie } from './zoo.js'
@@ -31,6 +32,7 @@ const abdomen = new THREE.BoxGeometry(.045,.045,.3)
  * they meet. The robot is only a large thing that might be coming this way.
  */
 export function butterflies(scene, flowers, obstacles, start, random = Math.random) {
+  seated(scene,flowers)
   const between = (a,b) => a + random()*(b-a)
   const pick = list => list[Math.floor(random()*list.length)]
   const target = new THREE.Vector3()
@@ -69,6 +71,8 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
   })
 
   const alive = flower => flower.health > .85
+  // Standing on the bloom, whatever its shape, with room for its legs. What has come up since has no seat.
+  const settle = flower => { if (flower.seat) flower.seat(target).y += .035; else flower.top(target); return target }
 
   // Where next: usually a neighboring bloom, sometimes somewhere else entirely.
   function depart(fly, robot) {
@@ -141,7 +145,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
 
       if (fly.state === 'perch') {
         if (fly.seat) fly.seat(target)
-        else fly.flower.top(target)
+        else settle(fly.flower)
         // In the rain it creeps round under the petals, hangs there and holds on; and
         // comes out again a while after, each in its own time.
         const wet = !fly.seat && robot.rain > .06
@@ -191,7 +195,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
 
       if (fly.guide) target.copy(fly.guide.point)
       else if (fly.seat) fly.seat(target)
-      else fly.flower.top(target)
+      else settle(fly.flower)
       const away = flat(position,target)
       // There. From here it goes about its own business.
       if (fly.guide && away < .7) fly.guide = null
@@ -265,7 +269,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
   for (const fly of flock) {
     const close = distant.filter(flower => flat(flower,start) < 10)
     fly.flower = pick(random() < .55 ? close : distant)
-    fly.flower.top(fly.position)
+    fly.position.copy(settle(fly.flower))
     if (random() < .5) {
       depart(fly)
       fly.position.y += .8

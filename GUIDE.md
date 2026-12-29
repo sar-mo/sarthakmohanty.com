@@ -21,7 +21,8 @@ Something new gets a file of its own. If it only needs a place in `main.js` or `
    - `free`: whether it is worth walking over to. Only the animal knows, so nobody guesses from outside.
    - `reply()`: does something back, and says for how many seconds. 0 if it would rather not.
    - `visited(near)`: told again and again while he comes over and stays.
-5. Two animals never share a perch or a puddle: `life.claim()` and `life.leave()`.
+5. To stand on a flower of the meadow, ask it for its `seat()` (`plants/seats.js`): every bloom is another size and hangs its own way.
+6. Two animals never share a perch or a puddle: `life.claim()` and `life.leave()`.
 
 ## Adding something for him to do
 
@@ -41,6 +42,7 @@ A visitor can take over at any moment, so nobody else's story may hang on a scen
 Touching an animal takes its picture and puts it in the book: `interface/spotting.js` finds who is there, `interface/book.js` keeps count. It never pulls him out of what he is doing.
 
 - One of a kind is enough. To put another kind in the book, add it to `pages` in `book.js`, with a flat shape for before it is found, and to `where`, with where to look. A kind that is in the book cannot be photographed again: touching it is only touching it.
+- `facing` is which way its face is, as a turn about y with 0 looking down -z, for whoever wants to stand in front of it.
 - Give it `shown` if it is not always there to be seen. It answers with `reply()`, or by being a little startled.
 - Nothing says how it works. A viewfinder settles on somebody now and then until the first picture, and that is all.
 
@@ -79,7 +81,7 @@ Touching an animal takes its picture and puts it in the book: `interface/spottin
 
 Phones should hold 60 frames a second. Measured in December 2026, in the meadow by day: about 200 draw calls and 660,000 triangles a frame, and less than half a millisecond of thinking on a laptop. A downpour adds a tenth of what it takes to draw a frame. Before adding to that:
 
-- Many of one thing are one instanced draw. Small moving parts go through `zoo.js`, small plants through `flora.js`.
+- Many of one thing are one instanced draw. Small moving parts go through `zoo.js`, small plants through `flora.js`, and the clear part of small wings through `gauze.js`.
 - Make vectors once, outside the frame.
 - Anything that shows up later has to be in the scene from the start, hidden, or the first sight of it stutters.
 - `renderer.info` counts draws, and `robot.wild.cost` in the console says what each kind takes while developing.

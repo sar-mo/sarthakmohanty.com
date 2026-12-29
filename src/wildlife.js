@@ -1,5 +1,6 @@
 import { deal } from './random.js'
 import { menagerie } from './animals/zoo.js'
+import { gauze } from './animals/gauze.js'
 import { flora } from './plants/flora.js'
 import { banks } from './plants/banks.js'
 import { plants } from './plants/plants.js'
@@ -12,6 +13,7 @@ import { seaside } from './animals/seaside.js'
 import { rabbits } from './animals/rabbits.js'
 import { spider } from './animals/spider.js'
 import { crawlers } from './animals/crawlers.js'
+import { dragonflies } from './animals/dragonfly.js'
 import { snails } from './animals/snails.js'
 
 /*
@@ -33,7 +35,8 @@ const makers = {
   rabbits:{make:rabbits, uses:['garden']},
   spider:{make:spider},
   crawlers:{make:crawlers},
-  snails:{make:snails, uses:['garden']}
+  snails:{make:snails, uses:['garden']},
+  dragonflies:{make:dragonflies, uses:['banks']}
 }
 /* The world as one of them sees it. While developing, using another without
    saying so above is reported, or nobody would know that they are connected. */
@@ -54,6 +57,7 @@ export async function wildlife(world) {
   deal(3)
   world.flora = flora(scene,burn,sky,trail)
   world.zoo = menagerie(scene)
+  world.gauze = gauze(scene)
   const kinds = {}
   // Each kind has dice of its own, whatever else is loading in between.
   let part = 4
@@ -84,6 +88,7 @@ export async function wildlife(world) {
       }
       world.flora.update(time,dt,world)
       world.zoo.update(focus,reach)
+      world.gauze.update(focus,reach)
     }
   }
 }
