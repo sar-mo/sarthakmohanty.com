@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { height, ledgeFoot } from '../world/terrain.js'
-import { post, worn } from '../plants/meadow.js'
+import { cobble } from '../plants/boulders.js'
+import { post } from '../plants/meadow.js'
 import { burrows, inPlot, within } from '../plants/plot.js'
 import { anatomy, warren, poses, I } from './rabbitshape.js'
 
@@ -135,7 +136,7 @@ export function rabbits(world) {
   const {zoo,life,robot,trail,garden,obstacles} = world
   // Their home: old rock showing through under the turf, and a door between each
   // pair of stones. The rock keeps heavy feet from going over the edge.
-  const rock = worn(.12), colors = [], edge = rock.attributes.edge
+  const rock = cobble(5), colors = [], edge = rock.attributes.edge
   for (let i = 0; i < edge.count; i++) { const k = 1+.16*edge.getX(i); colors.push(k,k,k) }
   rock.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
   rock.computeVertexNormals()

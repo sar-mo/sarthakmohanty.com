@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { bank, breadth, height, path, pools, run, sand, wet } from '../world/terrain.js'
-import { boulderSpots } from '../plants/meadow.js'
+import { boulderSpots } from '../plants/boulders.js'
 import { inPlot, tilled } from '../plants/plot.js'
 import { gathered } from '../plants/flora.js'
 import { hoop, skin, solid, stick } from './shellwork.js'
@@ -75,7 +75,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
     for (let y = .06; y <= tall; y += .12) {
       ray.set(from.set(x,low+y,z).addScaledVector(way,-size*2.4),way)
       const [hit] = ray.intersectObjects(rocks,false)
-      if (!hit || points.length && hit.point.distanceTo(points.at(-1).at) > .5) return null
+      if (!hit || points.length && hit.point.distanceTo(points.at(-1).at) > .25) return null
       points.push({at:hit.point.clone(), out:hit.face.normal.clone().transformDirection(hit.object.matrixWorld)})
     }
     // A step out from the bottom of it, where there is ground.

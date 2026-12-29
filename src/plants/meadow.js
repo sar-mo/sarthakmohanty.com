@@ -6,61 +6,15 @@ import { solid } from '../drawing/stencil.js'
 import { damp } from '../drawing/damp.js'
 import { charred, regrow } from '../world/burn.js'
 import { cropped, within } from './plot.js'
+import { boulderSpots, cobble, hewn } from './boulders.js'
 import { poppy, skyward, stalk, susan, tulip } from './blooms.js'
-
-// The big rocks, and how big.
-export const boulderSpots = [[4.1,-7.8,1.88],[-5.5,5.8,1.46],[-3.3,-7.9,1.32],
-  [-7,-3,1.9],[6,-10,1.68],[-6,-12,1.45],[8,8,1.75],[-9,0,1.24],[8,13,1.52],
-  [28.6,-13.4,1.7],[16.5,-22.5,1.85],[-9.5,-25,1.45],[30.6,8.6,1.4],[21.5,25.2,1.65],[-9.6,27,1.55]]
-
-/*
- * A rock with its edges worn: the same twelve-sided stone, each side drawn in a
- * little and the gaps between them closed with narrow facets, which catch the
- * light the way the robot's edges do.
- */
-export function worn(k = .13) {
-  const from = new THREE.DodecahedronGeometry(1).attributes.position, corners = [], v = new THREE.Vector3()
-  for (let i = 0; i < from.count; i++) {
-    v.fromBufferAttribute(from,i)
-    if (!corners.some(c => c.distanceTo(v) < .01)) corners.push(v.clone())
-  }
-  const middles = new THREE.IcosahedronGeometry(1).attributes.position, sides = []
-  for (let i = 0; i < middles.count; i++) {
-    // The two shapes are each other's opposite, once turned to match.
-    v.set(middles.getY(i),middles.getX(i),middles.getZ(i)).normalize()
-    if (sides.some(side => side.way.distanceTo(v) < .01)) continue
-    const way = v.clone(), ring = [...corners.keys()].sort((a,b) => corners[b].dot(way)-corners[a].dot(way)).slice(0,5)
-    const middle = ring.reduce((sum,c) => sum.add(corners[c]),new THREE.Vector3()).divideScalar(5)
-    const u = corners[ring[0]].clone().sub(middle), w = way.clone().cross(u), turn = c => { const d = corners[c].clone().sub(middle); return Math.atan2(d.dot(w),d.dot(u)) }
-    ring.sort((a,b) => turn(a)-turn(b))
-    sides.push({way,ring,at:c => corners[c].clone().lerp(middle,k)})
-  }
-  const position = [], edge = [], n = new THREE.Vector3(), e = new THREE.Vector3()
-  const tri = (a, b, c, thin) => {
-    n.crossVectors(e.subVectors(b,a),v.subVectors(c,a))
-    if (n.dot(a) < 0) [b,c] = [c,b]
-    for (const p of [a,b,c]) { position.push(p.x,p.y,p.z); edge.push(thin) }
-  }
-  for (const {ring,at} of sides) for (let i = 2; i < 5; i++) tri(at(ring[0]),at(ring[i-1]),at(ring[i]),0)
-  for (let a = 0; a < 20; a++) for (let b = a+1; b < 20; b++) {
-    const both = sides.filter(side => side.ring.includes(a) && side.ring.includes(b))
-    const beside = both.length === 2 && both.every(({ring}) => { const d = Math.abs(ring.indexOf(a)-ring.indexOf(b)); return d === 1 || d === 4 })
-    if (!beside) continue
-    tri(both[0].at(a),both[0].at(b),both[1].at(b),1); tri(both[0].at(a),both[1].at(b),both[1].at(a),1)
-  }
-  for (let a = 0; a < 20; a++) tri(...sides.filter(side => side.ring.includes(a)).map(side => side.at(a)),1)
-  const shape = new THREE.BufferGeometry()
-  shape.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
-  shape.setAttribute('edge',new THREE.Float32BufferAttribute(edge,1))
-  return shape
-}
 
 export function meadow(scene, sky) {
   let seed = 35
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const transform = new THREE.Object3D()
   const palette = ['#fbf0cf', '#f4b94e', '#e98468'], kinds = [tulip,susan,poppy]
-  const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({flatShading:true}), 290)
+  const stones = new THREE.InstancedMesh(cobble(4,false), new THREE.MeshStandardMaterial({flatShading:true}), 290)
   const stems = new THREE.InstancedMesh(stalk(), new THREE.MeshStandardMaterial({color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}), 2500)
   stems.material.onBeforeCompile = shader => skyward(shader,1)
   const petal = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid})
@@ -105,8 +59,6 @@ export function meadow(scene, sky) {
     [3.4,-13,1.8,.8,.2,coral,36],[9.2,-7.5,2,.9,.4,amber,40],[13,-11,2.6,1.1,.2,cream,46],[14.6,-4.6,2.2,.9,-.3,coral,42],[12.4,10.4,1.1,.6,1.3,coral,22],
     [-3.7,1.7,1.3,.7,.8,amber,30],[-9.6,-16.4,2,.9,.2,coral,36],[5,-16.8,2.2,.9,-.2,cream,54]
   ]
-  // The old scattering used up this many throws, and the rocks come after it.
-  for (let i = 0; i < 160*34; i++) random()
   // These keep their own dice, so nothing nearer in moves.
   let roll = 4177
   const dice = () => (roll = roll*16807%2147483647)/2147483647
@@ -227,28 +179,11 @@ export function meadow(scene, sky) {
     return bloomer
   }
 
-  const rocks = []
-  const stone = new THREE.DodecahedronGeometry(1, 0)
-  const colors = ['#938d86','#aaa397','#777783']
-  for (const [x,z,size] of boulderSpots) {
-    const cluster = new THREE.Group()
-    cluster.position.set(x,height(x,z),z)
-    cluster.rotation.y = random()*Math.PI
-    for (let i=0;i<3;i++) {
-      const rock = new THREE.Mesh(stone,new THREE.MeshStandardMaterial({color:colors[i],flatShading:true,...solid}))
-      const radius = size * [1,.56,.36][i]
-      rock.position.set([0,.8,-.85][i]*size, radius*.54, [0,.4,.26][i]*size)
-      rock.scale.set(radius, radius*1.38, radius*.86)
-      rock.rotation.set(.24,random()*Math.PI,.13)
-      cluster.add(rock)
-      rocks.push(rock)
-    }
-    cluster.updateMatrixWorld()
-  }
   // Stones along the stream, some with their feet in it, and the ones across
   // the ford. All the rock there is gets drawn as a single piece.
-  const smoothed = worn(), chipped = worn(.09)
-  const pieces = rocks.map(rock => painted(smoothed,rock.matrixWorld,rock.material.color,rock.position.y > .7 || rock.scale.x > 1 ? 1 : .4))
+  const {rocks,pieces} = hewn(), colors = ['#938d86','#aaa397','#777783']
+  const chipped = [2,5,6,9,12].map(seed => cobble(seed)), chips = [3,7,10].map(seed => cobble(seed,false))
+  const pick = (list, x, z) => list[Math.floor(Math.abs(x*7.3+z*3.1)*9)%list.length]
   // Lighter along its worn edges, darker toward the ground, and with moss on
   // whatever faces up and away from the sun.
   function painted(shape,matrix,color,mossy = 0) {
@@ -278,7 +213,7 @@ export function meadow(scene, sky) {
     transform.rotation.set(dice()*.4-.2,dice()*Math.PI*2,dice()*.4-.2)
     transform.scale.set(r*(.9+.35*dice()),r*flat,r)
     transform.updateMatrix()
-    pieces.push(painted(r > .2 ? chipped : stone,transform.matrix,new THREE.Color(color),r > .3 ? .8 : 0))
+    pieces.push(painted(pick(r > .2 ? chipped : chips,x,z),transform.matrix,new THREE.Color(color),r > .3 ? .8 : 0))
     boulders.push({x,z,r})
     if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8+.62))
   }
@@ -303,7 +238,7 @@ export function meadow(scene, sky) {
     transform.scale.set(r*(1+.25*dice()),r*flat,r)
     transform.updateMatrix()
     if (list === small) bed.push(painted(pebble,transform.matrix,new THREE.Color(color),0))
-    else pieces.push(painted(chipped,transform.matrix,new THREE.Color(color),r > .3 ? .7 : 0))
+    else pieces.push(painted(pick(chipped,x,z),transform.matrix,new THREE.Color(color),r > .3 ? .7 : 0))
     standing.push({x,z,r,top:y+r*flat*.8})
     if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8+.62))
   }

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { height, clearing, surface, wet } from '../world/terrain.js'
 import { above, burnShader } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
-import { boulderSpots } from './meadow.js'
+import { boulderSpots } from './boulders.js'
 
 const seeds = 8
 // Seconds after losing its seeds: bare, then a yellow flower, then a clock.
