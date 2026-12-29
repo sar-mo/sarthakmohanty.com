@@ -17,7 +17,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
   const {zoo, gauze, life, robot, coarse, wind, flowers = []} = world
   const bees = []
   nest.y = height(nest.x,nest.z)+.12
-  const goal = new THREE.Vector3(), axis = new THREE.Vector3(), up = new THREE.Vector3(), facingTo = new THREE.Vector3(), side = new THREE.Vector3(), step = new THREE.Vector3()
+  const goal = new THREE.Vector3(), axis = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3(), step = new THREE.Vector3()
   const basis = new THREE.Matrix4(), turn = new THREE.Quaternion(), euler = new THREE.Euler(0,0,0,'YXZ')
   const dusty = new THREE.Color(), brown = new THREE.Color('#5a4020'), pollen = new THREE.Color('#ffc53a')
   // Flowers of the meadow, dressed up to be visited like the rest.
@@ -39,9 +39,6 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
     const bee = {kind:'bee', at:root.position, size:.25, root, body, wings, loads, speed:new THREE.Vector3(), state:'nest', timer:between(1,6)+i*between(6,14),
       goal:null, been:[], load:0, dusted:-1, weight:0, tired:Math.random()*.4, bold:Math.random(), haste:between(.8,1.25), way:new THREE.Quaternion(), yaw:0, beat:i*2, seed:i*7.3,
       h:0, nose:-1, plan:[], fooled:0, effort:0, loop:0, dozy:false, asleep:false, doing:'home',
-      get facing() { return Math.atan2(facingTo.set(0,0,1).applyQuaternion(bee.way).x,facingTo.z) },
-      /* In a flower it can only be seen from the side that is open. */
-      get outward() { return bee.state === 'feed' && bee.goal.turn ? facing(bee.goal,new THREE.Vector3()) : null },
       // Deep in a flower there is nothing to see of it, nor once that has shut.
       get shown() { return root.visible && !bee.asleep && (bee.state !== 'feed' || bee.goal.meadow || bee.goal.climb || bee.h > .3) },
       // Up, over backwards and down again to what it was doing.

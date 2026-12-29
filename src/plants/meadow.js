@@ -275,7 +275,7 @@ export function meadow(scene, sky) {
   gravel.receiveShadow = true
   scene.add(gravel)
   transform.rotation.set(0,0,0)
-  return {rocks, large, standing, flowers, blooms, update(dt) { for (const flower of moving) flower.update(dt) }}
+  return {rocks, large, standing, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
 }
 
 // The loose stones along the stream, for whoever is small enough to walk into one.

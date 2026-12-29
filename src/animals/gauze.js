@@ -13,7 +13,7 @@ export function gauze(scene, most = 40, vertices = 600) {
   mesh.sortObjects = mesh.perObjectFrustumCulled = mesh.frustumCulled = false
   mesh.receiveShadow = true
   scene.add(mesh)
-  const known = new Map(), panes = [], tone = new THREE.Color()
+  const known = new Map(), panes = [], tone = new THREE.Color(), corner = new THREE.Vector3(), placed = new THREE.Matrix4()
   return {
     hang(root, joint, shape, color) {
       if (!known.has(shape)) known.set(shape,mesh.addGeometry(shape))
@@ -24,16 +24,15 @@ export function gauze(scene, most = 40, vertices = 600) {
       panes.push({root,joint,pane,id})
     },
     /* The corners of its wings, as `measure` in the zoo has those of the rest of it. */
-    measure({at}, into) {
+    measure({at}, tell) {
       const {position} = mesh.geometry.attributes
-      for (const {root,joint,pane,id} of panes) {
-        if (root.position !== at || !joint.visible) continue
+      for (const {root,id} of panes) {
+        if (root.position !== at || !mesh.getVisibleAt(id)) continue
         const {vertexStart,vertexCount} = mesh.getGeometryRangeAt(mesh.getGeometryIdAt(id))
-        for (let i = 0; i < vertexCount; i++) into.push(new THREE.Vector3().fromBufferAttribute(position,vertexStart+i).applyMatrix4(pane.matrixWorld))
+        mesh.getMatrixAt(id,placed)
+        for (let i = 0; i < vertexCount; i++) tell(corner.fromBufferAttribute(position,vertexStart+i).applyMatrix4(placed))
       }
     },
-    /* Leaves out somebody's wings, or puts them back. */
-    redraw({at}, seen) { for (const {root,joint,id} of panes) if (root.position === at) mesh.setVisibleAt(id,seen && root.visible && joint.visible) },
     /* After the zoo, which works out where they all are. */
     update(focus, reach) {
       mesh.visible = false

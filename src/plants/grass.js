@@ -4,7 +4,6 @@ import { burnShader, regrow } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
 import { field } from '../drawing/stencil.js'
 import { trailShader } from '../world/trail.js'
-import { parted, partedShader } from './parted.js'
 import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
 
 const half = 48
@@ -49,7 +48,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   const stem = new THREE.Float32BufferAttribute(shape.stem,4)
 
   const uniforms = {
-    ...burn.uniforms, ...sky, ...parted,
+    ...burn.uniforms, ...sky,
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     density:{value:1}, sparse:{value:0}, time:{value:0}, trailMap:{value:trail.map}, wearMap:{value:trail.wear}
   }
@@ -64,7 +63,6 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       ${burnShader}
       ${skyShader}
       ${trailShader}
-      ${partedShader}
       void main() {
         float c = cos(trait.x), s = sin(trait.x);
         mat2 turn = mat2(c,s,-s,c);
@@ -80,7 +78,6 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         float size = spot.w*(.8+.4*luck)*(1.+.75*seedling)*(1.-smoothstep(most,most+.15,rank));
         // Short and sparse where animals keep passing.
         size *= 1.-smoothstep(.25,.95,wornAt(root.xz)+.3*(luck-.5))*.85;
-        size *= partedAt(root.xz,partedWide.x);
         vec3 p = root+vec3(turn*position.xz*size*(1.-.5*seedling),position.y*size).xzy;
         float weight = t*t*size*.8;
 

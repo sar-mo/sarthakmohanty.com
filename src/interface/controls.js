@@ -44,7 +44,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
       bearing -= x*.006
       tipped = THREE.MathUtils.clamp(tipped-y*.005,-1,1)
     },
-    tap(x,y) { if (!door.open && !eyes.on && !spotted(x,y)) touched(x,y) },
+    tap(x,y) { if (!door.open && !spotted(x,y,true) && !eyes.on) touched(x,y) },
     pinch(times) { if (!door.open) glance.by(times) }
   })
   canvas.addEventListener('pointermove', event => { if (event.pointerType !== 'touch') track(event) })
@@ -55,9 +55,9 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     track(event)
     if (event.pointerType === 'mouse' && event.button === 0) {
       // Nobody means to shoot the one they are pointing at.
-      if (!door.open && !eyes.on) {
+      if (!door.open) {
         if (spotted(event.clientX,event.clientY)) return
-        if (!document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
+        if (!eyes.on && !document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       }
       clicking = true
       canvas.setPointerCapture(event.pointerId)

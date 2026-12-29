@@ -250,7 +250,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       // Nose up over the edge of the stone and down the far side.
       euler.set(ant.home ? 0 : clamp(Math.atan2(ground(ant.x-c*.04,ant.z-s*.04)-ground(ant.x+c*.04,ant.z+s*.04),.08),-.9,.9),ant.turn,0)
       size.setScalar(ant.home ? 0 : big*smoothstep(flat(ant,nest.x,nest.z),.0,.07))
-      mesh.setMatrixAt(ant.i,matrix.compose(at.set(ant.x,y,ant.z),turn.setFromEuler(euler),size))
+      mesh.setMatrixAt(ant.i,matrix.compose(each[ant.i].at.set(ant.x,y,ant.z),turn.setFromEuler(euler),size))
       gait.array[ant.i*3] = ant.beat
       gait.array[ant.i*3+1] = ant.load
       gait.array[ant.i*3+2] = ant.feel
@@ -262,21 +262,8 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   const middle = {x:(nest.x+larder.x)/2, z:(nest.z+larder.z)/2}
   const seen = Array.from({length:3},(_,i) => {
     const one = {ant:crew[i], at:new THREE.Vector3(middle.x,nest.y,middle.z)}
-    life.add({kind:'ant', at:one.at, size:.18, get facing() { return one.ant.turn }, get doing() { return prize.phase },
+    life.add({kind:'ant', at:one.at, size:.18, get doing() { return prize.phase },
       get shown() { return near && !one.ant.home && flat(one.ant,nest.x,nest.z) > .12 },
-      /* Alone in its picture: the others are out of it until it has been taken, and it has put down its load. */
-      posed() {
-        for (const ant of crew) if (ant !== one.ant) mesh.setMatrixAt(ant.i,matrix.makeScale(0,0,0))
-        gait.array[one.ant.i*3+1] = 0
-        mesh.instanceMatrix.needsUpdate = gait.needsUpdate = true
-        zoo.redraw(prize,false)
-        return () => { draw(); zoo.redraw(prize) }
-      },
-      corners(into) {
-        const {position,limb} = shape.attributes
-        mesh.getMatrixAt(one.ant.i,matrix)
-        for (let i = 0; i < position.count; i++) if (limb.getY(i) < .5) into.push(new THREE.Vector3().fromBufferAttribute(position,i).applyMatrix4(matrix))
-      },
       reply() { if (one.ant.home || one.ant.lost > 0) return 0; one.ant.look = 1.7; return 1.7 },
       startled(from, force, by) { if (force > .5) scatter(from.x,from.z,by === 'shot' ? 2.5 : .6+force*.4) }})
     return one
@@ -288,8 +275,18 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       if (!ant.home) at.set(ant.x,ground(ant.x,ant.z),ant.z)
     }
   }
+  // But anybody may point at any of them.
+  const each = crew.map(ant => ({kind:'ant', size:.25, at:new THREE.Vector3(),
+    get shown() { return near && !ant.home && flat(ant,nest.x,nest.z) > .12 },
+    measure(tell) {
+      const {position,limb} = shape.attributes
+      mesh.getMatrixAt(ant.i,matrix)
+      for (let i = 0; i < position.count; i++) if (limb.getY(i) < .5) tell(at.fromBufferAttribute(position,i).applyMatrix4(matrix))
+    },
+    reply() { if (ant.home || ant.lost > 0) return 0; ant.look = 1.7; return 1.7 }
+  }))
   return {
-    crew, prize, nest, line, scatter,
+    crew, each, prize, nest, line, scatter,
     get known() { return known },
     update(dt) {
       near = flat(robot.at,middle.x,middle.z) < Math.max(13,life.now.far)
@@ -335,11 +332,10 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
     zoo.add(root)
     wings.forEach((hinge,i) => gauze.hang(root,hinge,shapes.clear[i],'#e6dcd0'))
     const flower = pick({x:n*5-4,z:4},0,9) ?? tall[n]
-    const bug = {root,cases,wings,flower,state:n%2 ? 'climb' : 'top',up:n%2 ? .5 : 1,round:between(0,6),open:0,spread:0,timer:between(6,14),hop:0,rise:0,velocity:new THREE.Vector3(),next:null,at:root.position,yaw:0,seed:between(0,9)}
+    const bug = {root,cases,wings,flower,state:n%2 ? 'climb' : 'top',up:n%2 ? .5 : 1,round:between(0,6),open:0,spread:0,timer:between(6,14),hop:0,rise:0,velocity:new THREE.Vector3(),next:null,at:root.position,seed:between(0,9)}
     life.claim(flower,bug)
-    life.add({kind:'ladybird',at:root.position,size:.16,get doing() { return bug.state },get facing() { return bug.yaw },
-      // Low on a stem the grass is in front of it, and in the air it is in pieces.
-      get shown() { return root.visible && bug.state !== 'fly' && bug.up > .8 },
+    life.add({kind:'ladybird',at:root.position,size:.16,get doing() { return bug.state },
+      get shown() { return root.visible },
       // Up a hand's breadth, once round, and down on the same flower.
       reply() { if (bug.state === 'fly' || bug.up < .8 || cold()) return 0; bug.state = 'hop'; bug.hop = 0; return 2 },
       startled(from, force) { if (force > .35 && bug.state !== 'fly') bug.scared = force > .8 ? 2 : 1 }})
@@ -382,8 +378,7 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
             push.addScaledVector(wind.direction,wind.at(at)*3)
             bug.velocity.lerp(push,1-Math.exp(-4*dt))
             at.addScaledVector(bug.velocity,dt)
-            bug.yaw = Math.atan2(-bug.velocity.x,-bug.velocity.z)
-            root.quaternion.slerp(way.setFromEuler(euler.set(.35,bug.yaw,.15*Math.sin(time*3.1))),1-Math.exp(-14*dt))
+            root.quaternion.slerp(way.setFromEuler(euler.set(.35,Math.atan2(-bug.velocity.x,-bug.velocity.z),.15*Math.sin(time*3.1))),1-Math.exp(-14*dt))
           }
         } else {
           for (const foot of robot.feet) if (flat(foot,flower.x,flower.z) < .55 && robot.pace > .4) bug.scared = 1
@@ -433,7 +428,6 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
             side.crossVectors(up,ahead).normalize()
             ahead.crossVectors(side,up)
             root.quaternion.setFromRotationMatrix(basis.makeBasis(side,up,ahead))
-            bug.yaw = bug.round
           }
         }
         bug.open += (open-bug.open)*(1-Math.exp(-13*dt))
@@ -450,7 +444,7 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
  * Pill bugs under a stone by the trail. They keep to whichever side is in the
  * shade, so they go round it with the day, and shut into a ball when touched.
  */
-function pillbugs({zoo, flora, life, robot, sky, trail, view}) {
+function pillbugs({zoo, flora, life, robot, sky, trail}) {
   const stone = {x:path(-1.5)+.85,z:-1.5,r:.3}
   stone.y = height(stone.x,stone.z)
   flora?.add(gathered([
@@ -470,9 +464,8 @@ function pillbugs({zoo, flora, life, robot, sky, trail, view}) {
     zoo.add(root)
     const a = n*2.1, bug = {root,ball,legs,horns,segments,ends,at:root.position,turn:between(-3,3),curl:0,shut:0,vx:0,vz:0,beat:between(0,9),home:(n-1)*.95+between(-.2,.2),goal:{x:stone.x,z:stone.z},timer:0,pace:between(.1,.14),calm:0}
     bug.at.set(stone.x+Math.sin(a)*.55,0,stone.z+Math.cos(a)*.55)
-    life.add({kind:'pillbug',at:bug.at,size:.22,get facing() { return bug.turn },
-      // The stone hides whoever is behind it.
-      get shown() { const x = bug.at.x-stone.x, z = bug.at.z-stone.z; return root.visible && (x*view.x+z*view.z < .1 || Math.abs(x*view.z-z*view.x) > stone.r*Math.hypot(view.x,view.z)) },
+    life.add({kind:'pillbug',at:bug.at,size:.22,
+      get shown() { return root.visible },
       reply() { if (bug.shut > 0) return 0; bug.shut = 1.5; bug.vx = bug.vz = 0; return 2.6 },
       get doing() { return bug.shut > 0 ? 'rolled up' : 'walking' },startled(from, force) { if (force > .3) shut(bug,from,force) }})
     return bug

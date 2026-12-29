@@ -15,7 +15,7 @@ export function menagerie(scene, {parts = 900, vertices = 40000, material = new 
   scene.add(mesh)
   const known = new Map()
   const roots = []
-  const tone = new THREE.Color()
+  const tone = new THREE.Color(), corner = new THREE.Vector3(), placed = new THREE.Matrix4()
   const find = ({root:own, at}) => roots.find(({root}) => root === own || root.position === at)
     ?? roots.filter(({root,nodes}) => root.visible && nodes.length > 4 && root.position.distanceTo(at) < .3)
       .sort((a,b) => a.root.position.distanceTo(at)-b.root.position.distanceTo(at))[0]
@@ -70,29 +70,16 @@ export function menagerie(scene, {parts = 900, vertices = 40000, material = new 
       }
       mesh.visible = any
     },
-    /* Every corner of one animal, in the world, and how it is turned. The photographer asks,
-       to get all of it in the picture. Nothing if nobody is there. */
-    measure(animal, into) {
-      const {root,nodes} = find(animal) ?? {}
-      if (!root) return null
+    /* Every corner of one animal as it was last drawn, three to a face. None if nobody is there. */
+    measure(animal, tell) {
+      const {nodes, shown} = find(animal) ?? {}
+      if (!shown) return
       const {position} = mesh.geometry.attributes
-      root.updateMatrixWorld(true)
-      for (const node of nodes) {
-        if (!node.visible) continue
-        const {vertexStart,vertexCount} = mesh.getGeometryRangeAt(mesh.getGeometryIdAt(node.slot))
-        for (let i = 0; i < vertexCount; i++) into.push(new THREE.Vector3().fromBufferAttribute(position,vertexStart+i).applyMatrix4(node.matrixWorld))
-      }
-      return root.matrixWorld
-    },
-    /* Has moved since the last update, and is to be drawn again before the next. Or is left
-       out until then, if `seen` is false. */
-    redraw(animal, seen = true) {
-      const {root,nodes} = find(animal) ?? {}
-      if (!root?.visible) return
-      root.updateMatrixWorld(true)
-      for (const node of nodes) {
-        mesh.setVisibleAt(node.slot,seen && node.visible)
-        mesh.setMatrixAt(node.slot,node.matrixWorld)
+      for (const {slot} of nodes) {
+        if (!mesh.getVisibleAt(slot)) continue
+        const {vertexStart,vertexCount} = mesh.getGeometryRangeAt(mesh.getGeometryIdAt(slot))
+        mesh.getMatrixAt(slot,placed)
+        for (let i = 0; i < vertexCount; i++) tell(corner.fromBufferAttribute(position,vertexStart+i).applyMatrix4(placed))
       }
     },
     get count() { return roots.length }

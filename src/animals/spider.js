@@ -921,8 +921,6 @@ export function spider(world) {
   }
 
   life.add({kind:'spider', at:she.root.position, size:.2, mood, get shown() { return she.root.visible },
-    // From close by the threads are as fine as they really are.
-    posed() { const was = grain.value; grain.value = .005; return () => { grain.value = was } },
     get doing() { return state }, startled(from, force, by) {
     const dx = from.x-middle.x, dz = from.z-middle.z, d = Math.hypot(dx,dz)
     if (by === 'shot' && d < 1.3) tear(inWorld(heart[0]+clamp(dx*U.x+dz*U.z,-.35,.35),heart[1]+.05,other),d < .7 ? 1.3 : .7)
@@ -960,6 +958,8 @@ export function spider(world) {
   return {
     /* Where the web is, and how much of it is broken, from 0 to 1. */
     web:{at:middle, get torn() { return torn }},
+    /* How many metres there are to a pixel, which is how wide a thread is. */
+    grain,
     tear, invite, flee, shake:rattle, guest,
     get doing() { return state },
     get step() { return done+'/'+jobs.length },

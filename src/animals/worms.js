@@ -36,23 +36,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
     // The way it has come, as points a fixed distance apart; under the ground too.
     const worm = {kind:'worm', at:new THREE.Vector3(0,-9,-99), hole:new THREE.Vector3(), size:.05, pace:0, state:'under', doing:'under', who:null, free:false,
       root, nodes, way:new Float32Array(steps*3), made:0, head:0, heading:0, wait:between(1,14), age:0, wave:between(0,6), long, shrink:1, tip:new THREE.Vector3(), side:new THREE.Vector3(1,0,0), swing:0,
-      get facing() { return worm.heading+Math.PI },
       // Under the ground it is parked a long way off, and at first only its nose is out.
-      get shown() { return worm.state === 'out' && worm.age > 1.5 },
-      /* For its picture it lies there at full length, in an easy curve. */
-      posed() {
-        if (worm.state !== 'out' && worm.state !== 'hide') return
-        const was = nodes.map(({position,quaternion,scale,visible}) => ({position:position.clone(),quaternion:quaternion.clone(),scale:scale.clone(),visible}))
-        const s = Math.sin(worm.heading), c = Math.cos(worm.heading), {x,z} = worm.at
-        const at = (i, into) => {
-          const back = i/links*long*.94, off = .05*Math.sin(back*13+.5)*Math.min(1,back*9)
-          into.set(x-s*back+c*off,0,z-c*back-s*off)
-          return into.setY(height(into.x,into.z)+.024)
-        }
-        const a = new THREE.Vector3(), b = new THREE.Vector3()
-        nodes.forEach((node,i) => { lay(worm,i,at(i+1,b),at(i,a),thick*(1+.08*Math.sin(i*1.3))); node.visible = true })
-        return () => nodes.forEach((node,i) => { const {position,quaternion,scale,visible} = was[i]; node.position.copy(position); node.quaternion.copy(quaternion); node.scale.copy(scale); node.visible = visible })
-      }}
+      get shown() { return worm.state === 'out' && worm.age > 1.5 }}
     life.add(worm)
     return worm
   })

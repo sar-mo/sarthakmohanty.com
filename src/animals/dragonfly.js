@@ -35,7 +35,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     rest(fly)
     if (fly.perch) fly.at.copy(fly.perch.at)
     fly.state = 'perch'
-    life.add({kind:'dragonfly', at:root.position, size:.45, get facing() { return fly.yaw }, get doing() { return fly.state },
+    life.add({kind:'dragonfly', at:root.position, size:.45, get doing() { return fly.state },
       get shown() { return root.visible && fly.low < .5 },
       // Up off the reed and round to face him, and it stays there in the air for a moment.
       reply() { if (!root.visible || poor()) return 0; up(fly); fly.state = 'look'; fly.timer = 1.8; fly.aim.copy(fly.at); fly.aim.y += .3; return 1.8 },

@@ -35,9 +35,8 @@ function model(zoo, i) {
   zoo.add(root)
   // Every number of a pose is on a spring, so it arrives with a little weight.
   const p = poses.rest.slice(), v = new Float32Array(p.length)
-  let lag = 0, swing = 0, last = 0, rise = 0, squash = 0, press = 0, turned = 0, before = 0, beaten = 0
+  let lag = 0, swing = 0, last = 0, rise = 0, squash = 0, press = 0, turned = 0, before = 0
   function show(b,dt,time) {
-    beaten = time
     const pose = poses[b.pose], w = b.air || b.pose === 'crouch' ? 24 : 13, turns = Math.ceil(dt/.017), h = dt/turns
     // Taking off and landing are felt a moment later in the ears and the belly.
     const speed = dt > 0 ? clamp((b.at.y-last)/dt,-4,4) : 0, jolt = speed-rise
@@ -130,17 +129,7 @@ function model(zoo, i) {
     node.scale.y = clamp(d/length,.72,1.35)
     node.quaternion.setFromUnitVectors(down,axis.divideScalar(d || 1))
   }
-  /* Sitting up with its ears whole, for its picture, unless it is in the middle of a leap. */
-  function posed() {
-    const b = this
-    if (b.air) return
-    const was = p.slice(), {pose,look,roll} = b, soft = [lag,squash,last,rise]
-    const hold = (pose, look, roll, from) => { Object.assign(b,{pose,look,roll}); from.forEach((v,j) => { p[j] = v }); show(b,0,beaten) }
-    lag = squash = 0
-    hold('sit',0,0,poses.sit)
-    return () => { [lag,squash] = soft; hold(pose,look,roll,was); [lag,squash,last,rise] = soft }
-  }
-  return {root,show,posed,at:root.position}
+  return {root,show,at:root.position}
 }
 
 export function rabbits(world) {

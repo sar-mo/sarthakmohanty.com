@@ -93,7 +93,7 @@ const life = living(weather)
 const drains = runoff()
 const {laid, far:distance} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
 await breath()
-const {rocks, large, standing, flowers, blooms, update:bendFlowers} = meadow(scene,light.uniforms)
+const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing, lumps} = rockCollision(rocks)
 const oak = tree(scene,light.uniforms,view,coarse)
 obstacles.push(oak.obstacle)
@@ -144,12 +144,12 @@ if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListen
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
 const eyes = looking(scene,heavens(scene,light.uniforms,light.sun))
-const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), touched:(x,y) => touched(x,y)})
+const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y,finger) => spots.touch(x,y,focus,finger), touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
 const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
-const portrait = portraits({renderer, scene, post, sky:light.uniforms, scales:[sparks.scale,glowing.scale,drops.scale], solid:[...rocks,...oak.trunk,...buried.targets,...blooms,oak.leaves], him:() => him ? [him,...walk.parts] : []})
-const spots = spotting({camera, view, canvas:renderer.domElement, life, butterflies:flock, glowing, solid:[...rocks,...oak.trunk,...buried.targets], him:() => him, wild:() => wild, portraits:portrait, calm,
-  away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1)})
+const portrait = portraits({renderer, scene, post, scales:[sparks.scale,glowing.scale,drops.scale], night:light.uniforms.night})
+const spots = spotting({eye:() => eyes.on ? eyes.camera : camera, canvas:renderer.domElement, life, butterflies:flock, glowing, wild:() => wild, portraits:portrait, calm,
+  away:() => door.open, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,

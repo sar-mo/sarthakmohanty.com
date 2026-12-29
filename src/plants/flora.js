@@ -2,7 +2,6 @@ import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { burnShader, charred, regrow } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
-import { parted, partedShader } from './parted.js'
 import { trailShader } from '../world/trail.js'
 import { solid } from '../drawing/stencil.js'
 
@@ -31,7 +30,7 @@ export function flora(scene, burn, sky, trail) {
   // Where something is shouldering through: x, z, how far around it, how hard.
   const push = Array.from({length:pushers}, () => new THREE.Vector4(0,0,1,0))
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,burn.uniforms,sky,parted,{trailMap:{value:trail.map},wearMap:{value:trail.wear},time,rest,leans:{value:leans},push:{value:push}})
+    Object.assign(shader.uniforms,burn.uniforms,sky,{trailMap:{value:trail.map},wearMap:{value:trail.wear},time,rest,leans:{value:leans},push:{value:push}})
     shader.vertexShader = `
       attribute vec4 root;
       attribute vec3 shut;
@@ -43,7 +42,6 @@ export function flora(scene, burn, sky, trail) {
       ${burnShader}
       ${skyShader}
       ${trailShader}
-      ${partedShader}
     `+shader.vertexShader.replace('#include <begin_vertex>',`
       vec3 transformed = position;
       float luck = fract(root.x*3.7+root.z*5.3);
@@ -82,7 +80,6 @@ export function flora(scene, burn, sky, trail) {
         float beat = clock*(1.6+luck)+luck*31., hit = step(fract(sin(floor(beat)*12.9+root.x*7.)*4375.5),.55*rain)*exp(-fract(beat)*6.);
         transformed.y -= sway*tall*(.07*soaked+.09*hit)*(1.-charring);
       }
-      if (!woody) transformed = mix(root.xyz,transformed,partedAt(root.xz,partedWide.y));
       // Late and early light comes in low, through the leaves instead of off them.
       float low = max(dusk,dawn);
       through = trait.x > 0. ? direct*trait.x*(.1+.55*low)*shadowAt(transformed+toSun*.12)*mix(.3,1.,cloudLight(root.xyz)) : vec3(0.);
