@@ -151,7 +151,12 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     /* Which way to go, over the ground. Nowhere, until the visitor has come in. */
     read(dt) {
       if (eyes.on) glide(dt)
-      else if (gripped()) document.exitPointerLock()
+      else {
+        // Whatever was still turning him does not wait for the next time.
+        turning = swipe.x = swipe.y = 0
+        press = null
+        if (gripped()) document.exitPointerLock()
+      }
       // A point to go by, just after he has been given the mouse and then only over somebody.
       dot.classList.toggle('on',eyes.on && gripped() && (taken < 1.6 || canvas.style.cursor === 'pointer'))
       // From inside the arrows to the sides turn him instead.

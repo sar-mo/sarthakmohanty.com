@@ -7,7 +7,7 @@ import { within } from './ready.js'
  * that are only there for him join the world the first time he is asked for. His lids stay shut
  * until the graphics card has built all of it; see eyes.js.
  */
-const worn = new Set(), waiting = []
+const worn = new Set(), waiting = [], brought = new Set()
 let on = false, joined = false, built = null
 const dress = (material, much) => {
   if (much) material.defines.INSIDE = ''
@@ -26,7 +26,9 @@ export const inside = {
     if (!always) worn.add(material)
     return material
   },
-  brings(parent, ...things) { if (joined) parent.add(...things); else waiting.push([parent,things]) },
+  brings(parent, ...things) { for (const thing of things) brought.add(thing); if (joined) parent.add(...things); else waiting.push([parent,things]) },
+  /* Whether it is only there for him. */
+  has:thing => brought.has(thing),
   get on() { return on },
   set on(value) {
     if (value === on) return

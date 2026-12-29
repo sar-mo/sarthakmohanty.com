@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import { near } from '../plants/near.js'
 import { depthAt, seaward, surface } from '../world/terrain.js'
+import { inside as only } from './inside.js'
 
 // Which layers he is on, and what stands about near water.
 const his = 1, theirs = 2
@@ -91,7 +93,7 @@ export function twin(renderer, scene) {
         if (!thing.geometry.boundingSphere) thing.geometry.computeBoundingSphere()
         things.push(thing)
       })
-      scene.traverse(thing => { if (thing.isInstancedMesh && !thing.material.transparent) thing.layers.enable(theirs) })
+      scene.traverse(thing => { if (thing.isInstancedMesh && !thing.material.transparent && !only.has(thing)) thing.layers.enable(theirs) })
     }
     for (const thing of things) {
       const {center,radius} = thing.geometry.boundingSphere
@@ -151,7 +153,12 @@ export function twin(renderer, scene) {
       foot.set(eyeAt.x,level,eyeAt.z)
       mirrored(eye,normal.set(0,1,0),foot)
       choose()
+      // Upside down, in ripples and half as sharp, nobody can tell a blade from a finer one. The
+      // plain ones do, all the way up to him.
+      const close = near.lensTo.value.z
+      near.lensTo.value.z = 0
       draw(inside,around,theirs)
+      near.lensTo.value.z = close
       // Still water shows one's own face straight below, where nobody looks. For him alone it
       // leans toward him a little, hinged where his feet are, so that they stay together.
       const low = Math.atan2(-ahead.y,l)+eye.fov*Math.PI/360

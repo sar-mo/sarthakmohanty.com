@@ -10,7 +10,7 @@ import { book as binding, pages } from './book.js'
  * Whoever has a hand for a cursor over them is whoever is photographed: both ask `who`.
  */
 const restless = ['butterfly','dragonfly','bee','firefly','bird','gull','ladybird']
-const patience = {first:6, next:11, lasts:2.4}
+const patience = {first:6, next:11, again:2, lasts:2.4}
 // How much of it has to be in sight.
 const enough = .4
 
@@ -110,9 +110,9 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
   }
 
   /* ---- Letting on ---- */
-  const hint = {wait:patience.first, animal:null, left:0}
+  const hint = {wait:patience.first, animal:null, left:0, asking:false}
   // Somebody large, near the middle, and not under a button.
-  function likely() {
+  async function likely() {
     const found = []
     for (const animal of everybody()) {
       if (animal.size < .25 || animal.hidden) continue
@@ -122,7 +122,7 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
       if (shape) found.push({animal,shape,score:Math.min(40,shape.right-shape.left)/(1+Math.hypot(point.x,point.y)*1.5)})
     }
     found.sort((a,b) => b.score-a.score).length = Math.min(found.length,sight.most)
-    return found.length ? first(found,sight.now(found.map(({shape}) => shape))) : null
+    return found.length ? first(found,await sight.soon(found.map(({shape}) => shape))) : null
   }
   function letOn(dt) {
     if (hint.animal) {
@@ -133,12 +133,18 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
       finder.classList.remove('on')
       return
     }
-    if (!book.empty || (hint.wait -= dt) > 0) return
-    hint.animal = likely()
-    hint.left = patience.lasts
-    if (!hint.animal) { hint.wait = 1; return }
-    frame(framed(hint.animal,outline(hint.animal)))
-    finder.classList.add('on')
+    if (hint.asking || !book.empty || (hint.wait -= dt) > 0) return
+    // Nobody is waiting for this one, so neither does the page.
+    hint.asking = true
+    hint.wait = patience.again
+    likely().then(animal => {
+      const shape = animal && !away() && !book.open && book.empty && outline(animal)
+      if (!shape) return
+      hint.animal = animal
+      hint.left = patience.lasts
+      frame(framed(animal,shape))
+      finder.classList.add('on')
+    }).catch(() => {}).finally(() => { hint.asking = false })
   }
 
   /* ---- The cursor ---- */
@@ -150,8 +156,9 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
   async function look() {
     const {x, y} = over, found = near(x,y)
     over.asking = true
-    const animal = found.length ? first(found,await sight.soon(found.map(({shape}) => shape))) : null
-    over.asking = false
+    let animal = null
+    try { if (found.length) animal = first(found,await sight.soon(found.map(({shape}) => shape))) }
+    finally { over.asking = false }
     Object.assign(over,{animal,at:{x,y}})
     canvas.style.cursor = animal ? 'pointer' : ''
   }

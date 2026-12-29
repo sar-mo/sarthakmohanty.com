@@ -237,7 +237,7 @@ export function book({calm}) {
     // That was not a click on whatever is under it.
     bound.addEventListener('click',event => { event.stopPropagation(); event.preventDefault() },{capture:true,once:true})
     setTimeout(() => bound.dispatchEvent(new MouseEvent('click')),0)
-    if (!leaf) { if (Math.abs(event.clientX-x) > 40) turn(way); return }
+    if (!leaf) { if (event.type === 'pointerup' && Math.abs(event.clientX-x) > 40) turn(way); return }
     const gone = leaf.way > 0 ? leaf.far : 1-leaf.far
     settle(event.type === 'pointerup' && (gone > .35 || -speed*leaf.way > 5))
   }
@@ -300,6 +300,7 @@ export function book({calm}) {
   window.addEventListener('resize',() => {
     if (!sheet.open) return
     letGo()
+    grip = null
     measure()
     if (!single) at -= at%2
     lay()

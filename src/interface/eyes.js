@@ -34,6 +34,15 @@ export function eyes(scene, above, glass, calm) {
   const floor = ({x,z}) => (height(x-.8,z)+height(x+.8,z)+height(x,z-.8)+height(x,z+.8))/4
   const easing = (rate, dt) => 1-Math.exp(-rate*dt)
 
+  // From in here one sees a good deal further. A window of another size brings back the haze
+  // for seeing it from above, so remember that for when he is looked at again.
+  function clear() {
+    if (scene.fog.far === 118) return
+    fog.near = scene.fog.near
+    fog.far = scene.fog.far
+    scene.fog.near = 14
+    scene.fog.far = 118
+  }
   // Never faster than a person would, and gently at both ends.
   function follow(yaw, pitch, dt) {
     view.y = clamp(view.y+(wrap(yaw-view.yaw)*25-view.y*10)*dt,-2.3,2.3)
@@ -88,9 +97,8 @@ export function eyes(scene, above, glass, calm) {
       peering = peered = craned = drawn = 0
       above.shown = on
       glass.clear()
-      if (on) { fog.near = scene.fog.near; fog.far = scene.fog.far }
-      scene.fog.near = on ? 14 : fog.near
-      scene.fog.far = on ? 118 : fog.far
+      if (on) clear()
+      else Object.assign(scene.fog,fog)
     },
     /* In or out with his lids closing over the change. */
     enter(value) {
@@ -140,6 +148,7 @@ export function eyes(scene, above, glass, calm) {
        how much further his neck goes, and `shaking` whether he is at it like a wet dog. */
     update(dt, time, {head, at, driven, feet, pace, going, room, down = null, crane = 0, shaking = false}) {
       const body = head.parent
+      clear()
       if (sent && driven) {
         sent.age += dt
         // His eye goes along with his head, so it is worked out again all the way.
