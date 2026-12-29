@@ -43,14 +43,32 @@ export function meadow(scene, sky) {
     inside.brings(scene,mesh)
   }
   const copied = new THREE.Matrix4(), dyed = new THREE.Color(), looked = new THREE.Vector2(1e9,0)
-  let among = []
+  let among = [], copiedVersion = -1
+  // A bent stem should not send the whole field back to the graphics card.
+  // Keep one span per buffer, including any changes still waiting off screen.
+  function changed(attribute, first, count = 1) {
+    const start = first*attribute.itemSize, length = count*attribute.itemSize
+    const span = attribute.updateRanges[0]
+    if (span) {
+      const end = Math.max(span.start+span.count,start+length)
+      span.start = Math.min(span.start,start)
+      span.count = end-span.start
+    } else attribute.addUpdateRange(start,length)
+    attribute.needsUpdate = true
+  }
   function closeups() {
     const eye = near.lensAt.value
     if (!nearing.on) {
       if (looked.x < 1e8) { looked.x = 1e9; for (const mesh of fine) mesh.visible = false }
       return
     }
-    if (Math.hypot(eye.x-looked.x,eye.z-looked.y) > .3) { looked.set(eye.x,eye.z); among = flowers.filter(flower => flower.slots && Math.hypot(flower.x-eye.x,flower.z-eye.z) < 5.9) }
+    // Wind moves them in the shader. Only a new patch or a changed stem
+    // needs another copy of the stems and their petals.
+    if (Math.hypot(eye.x-looked.x,eye.z-looked.y) > .3) {
+      looked.set(eye.x,eye.z)
+      among = flowers.filter(flower => flower.slots && (flower.x-eye.x)**2+(flower.z-eye.z)**2 < 5.9**2)
+    } else if (copiedVersion === stems.instanceMatrix.version) return
+    copiedVersion = stems.instanceMatrix.version
     for (const mesh of fine) mesh.count = 0
     for (const {slots} of among) for (const [which,slot] of slots) {
       const mesh = fine[which], n = mesh.count
@@ -59,7 +77,12 @@ export function meadow(scene, sky) {
       whole[which].getColorAt(slot,dyed); mesh.setColorAt(n,dyed)
       mesh.count++
     }
-    for (const mesh of fine) { mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true }
+    for (const mesh of fine) {
+      mesh.visible = mesh.count > 0
+      if (!mesh.visible) continue
+      changed(mesh.instanceMatrix,0,mesh.count)
+      changed(mesh.instanceColor,0,mesh.count)
+    }
   }
   if (sky) damp(stones.material,sky,{dark:.64,gloss:.42})
   scene.add(stones,stems,...blooms)
@@ -206,8 +229,10 @@ export function meadow(scene, sky) {
         petals.setMatrixAt(slot,transform.matrix)
         stems.setColorAt(index,tone.set('#ffffff').lerp(ash,burnt))
         petals.setColorAt(slot,tone.copy(petal).lerp(ash,burnt))
-        stems.instanceColor.needsUpdate = petals.instanceColor.needsUpdate = true
-        stems.instanceMatrix.needsUpdate = petals.instanceMatrix.needsUpdate = true
+        changed(stems.instanceMatrix,index)
+        changed(stems.instanceColor,index)
+        changed(petals.instanceMatrix,slot)
+        changed(petals.instanceColor,slot)
       }
     }
     return bloomer

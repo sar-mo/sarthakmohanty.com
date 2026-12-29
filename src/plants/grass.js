@@ -98,12 +98,20 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         float most = sparse > 0. ? min(density,mix(1.,sparse,smoothstep(9.,34.,distance(root.xz,cameraPosition.xz)))) : density;
         // Tufts past the density limit shrink away rather than vanish.
         float size = spot.w*(.8+.4*luck)*(1.+.75*seedling)*(1.-smoothstep(most,most+.15,rank));
+        // Every vertex of a blade shares its root and rank. Skip collapsed
+        // blades before sampling the trail, wind, fire and shadows.
+        #ifdef INSIDE
+          float close = closeTo(root,2.,9.);
+          #ifdef FINE
+            if (close == 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
+          #endif
+        #endif
+        if (size == 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
         // Short and sparse where animals keep passing.
         size *= 1.-smoothstep(.25,.95,wornAt(root.xz)+.3*(luck-.5))*.85;
         vec2 flat2 = position.xz;
         #ifdef INSIDE
           // Broad ones suit someone up in the air. Beside him they are slender.
-          float close = closeTo(root,2.,9.);
           #ifdef FINE
             size *= (.8+.5*fract(luck*7.3))*close;
           #else
@@ -323,6 +331,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   // that are out of the picture. Compare its real shape with the frame instead.
   const right = new THREE.Vector3(), up = new THREE.Vector3(), ahead = new THREE.Vector3(), from = new THREE.Vector3()
   scene.onBeforeRender = (renderer, _, camera) => {
+    // The pass for his reflection alone has no grass.
+    if (!camera.layers.isEnabled(0) && !camera.layers.isEnabled(2)) return
     camera.matrixWorld.extractBasis(right,up,ahead)
     from.setFromMatrixPosition(camera.matrixWorld)
     // Blades lean out of their bed, and further in a gust or a blast.
@@ -335,18 +345,34 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       const tall = size*2.4*axis.y
       return at+room+Math.max(0,tall) > low/camera.zoom && at-room+Math.min(0,tall) < high/camera.zoom
     }
-    // While everything is being shown to the graphics card, or he is looking out
-    // over it himself, leave nothing out here.
-    const inIt = camera.isPerspectiveCamera, sparse = inIt ? .25 : 0
-    for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || inIt
-      || framed(right,camera.left,camera.right,field) && framed(up,camera.bottom,camera.top,field)
-    if (!inIt && !uniforms.sparse.value) return
-    uniforms.sparse.value = sparse
-    const eyed = near.lensTo.value.z > .5
-    for (const {thicket,geometry,full,center} of fields) {
-      const off = Math.hypot(center.x-from.x,center.z-from.z)-long/2-wide/2
-      thicket.visible = eyed && off < 9
-      geometry.instanceCount = count(full,inIt ? THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34)) : 1)
+    if (!camera.isPerspectiveCamera) {
+      const leaving = uniforms.sparse.value
+      uniforms.sparse.value = 0
+      for (const field of fields) {
+        field.mesh.visible = !field.mesh.frustumCulled
+          || framed(right,camera.left,camera.right,field) && framed(up,camera.bottom,camera.top,field)
+        if (leaving) {
+          field.thicket.visible = false
+          field.geometry.instanceCount = count(field.full,1)
+        }
+      }
+      return
+    }
+    const sparse = uniforms.sparse.value = .25
+    const eye = near.lensAt.value, eyed = near.lensTo.value.z > .5
+    for (const {mesh,thicket,geometry,full,center} of fields) {
+      mesh.visible = true
+      const dx = center.x-from.x, dz = center.z-from.z
+      const off = Math.sqrt(dx*dx+dz*dz)-long/2-wide/2
+      geometry.instanceCount = count(full,THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34)))
+      // Even in a reflection the fine blades fade by distance to his real eye.
+      // The closest root can lie .24 m beyond the edge of this bed.
+      thicket.visible = false
+      if (!eyed || off >= 9) continue
+      const x = center.x-eye.x, z = center.z-eye.z
+      const u = Math.max(0,Math.abs(x*across.x+z*across.z)-wide/2)
+      const v = Math.max(0,Math.abs(x*away.x+z*away.z)-long/2)
+      thicket.visible = u*u+v*v < 9.25**2
     }
   }
   return {
@@ -354,7 +380,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     thin(share) {
       if (share === uniforms.density.value) return
       uniforms.density.value = share
-      for (const {geometry,full} of fields) geometry.instanceCount = count(full,1)
+      for (const {geometry,thicket,full} of fields) geometry.instanceCount = thicket.geometry.instanceCount = count(full,1)
     },
     update(time) {
       uniforms.time.value = time
