@@ -11,7 +11,7 @@ import { spray } from './spray.js'
  * how it grows old. It is measured from the water's edge out, and along the coast.
  */
 export const strip = {from:-6.6, to:9.4, along:48}
-const rows = 512, most = 12
+const rows = 320, most = 14
 
 // Both kinds of water answer to `ask`, so one foam can live on either.
 const common = `
@@ -195,6 +195,7 @@ export function tide({sea, shore, brook, clock, sky, sparks, coarse}, life, cell
   const bed = tank(long,across,shader(running,long,across,[course.to-course.from,course.wide*2],small,.5),runs)
 
   const throws = spray({sparks,sky}), before = new Float32Array(rows).fill(NaN), half = THREE.DataUtils.toHalfFloat
+  let far = 0
   // Bubbles go a few at a time, so many times a second however fast it is drawn.
   const popping = (uniform, time) => {
     const next = Math.floor(time*5)
@@ -220,8 +221,10 @@ export function tide({sea, shore, brook, clock, sky, sparks, coarse}, life, cell
       uniforms.dt.value = dt
       popping(uniforms.pop,sea.time)
       throws(dt,middle-reach,middle+reach,sea.time)
-      const y = Math.floor(from/cell)
-      pool.step(renderer,0,y,wide,Math.max(1,Math.min(tall,Math.ceil(to/cell))-y))
+      // Further out there is only foam where a shot has been, and for a while after.
+      far = surge.awake ? 12 : far-dt
+      const y = Math.floor(from/cell), out = far > 0 ? wide : Math.round((4.8-strip.from)/cell)
+      pool.step(renderer,0,y,out,Math.max(1,Math.min(tall,Math.ceil(to/cell))-y))
     },
     brook(renderer, dt, {x, z}, reach) {
       // Up on the hill nobody sees it.

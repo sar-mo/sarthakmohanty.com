@@ -151,6 +151,10 @@ export function coast(coarse) {
         float front = covered ? exp(-over*2.6) : 0.;
         foam = max(foam,front*(move > 0. ? mix(.62,1.,patchy) : .4*smoothstep(-1.2,-.05,move)));
         // A little froth clings to anything standing in it, more as it goes by.
+        #ifdef FOAM_KEPT
+        // Those that live on the water keep their own.
+        foam = 0.;
+        #else
         if (covered) for (int i = 0; i < ${most+6}; i++) {
           #ifndef HEARTY
           if (stands[i].w <= 0.) continue;
@@ -162,6 +166,7 @@ export function coast(coarse) {
           foam = max(foam,exp(-ring*ring*110.)*stands[i].w*(.4+.4*smoothstep(.05,.3,wave.x)+.2*min(1.,abs(move))));
           #endif
         }
+        #endif
         shore = vec4(level,rise,foam,wet);
 
         // Footprints: a hollow with the sand pushed up around it.

@@ -71,9 +71,9 @@ export function crests(z, time, told) {
   for (let n = first; n < first+3; n++) {
     const wait = due(n)-slant(n,z)-time
     if (wait < 0 || wait > last) continue
-    let a = 0, b = 3.8
-    for (let i = 0; i < 9; i++) { const m = (a+b)/2; if (pace(m) < wait) a = m; else b = m }
-    told((a+b)/2,strength(n,z))
+    let s = wait/1.2
+    for (let i = 0; i < 4; i++) s += (wait-pace(s))/1.15
+    told(clamp(s,0,3.8),strength(n,z))
   }
 }
 /* How much water stands over the ground here. Nought on dry sand. */

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { breadth, coastShader, falls, floodShader, hillShader, run, seaward, shoreline, tide, waterline } from '../terrain.js'
+import { breadth, coastShader, falls, floodShader, height, levelAt, run, seaward, shoreline, tide, waterline } from '../terrain.js'
 import { crests, shoreShader } from '../shore.js'
 import { surge, surgeShader } from '../surge.js'
 import { off, wake } from '../streambed.js'
@@ -16,21 +16,25 @@ const step = .3, rows = Math.ceil(96/step)+1, none = -9
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep
 const between = (a,b) => a+Math.random()*(b-a)
 
+// A dollop with seven sides: a skirt, a shoulder and a low crown.
 function pat() {
-  // A dollop with seven sides: a skirt, a shoulder and a low crown.
-  const sides = 7, rings = [[1,0],[.9,.5],[.52,.88],[0,1]], at = []
-  const spot = (ring, i) => { const a = (i+ring*.5)/sides*Math.PI*2, [r,y] = rings[ring]; return [Math.cos(a)*r,y,Math.sin(a)*r] }
-  for (let ring = 0; ring < 3; ring++) for (let i = 0; i < sides; i++) {
-    at.push(...spot(ring,i),...spot(ring+1,i),...spot(ring,i+1))
-    if (ring < 2) at.push(...spot(ring+1,i),...spot(ring+1,i+1),...spot(ring,i+1))
+  const sides = 7, at = [], index = []
+  for (const [ring,[r,y]] of [[1,0],[.9,.5],[.52,.88]].entries()) for (let i = 0; i < sides; i++) {
+    const a = (i+ring*.5)/sides*Math.PI*2, own = ring*sides+i, next = ring*sides+(i+1)%sides
+    at.push(Math.cos(a)*r,y,Math.sin(a)*r)
+    index.push(own,own+sides < sides*3 ? own+sides : sides*3,next)
+    if (ring < 2) index.push(own+sides,next+sides,next)
   }
-  return at
+  at.push(0,1,0)
+  return {at,index}
 }
 
 function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
-  const count = coarse ? 760 : 1300
+  const count = coarse ? 540 : 1300
   const shape = new THREE.InstancedBufferGeometry()
-  shape.setAttribute('position',new THREE.Float32BufferAttribute(pat(),3))
+  const {at, index} = pat()
+  shape.setAttribute('position',new THREE.Float32BufferAttribute(at,3))
+  shape.setIndex(index)
   const lies = new THREE.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(THREE.DynamicDrawUsage)
   const looks = new THREE.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(THREE.DynamicDrawUsage)
   shape.setAttribute('lies',lies)
@@ -41,7 +45,8 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
     uniforms:{...sky,...shore.uniforms,...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)},
     vertexShader:`
       #include <fog_pars_vertex>
-      // Where it is, how wide and which way round. How tall, how pale, and whether in the stream.
+      // Where it is, how wide and which way round. How tall, how pale, whether in the stream,
+      // and how high what is under it.
       attribute vec4 lies, looks;
       uniform float seaTime;
       varying vec3 at;
@@ -50,15 +55,14 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
       ${floodShader}
       ${shoreShader}
       ${surgeShader}
-      ${hillShader}
       void main() {
         vec2 p = lies.xy;
         float s = seaward(p), y, own = lies.w*7.;
-        if (looks.z > .5) y = streamLevelAt(p);
+        if (looks.z > .5) y = looks.w;
         else {
           vec3 wave = s > -.5 ? wavesAt(s,p,seaTime) : vec3(0.);
           vec3 surge = surgeAt(p);
-          float over = washAt(p.y,seaTime)+surge.y+s, bed = s < 1.5 ? hillAt(p) : -9.;
+          float over = washAt(p.y,seaTime)+surge.y+s, bed = looks.w;
           y = max(${tide}+flood+wave.x+surge.x*smoothstep(0.,.8,s),bed+(over > 0. ? .025+.055*smoothstep(0.,1.2,over) : 0.));
           float lean = max(0.,wave.x);
           p.x += lean*(.3+.75*lean*(1.-smoothstep(3.,7.,s))*smoothstep(1.2,3.,s))*smoothstep(0.,1.2,s);
@@ -109,11 +113,11 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
 
   // In the stream it is born below the steps and round the stones.
   const {wakeMap, bores} = brook.uniforms, {data, width, height:tall} = wakeMap.value.image, springs = []
-  let next = 0
+  let next = 0, turn = 0
   for (let k = 0; k < data.length; k++) if (data[k] > 150) springs.push([wake.from+(k%width+.5)/width*wake.long,(Math.floor(k/width)+.5)/tall*wake.wide*2-wake.wide])
 
   function make(x, z, size, high, more) {
-    const made = {x,z,size,high,turn:between(0,6.28),spin:between(-.4,.4),dx:0,dz:0,age:0,lasts:2.2+7*Math.random()**1.7, own:between(.62,1.12),pale:between(.18,.42),brook:0,grown:0,gone:0,drift:between(0,9),...more}
+    const made = {x,z,size,high,turn:between(0,6.28),spin:between(-.4,.4),dx:0,dz:0,age:0,under:none, lasts:2.2+7*Math.random()**1.7, own:between(.62,1.12),pale:between(.18,.42),brook:0,grown:0,gone:0,drift:between(0,9),...more}
     // When there are too many, somebody has to give up a place.
     if (pats.length < count) pats.push(made)
     else pats[next = (next+7)%count] = made
@@ -131,9 +135,9 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
       if (crest[j] === none) continue
       // It goes over where it is tall enough, first here and then there.
       const s = crest[j], strong = force[j]*(1-.9*surge.gap(waterline(z)-s,z)), over = smooth(strong,.14,.55)*smooth(3.5,2.2,s)*smooth(s,.15,.6)
-      for (let n = over*dt*step*(coarse ? 26 : 38); n > 0; n--) {
+      for (let n = over*dt*step*(coarse ? 19 : 38); n > 0; n--) {
         if (Math.random() > n) break
-        const at = z+between(-.5,.5)*step, size = (.06+.13*Math.random()**1.6)*(.75+.5*strong)
+        const at = z+between(-.5,.5)*step, size = (coarse ? 1.12 : 1)*(.06+.13*Math.random()**1.6)*(.75+.5*strong)
         make(waterline(at)-s-between(-.12,.34),at,size,size*between(.7,1.15),{dx:between(.3,.9),dz:between(-.15,.15)})
       }
       // The front of the wash pushes small ones along.
@@ -170,10 +174,12 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
   const wide = 64, heads = new Int32Array(wide*wide), after = new Int32Array(count)
   const home = (x, z) => (Math.floor(x*2.6)&wide-1)*wide+(Math.floor(z*2.6)&wide-1)
   function gather(dt) {
+    turn = (turn+1)%4
     heads.fill(-1)
     for (let i = 0; i < pats.length; i++) { const one = pats[i], k = home(one.x,one.z); after[i] = heads[k]; heads[k] = i }
-    const pull = Math.min(1,dt*5)
-    for (let i = 0; i < pats.length; i++) {
+    // Half of them at a time.
+    const pull = Math.min(1,dt*10)
+    for (let i = turn%2; i < pats.length; i += 2) {
       const one = pats[i]
       if (one.still) continue
       for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let j = heads[home(one.x+a*.385,one.z+b*.385)]; j >= 0; j = after[j]) {
@@ -188,6 +194,7 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
     }
   }
 
+  let inWay = []
   function go(one, dt, time) {
     one.age += dt
     one.grown = Math.min(1,one.grown+dt*6)
@@ -212,9 +219,10 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
     one.dz += (.07*Math.sin(one.x*2.3+time*.37)+.05*Math.sin(one.x*4.7-one.z)-one.dz)*(1-Math.exp(-dt*3))
     if (surge.awake) { sea.flow(one.x,one.z,shove); one.dx += shove.x*dt*5; one.dz += shove.z*dt*5 }
     // His legs, and the rocks.
-    for (const stand of shore.stands) {
-      if (stand.w <= 0) continue
-      const dx = one.x-shoreline(stand.y)+stand.x, dz = one.z-stand.y, d = Math.hypot(dx,dz), near = stand.z+one.size*.6
+    for (const {x,z,r} of inWay) {
+      const dz = one.z-z, near = r+one.size*.6
+      if (Math.abs(dz) > near) continue
+      const dx = one.x-x, d = Math.hypot(dx,dz)
       if (d < near && d > .001) { one.x += dx/d*(near-d); one.z += dz/d*(near-d) }
     }
     one.x += one.dx*dt
@@ -235,6 +243,7 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
       const time = sea.time, near = Math.abs(z-run(x)) < 16
       if (near) wells(dt,x-reach,x+reach)
       gather(dt)
+      inWay = shore.stands.filter(({w}) => w).map(({x:out,y:z,z:r}) => ({x:shoreline(z)-out,z,r}))
       let shown = 0
       for (let i = pats.length-1; i >= 0; i--) {
         const one = pats[i]
@@ -251,8 +260,10 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
       }
       for (const one of pats) {
         const size = one.size*one.grown*(1+.7*one.gone)*(one.gone > .6 ? (1-one.gone)*2.5 : 1), at = one.brook ? off(one.x,one.z) : one
+        // The ground under it changes little from one moment to the next.
+        if (one.under === none || !one.still && shown%4 === turn) one.under = one.brook ? levelAt(at.x,at.z) : seaward(at.x,at.z) < 1.5 ? height(at.x,at.z) : none+1
         lies.setXYZW(shown,at.x,at.z,size,one.turn)
-        looks.setXYZW(shown++,Math.max(.022,one.high*one.grown*(1-one.gone)),one.pale,one.brook,0)
+        looks.setXYZW(shown++,Math.max(.022,one.high*one.grown*(1-one.gone)),one.pale,one.brook,one.under)
       }
       shape.instanceCount = shown
       mesh.visible = shown > 0
@@ -263,6 +274,7 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
 
 export const rafts = {
   shader:`
+  #define FOAM_KEPT
   // They lie on the water, not in it. It only holds itself up in a bead where it ends.
   vec3 foamOnSea(vec2 p, float s, float edge, float amount, vec3 wave, float time, vec2 sunny) {
     float bead = .012+.06*soft(vec2(p.y*2.6,3.));
