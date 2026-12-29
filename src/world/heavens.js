@@ -227,6 +227,19 @@ export const heavensShader = `
     brief = false;
     return seen_;
   }
+  // For the sea, where the waves break it all up, and for damp ground: the colors, and one
+  // layer of cloud.
+  vec3 skimAt(vec3 ray, vec3 sunlight) {
+    vec4 here = mix(skies[0],skies[1],smoothstep(-.8,.8,ray.x));
+    float up = max(ray.y,0.), near = max(0.,dot(ray,orb.xyz)), dull = dot(dome[5],vec3(.3,.5,.2)), grey = smoothstep(.05,.5,here.y);
+    vec3 sky = mix(mix(rimAt(ray),dome[1],smoothstep(0.,.3,up)),dome[0],smoothstep(.12,.8,up));
+    sky += dome[2]*(1.-smoothstep(.08,.42,orb.y))*pow(near,5.)*.34*exp(-up*3.2)*(1.-grey*.7);
+    sky += sunlight*pow(near,30.)*.12*smoothstep(-.12,.06,orb.y)*(1.-.75*grey);
+    sky = mix(sky,mix(dome[4],vec3(dull),.72),max(here.z*.9,grey*.6));
+    vec4 lump = textureLod(bellyMap,ray.xz/(ray.y+.1)*.24+cloudDrift*vec2(-1.6,-.8),2.);
+    float on = smoothstep(0.,.06,lump.r-mix(.62-.25*here.x,.3-.5*here.y,grey))*smoothstep(.02,.2,up)*(1.-.7*here.z);
+    return mix(sky,mix(mix(dome[5],dome[4],lump.b),vec3(dull)*mix(.6,1.,lump.b),grey),on);
+  }
   // For the puddles seen from above, where the sky itself never shows. spot is a place on
   // the ground. The same colors and the same clouds from below, but not where they really are.
   vec3 overheadAt(vec2 spot, vec3 low) {

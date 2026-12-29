@@ -435,7 +435,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         if (!isOrthographic) {
           // From down here it is the very sky that is over it, clouds and all, in strokes.
           vec3 ray = reflect(-view,normal);
-          above = glimpseAt(normalize(vec3(ray.x,abs(ray.y)+.03,ray.z)),direct*1.35,fogColor,seaTime);
+          above = skimAt(normalize(vec3(ray.x,abs(ray.y)+.03,ray.z)),direct*1.35);
           sheen = .05+.8*pow(1.-facing,3.);
         }
         color = mix(color,above,sheen);

@@ -173,7 +173,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       vec3 ray = reflect(-back,normal);
       // From above, every line of sight is as steep as the next, and a pond would show one spot
       // of the sky. So the clouds lie on it as on a map.
-      vec3 sky = inside ? glimpseAt(normalize(vec3(ray.x,abs(ray.y)+.02,ray.z)),sunColor,haze,clock)
+      // Ground that is only damp shows no more than the color of it.
+      vec3 up_ = normalize(vec3(ray.x,abs(ray.y)+.02,ray.z));
+      vec3 sky = inside ? far < 2. ? skimAt(up_,sunColor) : glimpseAt(up_,sunColor,haze,clock)
         : mix(overheadAt(p.xz+normal.xz*3.,haze),haze,.12)*mix(.85,1.,cloudLight(p));
       if (inside) sky *= 1.+.5*night;
       else sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
@@ -196,7 +198,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         vec4 q = toScreen*vec4(p.x,2.*ownLevel-p.y,p.z,1.);
         vec2 there = ownPart.xy+(q.xy/q.w*.5+.5)*ownPart.zw, push = vec2(dot(normal.xz,sideways.xz),dot(normal.xz,normalize(upward.xz-view.xz)))*.11;
         there = vec2(1.-there.x-push.x,there.y+push.y);
-        vec4 stands = texture2D(aroundMap,clamp(there,vec2(0.),vec2(1.)));
+        // Past the edge of that picture there is only sky.
+        vec2 off_ = abs(there-.5);
+        vec4 stands = texture2D(aroundMap,there)*(1.-smoothstep(.46,.5,max(off_.x,off_.y)));
         // Ground says in its alpha how wet it is. It is there all the same.
         vec3 shown = mix(sky,sky*(1.-min(1.,stands.a*1.6))+min(stands.rgb,vec3(4.)),ownHere);
         there = ownPart.xy+at*ownPart.zw;
