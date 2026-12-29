@@ -11,7 +11,7 @@ export function leafboat({before, blink, body, dab, during, ease, either, free, 
   const spot = new THREE.Vector3()
   // As close to the water as stays dry, at this point along it, or round whatever is there.
   function shore(x, dry = 1.55) {
-    x = clamp(x,-13.1,6.1)
+    x = clamp(x,-10.9,6.1)
     for (let more = 0; more < 2.6; more += .2) {
       spot.set(x,0,run(x)-(breadth(x)+dry+more)*Math.hypot(1,heading(x)))
       if (free(spot,.08)) break
@@ -72,7 +72,7 @@ export function leafboat({before, blink, body, dab, during, ease, either, free, 
         intent.roll = intent.shift = 0
         intent.eye = 1.35
         // A little ahead of it, so that he can look back and see how it is doing.
-        const want = clamp(at.x+going.x*.7-.25,-13.1,6.1)
+        const want = clamp(at.x+going.x*.7-.25,-10.9,6.1)
         const far = want-player.x, close = bank(player.x,player.z) < 3.2
         // Along the water and not across the bends of it.
         goal.copy(shore(close ? player.x+clamp(far,-1.5,1.5) : want))
@@ -162,7 +162,7 @@ export function leafboat({before, blink, body, dab, during, ease, either, free, 
       function* farewell() {
         ship.seenOff()
         frame.close = 1.1
-        yield* act(travel(shore(-13.1).clone(),2.6,.15,() => at.x < -17.5))
+        yield* act(travel(shore(-10.9).clone(),2.6,.15,() => at.x < -17.5))
         // As tall as he can, for as long as it can be seen.
         intent.face = facing()
         intent.neck = .3
