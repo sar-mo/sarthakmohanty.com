@@ -182,6 +182,32 @@ export function eyes(scene, above, glass, calm) {
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       above.update(dt,time)
+      api.spun = spun
+    },
+    /* How fast the view is turning. */
+    spun:0,
+    /* Lids and drops, last of all. `lid` is how far his own are open, `rain` what comes at him. */
+    over(dt, {time, lid = 1, driven, rain, light}) {
+      if (wish !== null) {
+        closing = Math.min(1,closing+dt/.17)
+        if (closing === 1) { api.on = wish; wish = null }
+      } else closing = Math.max(0,closing-dt/.34)
+      let goal = 0
+      if (on) {
+        // The visitor's eyes blink with his: now and then, and in a quick turn.
+        blink.age += dt
+        blink.next -= dt*(api.spun > 3.5 ? 8 : 1)
+        if (blink.next < 0) { blink.next = 7+Math.random()*7; if (driven && !calm.matches) blink.age = 0 }
+        goal = Math.max(Math.max(0,1-lid)**1.6,blink.age < .15 ? .66 : 0)
+        // Asleep there is a slit left, and it goes with his breath.
+        goal = Math.min(goal,.9+.035*Math.sin(time*1.4))
+        glass.update(dt,rain*(.55+.45*smoothstep(look.pitch,-.7,.4)),!driven && api.spun > 5 ? 1 : 0)
+      }
+      // A blink is over before they are all the way down. Sleep is not.
+      shut += (goal-shut)*easing(goal > shut ? 11 : 15,dt)
+      const turn = closing*closing*(3-2*closing)
+      glass.close(Math.max(on ? shut : 0,turn),light)
+      glass.render()
     }
   }
   return api

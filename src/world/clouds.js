@@ -132,19 +132,22 @@ function bellies() {
       lumps.push({x:mx+px*Math.cos(turn)-py*Math.sin(turn),y:my+px*Math.sin(turn)+py*Math.cos(turn),r,z:between(0,8)})
     }
   }
-  // High thin cloud is combed out by the wind: single strokes, thick at one end, that bend.
-  for (let i = 0; i < 150; i++) {
-    let x = random()*w, y = Math.floor(random()*6)*43+between(-13,13), turn = between(-.12,.12)
-    const long = between(34,120), wide = between(.7,2), bend = between(-.004,.008), strong = between(.35,1)
-    for (let s = 0; s < long; s += .7) {
-      const k = s/long, r = wide*Math.sin(Math.PI*Math.min(1,k*1.1+.06))**.7*(1-.5*k), dark = strong*(1-k*.6)
-      for (let j = Math.floor(y-r-1); j <= y+r+1; j++) for (let o = 0; o < 2; o++) {
-        const at = ((j%h+h)%h)*w+((Math.floor(x)+o)%w+w)%w
-        high[at] = Math.max(high[at],dark*clamp(r+.7-Math.abs(j+.5-y)))
+  // High thin cloud is combed out by the wind into tufts of hair that all bend the same way.
+  for (let tuft = 0; tuft < 13; tuft++) {
+    const mx = random()*w, my = (tuft+between(.2,.8))/13*h, long = between(34,96), slant = between(-.16,.1), bend = between(.0025,.0075), many = 7+Math.floor(random()*9)
+    for (let i = 0; i < many; i++) {
+      const own = long*between(.45,1), wide = between(.6,2), strong = between(.35,.95)
+      let x = mx+between(-13,13), y = my+(i/many-.5)*between(12,17), turn = slant+between(-.05,.05)
+      for (let s = 0; s < own; s += .7) {
+        const k = s/own, r = wide*Math.min(1,k*7+.2)*(1-k)**.6, dark = strong*(1-k)**.8
+        for (let j = Math.floor(y-r-1); j <= y+r+1; j++) {
+          const at = ((j%h+h)%h)*w+(Math.floor(x)%w+w)%w
+          high[at] = Math.max(high[at],dark*clamp(r+.7-Math.abs(j+.5-y)))
+        }
+        x += Math.cos(turn)*.7
+        y += Math.sin(turn)*.7
+        turn += bend*.7*(1+k*2)
       }
-      x += Math.cos(turn)*.7
-      y += Math.sin(turn)*.7
-      turn += bend*.7
     }
   }
   const data = stamp(w,h,lumps)

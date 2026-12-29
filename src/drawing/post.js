@@ -217,7 +217,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       if (eyeAt.w > .5) {
         // Of the open sea only the bed counts as being there, and further out not even that.
         vec3 ray = -toEye(worldAt(at,d));
-        color = hazed(color,ray,d < .99999 ? metres(d) : ray.y < 0. ? min(118.,(eyeAt.y+1.)/-ray.y) : 0.,haze);
+        color = hazed(color,ray,d < .99999 ? metres(d) : ray.y < 0. ? min(118.,(eyeAt.y+1.)/-ray.y) : 0.,haze,sunColor);
       }
       if (wet > .02) {
         vec3 p = worldAt(at,d);

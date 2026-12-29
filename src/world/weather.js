@@ -8,12 +8,12 @@
  */
 const kinds = {
   drizzle:{hard:.34, cover:.6, lasts:34, over:[.2,.12,1,.15], rays:0},
-  sunshower:{hard:.55, cover:.1, lasts:34, over:[.8,.36,0,.6], rays:1},
+  sunshower:{hard:.55, cover:.1, lasts:34, over:[.8,.3,0,.6], away:[.75,.66,0,.7], rays:1},
   shower:{hard:.72, cover:.72, lasts:38, over:[.5,.8,.2,.9], rays:0},
   downpour:{hard:1, cover:1, lasts:42, over:[.35,1,.3,1], rays:0}
 }
 // `over` is what there is to see up there: heaps, heavy cloud, a thin sheet, and rain hanging
-// from it further off. It goes from one to the next by itself, in the west before the east.
+// from it further off, and `away` the same on the far side from the sea. It goes from one to the next by itself, in the west before the east.
 const fair = [.42,0,0,0], parting = [.75,.34,0,.4], leaving = [.68,.16,0,.12]
 export const gathers = 15, clears = 20
 const clamp = (v, a = 0, b = 1) => Math.max(a,Math.min(b,v))
@@ -23,14 +23,16 @@ export function showers(sky, gusts, random = Math.random) {
   const {rain, soaked, brim, cover} = sky, between = (a, b) => a+random()*(b-a)
   // One visit in five has a shower almost at once. The rest have to wait for theirs.
   let wait = random() < .2 ? between(35,100) : between(240,480)
-  let phase = 'clear', kind = null, age = 0, crown = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
+  let phase = 'clear', kind = null, age = 0, crown = 0, fine = 0, sprinkling = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
   function overhead(dt) {
     const split = phase === 'raining' && age > parts && age < parts+9
-    const goal = phase === 'clear' || phase === 'clearing' && age > clears-4 ? fair : phase === 'clearing' ? leaving : split ? parting : kinds[kind].over
+    // As long as a last drop falls there has to be something left for it to fall from.
+    const over = phase === 'clear' || phase === 'clearing' && age > clears-4
+    const goal = over && rain.value < .015 ? fair : over || phase === 'clearing' ? leaving : split ? parting : kinds[kind].over
     const [west,east] = sky.skies.value, shine = goal === fair ? 0 : split || goal === leaving ? .8 : kinds[kind].rays
     // Rain has to have a cloud to come out of, so it does not dawdle on the way in.
-    const pace = goal === fair ? 9 : phase === 'gathering' ? 3.6 : 4.5
-    for (const [side,late] of [[west,1],[east,1.7]]) ['x','y','z','w'].forEach((axis,i) => { side[axis] += (goal[i]-side[axis])*(1-Math.exp(-dt/(pace*late))) })
+    const pace = goal === fair ? 9 : phase === 'gathering' ? 5.5 : 4.5
+    for (const [side,wanted,late] of [[west,goal,1],[east,goal === kinds[kind]?.over && kinds[kind].away || goal,1.7]]) ['x','y','z','w'].forEach((axis,i) => { side[axis] += (wanted[i]-side[axis])*(1-Math.exp(-dt/(pace*late))) })
     sky.rays.value.x += (shine-sky.rays.value.x)*(1-Math.exp(-dt/4))
   }
   const set = next => { phase = next; age = 0 }
@@ -97,7 +99,11 @@ export function showers(sky, gusts, random = Math.random) {
         }
       }
       overhead(dt)
-      const falling = rain.value
+      // Drizzle fills the air as well as a downpour does. It takes a minute to clear.
+      sprinkling = Math.max(0,sprinkling-dt)
+      if (phase !== 'raining') rain.value = Math.max(phase === 'clear' ? 0 : rain.value,.075*smooth(0,9,sprinkling)*smooth(0,.35,fine),.05*smooth(.25,.7,fine))
+      const falling = rain.value, full = sprinkling ? 1 : smooth(.02,.2,falling)
+      fine += (full-fine)*(1-Math.exp(-dt/(full > fine ? 7 : 42)))
       // Quick to wet and slow to dry; and only what the ground will not take stands on it.
       soaked.value = clamp(soaked.value+(falling > .01 ? falling*dt/13*(1.15-soaked.value) : -dt/330))
       brim.value = clamp(brim.value+(falling > .1 ? falling*smooth(.25,.7,soaked.value)*dt/24 : -dt/(phase === 'clearing' ? 900 : 260)))
