@@ -87,7 +87,9 @@ export function twin(renderer, scene, coarse) {
   }
   /* From one water to the next he goes out of the one first, and then comes into the other. */
   function settle(time) {
-    const dt = Math.min(.1,Math.max(0,time-then)), near = found && level !== null && Math.abs(found.high-level) < .1
+    // Nobody was looking for a while, so there is nothing to go over from.
+    if (time-then > .3) cold = true
+    const dt = Math.max(0,time-then), near = found && level !== null && Math.abs(found.high-level) < .1
     then = time
     if (near) level += (found.high-level)*(1-Math.exp(-7*dt))
     else if (found && (cold || here < .02)) level = found.high
@@ -165,7 +167,8 @@ export function twin(renderer, scene, coarse) {
       if (begin(above)) {
         for (let far = -.4; far < 4.2; far += .4) for (let side = -1.5; side < 1.6; side += .5) {
           const px = x+(-ahead.x*far-ahead.z*side)/l, pz = z+(-ahead.z*far+ahead.x*side)/l
-          if (depthAt(px,pz) > .005) wet(surface(px,pz),1/(1+Math.abs(far)+Math.abs(side)),1)
+          // How high it stands, the last pass knows for each spot.
+          if (depthAt(px,pz) > .005) wet(0,1,1)
         }
         found = best()
       }

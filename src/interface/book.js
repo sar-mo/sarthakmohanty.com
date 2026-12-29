@@ -308,39 +308,36 @@ export function book({calm}) {
 
   /* ---- A new one ---- */
   let arriving = null
-  /* A picture has been taken of `kind`, of that piece of the screen. The page it belongs on
-     comes in from the side, it is put in its place and named, and the book is shut again. */
+  /* A picture has been taken of `kind`, of that piece of the screen. It comes up out of there,
+     is named, and goes away into the book. Only the print is shown, never the page. */
   function receive(kind, image, piece, {x, z}) {
     found[kind] = {print:image.toDataURL('image/png'), x:+x.toFixed(1), z:+z.toFixed(1)}
     shots[kind] = image
     keep('fieldbook',found)
     arriving?.()
     if (sheet.open) return
-    measure()
+    // Whoever opens the book now wants to see this one.
     at = pageOf(kind)
-    const size = Math.round(Math.min(330,innerWidth*.68,(innerHeight-120)/(tall/wide))), sheetOf = page(at)
-    const holder = make('div','arriving'), slot = sheetOf.querySelector(`[data-kind=${kind}]`), card = slot.querySelector('.print')
+    const holder = make('div','arriving print'), size = Math.round(Math.min(270,innerWidth*.56,innerHeight*.5)), upright = innerWidth < innerHeight*1.15
     // Out of the way of whoever it is a picture of.
-    const middle = {x:piece.x+piece.wide/2, y:piece.y+piece.tall/2}, side = !single && middle.x > innerWidth*.55 ? -1 : 1
-    holder.style.cssText = `--wide:${size}px;--tall:${Math.round(size*tall/wide)}px;${side < 0 ? 'right:auto;left:18px;' : ''}${single ? middle.y > innerHeight/2 ? 'top:76px' : 'top:auto;bottom:76px' : ''}`
-    slot.classList.add('new')
+    const middle = {x:piece.x+piece.wide/2, y:piece.y+piece.tall/2}, side = !upright && middle.x > innerWidth*.55 ? -1 : 1
+    holder.style.cssText = `--wide:${size}px;${side < 0 ? 'right:auto;left:22px;' : ''}${upright ? middle.y > innerHeight/2 ? 'top:84px' : 'top:auto;bottom:84px' : `top:calc(50% - ${Math.round(size*.45)}px)`}`
     holder.setAttribute('aria-hidden','true')
-    holder.append(sheetOf)
+    const photo = photograph(kind)
+    holder.append(photo,make('span','name',written(pages[kind][0])))
     document.body.append(holder)
-    const box = holder.getBoundingClientRect(), to = button.getBoundingClientRect(), place = card.getBoundingClientRect()
+    const box = holder.getBoundingClientRect(), to = button.getBoundingClientRect()
     let over = false
     const end = () => { if (over) return; over = true; arriving = null; holder.remove(); button.classList.remove('taking') }
     arriving = end
-    // The canvas is only borrowed. The next look at this page paints it anew.
-    painted.delete(at)
-    const lasts = 4600, away = `translate(${to.x+to.width/2-box.x-box.width/2}px,${to.y+to.height/2-box.y-box.height/2}px) rotate(8deg) scale(.06)`
+    const lasts = 3600
     if (calm.matches) return holder.animate([{opacity:0},{opacity:1,offset:.06},{opacity:1,offset:.94},{opacity:0}],{duration:lasts,fill:'forwards'}).finished.catch(() => {}).then(end)
     holder.classList.add('writing')
-    holder.animate([{transform:`translate(${110*side}%,6%) rotate(${9*side}deg)`,easing:'cubic-bezier(.2,.8,.3,1)'},{transform:'rotate(1.5deg)',offset:.14},{transform:'rotate(1.5deg)',offset:.89,easing:'cubic-bezier(.6,0,.5,1)'},{transform:away,opacity:.9}],{duration:lasts,fill:'both'}).finished.catch(() => {}).then(end)
-    // It is held up first, and comes up out of the pale the way they do.
-    const outside = `translate(${middle.x-place.x-place.width/2}px,${middle.y-place.y-place.height/2}px)`, up = single ? 1.3 : 1.7, aside = single ? 0 : -16*side
-    card.animate([{transform:`${outside} scale(${piece.wide/place.width})`,opacity:0,easing:'cubic-bezier(.2,.8,.3,1)'},{opacity:1,offset:.12},{transform:`translate(${aside}%,0) scale(${up}) rotate(-3deg)`,offset:.3,easing:'ease-in-out'},{transform:`translate(${aside}%,0) scale(${up}) rotate(-2.2deg)`,offset:.72,easing:'cubic-bezier(.5,0,.3,1)'},{transform:'rotate(var(--turn))',opacity:1}],{duration:2300,fill:'backwards'})
-    card.firstElementChild.animate([{filter:'brightness(1.5) saturate(.15) contrast(.45)',opacity:.15},{filter:'brightness(1.12) saturate(.6) contrast(.8)',opacity:.8,offset:.5},{filter:'none',opacity:1}],{duration:1150,delay:180,fill:'backwards',easing:'ease-out'})
+    const from = (a, b) => `translate(${a-box.x-box.width/2}px,${b-box.y-box.height/2}px)`
+    holder.animate([{transform:`${from(middle.x,middle.y)} scale(${piece.wide/box.width})`,opacity:0,easing:'cubic-bezier(.2,.8,.3,1)'},{opacity:1,offset:.06},{transform:'rotate(-1.6deg)',offset:.2},
+      {transform:'rotate(-.8deg)',offset:.87,easing:'cubic-bezier(.6,0,.5,1)'},{transform:`${from(to.x+to.width/2,to.y+to.height/2)} rotate(8deg) scale(.08)`,opacity:.9}],{duration:lasts,fill:'both'}).finished.catch(() => {}).then(end)
+    // It comes up out of the pale the way they do.
+    photo.animate([{filter:'brightness(1.5) saturate(.15) contrast(.45)',opacity:.15},{filter:'brightness(1.12) saturate(.6) contrast(.8)',opacity:.8,offset:.5},{filter:'none',opacity:1}],{duration:1050,delay:150,fill:'backwards',easing:'ease-out'})
     setTimeout(() => { if (!over) button.classList.add('taking') },lasts-120)
     setTimeout(() => button.classList.remove('taking'),lasts+350)
   }

@@ -110,10 +110,10 @@ body:has(#book[open]) :is(nav,footer){opacity:0}
 .held .print{transform:rotate(-.8deg);box-shadow:4px 7px 0 #1a201c40}.held .name{height:40px;margin-top:22px}
 .looking .bound{filter:brightness(.45)}.looking#book>button{visibility:hidden}
 .night .bound,.night .arriving{filter:brightness(.82)}.night .looking .bound{filter:brightness(.38)}
-/* A page brought in from the side for a new print to be put on. */
-.arriving{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right));top:calc(50% - var(--tall)/2);width:var(--wide);height:var(--tall);pointer-events:none}
-.arriving .page{filter:drop-shadow(4px 6px 0 #1a201c40)}.arriving .print{z-index:1}
-.writing .slot.new .hand path{stroke-dasharray:1 1.2;animation:write .2s linear calc(2.35s + var(--n)*.1s) backwards}@keyframes write{from{stroke-dashoffset:1.1;opacity:0}1%{opacity:1}}
+/* A new print, with its name, on its way into the book. */
+.arriving.print{position:fixed;z-index:3;right:max(22px,env(safe-area-inset-right));width:var(--wide);aspect-ratio:auto;padding:calc(var(--wide)*.035);pointer-events:none;color:#4a3444;box-shadow:4px 7px 0 #1a201c40}
+.arriving canvas{height:auto}.arriving .name{height:calc(var(--wide)*.115);margin:calc(var(--wide)*.045) 0 calc(var(--wide)*.02)}
+.writing .hand path{stroke-dasharray:1 1.2;animation:write .2s linear calc(.95s + var(--n)*.09s) backwards}@keyframes write{from{stroke-dashoffset:1.1;opacity:0}1%{opacity:1}}
 /* The way in: the same view as ever, with a few words in the open grass. */
 body{--mist:#f3f0d8}body.night{--mist:#131c33}
 #veil{position:fixed;inset:0;background:var(--mist);opacity:0;pointer-events:none;transition:opacity 1.6s ease}.loading #veil{opacity:1}

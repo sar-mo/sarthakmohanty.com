@@ -249,12 +249,13 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       }
       vec3 shown = sum+sky*left;
       // And himself, who is too big and too close to be found that way in one piece.
-      float where = ownHere*(1.-smoothstep(.3,.45,abs(p.y-ownLevel)));
-      if (where < .004) return vec4(shown,0.);
-      // From the top of the water, which is a little way up from the bottom of it.
-      vec4 q = ownScreen*vec4(p+back*((ownLevel-p.y)/max(back.y,.2)),1.);
+      if (ownHere < .004) return vec4(shown,0.);
+      // From the top of the water, which is a little way up from the bottom of it. Two puddles side
+      // by side stand at two heights, and he can be in both.
+      float top = bankAt(p.xz) < 0. ? streamLevelAt(p.xz) : dipped(p.xz,p.y);
+      vec4 q = ownScreen*vec4(p+back*(max(0.,top-p.y)/max(back.y,.2)),1.);
       vec2 there = q.xy/q.w*.5+.5+normal.xz*.09, edge = step(vec2(0.),there)*step(there,vec2(1.));
-      vec4 him = texture2D(ownMap,there)*edge.x*edge.y*where;
+      vec4 him = texture2D(ownMap,there)*edge.x*edge.y*ownHere;
       him.a = clamp(him.a,0.,1.);
       return vec4(mix(shown,him.rgb,him.a),him.a);
     }
