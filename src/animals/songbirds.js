@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { bank, flood, grove, height, path, pools, reclaimed, run, sand, shade, surface, tide, tread, verge, wet } from '../world/terrain.js'
 import { cropped, posts, within } from '../plants/plot.js'
 import { boulders } from '../plants/meadow.js'
+import { nearing } from '../plants/near.js'
 import { recall, keep } from '../keep.js'
 import { finch, skin } from './finch.js'
 import { nest } from './nest.js'
@@ -170,8 +171,11 @@ export function songbirds(world) {
   /* Is a spot in the picture just now, with neither a rock nor the robot in front? */
   function inView(at, hidden) {
     if (hidden) return false
-    shown.copy(at).project(camera)
+    if (nearing.on && at.distanceTo(nearing.camera.position) > 18) return false
+    shown.copy(at).project(nearing.camera ?? camera)
+    if (nearing.on && shown.z > 1) return false
     if (Math.abs(shown.x) > .86 || shown.y > .78 || shown.y < -.86) return false
+    if (nearing.on) return true
     const dx = at.x-robot.at.x, dz = at.z-robot.at.z, back = -(dx*Math.sin(front)+dz*Math.cos(front))
     return back < 0 || back > 4 || Math.abs(dx*Math.cos(front)-dz*Math.sin(front)) > 1.3
   }

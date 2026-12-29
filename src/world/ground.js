@@ -5,7 +5,8 @@ import { burnShader, burnt } from './burn.js'
 import { trailShader } from './trail.js'
 import { skyShader } from './sky.js'
 import { beachShader } from './sea.js'
-import { foam } from './foam.js'
+import { near, nearShader } from '../plants/near.js'
+import { underfootShader } from './underfoot.js'
 import { plotShader } from '../plants/plot.js'
 import { runoffShader } from './runoff.js'
 import { field as open } from '../drawing/stencil.js'
@@ -14,7 +15,7 @@ import { field as open } from '../drawing/stencil.js'
 export function ground(scene, burn, sky, shore, trail, drains) {
   const soil = foam.wears(new THREE.MeshStandardMaterial(open))
   soil.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,burn.uniforms,sky,shore,{trailMap:{value:trail.map},wearMap:{value:trail.wear},runoffMap:{value:drains.map}})
+    Object.assign(shader.uniforms,burn.uniforms,sky,shore,near,{trailMap:{value:trail.map},wearMap:{value:trail.wear},runoffMap:{value:drains.map}})
     shader.vertexShader = 'varying vec3 field;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nfield = vec3(position.x,position.z,-position.y);')
     shader.fragmentShader = `
@@ -52,6 +53,8 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),
                    mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
       }
+      ${nearShader}
+      ${underfootShader}
       // Round, each in its own time, and wider the more has fallen.
       float dabs(vec2 p) {
         vec2 home = floor(p);
@@ -123,6 +126,40 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         // Rain goes straight in: it darkens sand, and never makes it shine.
         diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.61,.57),wetted*sandy*(1.-drying));
         damp = smoothstep(.55,1.,damp)*sandy;
+      }
+      float by = closeTo(field,2.,8.5), shallow = bankAt(p);
+      if (by > .01) {
+        vec2 sunward = normalize(toSun.xz+.0001);
+        float open_ = bare*(1.-smoothstep(.0,.35,roof))*(1.-smoothstep(.1,.4,sandy))*smoothstep(-.02,.1,shallow)*by;
+        if (open_ > .01) {
+          // Trodden earth: a crust that has cracked into flakes, grit, and what has been dropped on it.
+          float crust = grain(p*vec2(23.,19.)), bits = hash(floor(p*46.));
+          diffuseColor.rgb *= 1.+open_*(.16*(floor(crust*3.99)/3.-.5)+.2*(step(.93,bits)-step(bits,.06)));
+          diffuseColor.rgb = strawy(diffuseColor.rgb,p,7.,2.,.3,open_);
+          diffuseColor.rgb = stony(diffuseColor.rgb,p,15.,11.,.3,open_,sunward,wetted);
+          diffuseColor.rgb = stony(diffuseColor.rgb,p,6.,23.,.2,open_,sunward,wetted);
+        }
+        if (cover_ > .01) {
+          float turfy = cover_*(1.-roof)*by, low = grain(p*vec2(31.,27.)+3.)*.6+grain(p*11.)*.4;
+          diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.085,.08,.035),vec3(.2,.27,.07),floor(low*3.99)/3.),turfy*.75);
+          diffuseColor.rgb = strawy(diffuseColor.rgb,p,8.,4.,.4,turfy*.8);
+        }
+        if (roof > .02) {
+          float littered = smoothstep(.02,.4,roof)*by;
+          vec3 mould = mix(vec3(.13,.075,.04),vec3(.26,.15,.07),floor(grain(p*17.)*2.99)/2.);
+          diffuseColor.rgb = mix(diffuseColor.rgb,mould,littered*.9);
+          for (int i = 0; i < 4; i++) diffuseColor.rgb = leafy(diffuseColor.rgb,p*mat2(.8,.6,-.6,.8)+float(i)*3.7,4.2+.8*float(i),float(i)*13.,.45+.45*roof,littered);
+        }
+        if (sandy > .3) {
+          float dryish = by*smoothstep(.3,.7,sandy)*smoothstep(-.3,.2,shallow), run_ = offshore(p);
+          // The wind lays it in small waves, one side of each in the light.
+          float wave = sin((run_+.12*sin(p.y*2.3)+.22*grain(p*1.7))*31.), calm = smoothstep(.35,.65,grain(p*.6+9.))*(1.-damp);
+          diffuseColor.rgb *= 1.+dryish*(.075*wave*calm+.13*(hash(floor(p*52.))-.5));
+          diffuseColor.rgb = stony(diffuseColor.rgb,p,9.,31.,.075,dryish,sunward,wetted);
+          vec3 at = piece(p,8.,41.);
+          float shell = step(at.z,.05)*smoothstep(.0,.03,.12-length(at.xy*vec2(1.,1.3)))*step(-.05,at.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.93,.84,.74)*(.82+.25*step(.5,fract(atan(at.x,at.y+.08)*2.6))),shell*dryish);
+        }
       }
       vec4 fire = singed < .5 ? vec4(0.) : smoothSoot(p+.12*vec2(grain(p*5.)-.5,grain(p*5.+9.)-.5));
       float black = smoothstep(.1,.6,fire.x+.35*(n-.65));

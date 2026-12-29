@@ -58,7 +58,7 @@ export function flora(scene, burn, sky, trail) {
       vec3 transformed = (place*vec4(position,1.)).xyz, shut = mat3(place)*shut;` : 'vec3 transformed = position;'}
       // One gives way to the other a pixel at a time.
       float twin = ${fine ? '1.' : 'step(1.5,trait.x)'}, lucent = trait.x-${fine ? '0.' : '2.*twin'};
-      tier = twin*closeTo(root.xyz,5.6,7.2);
+      tier = twin*closeTo(root.xyz,5.,6.6);
       float luck = fract(root.x*3.7+root.z*5.3);
       // Each closes in its own time.
       transformed += shut*smoothstep(luck*.5,luck*.5+.5,rest);
@@ -110,7 +110,7 @@ export function flora(scene, burn, sky, trail) {
     `+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat dice = fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));\nif (tier '+(fine ? '<=' : '>')+' dice) discard;\ndiffuseColor.rgb = mix(diffuseColor.rgb*mix(vec3(1.),vec3(.8,.86,.82),wetness),vec3(.03,.024,.026),charring);')
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.45,wetness);')
       // Lit from both sides alike: leaves let the light through.
-      .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;\n// Seen from the side they would be all shade.\nif (lensTo.z > .5) normal = normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,.45));')
+      .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;\n// Seen from the side they would be all shade.\nif (lensTo.z > .5) normal = normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,'+(fine ? '.2' : '.45')+'));')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*(.35+diffuseColor.rgb)*through;')
   }
   material.customProgramCacheKey = () => 'flora'+fine
@@ -159,7 +159,7 @@ export function flora(scene, burn, sky, trail) {
   }
 
   /* All of one shape that are near enough for it to matter how they are made. */
-  const crowd = 26
+  const crowd = 24
   function closeup(shape) {
     const geometry = new THREE.InstancedBufferGeometry()
     for (const name of ['position','normal','color','shut','thin']) geometry.setAttribute(name,shape.attributes[name])
@@ -175,7 +175,7 @@ export function flora(scene, burn, sky, trail) {
     scene.add(mesh)
     return {spots, gather({x,z}) {
       let count = 0
-      if (nearing.on) for (const spot of spots) if (count < crowd && Math.hypot(spot.x-x,spot.z-z) < 7.6) {
+      if (nearing.on) for (const spot of spots) if (count < crowd && Math.hypot(spot.x-x,spot.z-z) < 7) {
         spot.matrix.toArray(place.array,count*16)
         spot.color.toArray(toned.array,count*4)
         toned.array[count++*4+3] = spot.live

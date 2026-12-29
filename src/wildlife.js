@@ -15,6 +15,9 @@ import { spider } from './animals/spider.js'
 import { crawlers } from './animals/crawlers.js'
 import { dragonflies } from './animals/dragonfly.js'
 import { snails } from './animals/snails.js'
+import { hoppers } from './animals/hoppers.js'
+import { passing } from './animals/passing.js'
+import { motes } from './world/motes.js'
 
 /*
  * Everything that lives here besides the robot. It is put together a piece at a
@@ -36,7 +39,11 @@ const makers = {
   spider:{make:spider},
   crawlers:{make:crawlers},
   snails:{make:snails, uses:['garden']},
-  dragonflies:{make:dragonflies, uses:['banks']}
+  dragonflies:{make:dragonflies, uses:['banks']},
+  // For whoever looks out of his eyes, and nobody else.
+  hoppers:{make:hoppers},
+  passing:{make:passing},
+  motes:{make:motes}
 }
 /* The world as one of them sees it. While developing, using another without
    saying so above is reported, or nobody would know that they are connected. */

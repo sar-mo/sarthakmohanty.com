@@ -6,6 +6,7 @@ import { currentShader } from '../world/stream.js'
 import { dimpleShader } from '../world/rain.js'
 import { bowShader } from '../world/rainbow.js'
 import { heavensShader } from '../world/heavens.js'
+import { airShader, beamsShader } from '../world/air.js'
 import { twin } from './twin.js'
 
 const screen = `
@@ -78,6 +79,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   const gather = pass(shared,`
     ${common}
     ${sane}
+    ${beamsShader(coarse ? 7 : 14)}
     void main() {
       vec3 bright = vec3(0.);
       for (int i = 0; i < 4; i++) {
@@ -111,6 +113,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       // Thinner over the sea, or it would drown the light on the water.
       fade *= 1.-.7*(1.-smoothstep(-25.,-19.5,p.x));
       shaft = (.12+1.5*smoothstep(.47,.64,streak))*shaft*(.1*smoothstep(-25.,-19.5,p.x)+fade)*(1.-simple);
+      if (eyeAt.w > 1.5) shaft = beamsAt(p,jitter);
       // The lantern hangs in the damp air too.
       if (lamp > .01) {
         vec3 back = toEye(p);
@@ -152,6 +155,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${dimpleShader}
     ${bowShader}
     ${heavensShader}
+    ${airShader}
     uniform sampler2D ownMap;
     uniform mat4 ownScreen;
     uniform float ownLevel;
@@ -232,6 +236,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         if (runs) color *= 1.+(stroke.z-.5)*.2;
         color += dimples.z*(ambient*.42+direct*.2*cloudLight(p));
       }
+      if (eyeAt.w > 1.5 && d < .99999) { vec3 p = worldAt(at,d); color = airOver(color,p,toEye(p),distance(p,eyeAt.xyz)); }
       // Fog lies in the low places before the sun has got to it. Whatever stands
       // up out of it stays clear, and so does the air around the robot.
       if (dawn > .02) {
@@ -272,13 +277,22 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   // Out of focus, every point of light becomes a disc the shape of the opening
   // it came through. Dull things only go soft; anything bright enough shows its
   // disc, and that is all there is to it.
-  const lens = pass({image:{value:finished.texture},depth:shared.depth,texel:shared.texel,focus:shared.focus,simple:shared.simple},`
+  const lens = pass({image:{value:finished.texture},depth:shared.depth,texel:shared.texel,focus:shared.focus,simple:shared.simple,eyeAt:shared.eyeAt,range:shared.range},`
     varying vec2 at;
     uniform sampler2D image, depth;
     uniform vec2 texel;
     uniform float focus, simple;
+    uniform vec4 eyeAt;
+    uniform vec2 range;
+    // Looking out of his own eyes, only what nearly touches them goes soft, and past its edge too.
+    float brushing(vec2 uv) { return 1.-smoothstep(.32,.85,range.x*range.y/(range.y-texture2D(depth,uv).r*(range.y-range.x))); }
     // How far out of focus: by distance from the robot, and toward the rim.
     float softness(vec2 uv) {
+      if (eyeAt.w > .5) {
+        float most = brushing(uv);
+        for (int i = 0; i < 5; i++) most = max(most,brushing(uv+vec2(cos(float(i)*1.257),sin(float(i)*1.257))*texel*4.)*.8);
+        return most;
+      }
       vec2 out2 = (uv-.5)*2.;
       float rim = smoothstep(.62,1.25,length(out2*vec2(.92,1.)));
       float far = smoothstep(.04,.12,abs(texture2D(depth,uv).r-focus));
@@ -286,7 +300,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     }
     void main() {
       vec3 here = texture2D(image,at).rgb;
-      float wide = softness(at)*${coarse ? '4.' : '5.'}*(1.-simple);
+      float wide = softness(at)*${coarse ? '4.' : '5.'}*(eyeAt.w > .5 ? 1. : 1.-simple);
       gl_FragColor = vec4(here,1.);
       if (wide < .6) return;
       // A small disc covers few pixels, so it needs fewer looks to fill it.
@@ -373,7 +387,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       const seen = eye ?? camera, simple = shared.simple.value
       // Shafts and blur are worked out for looking down from afar.
       if (eye) shared.simple.value = 1
-      shared.eyeAt.value.setFromMatrixPosition(seen.matrixWorld).w = seen.isPerspectiveCamera ? 1 : 0
+      shared.eyeAt.value.setFromMatrixPosition(seen.matrixWorld).w = eye ? 2 : 0
       shared.range.value.set(seen.near,seen.far)
       shared.toScreen.value.multiplyMatrices(seen.projectionMatrix,seen.matrixWorldInverse)
       shared.toWorld.value.copy(shared.toScreen.value).invert()

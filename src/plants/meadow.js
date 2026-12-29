@@ -7,7 +7,8 @@ import { damp } from '../drawing/damp.js'
 import { charred, regrow } from '../world/burn.js'
 import { cropped, within } from './plot.js'
 import { boulderSpots, cobble, hewn } from './boulders.js'
-import { poppy, skyward, stalk, susan, tulip } from './blooms.js'
+import { fineStalk, poppy, skyward, stalk, susan, tulip } from './blooms.js'
+import { near, nearing } from './near.js'
 
 export function meadow(scene, sky) {
   let seed = 35
@@ -16,16 +17,47 @@ export function meadow(scene, sky) {
   const palette = ['#fbf0cf', '#f4b94e', '#e98468'], kinds = [tulip,susan,poppy]
   const stones = new THREE.InstancedMesh(cobble(4,false), new THREE.MeshStandardMaterial({flatShading:true}), 290)
   const stems = new THREE.InstancedMesh(stalk(), new THREE.MeshStandardMaterial({color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}), 2500)
-  stems.material.onBeforeCompile = shader => skyward(shader,1)
+  stems.material.onBeforeCompile = shader => skyward(shader,1,sky)
   const petal = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid})
   const blooms = kinds.map(kind => new THREE.InstancedMesh(kind.shape(),petal,1100))
   const picked = kinds.map(() => 0)
   // Petals hold a little of the day's light after dark.
-  if (sky) petal.onBeforeCompile = shader => {
-    skyward(shader,.46)
-    shader.uniforms.night = sky.night
+  const dyeing = fine => shader => {
+    skyward(shader,.46,sky,fine)
     shader.fragmentShader = 'uniform float night;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb*night*.13;')
+  }
+  petal.onBeforeCompile = dyeing(false)
+  // Those he stands among, better made. As many as there are in the thick of it.
+  const fineStems = new THREE.InstancedMesh(fineStalk(),stems.material.clone(),220)
+  fineStems.material.onBeforeCompile = shader => skyward(shader,1,sky,true)
+  const finePetal = petal.clone()
+  finePetal.onBeforeCompile = dyeing(true)
+  const fine = [fineStems,...kinds.map(kind => new THREE.InstancedMesh(kind.fine(),finePetal,120))], whole = [stems,...blooms]
+  for (const mesh of fine) {
+    mesh.material.customProgramCacheKey = () => 'fine'
+    mesh.setColorAt(0,new THREE.Color())
+    mesh.frustumCulled = mesh.visible = false
+    scene.add(mesh)
+  }
+  const copied = new THREE.Matrix4(), dyed = new THREE.Color(), looked = new THREE.Vector2(1e9,0)
+  let among = []
+  function closeups() {
+    const eye = near.lensAt.value
+    if (!nearing.on) {
+      if (looked.x < 1e8) { looked.x = 1e9; for (const mesh of fine) mesh.visible = false }
+      return
+    }
+    if (Math.hypot(eye.x-looked.x,eye.z-looked.y) > .3) { looked.set(eye.x,eye.z); among = flowers.filter(flower => flower.slots && Math.hypot(flower.x-eye.x,flower.z-eye.z) < 5.9) }
+    for (const mesh of fine) mesh.count = 0
+    for (const {slots} of among) for (const [which,slot] of slots) {
+      const mesh = fine[which], n = mesh.count
+      if (n >= mesh.instanceMatrix.count) continue
+      whole[which].getMatrixAt(slot,copied); mesh.setMatrixAt(n,copied)
+      whole[which].getColorAt(slot,dyed); mesh.setColorAt(n,dyed)
+      mesh.count++
+    }
+    for (const mesh of fine) { mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true }
   }
   if (sky) damp(stones.material,sky,{dark:.64,gloss:.42})
   scene.add(stones,stems,...blooms)
@@ -134,7 +166,7 @@ export function meadow(scene, sky) {
       return target
     }
     const bloomer = {
-      x, y, z, length, color, top, health:1,
+      x, y, z, length, color, top, health:1, slots:[[0,index],[kind+1,slot]],
       burn(delay) {
         // Still black: keep it that way and start the regrowth over.
         age = bloomer.health < .5 ? .3 : -delay
@@ -275,7 +307,7 @@ export function meadow(scene, sky) {
   gravel.receiveShadow = true
   scene.add(gravel)
   transform.rotation.set(0,0,0)
-  return {rocks, large, standing, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
+  return {rocks, large, standing, flowers, blooms, update(dt) { for (const flower of moving) flower.update(dt); closeups() }}
 }
 
 // The loose stones along the stream, for whoever is small enough to walk into one.

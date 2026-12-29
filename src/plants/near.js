@@ -12,8 +12,11 @@ export const near = {
 }
 const ahead = new THREE.Vector3()
 export const nearing = {
+  // What he sees through just now, if anybody is looking.
+  camera:null,
   get on() { return near.lensTo.value.z > .5 },
   look(camera) {
+    this.camera = camera
     const at = near.lensAt.value, to = near.lensTo.value
     if (!camera) { to.z = 0; return }
     camera.getWorldDirection(ahead)
