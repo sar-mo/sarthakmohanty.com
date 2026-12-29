@@ -116,6 +116,8 @@ export const heavensShader = `
       sheet += sunlight*pow(near,14.)*.16*smoothstep(-.05,.1,orb.y);
       sky = mix(sky,mix(rim,sheet,smoothstep(.0,.22,up)),here.z*.93*smoothstep(1.02-here.z,1.3-here.z,fold+.45));
     }
+    // Where a rain cloud has a gap there is more damp behind it, and not a summer's day.
+    sky = mix(sky,veil*.9,.65*smoothstep(.5,.8,here.y)*(1.-night));
     float sunward = pow(near,7.)*smoothstep(-.1,.05,orb.y), left = 1.;
     vec3 sum = vec3(0.);
     // The banks, from the nearest back. Whatever is behind something need not be looked at.
@@ -215,18 +217,19 @@ export const heavensShader = `
   }
   // For the puddles seen from above, where the sky itself never shows. spot is a place on
   // the ground. The same colors and the same clouds from below, but not where they really are.
-  vec3 overheadAt(vec2 spot, vec3 sunlight) {
+  vec3 overheadAt(vec2 spot, vec3 low) {
     vec4 here = mix(skies[0],skies[1],.5);
-    vec3 lit = dome[4], shade = dome[5], sky = mix(dome[1],dome[0],.55), low_ = rimAt(orb.xyz);
-    float late = max(dusk,dawn)*(1.-night), dull = dot(shade,vec3(.3,.5,.2)), grey = smoothstep(.05,.5,here.y);
-    sky = mix(sky,low_,late*.55);
+    vec3 lit = dome[4], shade = dome[5], sky = mix(dome[1],dome[0],.55);
+    float late = max(dusk,dawn)*(1.-night), dull = dot(shade,vec3(.3,.5,.2)), grey = smoothstep(.35,.75,here.y);
+    sky = mix(sky,low*vec3(1.,.84,.96),late*.8);
     vec2 q = spot*.12+cloudDrift*vec2(-1.6,-.8);
     vec4 lump = textureLod(bellyMap,q,1.5);
     float luck = textureLod(cloudMap,q*.25+.2,0.).r;
-    sky = mix(sky,mix(lit,vec3(dull),.72)*.9,here.z*.93);
+    sky = mix(sky,mix(lit,vec3(dull),.72)*.9,max(here.z*.93,grey*.65));
     float in_ = lump.r-mix(.5+(luck-.45-.2*here.x)*1.6,.3-.6*here.y+(luck-.5),grey), on = smoothstep(0.,.05,in_);
     float tone = step3(clamp(dot(lump.gb*2.-1.,toSun.xz)*.4+.85-.65*smoothstep(0.,.42,in_),0.,1.));
     vec3 color = mix(mix(shade,lit,tone),mix(vec3(dull)*.55,vec3(dull)*1.05,tone),grey);
+    color = mix(color,low*vec3(1.3,1.04,.98),late*.7);
     return mix(sky,color,on*(1.-.7*here.z));
   }
   // What is far enough off takes on the color of the sky behind it, on whichever side that is.

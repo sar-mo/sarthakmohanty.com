@@ -124,7 +124,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
           if (t > 0.) beam += lampLight(p+back*t);
         }
         // Against the open sky there is nothing for it to hang in front of.
-        bright += vec3(1.,.5,.2)*beam*(texture2D(depth,at).r > .9999 ? .008 : eyeAt.w > .5 ? .01 : .055);
+        bright += vec3(1.,.5,.2)*beam*(texture2D(depth,at).r > .9999 ? .008 : eyeAt.w > .5 ? .01*clamp(seen(at).a,.15,1.) : .055);
       }
       gl_FragColor = vec4(bright,shaft);
     }`)
@@ -173,8 +173,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       // From above, every line of sight is as steep as the next, and a pond would show one spot
       // of the sky. So the clouds lie on it as on a map.
       vec3 sky = inside ? glimpseAt(normalize(vec3(ray.x,abs(ray.y)+.02,ray.z)),sunColor,haze,clock)
-        : mix(overheadAt(p.xz+normal.xz*3.,sunColor),haze,.12)*mix(.85,1.,cloudLight(p));
-      if (!inside) sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
+        : mix(overheadAt(p.xz+normal.xz*3.,haze),haze,.12)*mix(.85,1.,cloudLight(p));
+      if (inside) sky *= 1.+.5*night;
+      else sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
       // The stars up there are finer than a pixel. These are not, and there are few of them.
       if (night > .4) {
         vec2 q = inside ? ray.xz/(ray.y+.35)*13. : (p.xz-centre.xz*.8)*2.6+normal.xz*2., cell = floor(q);
@@ -207,20 +208,19 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       // only just hit is only just there, so nothing jumps when the wind moves it.
       vec3 sum = vec3(0.);
       float t = .1, left = 1., rim = far > 6. ? .9 : far > 3. ? 3. : .2, end = min(far,far > 6. ? 3.4 : 5.);
-      for (int i = 0; i < 30; i++) {
-        t += .06+.0095*float(i);
+      for (int i = 0; i < 20; i++) {
+        t += .07+.021*float(i);
         if (t > far || left < .04) break;
         vec4 q = toScreen*vec4(p+ray*t,1.);
         vec3 s = q.xyz/q.w*.5+.5;
         if (s.x < 0. || s.x > 1. || s.y > 1.) break;
         // Only count things that are close behind.
-        // A blade is a pixel wide. Looking a little to each side in turn, and never trusting one
-        // look alone, makes a soft shape of a hundred of them and not a hundred dots.
-        s.x += (abs(mod(float(i),4.)-1.5)*2.-2.)*(mod(float(i),2.)*2.-1.)*texel.x*1.6;
-        float behind = metres(s.z)-metres(texture2D(depth,s.xy).r);
-        float hit = smoothstep(.02,.16,behind)*(1.-smoothstep(.5,.85,behind))*(1.-smoothstep(rim,end,t))*.42;
+        // A blade is a pixel wide. Looking to both sides at once, and never trusting one look
+        // alone, makes a soft shape of a hundred of them and not a hundred dots.
+        vec2 beside = vec2(texel.x*(1.+mod(float(i),3.)),0.), behind = metres(s.z)-vec2(metres(texture2D(depth,s.xy-beside).r),metres(texture2D(depth,s.xy+beside).r));
+        vec2 hits = smoothstep(.02,.2,behind)*(1.-smoothstep(.5,.85,behind));
+        float hit = (hits.x+hits.y)*(1.-smoothstep(rim,end,t))*.27;
         if (hit < .01) continue;
-        vec2 beside = vec2(texel.x*1.5,0.);
         vec3 seen_ = texture2D(image,s.xy).rgb*.5+(texture2D(image,s.xy+beside).rgb+texture2D(image,s.xy-beside).rgb)*.25;
         sum += min(seen_,vec3(4.))*hit*left;
         left *= 1.-hit;
@@ -252,6 +252,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         // Foam is not a mirror. It is the only thing out there that hides the bed altogether.
         if (runs) wet *= (1.-.85*saltAt(p.xz,clock))*(1.-smoothstep(.96,.99,wet));
         vec2 slope = slopeAt(p.xz);
+        // His lamp lights up the mud. At night there is more to see on the water than in it.
+        color *= 1.-.6*night*smoothstep(.1,.6,wet);
         // The stream shows things in the strokes it is painted in. A puddle lies still, and is smooth.
         vec3 stroke = runs ? strokeAt(p.xz,vec2(.52,.085),clock*.6) : vec3(p.xz,.5);
         vec2 lie = runs ? mix(p.xz,stroke.xy,eyeAt.w > .5 ? .35 : .7) : p.xz;
@@ -262,7 +264,6 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         // Looked at from the side it is all sky, and from straight above one sees the bottom.
         float across = 1.-clamp(dot(toEye(p),normalize(vec3(-slope.x,1.,-slope.y))),0.,1.);
         float much = max(.36+.6*pow(across,1.25),.72*shown.a);
-        // His lamp lights up the mud. At night there is more to see on the water than in it.
         much = mix(much,max(much,.8),night);
         color = mix(color,runs ? shown.rgb*vec3(.8,.98,.95) : shown.rgb,wet*much);
         // Waves are shaded like any surface: brighter toward the light.

@@ -234,7 +234,7 @@ export function daylight(scene, coarse) {
       beam.position.copy(origin)
       beam.target.position.copy(origin).add(lampTo.value)
       beam.decay = close ? .35 : 1.1
-      beam.intensity = (close ? 7 : 26)*lamp.value
+      beam.intensity = (close ? 5 : 26)*lamp.value
     }
   }
 }
