@@ -55,7 +55,10 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     for (const [name,wide] of [['position',3],['stem',4],['broad',3]]) geometry.setAttribute(name,new THREE.Float32BufferAttribute(shape[name],wide))
     return geometry.setIndex(shape.index)
   }
+  let again = seed
   const plain = tuft(blades,[0,.52,1],1,random)
+  // The same blades for far off, where each is a pixel wide: straight, and a little broader for it.
+  const straight = tuft(blades,[0,1],1.3,() => (again = (Math.imul(again,1664525)+1013904223) >>> 0)/4294967296)
   // For between those, right in front of him.
   let own = 88
   const slender = tuft(15,[0,.3,.58,.82,1],.42,() => (own = own*16807%2147483647)/2147483647)
@@ -322,7 +325,13 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const thicket = new THREE.Mesh(between,fine)
     thicket.matrixAutoUpdate = thicket.visible = false
     inside.brings(scene,thicket)
-    fields.push({mesh,thicket,geometry,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
+    const distant = new THREE.InstancedBufferGeometry()
+    for (const [name,list] of Object.entries(straight.attributes)) distant.setAttribute(name,list)
+    for (const name of ['spot','trait','rank']) distant.setAttribute(name,geometry.attributes[name])
+    distant.setIndex(straight.index)
+    distant.instanceCount = amount
+    distant.boundingSphere = geometry.boundingSphere
+    fields.push({mesh,thicket,geometry,distant,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
     // It never moves, so its place is not worked out again every frame.
     mesh.matrixAutoUpdate = false
     scene.add(mesh)
@@ -348,6 +357,12 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const at = center.dot(edge.axis), half = edge.room+rise*edge.slope
     return at+half+size*edge.above > edge.low && at-half-size*edge.below < edge.high
   }
+  // The same for somebody who stands in it, whose picture gets wider with distance.
+  const sides = new THREE.Frustum(), seen = new THREE.Matrix4(), rooms = [0,0,0,0], slopes = [0,0,0,0], leans = [0,0,0,0]
+  function framed({center,rise,size}) {
+    for (let i = 0; i < 4; i++) if (sides.planes[i].distanceToPoint(center)+rooms[i]+rise*slopes[i]+size*leans[i] < 0) return false
+    return true
+  }
   scene.onBeforeRender = (renderer, _, camera) => {
     // The pass for his reflection alone has no grass.
     if (!camera.layers.isEnabled(0) && !camera.layers.isEnabled(2)) return
@@ -361,22 +376,35 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || sees(horizontal,field) && sees(vertical,field)
       if (!uniforms.sparse.value) return
       uniforms.sparse.value = 0
-      for (const {geometry,thicket,full} of fields) {
+      for (const {mesh,geometry,thicket,full} of fields) {
+        mesh.geometry = geometry
         thicket.visible = false
         geometry.instanceCount = count(full,1)
       }
       return
     }
     const sparse = uniforms.sparse.value = .25
+    // Only the four sides: nothing stands behind him that is between all of them, and a mirror
+    // has bent the other two.
+    sides.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for (let i = 0; i < 4; i++) {
+      const {x,y,z} = sides.planes[i].normal
+      const w = Math.abs(x*across.x+z*across.z), l = Math.abs(x*away.x+z*away.z)
+      rooms[i] = (wide/2+.25)*w+(long/2+.25)*l
+      slopes[i] = Math.abs(y)
+      leans[i] = (1.8+1.7*uniforms.gust.value.w+2.2*Math.exp(-2.6*uniforms.blastAge.value))*(w+l)+2.4*Math.max(0,y)
+    }
     const eye = near.lensAt.value, eyed = near.lensTo.value.z > .5
-    for (const {mesh,thicket,geometry,full,center} of fields) {
-      mesh.visible = true
+    for (const field of fields) {
+      const {mesh,thicket,geometry,distant,full,center} = field
+      thicket.visible = false
+      if (!(mesh.visible = !mesh.frustumCulled || framed(field))) continue
       const dx = center.x-from.x, dz = center.z-from.z
       const off = Math.sqrt(dx*dx+dz*dz)-long/2-wide/2
-      geometry.instanceCount = count(full,THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34)))
+      mesh.geometry = off > 15 ? distant : geometry
+      mesh.geometry.instanceCount = count(full,THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34)))
       // Even in a reflection the fine blades fade by distance to his real eye.
       // The closest root can lie .24 m beyond the edge of this bed.
-      thicket.visible = false
       if (!eyed || off >= 9) continue
       const x = center.x-eye.x, z = center.z-eye.z
       const u = Math.max(0,Math.abs(x*across.x+z*across.z)-wide/2)

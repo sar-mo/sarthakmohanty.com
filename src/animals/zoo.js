@@ -16,6 +16,13 @@ export function menagerie(scene, {parts = 900, vertices = 66000, material = new 
   const known = new Map()
   const roots = []
   const tone = new THREE.Color(), corner = new THREE.Vector3(), placed = new THREE.Matrix4()
+  const sides = new THREE.Frustum(), view = new THREE.Matrix4()
+  // Whether any of it could be in his picture, or its shadow, or the two of them in the water.
+  // There is room for how far he turns before the next one.
+  function framed(at) {
+    for (let i = 0; i < 4; i++) if (sides.planes[i].distanceToPoint(at) < -4.5) return false
+    return true
+  }
   const find = ({root:own, at}) => roots.find(({root}) => root === own || root.position === at)
     ?? roots.filter(({root,nodes}) => root.visible && nodes.length > 4 && root.position.distanceTo(at) < .3)
       .sort((a,b) => a.root.position.distanceTo(at)-b.root.position.distanceTo(at))[0]
@@ -57,12 +64,14 @@ export function menagerie(scene, {parts = 900, vertices = 66000, material = new 
       for (const node of roots[i].nodes) mesh.deleteInstance(node.slot)
       roots.splice(i,1)
     },
-    update(focus, reach) {
+    /* `eye` is the camera of whoever stands among them, if anybody does. */
+    update(focus, reach, eye) {
       let any = false
+      if (eye) sides.setFromProjectionMatrix(view.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
       for (const entry of roots) {
         const {root,nodes} = entry
         // Out of the picture is out of mind; the animal itself carries on.
-        const seen = root.visible && Math.abs(root.position.x-focus.x) < reach && Math.abs(root.position.z-focus.z) < reach*1.7
+        const seen = root.visible && Math.abs(root.position.x-focus.x) < reach && Math.abs(root.position.z-focus.z) < reach*1.7 && (!eye || framed(root.position))
         any ||= seen
         if (!seen && !entry.shown) continue
         if (seen) root.updateMatrixWorld(true)

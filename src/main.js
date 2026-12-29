@@ -97,7 +97,7 @@ const trail = trails()
 const weather = showers(light.uniforms,gusts)
 const life = living(weather)
 const drains = runoff()
-const {laid, far:distance} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
+const {laid, far:distance, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
 door.loaded('place',0.3)
 await breath()
 const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
@@ -282,6 +282,8 @@ function eyeAt() {
   ahead.copy(lens).project(camera)
   return {x:(ahead.x+1)/2*innerWidth, y:(1-ahead.y)/2*innerHeight, wide:.62*camera.zoom*innerHeight/(camera.top-camera.bottom)}
 }
+// How long the shore has been waiting for its turn.
+let ebb = 0
 function frame(now) {
   // Some phones ask for 120 pictures a second, and get hot in the hand making them.
   if (coarse && now-last < 11) return
@@ -374,6 +376,7 @@ function frame(now) {
     eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, down, crane, shaking:wetness.shaking})
   }
   nearing.look(eyes.on && head ? eyes.camera : null,dt)
+  fit(eyes.on && head ? eyes.camera.position : null)
   fire.update(dt,head,firing && driven,eyes.on ? eyes.camera : null)
   // The hum of it winding up lifts every head for a moment before the shot.
   if (fire.charge > .3 && !hummed && !fire.locked) { hummed = true; life.startle(player,9,'hum',.42) }
@@ -397,11 +400,17 @@ function frame(now) {
     // Making the sounds takes long enough to have a turn of its own.
     setTimeout(listen.prepare,100)
   }
-  // How much of the coast the camera takes in, looking down it at a slant.
-  if (sea.always || player.x < -4) {
-    const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1
-    shore.render(renderer,dt,focus.z,reach)
-    foam.render(renderer,dt,focus,reach)
+  // How much of the coast the camera takes in, looking down it at a slant. What the water does to
+  // the sand is too fine to see from the far side of the meadow, and a phone works it out some
+  // 30 times a second.
+  if (eyes.on ? player.x < 6 : sea.always || player.x < -4) {
+    ebb += dt
+    if (!coarse || ebb > .03) {
+      const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1
+      shore.render(renderer,ebb,focus.z,reach)
+      foam.render(renderer,ebb,focus,reach)
+      ebb = 0
+    }
   }
   foam.brook(renderer,dt,focus,eyes.on ? 16 : camera.right/Math.min(1,glance.zoom)+3)
   spots.update(dt)

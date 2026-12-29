@@ -11,6 +11,7 @@ import { boulderSpots, cobble, hewn } from './boulders.js'
 import { fineStalk, poppy, skyward, stalk, susan, tulip } from './blooms.js'
 import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
+import { parted } from '../drawing/plots.js'
 
 export function meadow(scene, sky) {
   let seed = 35
@@ -42,6 +43,8 @@ export function meadow(scene, sky) {
     mesh.frustumCulled = mesh.visible = false
     inside.brings(scene,mesh)
   }
+  // Where each of them went once the field was parted into squares.
+  const homes = []
   const copied = new THREE.Matrix4(), dyed = new THREE.Color(), looked = new THREE.Vector2(1e9,0)
   // Where a stem or bloom appears in the close view, or -1 if it does not.
   const nearby = whole.map(mesh => new Int16Array(mesh.instanceMatrix.count).fill(-1))
@@ -57,9 +60,9 @@ export function meadow(scene, sky) {
     } else attribute.addUpdateRange(start,length)
     attribute.needsUpdate = true
   }
-  function copy(which, slot, n) {
-    whole[which].getMatrixAt(slot,copied); fine[which].setMatrixAt(n,copied)
-    whole[which].getColorAt(slot,dyed); fine[which].setColorAt(n,dyed)
+  function copy(which, slot, to, n) {
+    whole[which].getMatrixAt(slot,copied); to.setMatrixAt(n,copied)
+    whole[which].getColorAt(slot,dyed); to.setColorAt(n,dyed)
   }
   function closeups() {
     const eye = near.lensAt.value
@@ -77,7 +80,7 @@ export function meadow(scene, sky) {
         const mesh = fine[which], n = mesh.count
         if (n >= mesh.instanceMatrix.count || slot >= nearby[which].length) continue
         nearby[which][slot] = n
-        copy(which,slot,n)
+        copy(which,slot,mesh,n)
         mesh.count++
       }
     }
@@ -89,7 +92,6 @@ export function meadow(scene, sky) {
     }
   }
   if (sky) damp(stones.material,sky,{dark:.64,gloss:.42})
-  scene.add(stones,stems,...blooms)
   stones.castShadow = true
   function place(mesh,index,x,y,z,w,h,d,color,spin) {
     transform.position.set(x,y,z)
@@ -233,16 +235,18 @@ export function meadow(scene, sky) {
         petals.setMatrixAt(slot,transform.matrix)
         stems.setColorAt(index,tone.set('#ffffff').lerp(ash,burnt))
         petals.setColorAt(slot,tone.copy(petal).lerp(ash,burnt))
-        changed(stems.instanceMatrix,index)
-        changed(stems.instanceColor,index)
-        changed(petals.instanceMatrix,slot)
-        changed(petals.instanceColor,slot)
+        for (const [which,id] of bloomer.slots) {
+          const [part,at] = homes[which][id]
+          copy(which,id,part,at)
+          changed(part.instanceMatrix,at)
+          changed(part.instanceColor,at)
+        }
         // Wind is in the shader. Only a bent or burnt flower changes here.
         if (nearing.on) for (const [which,id] of bloomer.slots) {
           const n = nearby[which][id]
           if (n === undefined || n < 0) continue
           const mesh = fine[which]
-          copy(which,id,n)
+          copy(which,id,mesh,n)
           changed(mesh.instanceMatrix,n)
           changed(mesh.instanceColor,n)
         }
@@ -338,12 +342,30 @@ export function meadow(scene, sky) {
   }
   stems.count = Math.min(index,2500)
   blooms.forEach((mesh,i) => { mesh.count = Math.min(picked[i],1100) })
-  const rockery = new THREE.Mesh(mergeGeometries(pieces),new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}))
+  // Most of the field is always out of the picture.
+  scene.add(...parted(stones,30).parts)
+  whole.forEach((mesh,i) => {
+    const {parts, homes:places} = parted(mesh,30,1.4)
+    homes[i] = places
+    scene.add(...parts)
+  })
+  const rocky = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid})
+  if (sky) { damp(rocky,sky,{dark:.62,gloss:.4}); grained(rocky) }
+  const rockery = new THREE.Group(), squares = new Map()
   rockery.name = 'rocks'
-  if (sky) { damp(rockery.material,sky,{dark:.62,gloss:.4}); grained(rockery.material) }
-  rockery.castShadow = rockery.receiveShadow = true
+  for (const piece of pieces) {
+    piece.computeBoundingBox()
+    const {min,max} = piece.boundingBox, key = Math.floor((min.x+max.x)/36)+','+Math.floor((min.z+max.z)/36)
+    if (!squares.has(key)) squares.set(key,[])
+    squares.get(key).push(piece)
+  }
+  for (const some of squares.values()) {
+    const mesh = new THREE.Mesh(mergeGeometries(some),rocky)
+    mesh.castShadow = mesh.receiveShadow = true
+    rockery.add(mesh)
+  }
   scene.add(rockery)
-  const gravel = new THREE.Mesh(mergeGeometries(bed),rockery.material)
+  const gravel = new THREE.Mesh(mergeGeometries(bed),rocky)
   gravel.receiveShadow = true
   scene.add(gravel)
   transform.rotation.set(0,0,0)

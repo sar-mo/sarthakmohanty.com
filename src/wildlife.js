@@ -1,4 +1,5 @@
 import { deal } from './random.js'
+import { nearing } from './plants/near.js'
 import { menagerie } from './animals/zoo.js'
 import { gauze } from './animals/gauze.js'
 import { flora } from './plants/flora.js'
@@ -95,7 +96,7 @@ export async function wildlife(world) {
         if (import.meta.env.DEV) cost[name] = (cost[name] ?? 0)*.98+.02*(performance.now()-from)
       }
       world.flora.update(time,dt,world)
-      world.zoo.update(focus,reach)
+      world.zoo.update(focus,reach,nearing.camera)
       world.gauze.update(focus,reach)
     }
   }

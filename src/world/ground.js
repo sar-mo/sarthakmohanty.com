@@ -267,7 +267,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
   far.matrixAutoUpdate = far.visible = false
   far.receiveShadow = true
   scene.add(far)
-  const tiles = lie()
+  const tiles = lie(), all = []
   const lay = () => {
     const {value, done} = tiles.next()
     for (const tile of value ?? []) {
@@ -278,6 +278,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       mesh.matrixAutoUpdate = false
       mesh.receiveShadow = true
       scene.add(mesh)
+      all.push({mesh,tile,center:tile.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld),radius:tile.boundingSphere.radius})
     }
     return done
   }
@@ -293,7 +294,50 @@ export function ground(scene, burn, sky, shore, trail, drains) {
     }
     setTimeout(next)
   })
-  return {laid, far}
+  let simple = false
+  return {laid, far, fit(eye) {
+    if (!eye && !simple) return
+    simple = !!eye
+    // Far off, a tile may be a little wrong, as long as it is by less than half a pixel.
+    for (const {mesh,tile,center,radius} of all) {
+      let shape = tile
+      if (eye) {
+        const away = center.distanceTo(eye)-radius
+        if (away > 5) for (const {simple,off} of tile.userData.rougher) if (off < away*.0012) shape = simple
+      }
+      mesh.geometry = shape
+    }
+  }}
+}
+
+/* A tile with only every so many of its corners inside, and all of them along its edge, so that it
+   meets its neighbours whatever is done to them. */
+function rough(step, skip) {
+  const wide = step+1, index = [], at = (i, j) => j*wide+i
+  for (let j = skip; j < step-skip; j += skip) for (let i = skip; i < step-skip; i += skip) {
+    const a = at(i,j), b = at(i,j+skip), c = at(i+skip,j), d = at(i+skip,j+skip)
+    index.push(a,b,c,b,d,c)
+  }
+  // Each side the same way, turned a quarter: along the edge, and `skip` further in.
+  const turns = [(s,t) => at(s,t),(s,t) => at(step-t,s),(s,t) => at(step-s,step-t),(s,t) => at(t,step-s)]
+  for (const turn of turns) for (let s = 0; s < step; s += skip) {
+    const inner = Math.min(step-skip,Math.max(skip,s)), next = Math.min(step-skip,Math.max(skip,s+skip)), half = skip/2
+    for (let k = 0; k < skip; k++) index.push(turn(s+k,0),turn(k < half ? inner : next,skip),turn(s+k+1,0))
+    if (inner !== next) index.push(turn(s+half,0),turn(inner,skip),turn(next,skip))
+  }
+  return index
+}
+/* The most that such a tile is too high or too low anywhere. */
+function amiss(place, wide, skip) {
+  let most = 0
+  for (let j = 0; j < wide-1; j += skip) for (let i = 0; i < wide-1; i += skip) {
+    const tall = (u, v) => place[((j+v)*wide+i+u)*3+2], a = tall(0,0), b = tall(0,skip), c = tall(skip,0), d = tall(skip,skip)
+    for (let v = 0; v <= skip; v++) for (let u = 0; u <= skip; u++) {
+      const s = u/skip, t = v/skip
+      most = Math.max(most,Math.abs(tall(u,v)-(s+t < 1 ? a+(c-a)*s+(b-a)*t : d+(b-d)*(1-s)+(c-d)*(1-t))))
+    }
+  }
+  return most
 }
 
 /* One surface, cut into tiles so that only the ones in view are drawn. Yields
@@ -309,6 +353,7 @@ export function* lie() {
     index.push(a,b,a+1,b,b+1,a+1)
   }
   const shared = new THREE.BufferAttribute(new Uint16Array(index),1)
+  const rougher = [2,4,8].map(skip => ({skip,index:new THREE.BufferAttribute(new Uint16Array(rough(step,skip)),1)}))
   // What three's computeVertexNormals does, without a call for every number.
   function face(a, b, c, x, y, z) {
     normal[a] += x; normal[a+1] += y; normal[a+2] += z
@@ -355,6 +400,16 @@ export function* lie() {
       tile.setAttribute('position',new THREE.BufferAttribute(place,3))
       tile.setAttribute('normal',new THREE.BufferAttribute(up,3))
       tile.setIndex(shared)
+      tile.computeBoundingSphere()
+      // The same corners, fewer of them, and how far that is from the real thing.
+      tile.userData.rougher = rougher.map(({skip,index}) => {
+        const simple = new THREE.BufferGeometry()
+        simple.setAttribute('position',tile.attributes.position)
+        simple.setAttribute('normal',tile.attributes.normal)
+        simple.setIndex(index)
+        simple.boundingSphere = tile.boundingSphere
+        return {simple,off:amiss(place,wide,skip)}
+      })
       strip.push(tile)
     }
     yield strip

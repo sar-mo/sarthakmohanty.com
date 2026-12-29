@@ -283,7 +283,9 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   sprig.setAttribute('outward',new THREE.InstancedBufferAttribute(outward,4))
   sprig.setAttribute('trait',new THREE.InstancedBufferAttribute(trait,2))
   leaves.castShadow = leaves.receiveShadow = true
-  leaves.frustumCulled = false
+  leaves.computeBoundingSphere()
+  // As far as a storm bends it.
+  leaves.boundingSphere.radius += 2
   leaves.material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,sky,uniforms)
     shader.vertexShader = `attribute vec4 outward;\nattribute vec2 trait;\nuniform float time, veil, rattle;\nuniform vec2 sway, lag;\n${skyShader}\n`+shader.vertexShader
@@ -337,8 +339,10 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   }
   let among = false
   const closer = () => {
-    if (among === nearing.on) return
-    among = nearing.on
+    // From further off nobody can tell.
+    const {x,z} = near.lensAt.value, close = nearing.on && Math.hypot(x-base.x,z-base.z) < (among ? 15 : 14)
+    if (among === close) return
+    among = close
     for (const [mesh,plain,own] of finer) mesh.geometry = among ? own : plain
     leaves.customDepthMaterial = among ? stirred : undefined
   }
@@ -386,7 +390,8 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
       mesh.setMatrixAt(i,transform.matrix)
     })
     mesh.castShadow = mesh.receiveShadow = true
-    mesh.frustumCulled = false
+    mesh.computeBoundingSphere()
+    mesh.boundingSphere.radius += 1
     scene.add(mesh)
     return mesh
   }

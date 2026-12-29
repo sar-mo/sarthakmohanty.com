@@ -33,9 +33,13 @@ const dip = {pitch:-.55, crouch:.5, nod:.85}
 const swallow = {pitch:.95, crouch:.1, nod:-.75, beak:.25}
 const sat = {pitch:.12, crouch:.7, fluff:.07, tail:.32}
 /* How far some solid reaches along `w` at each of some spots, seen flat along the
-   other two ways. One pass over its faces does for every spot at once, where a
+   other two ways, or, for a group, any of what is in it. One pass over its faces does for every spot at once, where a
    ray for each would go through the whole meadow every time. */
 function extent(mesh, spots, u, v, w, most) {
+  if (!mesh.geometry) {
+    const each = mesh.children.map(part => extent(part,spots,u,v,w,most))
+    return spots.map((_, i) => Math.max(...each.map(far => far[i])))
+  }
   const at = mesh.geometry.attributes.position, index = mesh.geometry.index, all = at.array, {elements:m} = mesh.matrixWorld
   const flat = new Float32Array(at.count*3)
   for (let i = 0; i < at.count; i++) {

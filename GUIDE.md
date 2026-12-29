@@ -83,11 +83,13 @@ Touching an animal takes its picture and puts it in the field book: `interface/s
 
 ## Speed
 
-Phones should hold 60 frames a second. Measured in December 2026, in the meadow by day: about 200 draw calls and 660,000 triangles a frame, and less than half a millisecond of thinking on a laptop. A downpour adds a tenth of what it takes to draw a frame. Before adding to that:
+Phones should hold 60 frames a second. Measured in December 2026, in the meadow by day: about 190 draw calls and 410,000 triangles a frame from above, 300 and 700,000 from his eyes, and about half a millisecond of thinking on a laptop. A downpour adds a tenth of what it takes to draw a frame. Before adding to that:
 
 - A phone that is kept busy gets hot, however smooth it looks. So on a touch screen there are never more than some 60 pictures a second, even if it could show 120, and shadows and what stands about in the water are drawn every other time (`post.js`, `twin.js`).
 - What only his eyes need is built in the background as soon as `#debug` is open (`inside.js`).
 - Many of one thing are one instanced draw. Small moving parts go through `zoo.js`, small plants through `flora.js`, and the clear part of small wings through `gauze.js`.
+- Only what is in the picture is drawn. Anything spread over the whole field is parted into squares (`plots.js`), and grass beds, animals and ground tiles are looked at one by one.
+- The picture is small, about 420 pixels across, so a triangle far off is less than a pixel. Far grass and far ground have simpler shapes (`grass.js`, `ground.js`).
 - Make vectors once, outside the frame.
 - Anything that shows up later has to be in the scene from the start, hidden, or the first sight of it stutters.
 - `renderer.info` counts draws, and `robot.wild.cost` in the console says what each kind takes while developing.
