@@ -117,7 +117,12 @@ export function songbirds(world) {
   }})
   const beside = [inTree('near',-1.62,.36,3.5), inTree('nearer',-1.92,.4,3.6)]
   places.push(...beside)
-  const cup = {key:'nest', kind:'nest', high:true, at:out => out.copy(home.at).setY(home.at.y+home.rim*1.2)}
+  const cup = {key:'nest', kind:'nest', high:true, at(out) {
+    out.copy(home.at).setY(home.at.y+home.rim*1.2)
+    // Once there is somebody in it, she sits across the back.
+    if (young.hatched) { out.x -= Math.sin(front)*.15; out.z -= Math.cos(front)*.15 }
+    return out
+  }}
   // A place on the edge of the nest, on the side that stands out against the grass below.
   const rimmed = () => {
     const side = front+1.9+between(-.3,.3)
@@ -696,7 +701,7 @@ export function songbirds(world) {
       start(b, s) { b.t = between(3,6) },
       tick(b, dt, s) {
         idle(b,dt,sat)
-        if ((b.t -= dt) < 0) { b.t = 9; b.steps.unshift({act:'mould',n:1+Math.floor(between(0,3))},{...s,time:s.time-b.age}); return true }
+        if ((b.t -= dt) < 0 && !young.hatched) { b.t = 9; b.steps.unshift({act:'mould',n:1+Math.floor(between(0,3))},{...s,time:s.time-b.age}); return true }
         return b.age > s.time || guests > 0
       }
     },
@@ -732,7 +737,7 @@ export function songbirds(world) {
     if (to.kind === 'swing') plank.nudge(.42)
     if (to.kind === 'rim' || to.kind === 'nest') home.press(.5)
     // Side on is how a bird is best seen, and how it likes to sit.
-    if (to.face !== undefined || to.high || to.kind === 'post' || to.kind === 'rock') b.face = to.face !== undefined ? to.face : front+(chance(.5) ? 1 : -1)*between(.5,1.9)
+    if (to.face !== undefined || to.high || to.kind === 'post' || to.kind === 'rock') b.face = to.face !== undefined ? to.face : to === cup && young.hatched ? front+(chance(.5) ? 1.45 : -1.6) : front+(chance(.5) ? 1 : -1)*between(.5,1.9)
   }
 
   /* Eyes and head: quick glances, held for a moment, at whatever matters. */
@@ -855,7 +860,8 @@ export function songbirds(world) {
       if (b === he) list.push({act:'call',run:judged})
       return [...list,wait(.5,2)]
     },
-    brood() { return [fly(cup),wait(.4,1,sat),{act:'mould',n:4},{act:'brood',time:between(24,50)},{act:'stretch'}] },
+    // Nobody turns round and round with a little one underfoot.
+    brood() { return [fly(cup),wait(.4,1,sat),...(young.hatched ? [] : [{act:'mould',n:4}]),{act:'brood',time:between(24,50)},{act:'stretch'}] },
     // Something small in the beak, for somebody with a big one.
     feed(b) {
       const to = patch(Math.hypot(robot.at.x-grove.x,robot.at.z-grove.z) < 9 ? grove : about(b),6)

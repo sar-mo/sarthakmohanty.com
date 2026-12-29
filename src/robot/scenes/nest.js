@@ -29,7 +29,7 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
     intent.eye = 1.3
     if (!(yield* travel(spot,2.8,.08))) return false
     birds().part(30)
-    intent.frame = {at:new THREE.Vector3(), close:2.15, share:.72}
+    intent.frame = {at:new THREE.Vector3(), close:2.4, share:.72}
     framed(at)
     intent.face = Math.atan2(player.x-at.x,player.z-at.z)
     intent.height = -.14
@@ -232,7 +232,7 @@ export function nest({blink, body, ease, free, head, intent, look, now, perk, pl
     yield* until(() => young.aboard,2.4)
     if (!young.aboard) return
     // Closer: there is not much of it.
-    if (intent.frame) intent.frame.close = 2.5
+    if (intent.frame) intent.frame.close = 2.9
     intent.still = true
     intent.height = -.2
     intent.eye = 1.9

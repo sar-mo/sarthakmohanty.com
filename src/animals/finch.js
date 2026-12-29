@@ -5,7 +5,7 @@ import { gathered } from '../plants/flora.js'
  * The shape of a small bird, about half a unit from beak to tail, and the
  * joints that move it. It looks along +z and stands on y = 0.
  */
-const size = 1.7
+const size = 1.95
 const hip = .096
 const coats = {
   he:{cap:'#7fa6d4', cheek:'#f59676', back:'#8c5440', breast:'#ffa582', belly:'#fff0de', rump:'#7f8a68', wing:'#3f3a47', edge:'#8c7867', bar:'#fbf3e4', tail:'#37333f', beak:'#7e8ca0'},

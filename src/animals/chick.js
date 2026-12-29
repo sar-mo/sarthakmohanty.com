@@ -12,7 +12,8 @@ const {clamp, lerp, smoothstep} = THREE.MathUtils
 const between = (a, b) => a+Math.random()*(b-a)
 const chance = p => Math.random() < p
 const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
-const size = 3.4
+// Not half as long as its parents when it gets out, and a little more than half before long.
+const size = 1.7
 const front = .32
 
 // Half an egg, standing on end, torn off in points round the middle.
@@ -64,11 +65,11 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   const toward = point => Math.atan2(point.x-at.x,point.z-at.z)
   const say = (what, force = 1) => voice?.tiny(what,at,force)
   // Where it sits, and how high: the bed gets thicker as the nest does.
-  const bed = target => target.copy(home.at).add(spot.set(0,home.bed+.012,0))
+  const bed = target => target.copy(home.at).add(spot.set(0,home.bed+size*.0035,0))
   function* rest(seconds, act) { for (let t = 0; t < seconds;) { act?.(t/seconds,t); t += yield } }
   const crumbs = (point, n, up = 1.3) => {
     tint.copy(sky.direct.value).multiplyScalar(.3).add(sky.ambient.value).multiplyScalar(1.25)
-    for (let i = 0; i < n; i++) { const a = between(0,6.3), p = between(.25,.9); sparks.droplet(point.x,point.y,point.z,Math.cos(a)*p,between(.4,up),Math.sin(a)*p,tint.clone(),.9,between(.025,.045)) }
+    for (let i = 0; i < n; i++) { const a = between(0,6.3), p = between(.25,.9); sparks.droplet(point.x,point.y,point.z,Math.cos(a)*p,between(.4,up),Math.sin(a)*p,tint.clone(),.9,between(.018,.032)) }
   }
   const middle = target => egg.localToWorld(target.set(0,.01,0))
 
@@ -78,7 +79,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     // It rocks, stops as if it had been overheard, and rocks harder.
     for (const [seconds,force] of [[.5,.16],[.75,.3]]) {
       say('tap',force*2)
-      yield* rest(seconds,k => { egg.rotation.z = lean+force*Math.sin(k*18)*(1-k); jog.x = .02*force*Math.sin(k*18+1) })
+      yield* rest(seconds,k => { egg.rotation.z = lean+force*Math.sin(k*18)*(1-k); jog.x = size*.006*force*Math.sin(k*18+1) })
       egg.rotation.z = lean
       yield* rest(.5)
     }
@@ -86,7 +87,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     for (const gap of [.004,.009,.015]) {
       say('crack',.6+gap*30)
       crumbs(middle(spot),5)
-      yield* rest(.12,k => { top.position.y = gap*k; egg.rotation.z = lean+.12*Math.sin(k*9); jog.y = .018*Math.sin(k*3.1) })
+      yield* rest(.12,k => { top.position.y = gap*k; egg.rotation.z = lean+.12*Math.sin(k*9); jog.y = size*.0053*Math.sin(k*3.1) })
       egg.rotation.z = lean
       yield* rest(.36)
     }
@@ -97,7 +98,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     dark.visible = false
     yaw = face = front-.35
     ask({squash:.5, nod:-.1})
-    const lift = k => { top.position.y = .015+.062*k; top.rotation.z = -.22*k; rising = -.16+.12*k; bottom.scale.set(1+.3*k,1-.22*k,1+.3*k) }
+    const lift = k => { top.position.y = .015+.062*k; top.rotation.z = -.22*k; rising = size*(-.047+.035*k); bottom.scale.set(1+.3*k,1-.22*k,1+.3*k) }
     say('tap',.8)
     yield* rest(.3,k => lift(.55*smoothstep(k,0,1)))
     yield* rest(.4)
@@ -146,7 +147,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   function* passing() {
     for (;;) {
       if (sitter()) {
-        // Under her, with only a head out.
+        // Tucked up against her.
         ask({squash:.35, fluff:.1, nod:.05, blink:life.now.night > .5 || life.weather.rain.value > .3 ? 1 : 0})
         yield* rest(between(.6,1.6)); if (chance(.4)) goal.turn = between(-.7,.7)
         yield* rest(between(.3,1))
@@ -155,20 +156,29 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       const who = parent()
       if (who && eager > 0) {
         face = toward(who.at)
-        ask({beak:1, nod:-.42, open:.5, rise:.02})
+        ask({beak:1, nod:-.42, open:.5, rise:.006})
         say('beg',.7)
         yield* rest(.5,(k,t) => { goal.turn = .12*Math.sin(t*24); goal.open = .4+.25*Math.sin(t*46) })
         continue
       }
       if (life.now.night > .55 || life.weather.rain.value > .3) { ask({squash:.55, nod:.4, fluff:.12, blink:1}); yield* rest(1.2); continue }
       const near = Math.hypot(robot.at.x-at.x,robot.at.z-at.z) < 3.4
-      if (near && chance(.6)) { face = toward(robot.at); ask({nod:.18, tilt:between(-.4,.4)}); yield* rest(between(.5,1.3)); continue }
+      if (near && chance(.7)) {
+        ledge = face = toward(robot.at)
+        // From down there he sees only the bottom of a nest. So it gets up on the edge, to see who that is.
+        if (chance(.6)) {
+          const up = () => { climbing = true }
+          ask({open:.5}); yield* rest(.4,up)
+          ask({nod:.7, pitch:.25, tilt:between(-.35,.35)}); yield* rest(between(1.6,3.2),up)
+        } else { ask({nod:.18, tilt:between(-.4,.4)}); yield* rest(between(.5,1.3)) }
+        continue
+      }
       const pick = Math.random()
       if (pick < .3) { face = front+between(-1.3,1.3); ask({tilt:between(-.3,.3)}); yield* rest(between(.6,1.6)) }
       else if (pick < .45) { ask({}); say('peep',.6); goal.beak = .7; yield* rest(.13); goal.beak = 0; yield* rest(between(.5,1.5)) }
       else if (pick < .6) {
         // Wings: what are these for?
-        ask({rise:.02})
+        ask({rise:.006})
         yield* rest(.9,(k,t) => { goal.open = .75+.25*Math.sin(t*40); goal.roll = .1*Math.sin(t*17) })
         ask({}); yield* rest(.6)
       } else if (pick < .75) { ask({nod:.35, turn:1.3, fluff:.08}); yield* rest(between(.6,1.2),(k,t) => { goal.nod = .35+.08*Math.sin(t*26) }) }
@@ -179,7 +189,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   const tricks = {
     // Whatever you do, it does.
     *tilt(way) { ask({tilt:.6*way, turn:-.1*way}); if (hatted) unhat(way); yield* rest(1.1) },
-    *peep() { say('peep',1); ask({beak:.9, nod:-.2, rise:.02}); yield* rest(.16); ask({}); yield* rest(.12); say('peep',1); ask({beak:.9, nod:-.2, rise:.02}); yield* rest(.16); ask({}); yield* rest(.5) },
+    *peep() { say('peep',1); ask({beak:.9, nod:-.2, rise:.006}); yield* rest(.16); ask({}); yield* rest(.12); say('peep',1); ask({beak:.9, nod:-.2, rise:.006}); yield* rest(.16); ask({}); yield* rest(.5) },
     *bounce() { fall = 1.5; ask({open:.8}); yield* rest(.32); ask({squash:.2}); yield* rest(.12) },
     // Higher than it meant to, and down on its behind with its feet in the air.
     *tumble() {
@@ -194,7 +204,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       sat = false
       face = front+.5
       home.press(.4)
-      ask({rise:.03, open:.9, beak:.8, nod:-.2})
+      ask({rise:.009, open:.9, beak:.8, nod:-.2})
       say('peep',1.1)
       yield* rest(.35)
       // It shakes itself out, and nothing happened.
@@ -211,7 +221,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       home.press(.5)
       ask({nod:.5, turn:.15})
       yield* rest(.65)
-      ask({nod:-.1, rise:.02})
+      ask({nod:-.1, rise:.006})
       yield* rest(.75,(k,t) => { goal.open = .7+.3*Math.sin(t*50); goal.pitch = -.12*k })
       ask({pitch:.35, squash:.4})
       yield* rest(.18)
@@ -223,7 +233,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       yield* rest(.2)
       say('peep',.9)
       face = front
-      ask({rise:.015})
+      ask({rise:.0045})
       yield* rest(.6)
       // It leans out over the edge to see who this is.
       ask({nod:.95, pitch:.35})
@@ -237,7 +247,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     *back() {
       leaving = true
       face = toward(home.at)
-      ask({nod:-.2, rise:.02, open:.5})
+      ask({nod:-.2, rise:.006, open:.5})
       yield* rest(.3)
       say('peep',.9)
       yield* flutter(bed,.85,.5)
@@ -246,7 +256,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     }
   }
   const offset = new THREE.Vector3()
-  let sat = false, flying = false, still = false, leaving = false
+  let beside = 0, ledge = front, climbing = false, climbed = 0, sat = false, flying = false, still = false, leaving = false
   function land() { aboard = null; leaving = false; flying = false; offset.set(0,0,0); phase = 'out'; home.press(.7); face = toward(robot.at); ask({squash:.4}); fall = -.4 }
   function* flutter(goalAt, seconds, rise) {
     from.copy(at)
@@ -268,7 +278,9 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     if (goalAt !== bed) crumbs(at,3,.6)
   }
 
-  life.add({kind:'chick', at, size:.1, hidden:true, get shown() { return phase === 'out' || phase === 'aboard' }, startled(source, force) {
+  life.add({kind:'chick', at, size:.1, hidden:true, get shown() { return phase === 'out' || phase === 'aboard' }, startled(source, force, by) {
+    // Those two may flap as much as they like.
+    if (parents().some(b => b.life === by)) return
     if (phase === 'out' && force > .12 && !['hatch','trick'].includes(kind)) scared = 1
   }})
   let kind = ''
@@ -287,13 +299,15 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     play(name, detail) {
       // Not in mid-air: it would stay up there.
       if (!api.hatched || flying) return false
+      // First things first.
+      if (eager > 0 && !['launch','back'].includes(name)) return false
       if (name !== 'launch' && name !== 'back') face = toward(robot.at)
       run('trick',tricks[name](detail))
       return true
     },
     /* Something is on the way, or has just been given. */
-    hungry() { eager = 9 },
-    fed() { eager = 0; if (flying || aboard || offset.lengthSq() > .0001) return; run('trick',function*() { ask({beak:.2, nod:-.5, rise:.02}); yield* rest(.5); ask({fluff:.12, squash:.15}); yield* rest(.5) }()) },
+    hungry() { eager = 9; if (phase === 'out' && !flying && !sat && kind !== 'hatch' && offset.lengthSq() < .0001) { doing = null; kind = '' } },
+    fed() { eager = 0; if (flying || aboard || offset.lengthSq() > .0001) return; run('trick',function*() { ask({beak:.2, nod:-.5, rise:.006}); yield* rest(.5); ask({fluff:.12, squash:.15}); yield* rest(.5) }()) },
     update(dt) {
       time += dt
       eager = Math.max(0,eager-dt)
@@ -304,12 +318,12 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       if (phase === 'aboard' && !aboard && kind !== 'trick') land()
       if (scared && phase === 'out') { scared = 0; run('cower',cower()) }
       if (!doing && phase === 'out') run('pass',passing())
-      bed(egg.position).add(jog).y += .115
+      bed(egg.position).add(jog).y += size*.04
       // It steps out of the other half and kicks it behind, where it lies until they carry it off.
       if (phase !== 'egg' && lid.age > 0 && bottom.visible) {
         shed += (1-shed)*(1-Math.exp(-5*dt))
-        egg.position.x -= .27*shed*Math.sin(front+.5); egg.position.z -= .27*shed*Math.cos(front+.5)
-        egg.position.y += .07*Math.sin(shed*Math.PI)-.03*shed
+        egg.position.x -= .24*shed*Math.sin(front+.5); egg.position.z -= .24*shed*Math.cos(front+.5)
+        egg.position.y += .04*Math.sin(shed*Math.PI)-.015*shed
         egg.rotation.x = -.35-.2*shed
         if (lid.age < 40) bottom.scale.set(1.3-.25*shed,.78+.12*shed,1.3-.25*shed)
         else { bottom.scale.multiplyScalar(Math.exp(-3*dt)); if (lid.age > 43) bottom.visible = false }
@@ -326,14 +340,21 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
         bed(at).add(offset)
         if (hatchling) at.y += rising
         else rising += (0-rising)*(1-Math.exp(-7*dt)), at.y += rising
-        if (sitter()) { at.x += Math.sin(front)*.16; at.z += Math.cos(front)*.16; at.y -= .03 }
+        beside += ((sitter() ? 1 : 0)-beside)*(1-Math.exp(-6*dt))
+        // She takes the back of the nest, and it leans on her on the side where it can be seen.
+        at.x += Math.sin(front)*.15*beside; at.z += Math.cos(front)*.15*beside
+        // It gets down again for whatever else comes up.
+        climbed += ((climbing ? 1 : 0)-climbed)*(1-Math.exp(-9*dt))
+        climbing = false
+        at.x += Math.sin(ledge)*.38*climbed; at.z += Math.cos(ledge)*.38*climbed
+        at.y += (home.rim+.03-home.bed)*climbed+.09*Math.sin(climbed*Math.PI)
       }
       // Tipped over it rests on its back, not in the straw.
-      at.y += hop+now.rise+size*(.036*Math.abs(Math.sin(now.pitch))+.02*Math.abs(Math.sin(now.roll)))
+      at.y += hop+size*(now.rise+.036*Math.abs(Math.sin(now.pitch))+.02*Math.abs(Math.sin(now.roll)))
       if (phase === 'out') for (const foot of it.feet) foot.visible = true
       yaw += wrap(face-yaw)*(1-Math.exp(-11*dt))
       root.rotation.y = yaw
-      root.scale.setScalar(size*(.9+.12*grown))
+      root.scale.setScalar(size*(1+.16*grown))
       it.body.rotation.set(now.pitch,0,now.roll)
       const fat = 1+.22*now.squash+now.fluff+.016*Math.sin(time*5)-.2*(1-shed)
       it.body.scale.set(fat,1-.34*now.squash,fat)
