@@ -52,8 +52,8 @@ export function dew(scene, sky, trail, coarse) {
         vec3 at = vec3(p.x,hillAt(p)+position.y,p.y);
         bright *= mix(.12,1.,shadowAt(at)*cloudLight(at));
         // Low sun goes through some of them, and they turn from red to blue as they swing.
-        vec3 through = .55+.45*cos(6.2832*(cos(time*(.5+.7*luck.x)+luck.y*44.+stir*16.)*.7+vec3(.5,.17,.83)));
-        shine = vec4(mix(mix(vec3(1.,.8,.68),vec3(.8,.93,1.),luck.x*luck.x),through,step(.72,fract(luck.y*7.))*.75*dawn),bright);
+        vec3 through = .5+.5*cos(6.2832*(cos(time*(.5+.7*luck.x)+luck.y*44.+stir*16.)*.7+vec3(.5,.17,.83)));
+        shine = vec4(mix(mix(vec3(1.,.8,.68),vec3(.8,.93,1.),luck.x*luck.x),through,step(.72,fract(luck.y*7.))*.95*dawn),bright);
         vec4 seen = viewMatrix*vec4(at,1.);
         seen.z += .25;
         gl_Position = projectionMatrix*seen;

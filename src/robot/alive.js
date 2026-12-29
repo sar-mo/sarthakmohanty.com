@@ -231,7 +231,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     rests = 0
     // A little way off, with a butterfly about: that is how it finds it.
     const away = flat(thing.at,player)
-    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin','parade'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
+    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin','parade','rainbow'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
       flies.find(fly => flat(fly.position,player) < 5.8 && flat(fly.position,player) > .9)
     if (guide && random() < .85) {
       start('follow',guide,guided(name,thing))

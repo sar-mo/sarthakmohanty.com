@@ -8,7 +8,7 @@ import { height } from './terrain.js'
  * is always in the same place, from the grass beside the trail over to the hill behind the
  * oak, and never comes along with anybody, so one can go and stand in the end of it.
  */
-const foot = {x:-2.7, z:.3}, radius = 8.4, sunk = 2.9
+const foot = {x:-3.7, z:.1}, radius = 7.6, sunk = 2.6
 
 /* Light between the eye and whatever is behind it. The last pass works out where each line
    of sight goes through the bow, so it also shows in the water, and through his eyes. */
@@ -34,7 +34,8 @@ export const bowShader = `
     float much = smoothstep(0.,.38,t)*(1.-smoothstep(.6,1.1,t));
     // Wherever the sun falls on the most drops it is there first, and stays longest.
     float lit = smoothstep(.34,.64,textureLod(cloudMap,vec2(along*.42+time*.005,r*.5-time*.009),0.).r);
-    lit = mix(lit,.75+.25*lit,bow.x);
+    // Down by the grass the air dries last.
+    lit = mix(max(lit,.75*low),.75+.25*lit,bow.x);
     much *= smoothstep(0.,.75,bow.y*1.85-(1.-lit)*.8-(1.-low)*.12)*(.62+.38*lit)*(.8+.08*low)*mix(.35,1.,smoothstep(-.2,1.3,up));
     // The soft edge would swallow the red, so that begins a little further in.
     return vec4(spectrum(clamp((t-.14)/.8,0.,1.)),much*(1.+.8*exp(-pow((along-bow.z)/.07,2.))));
@@ -47,10 +48,10 @@ export const bowShader = `
     vec3 across = vec3(-bowWay.z,0.,bowWay.x), off = p-bowAt;
     // Its colours lie on whatever stands in the end of it.
     float past = abs(dot(off,bowWay)), up = off.y-${sunk.toFixed(2)};
-    if (past < 1.5 && up < 3.4) {
+    if (past < 1.6 && up < 3.4) {
       vec4 c = bowHere(vec2(dot(off,across),max(${(sunk+.3).toFixed(2)},off.y)),.5,time);
-      c.a *= (1.-smoothstep(.5,1.5,past))*(1.-smoothstep(1.8,3.4,up));
-      color = mix(color,color*c.rgb*1.35+c.rgb*sunlight*.16,min(1.,c.a*.6)*(1.-bow.x));
+      c.a *= (1.-smoothstep(.6,1.6,past))*(1.-smoothstep(1.8,3.4,up));
+      color = mix(color,color*c.rgb*1.4+c.rgb*sunlight*.2,min(1.,c.a*.8)*(1.-bow.x));
     }
     float facing = dot(toEye,bowWay), t = -dot(off,bowWay)/(abs(facing) < .04 ? .04 : facing);
     if (t < 0. || t > room) return color;
@@ -79,7 +80,7 @@ export const bowShader = `
   }
   // Looking out from inside it, the drops close by have its colours in them, all the way
   // round. It leans over whoever is in it, so red is still at the top.
-  vec3 bowRound(vec3 color, vec3 eye, vec3 ray, vec3 sunlight, float time) {
+  vec3 bowRound(vec3 color, vec3 eye, vec3 ray, float room, vec3 sunlight, float time) {
     float inside = 1.-smoothstep(1.5,3.2,min(distance(eye.xz,bowEnds.xy),distance(eye.xz,bowEnds.zw)));
     if (inside < .01) return color;
     // Near ones fall fast and look long, the rest are only a shimmer behind them.
@@ -93,7 +94,9 @@ export const bowShader = `
       t += (drop-.5)*.12;
     }
     t += .4-ray.y*1.2;
-    much = inside*(much+.2)*smoothstep(-.15,.2,t)*(1.-smoothstep(.8,1.2,t))*(.7+.3*lengthwise*lengthwise);
+    // It hangs in veils that drift by, and there is less of it before something close.
+    float veil = smoothstep(.34,.64,textureLod(cloudMap,vec2(atan(ray.z,ray.x)*.3183+time*.012,ray.y*.35-time*.03),0.).r);
+    much = inside*(much*(.35+.65*veil)+.08+.24*veil)*smoothstep(.6,7.,room)*smoothstep(-.15,.2,t)*(1.-smoothstep(.8,1.2,t))*(.7+.3*lengthwise*lengthwise);
     return bowLay(color,vec4(spectrum(clamp(t,0.,1.)),much*1.3*bow.y),sunlight);
   }
   // The sun on the fine drops everywhere else: a thin bright veil, in drifts, further off.

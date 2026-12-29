@@ -464,9 +464,8 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
     zoo.add(root)
     const a = n*2.1, bug = {root,ball,legs,horns,segments,ends,at:root.position,turn:between(-3,3),curl:0,shut:0,vx:0,vz:0,beat:between(0,9),home:(n-1)*.95+between(-.2,.2),goal:{x:stone.x,z:stone.z},timer:0,pace:between(.1,.14),calm:0}
     bug.at.set(stone.x+Math.sin(a)*.55,0,stone.z+Math.cos(a)*.55)
-    life.add({kind:'pillbug',at:bug.at,size:.18,get facing() { return bug.turn },
-      // The stone hides whoever is behind it.
-      get shown() { const x = bug.at.x-stone.x, z = bug.at.z-stone.z; return root.visible && (x*view.x+z*view.z < .1 || Math.abs(x*view.z-z*view.x) > stone.r*Math.hypot(view.x,view.z)) },
+    life.add({kind:'pillbug',at:bug.at,size:.22,
+      get shown() { return root.visible },
       reply() { if (bug.shut > 0) return 0; bug.shut = 1.5; bug.vx = bug.vz = 0; return 2.6 },
       get doing() { return bug.shut > 0 ? 'rolled up' : 'walking' },startled(from, force) { if (force > .3) shut(bug,from,force) }})
     return bug

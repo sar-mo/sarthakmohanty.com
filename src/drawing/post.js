@@ -255,7 +255,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       if (bow.y > .002) {
         vec3 p = worldAt(at,d);
         color = bowOver(color,p,toEye(p),eyeAt.w > .5 ? distance(p,eyeAt.xyz) : 99.,ambient*.55+direct*.6,clock);
-        if (eyeAt.w > .5) color = bowRound(color,eyeAt.xyz,-toEye(p),ambient*.55+direct*.6,clock);
+        if (eyeAt.w > .5) color = bowRound(color,eyeAt.xyz,-toEye(p),distance(p,eyeAt.xyz),ambient*.55+direct*.6,clock);
       }
       vec4 light = texture2D(glow,at);
       color += light.rgb*mix(.55,1.1,night);
