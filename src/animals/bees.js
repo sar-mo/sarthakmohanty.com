@@ -40,6 +40,8 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
       goal:null, been:[], load:0, dusted:-1, weight:0, tired:Math.random()*.4, bold:Math.random(), haste:between(.8,1.25), way:new THREE.Quaternion(), yaw:0, beat:i*2, seed:i*7.3,
       h:0, nose:-1, plan:[], fooled:0, effort:0, loop:0, dozy:false, asleep:false, doing:'home',
       get facing() { return Math.atan2(facingTo.set(0,0,1).applyQuaternion(bee.way).x,facingTo.z) },
+      /* In a flower it can only be seen from the side that is open. */
+      get outward() { return bee.state === 'feed' && bee.goal.turn ? facing(bee.goal,new THREE.Vector3()) : null },
       // Deep in a flower there is nothing to see of it, nor once that has shut.
       get shown() { return root.visible && !bee.asleep && (bee.state !== 'feed' || bee.goal.meadow || bee.goal.climb || bee.h > .3) },
       // Up, over backwards and down again to what it was doing.

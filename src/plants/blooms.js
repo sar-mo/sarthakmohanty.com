@@ -1,3 +1,4 @@
+import { parted, partedShader } from './parted.js'
 import * as THREE from 'three'
 
 /*
@@ -98,6 +99,8 @@ export function stalk() {
 /* Whatever way they face they are lit as if open to the sky, like the grass, for the light
    goes through them. Otherwise they stand there like burnt sticks. `much` is how far. */
 export const skyward = (shader, much) => {
+  Object.assign(shader.uniforms,parted)
+  shader.vertexShader = partedShader+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed *= partedAt(instanceMatrix[3].xz,partedWide.y);')
   shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
     `#include <normal_fragment_begin>\nnormal = normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,${much.toFixed(2)}));`)
 }

@@ -32,6 +32,8 @@ export function gauze(scene, most = 40, vertices = 600) {
         for (let i = 0; i < vertexCount; i++) into.push(new THREE.Vector3().fromBufferAttribute(position,vertexStart+i).applyMatrix4(pane.matrixWorld))
       }
     },
+    /* Leaves out somebody's wings, or puts them back. */
+    redraw({at}, seen) { for (const {root,joint,id} of panes) if (root.position === at) mesh.setVisibleAt(id,seen && root.visible && joint.visible) },
     /* After the zoo, which works out where they all are. */
     update(focus, reach) {
       mesh.visible = false

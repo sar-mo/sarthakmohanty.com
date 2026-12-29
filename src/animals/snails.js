@@ -175,6 +175,15 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
       },
       // Both up as high as they go, and then one down, and the other.
       reply() { if (!snail.free) return 0; snail.wave = 1.9; snail.held = 2.2; return 1.9 },
+      // It comes all the way out for its picture.
+      posed() {
+        const {shut,alarm,out,seen,look} = snail, eyes = horns.map(horn => horn.out)
+        Object.assign(snail,{shut:false,alarm:0,out:1,seen:0})
+        for (const horn of horns) horn.out = 1
+        turnTo.copy(root.quaternion)
+        pose(snail,0,snail.luck)
+        return () => { Object.assign(snail,{shut,alarm,out,seen,look}); horns.forEach((horn,i) => { horn.out = eyes[i] }); pose(snail,0,snail.luck) }
+      },
       visited(near) { snail.seen = 1; if (near) snail.held = .7 }
     }
     life.claim(snail.home,snail)

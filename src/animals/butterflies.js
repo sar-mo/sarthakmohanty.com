@@ -66,6 +66,12 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
       group, wings, position:group.position, velocity:new THREE.Vector3(),
       state:'perch', timer:between(1,12), flower:null, seat:null, partner:null,
       yaw:between(-3,3), pace:between(1.25,1.75), cruise:between(.7,1.5), swerve:0, swerveTimer:0,
+      /* For its picture the wings are open. It gives back what puts them right again. */
+      posed() {
+        const [left,right] = this.wings, {fold} = this
+        left.rotation.z = .5; right.rotation.z = -.5
+        return () => { left.rotation.z = fold; right.rotation.z = -fold }
+      },
       flapping:true, stroke:0, beat:random()*9, fold:0, fear:0, from:new THREE.Vector3(), delay:0, hidden:0, sociable:between(4,20), seed:random()*50
     }
   })
@@ -277,7 +283,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
   }
 
   return {
-    measure:zoo.measure,
+    zoo,
     flock, update,
     /* More flowers have come up. */
     welcome(more) { blooms.push(...more) },

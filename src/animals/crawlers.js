@@ -264,6 +264,19 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
     const one = {ant:crew[i], at:new THREE.Vector3(middle.x,nest.y,middle.z)}
     life.add({kind:'ant', at:one.at, size:.18, get facing() { return one.ant.turn }, get doing() { return prize.phase },
       get shown() { return near && !one.ant.home && flat(one.ant,nest.x,nest.z) > .12 },
+      /* Alone in its picture: the others are out of it until it has been taken, and it has put down its load. */
+      posed() {
+        for (const ant of crew) if (ant !== one.ant) mesh.setMatrixAt(ant.i,matrix.makeScale(0,0,0))
+        gait.array[one.ant.i*3+1] = 0
+        mesh.instanceMatrix.needsUpdate = gait.needsUpdate = true
+        zoo.redraw(prize,false)
+        return () => { draw(); zoo.redraw(prize) }
+      },
+      corners(into) {
+        const {position,limb} = shape.attributes
+        mesh.getMatrixAt(one.ant.i,matrix)
+        for (let i = 0; i < position.count; i++) if (limb.getY(i) < .5) into.push(new THREE.Vector3().fromBufferAttribute(position,i).applyMatrix4(matrix))
+      },
       reply() { if (one.ant.home || one.ant.lost > 0) return 0; one.ant.look = 1.7; return 1.7 },
       startled(from, force, by) { if (force > .5) scatter(from.x,from.z,by === 'shot' ? 2.5 : .6+force*.4) }})
     return one
@@ -325,8 +338,8 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
     const bug = {root,cases,wings,flower,state:n%2 ? 'climb' : 'top',up:n%2 ? .5 : 1,round:between(0,6),open:0,spread:0,timer:between(6,14),hop:0,rise:0,velocity:new THREE.Vector3(),next:null,at:root.position,yaw:0,seed:between(0,9)}
     life.claim(flower,bug)
     life.add({kind:'ladybird',at:root.position,size:.16,get doing() { return bug.state },get facing() { return bug.yaw },
-      // Low on a stem the grass is in front of it.
-      get shown() { return root.visible && (bug.state === 'fly' || bug.up > .8) },
+      // Low on a stem the grass is in front of it, and in the air it is in pieces.
+      get shown() { return root.visible && bug.state !== 'fly' && bug.up > .8 },
       // Up a hand's breadth, once round, and down on the same flower.
       reply() { if (bug.state === 'fly' || bug.up < .8 || cold()) return 0; bug.state = 'hop'; bug.hop = 0; return 2 },
       startled(from, force) { if (force > .35 && bug.state !== 'fly') bug.scared = force > .8 ? 2 : 1 }})

@@ -16,6 +16,9 @@ export function menagerie(scene, {parts = 900, vertices = 40000, material = new 
   const known = new Map()
   const roots = []
   const tone = new THREE.Color()
+  const find = ({root:own, at}) => roots.find(({root}) => root === own || root.position === at)
+    ?? roots.filter(({root,nodes}) => root.visible && nodes.length > 4 && root.position.distanceTo(at) < .3)
+      .sort((a,b) => a.root.position.distanceTo(at)-b.root.position.distanceTo(at))[0]
   const api = {
     mesh,
     /* A part of an animal. Geometry may have its own vertex colours. */
@@ -67,12 +70,10 @@ export function menagerie(scene, {parts = 900, vertices = 40000, material = new 
       }
       mesh.visible = any
     },
-    /* Every corner of one animal, in the world, and which way it is turned. The
-       photographer asks, to get all of it in the picture. Nothing if nobody is there. */
-    measure({root:own, at}, into) {
-      const {root,nodes} = roots.find(({root}) => root === own || root.position === at)
-        ?? roots.filter(({root,nodes}) => root.visible && nodes.length > 4 && root.position.distanceTo(at) < .3)
-          .sort((a,b) => a.root.position.distanceTo(at)-b.root.position.distanceTo(at))[0] ?? {}
+    /* Every corner of one animal, in the world, and how it is turned. The photographer asks,
+       to get all of it in the picture. Nothing if nobody is there. */
+    measure(animal, into) {
+      const {root,nodes} = find(animal) ?? {}
       if (!root) return null
       const {position} = mesh.geometry.attributes
       root.updateMatrixWorld(true)
@@ -82,6 +83,17 @@ export function menagerie(scene, {parts = 900, vertices = 40000, material = new 
         for (let i = 0; i < vertexCount; i++) into.push(new THREE.Vector3().fromBufferAttribute(position,vertexStart+i).applyMatrix4(node.matrixWorld))
       }
       return root.matrixWorld
+    },
+    /* Has moved since the last update, and is to be drawn again before the next. Or is left
+       out until then, if `seen` is false. */
+    redraw(animal, seen = true) {
+      const {root,nodes} = find(animal) ?? {}
+      if (!root?.visible) return
+      root.updateMatrixWorld(true)
+      for (const node of nodes) {
+        mesh.setVisibleAt(node.slot,seen && node.visible)
+        mesh.setMatrixAt(node.slot,node.matrixWorld)
+      }
     },
     get count() { return roots.length }
   }

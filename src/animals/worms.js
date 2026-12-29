@@ -8,22 +8,26 @@ import { skin } from './finch.js'
  * dusk and in the wet, and go down again when the ground shakes. A slow patter
  * of feet brings them up instead: it sounds like rain.
  */
-const links = 7
+const links = 13
 const long = .41
-const thick = .035
+const thick = .033
 const between = (a, b) => a+Math.random()*(b-a)
 const clamp = THREE.MathUtils.clamp
 const Z = new THREE.Vector3(0,0,1)
 
 export function worms({zoo, life, robot, obstacles, coarse}) {
   const flesh = '#f8bcae', tail = '#e0a89c'
-  const ring = skin([[-.62,0,.72,.72],[-.15,0,1,1],[.2,0,1,1],[.62,0,.72,.72]],5,(x, y, z) => z > 0 ? flesh : '#c86b63')
-  const end = skin([[-.6,0,.75,.75],[.1,0,.85,.85],[.75,0,.0,0]],5,flesh)
+  // Two of its rings to a link, darker along the back and in the creases.
+  const ring = skin([[-.56,0,.84,.84],[-.3,0,1,1],[-.02,0,.86,.86],[.24,0,1,1],[.56,0,.84,.84]],7,(x, y, z) => (y > .45 ? '#c9766c' : y < -.4 ? flesh : '#dc9084'))
+  // The band every grown one wears, a third of the way down: smooth, pale and a little stout.
+  const band = skin([[-.56,0,.98,.98],[-.3,0,1.16,1.16],[.3,0,1.16,1.16],[.56,0,.98,.98]],7,(x, y) => y > .45 ? '#f6cdb4' : '#ffe2cc')
+  const end = back => skin([[-.56,0,.84,.84],[0,0,.8,.8],[.5,0,.52,.5],[.8,0,.16,.14],[.84,0,0,0]].map(([z,y,w,h]) => [back ? -z : z,y,w,h]).sort((a,b) => a[0]-b[0]),7,back ? tail : (x,y,z) => z > .5 ? '#b9625a' : '#cf7d72')
+  const head = end(false), last = end(true)
   const steps = 64, gap = .03
   const list = Array.from({length:coarse ? 4 : 6}, () => {
     const root = new THREE.Group()
     const nodes = Array.from({length:links}, (_, i) => {
-      const node = zoo.part(i === 0 || i === links-1 ? end : ring,i === 2 ? '#fff0e0' : i === links-1 ? tail : '#ffffff')
+      const node = zoo.part(i === 0 ? head : i === links-1 ? last : i === 3 || i === 4 ? band : ring)
       root.add(node)
       return node
     })
@@ -31,7 +35,24 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
     zoo.add(root)
     // The way it has come, as points a fixed distance apart; under the ground too.
     const worm = {kind:'worm', at:new THREE.Vector3(0,-9,-99), hole:new THREE.Vector3(), size:.05, pace:0, state:'under', doing:'under', who:null, free:false,
-      root, nodes, way:new Float32Array(steps*3), made:0, head:0, heading:0, wait:between(1,14), age:0, wave:between(0,6), long, shrink:1, tip:new THREE.Vector3(), side:new THREE.Vector3(1,0,0), swing:0}
+      root, nodes, way:new Float32Array(steps*3), made:0, head:0, heading:0, wait:between(1,14), age:0, wave:between(0,6), long, shrink:1, tip:new THREE.Vector3(), side:new THREE.Vector3(1,0,0), swing:0,
+      get facing() { return worm.heading+Math.PI },
+      // Under the ground it is parked a long way off, and at first only its nose is out.
+      get shown() { return worm.state === 'out' && worm.age > 1.5 },
+      /* For its picture it lies there at full length, in an easy curve. */
+      posed() {
+        if (worm.state !== 'out' && worm.state !== 'hide') return
+        const was = nodes.map(({position,quaternion,scale,visible}) => ({position:position.clone(),quaternion:quaternion.clone(),scale:scale.clone(),visible}))
+        const s = Math.sin(worm.heading), c = Math.cos(worm.heading), {x,z} = worm.at
+        const at = (i, into) => {
+          const back = i/links*long*.94, off = .05*Math.sin(back*13+.5)*Math.min(1,back*9)
+          into.set(x-s*back+c*off,0,z-c*back-s*off)
+          return into.setY(height(into.x,into.z)+.024)
+        }
+        const a = new THREE.Vector3(), b = new THREE.Vector3()
+        nodes.forEach((node,i) => { lay(worm,i,at(i+1,b),at(i,a),thick*(1+.08*Math.sin(i*1.3))); node.visible = true })
+        return () => nodes.forEach((node,i) => { const {position,quaternion,scale,visible} = was[i]; node.position.copy(position); node.quaternion.copy(quaternion); node.scale.copy(scale); node.visible = visible })
+      }}
     life.add(worm)
     return worm
   })
@@ -213,9 +234,9 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
           worm.free = worm.state === 'out' && out > .05
           for (let i = 0; i < links; i++) {
             // Where it bunches up it is short and fat, where it reaches, thin.
-            const bunch = Math.sin(worm.wave-i*1.05), l = worm.long/links*(1-.36*bunch)
+            const bunch = Math.sin(worm.wave-i*.56), l = worm.long/links*(1-.36*bunch)
             along(worm,s -= l,to)
-            lay(worm,i,to,from,thick*(1+.27*bunch)*(i === 0 || i === links-1 ? .86 : 1))
+            lay(worm,i,to,from,thick*(1+.27*bunch))
             nodes[i].visible = from.y > worm.hole.y-.06 || worm.dug > 0
             from.copy(to)
           }
@@ -235,7 +256,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
             to.lerpVectors(worm.tip,worm.hole,t)
             // Slack while it is short, a taut quivering line when it is not.
             to.y -= Math.max(0,1.05-stretch)*.05*Math.sin(t*Math.PI)
-            to.x += Math.sin(worm.age*34+i*2)*.003*Math.max(0,stretch-1)
+            to.x += Math.sin(worm.age*34+i)*.003*Math.max(0,stretch-1)
             lay(worm,i,to,from,fat)
             from.copy(to)
           }

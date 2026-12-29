@@ -24,8 +24,9 @@ export function spotting({camera, view, canvas, life, butterflies, glowing, soli
   }
   function whole(animal, {zoo, gauze} = {}) {
     const {at, size, facing} = animal, corners = []
-    // Ants are drawn by themselves, and only their size is known.
-    const turned = animal.kind === 'ant' ? null : zoo?.measure(animal,corners)
+    animal.corners?.(corners)
+    // Ants are drawn by themselves, and know their own.
+    const turned = corners.length ? null : zoo?.measure(animal,corners)
     gauze?.measure(animal,corners)
     const way = facing === undefined ? null : new THREE.Matrix4().makeRotationY(facing)
     if (corners.length) return {corners, turned:way ?? turned}
@@ -36,17 +37,17 @@ export function spotting({camera, view, canvas, life, butterflies, glowing, soli
   const lit = () => {
     const {group} = glowing.bodies[0]
     group.updateMatrixWorld(true)
-    return around(group.matrixWorld,[-.05,-.05,-.08],[.05,.05,.12])
+    return around(group.matrixWorld,[-.056,-.04,-.132],[.056,.032,.1])
   }
   const insects = [
-    ...flock.map(fly => ({kind:'butterfly', at:fly.position, size:.25, whole() { return whole({at:fly.position,size:.25},{zoo:butterflies}) }, get hidden() { return !fly.group.visible || fly.group.scale.x < .55 }, touched:from => butterflies.shoo(fly,from)})),
-    ...[...flock,...glowing.strays].map(fly => ({kind:'firefly', at:fly.position, size:.16, whole:lit, get hidden() { return !glowing.awake || fly.glow < .12 }, touched() { fly.push?.set(0,3,0) }}))
+    ...flock.map(fly => ({kind:'butterfly', at:fly.position, size:.25, zoo:butterflies.zoo, posed:() => fly.posed(), whole() { return whole(this,this) }, get hidden() { return !fly.group.visible || fly.group.scale.x < .55 }, touched:from => butterflies.shoo(fly,from)})),
+    ...[...flock,...glowing.strays].map(fly => ({kind:'firefly', at:fly.position, size:.16, posed:() => glowing.posed(), whole:lit, get hidden() { return !glowing.awake || fly.glow < .12 }, touched() { fly.push?.set(0,3,0) }}))
   ]
   function everybody() {
     if (known === life.all.length) return all
     known = life.all.length
     all = life.all.filter(animal => pages[animal.kind]).map(animal => ({
-      kind:animal.kind, at:animal.at, size:animal.size, whole:() => whole(animal,wild()?.world),
+      kind:animal.kind, at:animal.at, size:animal.size, thing:animal, posed:() => animal.posed?.(), whole:() => whole(animal,wild()?.world),
       get hidden() { return 'shown' in animal ? !animal.shown : animal.hidden || animal.here === false },
       // It does something back, or at least looks up.
       touched(from) { if (!animal.reply?.()) animal.startled?.(from,.13,'hello') }
@@ -90,8 +91,21 @@ export function spotting({camera, view, canvas, life, butterflies, glowing, soli
     }
     return near.sort((a,b) => b.on-a.on || a.far-b.far).find(({animal}) => !covered(animal))?.animal
   }
-  // What may stand between somebody and a camera.
-  const others = () => { const {zoo,flora} = wild()?.world ?? {}; return zoo ? [zoo.mesh,...flora.meshes] : [] }
+  // Everybody else steps aside for a moment, and it holds still. All of that is over by the
+  // time the page is drawn.
+  function photograph(animal) {
+    const {zoo,gauze,flora} = wild()?.world ?? {}, own = animal.zoo ?? zoo, back = animal.posed?.()
+    if (back) own?.redraw(animal.thing ?? animal)
+    const subject = {...animal.whole(),outward:animal.thing?.outward}, centre = new THREE.Vector3(), room = new THREE.Box3().setFromPoints(subject.corners).getBoundingSphere(new THREE.Sphere(centre)).radius*1.25
+    const crowd = life.all.filter(other => other !== animal.thing && other.kind !== 'ant' && other.at.distanceTo(centre) < room*1.8+other.size*.6)
+    const aside = seen => { for (const other of crowd) { zoo?.redraw(other,seen); gauze?.redraw(other,seen) } }
+    aside(false)
+    const print = portraits.take({kind:animal.kind,others:zoo ? [zoo.mesh,...flora.meshes] : [],...subject})
+    aside(true)
+    back?.()
+    if (back) own?.redraw(animal.thing ?? animal)
+    return print
+  }
   const side = size => Math.min(innerWidth,innerHeight,Math.max(72,size*4.2))
   function frame(at, wide) {
     finder.style.translate = `${at.x-wide/2}px ${at.y-wide/2}px`
@@ -105,7 +119,7 @@ export function spotting({camera, view, canvas, life, butterflies, glowing, soli
     subject = null
     if (!at) return
     const {x,y} = at, wide = side(at.size), image = document.createElement('canvas')
-    const taken = portraits.take({kind:animal.kind,others:others(),...animal.whole()})
+    const taken = photograph(animal)
     image.width = taken.width
     image.height = taken.height
     image.getContext('2d').drawImage(taken,0,0)
@@ -184,7 +198,7 @@ export function spotting({camera, view, canvas, life, butterflies, glowing, soli
   canvas.addEventListener('pointerleave',() => { pointer.over = false })
   let turn = 0
   return {
-    book, everybody, locate, others,
+    book, everybody, locate, photograph,
     /* Whether there was somebody there. The picture is taken with the next frame. */
     touch(x, y, ground) {
       if (away()) return false

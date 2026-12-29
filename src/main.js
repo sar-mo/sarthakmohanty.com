@@ -147,7 +147,7 @@ const eyes = looking(scene,heavens(scene,light.uniforms,light.sun))
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
 const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
-const portrait = portraits({renderer, scene, post, sky:light.uniforms, scales:[sparks.scale,glowing.scale,drops.scale], solid:[...rocks,...oak.trunk,...buried.targets,...blooms,oak.leaves], him:() => him})
+const portrait = portraits({renderer, scene, post, sky:light.uniforms, scales:[sparks.scale,glowing.scale,drops.scale], solid:[...rocks,...oak.trunk,...buried.targets,...blooms,oak.leaves], him:() => him ? [him,...walk.parts] : []})
 const spots = spotting({camera, view, canvas:renderer.domElement, life, butterflies:flock, glowing, solid:[...rocks,...oak.trunk,...buried.targets], him:() => him, wild:() => wild, portraits:portrait, calm,
   away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})

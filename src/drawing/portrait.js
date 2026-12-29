@@ -10,13 +10,15 @@ import { height, surface } from '../world/terrain.js'
  */
 const fine = 180, times = 4
 const lens = 24, spread = 2*Math.tan(lens*Math.PI/360)
-// How far down an animal is looked at from, and how far round from its face, in radians. `least` is the smallest it is taken for, in metres:
-// folded wings and the like should not fill a picture.
+// How far down an animal is looked at from, and how far round from its face, in radians.
+// `perches` is for those on flowers and reeds: how far in front of it they are parted.
+// `least` is the smallest it is taken for, in metres: folded wings should not fill a picture.
 const usual = {down:.36, round:.7, least:0, front:1}
 const ways = {
-  butterfly:{front:-1, down:.62, round:.5, least:.42},
-  dragonfly:{front:-1, down:.6, round:.8}, firefly:{front:-1, down:.3, round:2.2, least:.32},
-  worm:{digs:true, least:.26, down:.6}, bee:{front:-1}, ant:{front:-1, down:.5, round:1}, pillbug:{front:-1, down:.5}, ladybird:{front:-1, down:.6}
+  duck:{front:-1, round:.95}, duckling:{front:-1, down:.3, round:.6}, rabbit:{round:.5}, snail:{front:-1, round:1.1},
+  butterfly:{perches:1.05, front:-1, down:.62, round:.5, least:.42}, dragonfly:{perches:.7, front:-1, down:.6, round:.8},
+  bee:{front:-1}, ladybird:{perches:1.05, front:-1, down:.5}, firefly:{front:-1, down:.3, round:2.2, least:.32},
+  ant:{front:-1, down:.2, round:1}, pillbug:{front:-1, down:.27}, worm:{front:-1, down:.32, round:1.1}, spider:{down:.12, round:.45}
 }
 
 export function portraits({renderer, scene, post, sky, scales, solid, him}) {
@@ -26,7 +28,7 @@ export function portraits({renderer, scene, post, sky, scales, solid, him}) {
   frame.depthTexture = new THREE.DepthTexture(fine,fine,THREE.UnsignedInt248Type)
   frame.depthTexture.format = THREE.DepthStencilFormat
   frame.samples = post.frame.samples
-  const camera = new THREE.PerspectiveCamera(lens,1,.1,70)
+  const camera = new THREE.PerspectiveCamera(lens,1,.1,70), beam = scene.children.find(thing => thing.isSpotLight)
   const print = document.createElement('canvas')
   print.width = print.height = fine*times
   const pen = print.getContext('2d')
@@ -51,7 +53,7 @@ export function portraits({renderer, scene, post, sky, scales, solid, him}) {
         vec3 color = max(vec3(0.),min(texture2D(image,uv).rgb,vec3(6.))-(weave(uv*${fine}.+7.)-.5)*.004);
         // What the lantern has lit already needs no more, nor does what glows by itself.
         float reach = at/max(away,at*.6), bright = dot(color,vec3(.3,.59,.11));
-        return color*mix(vec3(1.),(1.+vec3(5.6,5.,4.3)*reach*reach*reach)/(1.+5.*bright),night);
+        return color*mix(vec3(1.),(1.+vec3(6.4,5.1,3.9)*reach*reach*reach)/(1.+5.*bright),night);
       }
       void main() {
         float away = awayAt(uv2), wide = softAt(away);
@@ -77,27 +79,37 @@ export function portraits({renderer, scene, post, sky, scales, solid, him}) {
 
   const middle = new THREE.Vector3(), out = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), face = new THREE.Vector3(), point = new THREE.Vector3()
   const ray = new THREE.Raycaster(), parts = [], quarter = new THREE.Vector4()
-  // How much stands between it and there. All of him counts but his glow. There is no need
-  // to count past `most`.
+  // How much stands between it and there. There is no need to count past `most`.
   function hidden(corners, nose, far, deep, others, most) {
-    if (!parts.length) him()?.traverse(part => { if (part.isMesh) parts.push(part) })
     let count = 0
-    for (const t of [.25,.5,1]) if (middle.y+out.y*far*t < height(middle.x+out.x*far*t,middle.z+out.z*far*t)+.03*far*t) count++
+    // A bank in front of it hides all of it at once.
+    for (const t of [.12,.2,.3,.45,.7,1]) if (middle.y+out.y*far*t < height(middle.x+out.x*far*t,middle.z+out.z*far*t)+.04*far*t) count += 3
     // The nose counts twice: a picture without a face is not much of one.
     for (const from of [nose,nose,middle,...[.05,.25,.45,.65,.85].map(share => corners[Math.floor(corners.length*share)])]) {
       if (count >= most) return count
       ray.far = far
       ray.set(point.copy(from).addScaledVector(out,.02),out)
-      let hit = ray.intersectObjects(solid,false).length || ray.intersectObjects(parts,false).length
+      let hit = ray.intersectObjects(solid,false).length || host && ray.intersectObjects(parts,false).length
       if (!hit) {
-        // Its own body is among the others, so they are only looked for beyond it.
+        // Its own body is among the others, so they are only looked for from in front of it.
         ray.far = far-deep
-        ray.ray.origin.addScaledVector(out,deep)
+        ray.ray.origin.addScaledVector(out,deep+middle.dot(out)-from.dot(out))
         hit = ray.intersectObjects(others,false).length
       }
       if (hit) count++
     }
     return count
+  }
+  // Whether it is sitting on him. Otherwise he keeps out of its picture, unless he is only
+  // somewhere in the background.
+  let host = false
+  function sitting(corners) {
+    if (!parts.length) for (const piece of him()) piece.traverse(part => { if (part.isMesh) parts.push(part) })
+    ray.far = .3
+    return [0,.3,.6,.9].some(share => {
+      ray.set(point.copy(corners[Math.floor(corners.length*share)]).setY(middle.y),face.set(0,-1,0))
+      return ray.intersectObjects(parts,false).length > 0
+    })
   }
   // Out from the animal, toward whoever is taking the picture.
   const aim = (turn, down) => out.set(Math.sin(turn)*Math.cos(down),Math.sin(down),Math.cos(turn)*Math.cos(down))
@@ -119,16 +131,25 @@ export function portraits({renderer, scene, post, sky, scales, solid, him}) {
 
   /* `corners` are points all over it, `turned` is how it stands, if anybody knows, and
      `others` whatever else might be in the way. */
-  function pose({kind, corners, turned, others}) {
+  function pose({kind, corners, turned, outward, others}) {
     const way = {...usual,...ways[kind]}
-    // What is still in the ground will not be in the picture.
-    const above = way.digs ? corners.filter(({x,y,z}) => y > height(x,z)-.004) : corners
-    if (above.length > 11) corners = above
+    aim(0,way.down)
+    measure(corners)
+    host = sitting(corners)
+    let low = 1e9
+    for (const corner of corners) low = Math.min(low,corner.y)
+    const grounded = low < surface(middle.x,middle.z)+.35
+    // Down there the plants are parted for it. Whoever sits on one keeps that, and only
+    // those in front of it are.
+    const free = grounded && !way.perches
     let front = Math.PI/4, sure = 0
     if (turned) {
-      face.setFromMatrixColumn(turned,2)
-      if (Math.hypot(face.x,face.z) > .001) { front = Math.atan2(face.x*way.front,face.z*way.front); sure = 1 }
+      // Climbing, it is seen from the back, which is the side that is turned to the world.
+      const steep = Math.hypot(turned.elements[4],turned.elements[6]) > Math.abs(turned.elements[5])
+      face.setFromMatrixColumn(turned,steep ? 1 : 2)
+      if (Math.hypot(face.x,face.z) > .001) { front = Math.atan2(face.x*(steep ? 1 : way.front),face.z*(steep ? 1 : way.front)); sure = 1 }
     }
+    if (outward) front = Math.atan2(outward.x,outward.z)
     face.set(Math.sin(front),0,Math.cos(front))
     const nose = corners.reduce((best,corner) => corner.dot(face) > best.dot(face) ? corner : best), angles = []
     for (const down of [way.down,way.down+.25,way.down+.5]) {
@@ -139,37 +160,37 @@ export function portraits({renderer, scene, post, sky, scales, solid, him}) {
       }
     }
     // The best of them that has nothing in the way, or else the one with the least.
-    let best = null, least = 9, deep, across, far
+    let best = null, least = 99, deep, across, far
     const from = angle => {
       aim(angle.turn,angle.down);
       ({across,deep} = measure(corners))
       across = Math.max(across,way.least)
       far = across/spread
     }
+    const since = performance.now()
     for (const angle of angles.sort((a,b) => a.cost-b.cost)) {
       from(angle)
       const count = hidden(corners,nose,far,deep,others,least)
       if (count < least) { least = count; best = angle }
-      if (!count) break
+      // Looking any longer than this would hold up the page.
+      if (!count || performance.now()-since > 6) break
     }
     from(best)
     camera.position.copy(middle).addScaledVector(out,far)
     camera.lookAt(middle)
-    let low = 1e9
-    for (const corner of corners) low = Math.min(low,corner.y)
-    const grounded = low < surface(middle.x,middle.z)+.35
     // Nothing closer than this is in the picture. The ground in front of it has to be.
-    camera.near = Math.max(far*.12,far-deep-across*(grounded ? .95/Math.tan(best.down) : .15))
+    camera.near = Math.max(far*.12,far-deep-across*(free ? .95/Math.tan(best.down) : .03))
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    parted.partedWide.value.set(across*.42,grounded ? across*.42 : 0)
-    parted.partedAlong.value.set(middle.x,middle.z,camera.position.x,camera.position.z)
+    const ahead = free ? 0 : across*(way.perches ?? 1)
+    parted.partedWide.value.set(across*.42,across*.55)
+    parted.partedAlong.value.set(middle.x+out.x*ahead,middle.z+out.z*ahead,camera.position.x,camera.position.z)
     return {far,deep,across}
   }
 
   function draw({far, deep, across}) {
     const was = {image:shared.image.value,depth:shared.depth.value,simple:shared.simple.value,glow:compose.uniforms.glow.value,
-      texel:shared.texel.value.clone(),near:scene.fog.near,far:scene.fog.far,lamp:sky.lamp.value,shadows:renderer.shadowMap.autoUpdate,scales:scales.map(scale => scale.value)}
+      texel:shared.texel.value.clone(),near:scene.fog.near,far:scene.fog.far,lamp:sky.lamp.value,beam:beam?.intensity,shadows:renderer.shadowMap.autoUpdate,scales:scales.map(scale => scale.value)}
     shared.image.value = frame.texture
     shared.depth.value = frame.depthTexture
     shared.texel.value.setScalar(1/fine)
@@ -185,15 +206,19 @@ export function portraits({renderer, scene, post, sky, scales, solid, him}) {
     shared.toWorld.value.copy(shared.toScreen.value).invert()
     camera.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
     // His lantern would drown out the flash.
-    sky.lamp.value *= .2
+    sky.lamp.value *= .15
+    if (beam) beam.intensity *= .15
     scene.fog.near = far+6
     scene.fog.far = far+40
     // Halos are for seeing them from afar.
-    for (const scale of scales) scale.value = .4*fine/across
+    for (const scale of scales) scale.value = .25*fine/across
     renderer.shadowMap.autoUpdate = false
 
+    const gone = host ? [] : him().filter(piece => piece.visible && point.copy(piece.position).sub(middle).dot(out) > -2.2*across-1)
+    for (const piece of gone) piece.visible = false
     renderer.setRenderTarget(frame)
     renderer.render(scene,camera)
+    for (const piece of gone) piece.visible = true
     run(gather,glows[0])
     const {along,image} = soften.uniforms
     image.value = glows[0].texture
@@ -219,6 +244,7 @@ export function portraits({renderer, scene, post, sky, scales, solid, him}) {
     shared.texel.value.copy(was.texel)
     compose.uniforms.glow.value = was.glow
     sky.lamp.value = was.lamp
+    if (beam) beam.intensity = was.beam
     scene.fog.near = was.near
     scene.fog.far = was.far
     scales.forEach((scale,i) => { scale.value = was.scales[i] })

@@ -1228,7 +1228,17 @@ export function ducks(world) {
     life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,visited,reply,
       get game() { return game() && (!b.young || b.mode === 'near') },
       get free() { return this.game && !this.asleep && (b.young || !['travelling','resting','sleeping'].includes(mother.doing)) },
-      get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood }})
+      get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood },
+      get facing() { return b.yaw+Math.PI },
+      // Head up and feathers down for its picture, whatever it was at, unless it is in the air.
+      posed() {
+        if (b.pose.open > .5) return
+        const was = {...b.pose}
+        for (const name of fields) b.pose[name] = calm[name]
+        b.pose.beat = b.pose.twist = 0
+        b.show(b.yaw)
+        return () => { Object.assign(b.pose,was); b.show(b.yaw) }
+      }})
   }
 
   let since = 0, senseIn = 0

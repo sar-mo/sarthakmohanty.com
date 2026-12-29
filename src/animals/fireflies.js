@@ -1,13 +1,28 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { joined, rod } from './tinyshapes.js'
 import { glowing, solid } from '../drawing/stencil.js'
 
 const lights = 8 // Matches the array in sky.js.
 const trail = 84
 const smooth = THREE.MathUtils.smoothstep
 
-const lamp = new THREE.IcosahedronGeometry(.042,0).scale(1,.9,1.3).translate(0,-.005,.055)
-const body = new THREE.BoxGeometry(.05,.045,.09).translate(0,.005,-.02)
+// The last rings of its tail, which are the lamp. It hangs a little below the rest, clear of it.
+const gem = (x, y, z, detail = 1) => new THREE.OctahedronGeometry(1,detail).scale(x,y,z)
+const lamp = mergeGeometries([[.031,.026,.022,.03],[.027,.023,.02,.056],[.019,.017,.021,.08]].map(([x,y,z,at]) => gem(x,y,z).translate(0,-.016+at*.05,at)))
+// Two dark wing cases with a pale rim, a shield over the head with a rosy spot on it, eyes and feelers.
+const body = joined([
+  [gem(.024,.018,.05).translate(0,-.004,-.012),'#4a3330'],
+  ...[-1,1].map(s => [gem(.021,.017,.062).rotateZ(-s*.18).rotateY(s*.13).translate(s*.0185,.0125,.004),(x,y) => Math.abs(x) > .029 ? '#d8b878' : y > .02 ? '#463c50' : '#332b3d']),
+  [gem(.031,.0125,.024).translate(0,.009,-.064),(x,y,z) => Math.abs(x) > .017 || z < -.075 ? '#f0d596' : '#c9604a'],
+  [gem(.015,.011,.014).translate(0,-.001,-.084),'#1f1a24'],
+  ...[-1,1].flatMap(s => [
+    [gem(.0085,.0085,.0085,0).translate(s*.013,.001,-.088),'#0f0d14'], [gem(.0028,.0028,.0028,0).translate(s*.017,.007,-.093),'#fff6dc'],
+    [rod([[s*.006,.004,-.094],[s*.024,.016,-.118],[s*.05,.013,-.132]],[.0026,.0022,.0016]),'#2b2430'],
+    ...[-.05,-.022,.006].map((z,i) => [rod([[s*.014,-.01,z],[s*.04,-.008,z-.006+i*.004],[s*.054,-.032,z-.016+i*.016]],[.0034,.0028,.0018]),'#2b2430'])
+  ])
+])
 
 /*
  * After dark the butterflies' places are taken by fireflies: dark specks with
@@ -20,7 +35,7 @@ export function fireflies(scene, sky, flock, coarse) {
     x:between(-15,15), z:between(-15,15), y:between(.3,1.5), tone:Math.random(),
     seed:between(0,99), rate:between(.7,1.2), position:new THREE.Vector3(), push:new THREE.Vector3(), glow:0
   }))
-  const dark = new THREE.MeshStandardMaterial({color:'#2b2233',roughness:.8,...solid})
+  const dark = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.7,...solid})
   const gold = new THREE.Color(1,.66,.2)
   const lime = new THREE.Color(.72,.95,.24)
   const heroes = flock.map(fly => {
@@ -78,6 +93,12 @@ export function fireflies(scene, sky, flock, coarse) {
     /* The ones that are more than a light, brightest first: only those have a picture worth taking. */
     get bodies() { return [...heroes].sort((a,b) => b.fly.glow-a.fly.glow) },
     get awake() { return points.visible },
+    /* Dimmed for its picture, or the lamp comes out as one yellow blot. */
+    posed() {
+      const lights = heroes.map(({light}) => light.color.clone())
+      for (const {light} of heroes) light.color.multiplyScalar(.45)
+      return () => heroes.forEach(({light},i) => light.color.copy(lights[i]))
+    },
     scale,
     /* Send nearby strays scattering. */
     startle(from, direction, length) {

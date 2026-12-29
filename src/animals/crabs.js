@@ -94,7 +94,7 @@ export function crabs(world, beach) {
       hunger:between(.2,.8), sore:0, tired:0, fear:0, calm:0,
       /* Down its hole there is nobody to visit. */
       get hidden() { return sunk > .9 },
-      get shown() { return sunk < .4 },
+      get shown() { return sunk < .1 },
       /* A gull is after it. */
       hunted(gull) { chaser = gull; if (me.out && !scared()) start(flee()) },
       startled(from, force, by) {
