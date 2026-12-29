@@ -182,8 +182,11 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         vec3 s = q.xyz/q.w*.5+.5;
         if (s.x < 0. || s.x > 1. || s.y > 1.) break;
         // Only count things that are close behind.
+        // A blade is a pixel wide. Looking a little to each side in turn, and never trusting one
+        // look alone, makes a soft shape of a hundred of them and not a hundred dots.
+        s.x += (abs(mod(float(i),4.)-1.5)*2.-2.)*(mod(float(i),2.)*2.-1.)*texel.x*1.6;
         float behind = metres(s.z)-metres(texture2D(depth,s.xy).r);
-        float hit = smoothstep(.02,.16,behind)*(1.-smoothstep(.5,.85,behind))*(1.-smoothstep(rim,end,t));
+        float hit = smoothstep(.02,.16,behind)*(1.-smoothstep(.5,.85,behind))*(1.-smoothstep(rim,end,t))*.42;
         if (hit < .01) continue;
         vec2 beside = vec2(texel.x*1.5,0.);
         vec3 seen_ = texture2D(image,s.xy).rgb*.5+(texture2D(image,s.xy+beside).rgb+texture2D(image,s.xy-beside).rgb)*.25;
@@ -191,9 +194,11 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         left *= 1.-hit;
       }
       vec3 shown = sum+sky*left;
-      // And himself, if these are his own eyes.
-      if (abs(p.y-ownLevel) < .1) {
-        vec4 q = ownScreen*vec4(p,1.);
+      // And himself, who is too big and too close to be found that way in one piece.
+      if (abs(p.y-ownLevel) < .3) {
+        // From the top of the water, which is a little way up from the bottom of it.
+        vec3 back = toEye(p);
+        vec4 q = ownScreen*vec4(p+back*((ownLevel-p.y)/max(back.y,.2)),1.);
         vec4 him = texture2D(ownMap,q.xy/q.w*.5+.5+normal.xz*.09);
         shown = mix(shown,him.rgb,clamp(him.a,0.,1.));
       }
@@ -369,7 +374,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       shared.toWorld.value.copy(shared.toScreen.value).invert()
       seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
       shared.focus.value = (camera.position.clone().sub(focus).dot(shared.view.value)-camera.near)/(camera.far-camera.near)
-      own.draw(seen,eye ? water : null)
+      if (eye) own.within(eye,water)
+      else own.from(camera)
       renderer.setRenderTarget(frame)
       renderer.render(scene,seen)
       const shadows = renderer.shadowMap.autoUpdate

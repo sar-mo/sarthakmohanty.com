@@ -301,5 +301,5 @@ export function gait(scene, model, footing) {
     yawing = sag = stretch = 0
     for (const leg of legs) leg.progress = 1
   }
-  return Object.assign(update,{feet:legs.map(leg => leg.ankle.position), knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
+  return Object.assign(update,{parts:legs.flatMap(({thigh,shin,ankle}) => [thigh,shin,ankle]), feet:legs.map(leg => leg.ankle.position), knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
 }
