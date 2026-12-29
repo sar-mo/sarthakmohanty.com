@@ -16,9 +16,9 @@ const step = .3, rows = Math.ceil(96/step)+1, none = -9
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep
 const between = (a,b) => a+Math.random()*(b-a)
 
-// A dollop with seven sides: a skirt, a shoulder and a low crown.
+// A dollop with six sides, so that two can lie flat against each other: a skirt, a shoulder and a low crown.
 function pat() {
-  const sides = 7, at = [], index = []
+  const sides = 6, at = [], index = []
   for (const [ring,[r,y]] of [[1,0],[.9,.5],[.52,.88]].entries()) for (let i = 0; i < sides; i++) {
     const a = (i+ring*.5)/sides*Math.PI*2, own = ring*sides+i, next = ring*sides+(i+1)%sides
     at.push(Math.cos(a)*r,y,Math.sin(a)*r)
@@ -30,7 +30,7 @@ function pat() {
 }
 
 function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
-  const count = coarse ? 540 : 1300
+  const count = coarse ? 460 : 1300
   const shape = new THREE.InstancedBufferGeometry()
   const {at, index} = pat()
   shape.setAttribute('position',new THREE.Float32BufferAttribute(at,3))
@@ -69,7 +69,7 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
         }
         // No two are cut alike.
         float a = atan(position.z,position.x);
-        vec2 q = position.xz*(1.+.2*sin(a*2.+own)+.12*sin(a*3.+own*2.3))*lies.z*vec2(1.25,.85);
+        vec2 q = position.xz*(1.+.1*sin(a*2.+own)+.1*sin(a*3.+own*2.3))*lies.z*vec2(1.25,.85);
         q = mat2(cos(lies.w),sin(lies.w),-sin(lies.w),cos(lies.w))*q;
         at = vec3(p.x+q.x,y+.004+position.y*looks.x*(1.+.25*sin(a+own)),p.y+q.y);
         pale = looks.y;
@@ -117,18 +117,18 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
   for (let k = 0; k < data.length; k++) if (data[k] > 150) springs.push([wake.from+(k%width+.5)/width*wake.long,(Math.floor(k/width)+.5)/tall*wake.wide*2-wake.wide])
 
   function make(x, z, size, high, more) {
-    const made = {x,z,size,high,turn:between(0,6.28),spin:between(-.4,.4),dx:0,dz:0,age:0,under:none, lasts:2.2+7*Math.random()**1.7, own:between(.62,1.12),pale:between(.18,.42),brook:0,grown:0,gone:0,drift:between(0,9),...more}
+    const made = {x,z,size,high,turn:between(0,6.28),spin:between(-.4,.4),dx:0,dz:0,age:0,under:none, lasts:3+8*Math.random()**1.7, own:between(.62,1.12),pale:between(.18,.42),brook:0,grown:0,gone:0,drift:between(0,9),...more}
     // When there are too many, somebody has to give up a place.
     if (pats.length < count) pats.push(made)
     else pats[next = (next+7)%count] = made
   }
 
-  function born(dt, from, to, time) {
+  function born(dt, from, to, time, later) {
     const a = Math.max(0,Math.floor((from+48)/step)), b = Math.min(rows-1,Math.ceil((to+48)/step))
     for (let j = 0; j < rows; j++) {
       crest[j] = none
       if (j < a || j > b) { edge[j] = NaN; going[j] = 0; continue }
-      const z = j*step-48, now = sea.wash(z)
+      const z = j*step-48, now = sea.wash(z,later)
       going[j] = edge[j] === edge[j] ? clamp((now-edge[j])/dt,-4,4) : 0
       edge[j] = now
       crests(z,time,(s,strong) => { if (crest[j] === none || strong > force[j]) { crest[j] = s; force[j] = strong } })
@@ -137,11 +137,11 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
       const s = crest[j], strong = force[j]*(1-.9*surge.gap(waterline(z)-s,z)), over = smooth(strong,.14,.55)*smooth(3.5,2.2,s)*smooth(s,.15,.6)
       for (let n = over*dt*step*(coarse ? 19 : 38); n > 0; n--) {
         if (Math.random() > n) break
-        const at = z+between(-.5,.5)*step, size = (coarse ? 1.12 : 1)*(.06+.13*Math.random()**1.6)*(.75+.5*strong)
+        const at = z+between(-.5,.5)*step, size = (coarse ? 1.12 : 1)*(.045+.155*Math.random()**3.6)*(.75+.5*strong)
         make(waterline(at)-s-between(-.12,.34),at,size,size*between(.7,1.15),{dx:between(.3,.9),dz:between(-.15,.15)})
       }
       // The front of the wash pushes small ones along.
-      if (going[j] > .35 && Math.random() < dt*step*7*going[j]) make(waterline(z)+now-between(.03,.2),z+between(-.5,.5)*step,between(.05,.12),between(.03,.05),{dx:going[j]})
+      if (going[j] > .35 && Math.random() < dt*step*7*going[j]) make(waterline(z)+now-between(.03,.2),z+between(-.5,.5)*step,between(.04,.09),between(.03,.05),{dx:going[j]})
     }
     for (const stand of shore.stands) if (stand.w && stand.y > from && stand.y < to) {
       const x = shoreline(stand.y)-stand.x, s = seaward(x,stand.y)
@@ -152,7 +152,7 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
     // A shot leaves its waves white where they are steep.
     if (surge.awake) for (let n = 0; n < 60; n++) {
       const z = between(from,to), x = waterline(z)-between(0,16)
-      if (surge.at(x,z) > .16 && Math.random() < dt*40) make(x,z,between(.07,.2),between(.08,.2))
+      if (surge.at(x,z) > .24 && Math.random() < dt*22) make(x,z,between(.04,.13),between(.06,.13),{lasts:between(1.5,5)})
     }
   }
   // Below each step, round the stones, and with every wave that runs in at the mouth.
@@ -173,13 +173,14 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
   // They nudge each other apart, and those that nearly touch stay together.
   const wide = 64, heads = new Int32Array(wide*wide), after = new Int32Array(count)
   const home = (x, z) => (Math.floor(x*2.6)&wide-1)*wide+(Math.floor(z*2.6)&wide-1)
+  const side = Math.PI/3
   function gather(dt) {
     turn = (turn+1)%4
     heads.fill(-1)
     for (let i = 0; i < pats.length; i++) { const one = pats[i], k = home(one.x,one.z); after[i] = heads[k]; heads[k] = i }
-    // Half of them at a time.
-    const pull = Math.min(1,dt*10)
-    for (let i = turn%2; i < pats.length; i += 2) {
+    // A quarter of them at a time.
+    const pull = Math.min(1,dt*20)
+    for (let i = turn; i < pats.length; i += 4) {
       const one = pats[i]
       if (one.still) continue
       for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let j = heads[home(one.x+a*.385,one.z+b*.385)]; j >= 0; j = after[j]) {
@@ -190,6 +191,8 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
         const by = (d < touch ? (touch-d)*.5 : -.05*(d-touch))*pull*other.size/(one.size+other.size)/d
         one.x += dx*by
         one.z += dz*by
+        // Pressed together, they turn a flat side to each other.
+        if (d < touch*1.1) { const off = Math.atan2(dz,dx)-one.turn-Math.PI/2; one.turn += (off-Math.round(off/side)*side)*pull*.3; one.spin *= .97 }
       }
     }
   }
@@ -215,6 +218,8 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
     let want = v*(1-smooth(s,-.4,1.8))*(v < 0 ? smooth(over,.02,.5)*(.75+.35*Math.sin(one.z*4.1+one.drift*.3)) : 1)
     const j = Math.round((one.z+48)/step), front = crest[j]
     if (front !== none && s < front+.35 && s > front-.5) want += .95*force[j]*smooth(s,.1,1.4)
+    // The last of the water leaves them in a line.
+    if (v > -.25) want += .32*smooth(over,.9,.06)
     one.dx += (want*one.own+.05*Math.sin(time*.4+one.z*1.9)-one.dx)*(1-Math.exp(-dt*7))
     one.dz += (.07*Math.sin(one.x*2.3+time*.37)+.05*Math.sin(one.x*4.7-one.z)-one.dz)*(1-Math.exp(-dt*3))
     if (surge.awake) { sea.flow(one.x,one.z,shove); one.dx += shove.x*dt*5; one.dz += shove.z*dt*5 }
@@ -230,34 +235,45 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
     one.turn += (one.spin+one.dx*.4*Math.sin(one.drift))*dt
   }
 
-  let from = 0, to = 0
+  let from = 0, to = 0, left = 0, right = 0, near = false, coast = false, last = -99
+  function live(dt, later) {
+    const time = sea.time+later
+    if (coast) born(dt,from,to,time,later)
+    if (near) wells(dt,left,right)
+    gather(dt)
+    for (let i = pats.length-1; i >= 0; i--) {
+      const one = pats[i]
+      go(one,dt,time)
+      const out = one.brook ? !near || one.x < left-2 || one.x > right+2 : one.z < from-1 || one.z > to+1
+      // It comes apart before it goes.
+      if (one.size > .1 && one.age > 1.3 && Math.random() < dt*.42) {
+        one.size *= .74
+        const a = one.turn, by = one.size*.8
+        make(one.x+Math.cos(a)*by,one.z+Math.sin(a)*by,one.size*.86,one.high*.9,{dx:one.dx,dz:one.dz+.05,age:one.age,lasts:one.lasts+between(-1,2),grown:1,brook:one.brook,pale:clamp(one.pale+between(-.08,.08),.1,.45)})
+      }
+      if (one.age > one.lasts) one.gone += dt*7
+      if (out || one.gone >= 1) { pats[i] = pats[pats.length-1]; pats.pop() }
+    }
+  }
   return {
     clear() { scene.remove(mesh); shape.dispose(); material.dispose() },
     render(renderer, dt, {z}, reach) {
       from = z-reach
       to = z+reach
-      born(dt,from,to,sea.time)
+      coast = true
       throws(dt,from,to,sea.time)
     },
     brook(renderer, dt, {x, z}, reach) {
-      const time = sea.time, near = Math.abs(z-run(x)) < 16
-      if (near) wells(dt,x-reach,x+reach)
-      gather(dt)
+      near = Math.abs(z-run(x)) < 16
+      left = x-reach
+      right = x+reach
       inWay = shore.stands.filter(({w}) => w).map(({x:out,y:z,z:r}) => ({x:shoreline(z)-out,z,r}))
+      // Just chosen, or long out of sight: then it is as if they had been there all along.
+      if (coast && sea.time-last > 1.5) { edge.fill(NaN); for (let k = 80; k > 0; k--) live(.1,-dt-.1*(k-1)) }
+      live(dt,0)
+      if (coast) last = sea.time
+      coast = false
       let shown = 0
-      for (let i = pats.length-1; i >= 0; i--) {
-        const one = pats[i]
-        go(one,dt,time)
-        const out = one.brook ? !near || Math.abs(one.x-x) > reach+2 : one.z < from-1 || one.z > to+1
-        // It comes apart before it goes.
-        if (one.size > .1 && one.age > 1.3 && Math.random() < dt*.42) {
-          one.size *= .74
-          const a = one.turn, by = one.size*.8
-          make(one.x+Math.cos(a)*by,one.z+Math.sin(a)*by,one.size*.86,one.high*.9,{dx:one.dx,dz:one.dz+.05,age:one.age,lasts:one.lasts+between(-1,2),grown:1,brook:one.brook,pale:clamp(one.pale+between(-.08,.08),.1,.45)})
-        }
-        if (one.age > one.lasts) one.gone += dt*7
-        if (out || one.gone >= 1) { pats[i] = pats[pats.length-1]; pats.pop() }
-      }
       for (const one of pats) {
         const size = one.size*one.grown*(1+.7*one.gone)*(one.gone > .6 ? (1-one.gone)*2.5 : 1), at = one.brook ? off(one.x,one.z) : one
         // The ground under it changes little from one moment to the next.

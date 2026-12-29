@@ -67,11 +67,11 @@ const water = `
 
     // Going over, and for a moment after. Some stretches of it more than others.
     float patchy = .5+.5*sin(z*1.3+wave.z*9.+.8*sin(z*.53))*sin(z*.71-wave.z*5.);
-    beaten = (1.-smoothstep(1.7,3.3,s))*smoothstep(-.2,.5,s)*smoothstep(.1,.45,wave.z)*smoothstep(0.,.12,wave.y)*exp(-wave.y*1.5)*mix(.6,1.,patchy);
+    beaten = (1.-smoothstep(1.7,3.3,s))*smoothstep(-.2,.5,s)*mix(.62,1.,smoothstep(.1,.45,wave.z))*smoothstep(0.,.12,wave.y)*exp(-wave.y*1.5)*mix(.6,1.,patchy);
     beaten = max(beaten,smoothstep(.16,.32,wave.x-.05*patchy)*(1.-smoothstep(2.2,3.6,s))*smoothstep(-.3,.6,s)*.8);
     // A wave from a shot, where it is steep enough to break.
     beaten = max(beaten,smoothstep(.8,1.5,length(surgeSlope(place)))*smoothstep(.1,.25,lifted)*mix(.4,.8,patchy));
-    beaten = max(beaten,covered && rushing > .15 ? exp(-over*4.5)*mix(.5,1.,patchy)*smoothstep(.15,.6,rushing) : 0.);
+    beaten = max(beaten,covered && rushing > .08 ? exp(-over*4.5)*mix(.5,1.,patchy)*smoothstep(.08,.45,rushing) : 0.);
     // Whatever stands in the water froths it up as it goes by, a bit here and a bit there.
     float dabs = smoothstep(.34,.62,soft(vec2(s,z)*4.+vec2(seaTime*.5,-seaTime*.4)));
     if (covered) for (int i = 0; i < ${most}; i++) {
@@ -186,55 +186,71 @@ export function tide({sea, shore, brook, clock, sky, sparks, coarse}, life, cell
   const wide = Math.round((strip.to-strip.from)/cell), tall = Math.round(strip.along*2/cell)
   const data = new Uint16Array(rows*4), edges = new THREE.DataTexture(data,1,rows,THREE.RGBAFormat,THREE.HalfFloatType)
   edges.minFilter = edges.magFilter = THREE.LinearFilter
-  const uniforms = {seaTime:shore.uniforms.seaTime, flood, ...surge.uniforms, was:{value:null}, edges:{value:edges}, dt:{value:0}, pop:{value:0}, stands:{value:shore.stands}}
+  const uniforms = {seaTime:{value:0}, flood, ...surge.uniforms, was:{value:null}, edges:{value:edges}, dt:{value:0}, pop:{value:0}, stands:{value:shore.stands}}
   const pool = tank(wide,tall,shader(water,wide,tall,[strip.to-strip.from,strip.along*2],cell,1),uniforms)
 
   const small = coarse ? .045 : .032, long = Math.round((course.to-course.from)/small), across = Math.round(course.wide*2/small)
   const {wakeMap, bores} = brook.uniforms
-  const runs = {clock, wakeMap, bores, cloudMap:sky.cloudMap, brim:sky.brim, was:{value:null}, dt:{value:0}, pop:{value:0}}
+  const runs = {clock:{value:0}, wakeMap, bores, cloudMap:sky.cloudMap, brim:sky.brim, was:{value:null}, dt:{value:0}, pop:{value:0}}
   const bed = tank(long,across,shader(running,long,across,[course.to-course.from,course.wide*2],small,.5),runs)
 
   const throws = spray({sparks,sky}), before = new Float32Array(rows).fill(NaN), half = THREE.DataUtils.toHalfFloat
-  let far = 0
+  let far = 0, last = -99, seen = -99
   // Bubbles go a few at a time, so many times a second however fast it is drawn.
   const popping = (uniform, time) => {
     const next = Math.floor(time*5)
     uniform.value = next === uniform.last ? 0 : 1+next%977
     uniform.last = next
   }
+  // Just chosen, or long out of sight: then it is as if it had been there all along.
+  const catchUp = (gone, dt, step) => { if (gone > 1.5) for (let k = 40; k > 0; k--) step(.2,-dt-.2*(k-1)) }
+  function wash(renderer, dt, middle, reach, later) {
+    const from = Math.max(0,middle-reach+strip.along), to = Math.min(strip.along*2,middle+reach+strip.along)
+    if (to <= from) return
+    const a = Math.max(0,Math.floor(from/strip.along/2*rows)-1), b = Math.min(rows,Math.ceil(to/strip.along/2*rows)+1)
+    for (let j = 0; j < rows; j++) {
+      if (j < a || j >= b) { before[j] = NaN; continue }
+      const edge = sea.wash(((j+.5)/rows*2-1)*strip.along,later), was = before[j]
+      data[j*4] = half(edge)
+      data[j*4+1] = half(was === was ? THREE.MathUtils.clamp((edge-was)/dt,-4,4) : 0)
+      before[j] = edge
+    }
+    edges.needsUpdate = true
+    uniforms.dt.value = dt
+    uniforms.seaTime.value = sea.time+later
+    popping(uniforms.pop,sea.time+later)
+    // Further out there is only foam where a shot has been, and for a while after.
+    far = surge.awake ? 12 : far-dt
+    const y = Math.floor(from/cell), out = far > 0 ? wide : Math.round((4.8-strip.from)/cell)
+    pool.step(renderer,0,y,out,Math.max(1,Math.min(tall,Math.ceil(to/cell))-y))
+  }
   return {
     get map() { return pool.map },
     get runs() { return bed.map },
     clear() { pool.clear(); bed.clear(); edges.dispose() },
     render(renderer, dt, {z:middle}, reach) {
-      const from = Math.max(0,middle-reach+strip.along), to = Math.min(strip.along*2,middle+reach+strip.along)
-      if (to <= from) return
-      const a = Math.max(0,Math.floor(from/strip.along/2*rows)-1), b = Math.min(rows,Math.ceil(to/strip.along/2*rows)+1)
-      for (let j = 0; j < rows; j++) {
-        if (j < a || j >= b) { before[j] = NaN; continue }
-        const edge = sea.wash(((j+.5)/rows*2-1)*strip.along), was = before[j]
-        data[j*4] = half(edge)
-        data[j*4+1] = half(was === was ? THREE.MathUtils.clamp((edge-was)/dt,-4,4) : 0)
-        before[j] = edge
-      }
-      edges.needsUpdate = true
-      uniforms.dt.value = dt
-      popping(uniforms.pop,sea.time)
+      const gone = sea.time-last
+      last = sea.time
+      if (gone > 1.5) before.fill(NaN)
+      catchUp(gone,dt,(dt, later) => wash(renderer,dt,middle,reach,later))
+      wash(renderer,dt,middle,reach,0)
       throws(dt,middle-reach,middle+reach,sea.time)
-      // Further out there is only foam where a shot has been, and for a while after.
-      far = surge.awake ? 12 : far-dt
-      const y = Math.floor(from/cell), out = far > 0 ? wide : Math.round((4.8-strip.from)/cell)
-      pool.step(renderer,0,y,out,Math.max(1,Math.min(tall,Math.ceil(to/cell))-y))
     },
     brook(renderer, dt, {x, z}, reach) {
       // Up on the hill nobody sees it.
       if (Math.abs(z-run(x)) > 16) return
       const from = Math.max(0,x-reach-course.from), to = Math.min(course.to-course.from,x+reach-course.from)
       if (to <= from) return
-      runs.dt.value = dt
-      popping(runs.pop,clock.value)
-      const at = Math.floor(from/small)
-      bed.step(renderer,at,0,Math.max(1,Math.min(long,Math.ceil(to/small))-at),across)
+      const at = Math.floor(from/small), gone = clock.value-seen
+      const go = (dt, later) => {
+        runs.dt.value = dt
+        runs.clock.value = clock.value+later
+        popping(runs.pop,runs.clock.value)
+        bed.step(renderer,at,0,Math.max(1,Math.min(long,Math.ceil(to/small))-at),across)
+      }
+      seen = clock.value
+      catchUp(gone,dt,go)
+      go(dt,0)
     }
   }
 }

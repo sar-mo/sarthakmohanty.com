@@ -12,8 +12,8 @@ export const life = `
     vec2 from = at-flow*dt/span, p = vec2(s,z)/fine;
     vec4 here = texture(was,from);
     float much = here.x, age = here.y+worse(dt)*(covered ? 1. : 1.3)/sqrt(fine), strand = here.z;
-    much *= exp(-dt*(covered ? .1 : .3)/sqrt(fine));
-    much = max(0.,much-.05*worse(dt));
+    much *= exp(-dt*(covered ? .06 : .2)/sqrt(fine));
+    much = max(0.,much-.035*worse(dt));
     float ragged = .7*soft(vec2(p.x*1.4,p.y*1.1)+now_*.5)+.3*soft(vec2(p.x*5.,p.y*3.)-now_*.7);
     float born = smoothstep(.02,.2,beaten-.1-.5*ragged);
     // What is already there keeps its strand, unless it is old and thin.
@@ -44,7 +44,7 @@ export const ribbons = {
     float apart = 1./1.8/max(steep,.15), luck = dice(vec2(line,3.));
     // A stroke is thickest in the middle and runs out at both ends.
     float ink = soft(vec2(p.y/fine*.95+luck*31.,line*7.3))*.75+soft(vec2(p.y/fine*3.3,line*3.1))*.25;
-    float left = here.x*1.5-ink-.045*here.y;
+    float left = here.x*1.5-ink-.03*here.y;
     float wide = min(apart*.62,fine*(.03+.15*luck*luck)*(.6+.8*soft(vec2(p.y/fine*2.1,line*5.7)))*smoothstep(0.,.4,left)+apart*.62*(1.-smoothstep(.25,1.7,here.y+ink-.5)));
     if (left < .02 || seam > 4.) return vec3(0.);
     float across = off/max(steep,.15);
