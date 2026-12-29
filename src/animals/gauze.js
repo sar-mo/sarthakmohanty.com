@@ -23,6 +23,15 @@ export function gauze(scene, most = 40, vertices = 600) {
       joint.add(pane)
       panes.push({root,joint,pane,id})
     },
+    /* The corners of its wings, as `measure` in the zoo has those of the rest of it. */
+    measure({at}, into) {
+      const {position} = mesh.geometry.attributes
+      for (const {root,joint,pane,id} of panes) {
+        if (root.position !== at || !joint.visible) continue
+        const {vertexStart,vertexCount} = mesh.getGeometryRangeAt(mesh.getGeometryIdAt(id))
+        for (let i = 0; i < vertexCount; i++) into.push(new THREE.Vector3().fromBufferAttribute(position,vertexStart+i).applyMatrix4(pane.matrixWorld))
+      }
+    },
     /* After the zoo, which works out where they all are. */
     update(focus, reach) {
       mesh.visible = false

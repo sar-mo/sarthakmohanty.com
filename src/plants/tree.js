@@ -358,7 +358,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   let idle = 2
 
   return {
-    base, crown, girth, trunk:[bark], loose, group,
+    base, crown, girth, trunk:[bark], leaves, loose, group,
     // For whoever eats them.
     toadstools:caps.map(([x,z,size]) => ({x,z,size})),
     leaf:{geometry:single,material:fallen.material,tones},

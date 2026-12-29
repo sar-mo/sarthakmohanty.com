@@ -332,6 +332,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
 
   return {
     simplify(amount) { shared.simple.value = amount },
+    // The pieces it is made of, for a picture of another size: see portrait.js.
+    parts:{shared,gather,soften,compose,run},
     own, frame, materials:[gather,compose,lens,soften], last:enlarge,
     set waves(value) { compose.uniforms.waves.value = value },
     set bow({light, way}) { compose.uniforms.bow = light; compose.uniforms.bowWay = way },
@@ -349,8 +351,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       shared.texel.value.set(1/width,1/height)
       for (const glow of glows) glow.setSize(Math.ceil(width/2),Math.ceil(height/2))
     },
-    /* Through somebody else's eyes, if there is a second camera. `sharp` leaves out the blur, for a photograph. */
-    render(time, focus, {eye, sharp, water = null} = {}) {
+    /* Through somebody else's eyes, if there is a second camera. */
+    render(time, focus, {eye, water = null} = {}) {
       shared.clock.value = time
       shared.centre.value.copy(focus)
       const slide = enlarge.uniforms.slide.value.set(0,0)
@@ -391,7 +393,6 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         run(soften,glows[0])
       }
       run(compose,finished)
-      if (sharp) shared.simple.value = 1
       run(lens,focused)
       run(enlarge,null)
       renderer.shadowMap.autoUpdate = shadows

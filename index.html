@@ -71,20 +71,27 @@ nav{transition:opacity .25s,visibility .25s}.thumbs.driven nav{opacity:0;visibil
 #album i{position:absolute;top:48px;padding:4px 9px;border-radius:20px;background:var(--disc);font:600 12px system-ui;white-space:nowrap;opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .3s;pointer-events:none}
 #album.counting i{opacity:1;transform:none}
 /* The four corners of a viewfinder. */
-#finder{--c:#fffdf5;position:fixed;left:0;top:0;opacity:0;pointer-events:none;scale:1.5;transition:opacity .35s,scale .7s cubic-bezier(.2,.8,.3,1);filter:drop-shadow(0 0 2px #282d2099);background:linear-gradient(var(--c) 0 0) 0 0/12px 2px,linear-gradient(var(--c) 0 0) 0 0/2px 12px,linear-gradient(var(--c) 0 0) 100% 0/12px 2px,linear-gradient(var(--c) 0 0) 100% 0/2px 12px,linear-gradient(var(--c) 0 0) 0 100%/12px 2px,linear-gradient(var(--c) 0 0) 0 100%/2px 12px,linear-gradient(var(--c) 0 0) 100% 100%/12px 2px,linear-gradient(var(--c) 0 0) 100% 100%/2px 12px;background-repeat:no-repeat}
-#finder.on{opacity:.95;scale:1}
-.print{position:fixed;z-index:3;pointer-events:none;box-sizing:border-box;padding:5px;border-radius:5px;background:#fffdf5;color:#3d3a4a;box-shadow:0 3px 12px #282d2059;text-align:center;font:12px/1.25 system-ui}
-.print img{display:block;width:100%;aspect-ratio:1;border-radius:2px;margin-bottom:4px;image-rendering:pixelated}.print b{display:block;font-size:13px;font-weight:650}
+#finder{--c:#fffdf5;position:fixed;left:0;top:0;opacity:0;pointer-events:none;scale:1.5;transition:opacity .35s,scale .7s cubic-bezier(.2,.8,.3,1);filter:drop-shadow(0 0 2px #282d2099);background:linear-gradient(var(--c) 0 0) 0 0/16px 3px,linear-gradient(var(--c) 0 0) 0 0/3px 16px,linear-gradient(var(--c) 0 0) 100% 0/16px 3px,linear-gradient(var(--c) 0 0) 100% 0/3px 16px,linear-gradient(var(--c) 0 0) 0 100%/16px 3px,linear-gradient(var(--c) 0 0) 0 100%/3px 16px,linear-gradient(var(--c) 0 0) 100% 100%/16px 3px,linear-gradient(var(--c) 0 0) 100% 100%/3px 16px;background-repeat:no-repeat}
+#finder.on{opacity:.95;scale:1}#finder i{position:absolute;inset:3px;background:#fffdf5;opacity:0}
+/* A print: warm paper with a thick foot, and the picture let into it. `--across` is how wide it is. */
+.print,.paper{box-sizing:border-box;padding:calc(var(--across)*.055) calc(var(--across)*.055) 0;border-radius:calc(var(--across)*.014 + 1px);background:linear-gradient(168deg,#fffdf6,#faf4e4 62%,#f1e8d2);color:#3d3a4a;box-shadow:inset 0 0 0 1px #fffefa,inset 0 -1px 1px #cbbd9c80,0 1px 1px #282d2040,0 3px 8px #282d2030;text-align:center}
+.print{position:fixed;z-index:3;pointer-events:none;box-shadow:inset 0 0 0 1px #fffefa,inset 0 -1px 2px #cbbd9c80,0 1px 2px #282d2050,0 14px 34px #282d2059}
+.print span,.paper span{position:relative;display:block;aspect-ratio:1;overflow:hidden;border-radius:calc(var(--across)*.008);background:#ece4d0}
+.print span::after,.paper span::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #3d3a4a26,inset 0 1px 3px #3d3a4a40}
+.print canvas,.paper img,.paper svg{display:block;width:100%;height:100%;image-rendering:auto}
+.print b,.paper b{display:grid;place-items:center;height:calc(var(--across)*.2);font:650 calc(var(--across)*.068)/1 system-ui,sans-serif;letter-spacing:-.025em}
 #book{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:22px;border:0;border-radius:22px;background:var(--disc);color:var(--icon);overscroll-behavior:contain}
 #book::backdrop{background:#17241955}
 #book [hidden]{display:none}#book p{margin:0 0 14px;text-align:center;font-weight:650;font-size:15px}
-#book ul{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px;margin:0;padding:0;list-style:none}
-@media(max-width:480px){#book{padding:18px}#book ul{grid-template-columns:repeat(3,1fr)}}
-#book li button{position:relative;display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:12px/1.35 system-ui;cursor:pointer}
-#book img,#book svg{display:block;box-sizing:border-box;width:100%;aspect-ratio:1;border-radius:8px;margin-bottom:6px;image-rendering:pixelated}
-#book svg{padding:14%;background:color-mix(in srgb,var(--icon) 7%,transparent);fill:color-mix(in srgb,var(--icon) 26%,transparent)}
-#book b{display:block;font-weight:650}
-#book figure{width:min(300px,100%);margin:0 auto;text-align:center;font-size:14px;line-height:1.4;cursor:pointer}#book figure b{font-size:17px}#book figure span{opacity:.75}
+#book ul{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:0;padding:0;list-style:none}
+@media(max-width:480px){#book{padding:18px}#book ul{grid-template-columns:repeat(3,1fr);gap:12px}}
+@media(min-width:700px){#book ul{grid-template-columns:repeat(5,1fr)}#book:has(ul:not([hidden])){width:620px}}
+#book li{container-type:inline-size}#book .paper{--across:100cqw;display:block;width:100%;border:0;font:inherit;cursor:pointer}
+#book li .paper b{height:30px;font-size:12.500px}#book li button{transition:transform .15s}#book li button:hover,#book li button:focus-visible{transform:translateY(-3px) rotate(-.6deg)}
+#book .missing{background:color-mix(in srgb,var(--icon) 5%,transparent);color:color-mix(in srgb,var(--icon) 62%,transparent);box-shadow:none}
+#book .missing span{background:color-mix(in srgb,var(--icon) 6%,transparent)}#book .missing span::after{box-shadow:none}
+#book svg{box-sizing:border-box;padding:17%;fill:color-mix(in srgb,var(--icon) 26%,transparent)}
+#book figure{container-type:inline-size;width:min(420px,100%,72dvh);margin:0 auto;cursor:pointer}#book figure p{margin:16px 0 0;font-weight:500}#book figure p:empty{display:none}
 #book .close{display:block;margin:18px auto 0;height:40px;padding:0 24px;border:0;border-radius:99px;background:color-mix(in srgb,var(--icon) 9%,transparent);color:inherit;font:600 14px system-ui;cursor:pointer}
 /* The way in: the same view as ever, with a few words in the open grass. */
 body{--mist:#f3f0d8}body.night{--mist:#131c33}
@@ -126,6 +133,6 @@ nav{z-index:2}
 </nav>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="aim" aria-hidden="true"><i></i><i></i></div>
-<div id="finder" aria-hidden="true"></div>
+<div id="finder" aria-hidden="true"><i></i></div>
 <dialog id="book" aria-label="Animals you have spotted"><p></p><ul></ul><figure hidden></figure><button class="close" type="button">Close</button></dialog>
 <footer><span class="rest"><kbd>W A S D</kbd> / arrows to take over</span><span class="drive">Mouse to aim · Hold to fire</span><span class="touch">Tap to interact<br>Drag to walk<i> · </i>Hold to fire</span></footer><div id="error" role="alert"></div><script type="module" src="/src/main.js"></script></html>

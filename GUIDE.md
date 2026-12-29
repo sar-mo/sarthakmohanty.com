@@ -42,6 +42,7 @@ A visitor can take over at any moment, so nobody else's story may hang on a scen
 Touching an animal takes its picture and puts it in the book: `interface/spotting.js` finds who is there, `interface/book.js` keeps count. It never pulls him out of what he is doing.
 
 - One of a kind is enough. To put another kind in the book, add it to `pages` in `book.js`, with a flat shape for before it is found, and to `where`, with where to look. A kind that is in the book cannot be photographed again: touching it is only touching it.
+- The print is not cut from the screen. `drawing/portrait.js` draws the world once more, through a lens pointed at that one animal, so all kinds are about as large in theirs. It measures whoever is in the zoo by itself. `ways` in there has how each kind is best looked at, and which way its nose points. `plants/parted.js` moves the grass aside meanwhile.
 - `facing` is which way its face is, as a turn about y with 0 looking down -z, for whoever wants to stand in front of it.
 - Give it `shown` if it is not always there to be seen. It answers with `reply()`, or by being a little startled.
 - Nothing says how it works. A viewfinder settles on somebody now and then until the first picture, and that is all.

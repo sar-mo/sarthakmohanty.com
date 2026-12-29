@@ -4,6 +4,7 @@ import { butterflies, pollen } from './animals/butterflies.js'
 import { fireflies } from './animals/fireflies.js'
 import { living } from './animals/life.js'
 import { pace } from './drawing/pace.js'
+import { portraits } from './drawing/portrait.js'
 import { finish } from './drawing/post.js'
 import { readying, within } from './drawing/ready.js'
 import { shadowType } from './drawing/shadows.js'
@@ -92,7 +93,7 @@ const life = living(weather)
 const drains = runoff()
 const laid = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
 await breath()
-const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
+const {rocks, large, standing, flowers, blooms, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing, lumps} = rockCollision(rocks)
 const oak = tree(scene,light.uniforms,view,coarse)
 obstacles.push(oak.obstacle)
@@ -146,7 +147,8 @@ const eyes = looking(scene,heavens(scene,light.uniforms,light.sun))
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
 const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
-const spots = spotting({camera, view, canvas:renderer.domElement, life, butterflies:flock, glowing, solid:[...rocks,...oak.trunk,...buried.targets], him:() => him, calm,
+const portrait = portraits({renderer, scene, post, sky:light.uniforms, scales:[sparks.scale,glowing.scale,drops.scale], solid:[...rocks,...oak.trunk,...buried.targets,...blooms,oak.leaves], him:() => him})
+const spots = spotting({camera, view, canvas:renderer.domElement, life, butterflies:flock, glowing, solid:[...rocks,...oak.trunk,...buried.targets], him:() => him, wild:() => wild, portraits:portrait, calm,
   away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
@@ -190,7 +192,7 @@ const arrival = loadRobot().then(made => {
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
@@ -352,8 +354,8 @@ function frame(now) {
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,(camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
   if (eyes.on && head) eyes.update(dt,time,head,controls.lift)
-  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, sharp:spots.ready, water:eyes.on ? eyes.water : null})
   spots.update(dt)
+  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, water:eyes.on ? eyes.water : null})
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready()
   panel.end()
@@ -362,7 +364,7 @@ function frame(now) {
 // Nothing is seen until all of it is there: the robot, the ground, the plants and
 // the animals. If the animals cannot be fetched, or take too long, the rest still
 // goes on without them, and they turn up when they can.
-const ready = readying({renderer,scene,camera,post})
+const ready = readying({renderer,scene,camera,post,portrait})
 const built = ready.first(focus)
 // While the graphics card is busy is also the time to ask for the sound card.
 laid.then(listen.open)

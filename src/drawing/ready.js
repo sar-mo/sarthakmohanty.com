@@ -7,12 +7,12 @@ export const within = (wait, seconds) => Promise.race([wait,new Promise(done => 
  * Getting the graphics card ready before anybody sees anything, so that nothing
  * stops the show later on.
  */
-export function readying({renderer, scene, camera, post}) {
+export function readying({renderer, scene, camera, post, portrait}) {
   const flat = material => new THREE.Mesh(new THREE.PlaneGeometry(2,2),material)
   const passes = new THREE.Scene()
   for (const material of post.materials) passes.add(flat(material))
   // The last pass draws straight to the page, which takes a shader of its own.
-  const onPage = new THREE.Scene().add(flat(post.last))
+  const onPage = new THREE.Scene().add(flat(post.last),flat(portrait.develop))
   // Has the graphics card build whatever is in the scene, without the page waiting
   // for it. Drawn straight away, each shader would hold everything up in turn.
   async function build(...scenes) {
@@ -44,6 +44,7 @@ export function readying({renderer, scene, camera, post}) {
         thing.frustumCulled = false
       })
       const from = camera.position.clone()
+      portrait.rehearse()
       post.render(time,focus)
       camera.position.copy(from)
       camera.updateMatrixWorld()

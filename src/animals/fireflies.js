@@ -75,6 +75,8 @@ export function fireflies(scene, sky, flock, coarse) {
 
   return {
     strays,
+    /* The ones that are more than a light, brightest first: only those have a picture worth taking. */
+    get bodies() { return [...heroes].sort((a,b) => b.fly.glow-a.fly.glow) },
     get awake() { return points.visible },
     scale,
     /* Send nearby strays scattering. */

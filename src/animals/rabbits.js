@@ -192,6 +192,8 @@ export function rabbits(world) {
     })
     Object.defineProperty(b,'game',{get:() => !(b.hidden || b.panic || b.air || b.crop || b.food || ['dive','peek','bound'].includes(b.doing))})
     Object.defineProperty(b,'free',{get:() => b.game})
+    // Halfway down its hole there is not much of it left to look at.
+    Object.defineProperty(b,'shown',{get:() => !(b.hidden || ['dive','peek'].includes(b.doing) || b.doing === 'bolt' && away(b.home,b.at) < 1)})
     b.at.set(home.x,height(home.x,home.z+1.1),home.z+1.1)
     return life.add(b)
   })

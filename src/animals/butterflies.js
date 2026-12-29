@@ -277,6 +277,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
   }
 
   return {
+    measure:zoo.measure,
     flock, update,
     /* More flowers have come up. */
     welcome(more) { blooms.push(...more) },

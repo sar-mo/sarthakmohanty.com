@@ -67,6 +67,22 @@ export function menagerie(scene, {parts = 900, vertices = 40000, material = new 
       }
       mesh.visible = any
     },
+    /* Every corner of one animal, in the world, and which way it is turned. The
+       photographer asks, to get all of it in the picture. Nothing if nobody is there. */
+    measure({root:own, at}, into) {
+      const {root,nodes} = roots.find(({root}) => root === own || root.position === at)
+        ?? roots.filter(({root,nodes}) => root.visible && nodes.length > 4 && root.position.distanceTo(at) < .3)
+          .sort((a,b) => a.root.position.distanceTo(at)-b.root.position.distanceTo(at))[0] ?? {}
+      if (!root) return null
+      const {position} = mesh.geometry.attributes
+      root.updateMatrixWorld(true)
+      for (const node of nodes) {
+        if (!node.visible) continue
+        const {vertexStart,vertexCount} = mesh.getGeometryRangeAt(mesh.getGeometryIdAt(node.slot))
+        for (let i = 0; i < vertexCount; i++) into.push(new THREE.Vector3().fromBufferAttribute(position,vertexStart+i).applyMatrix4(node.matrixWorld))
+      }
+      return root.matrixWorld
+    },
     get count() { return roots.length }
   }
   return api
