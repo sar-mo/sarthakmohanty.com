@@ -38,12 +38,15 @@ export function trails() {
   let settling = 0
   // A fresh footprint goes to the graphics card at once, as a few short rows. With many
   // rows it is quicker to send the lot.
-  const low = new Int16Array(cells).fill(cells), high = new Int16Array(cells).fill(-1), fresh = new Set()
+  const low = new Int16Array(cells).fill(cells), high = new Int16Array(cells).fill(-1), fresh = new Set(), changed = new Set()
   let sent = false
   function send(all) {
     let rows = 0
-    for (const k of fresh) {
-      show(k)
+    for (const k of fresh) if (show(k)) changed.add(k)
+    fresh.clear()
+    // Under someone who stands still it is all as it was.
+    if (!all && !changed.size) return
+    for (const k of changed) {
       const row = Math.floor(k/cells), column = k-row*cells
       if (high[row] < 0) rows++
       low[row] = Math.min(low[row],column)
@@ -58,12 +61,14 @@ export function trails() {
     map.needsUpdate = true
   }
   function show(k) {
+    const a = data[k*4], b = data[k*4+1], c = data[k*4+2], d = data[k*4+3]
     data[k*4] = 128+127*lean[k*2]
     data[k*4+1] = 128+127*lean[k*2+1]
     data[k*4+2] = 255*Math.min(1,press[k])
     data[k*4+3] = 255*shaken[k]
+    return a !== data[k*4] || b !== data[k*4+1] || c !== data[k*4+2] || d !== data[k*4+3]
   }
-  map.onUpdate = () => { sent = true; fresh.clear() }
+  map.onUpdate = () => { sent = true; changed.clear() }
 
   function stamp(x, z, radius, strength, dx = 0, dz = 0) {
     const reach = Math.ceil(radius/cell)

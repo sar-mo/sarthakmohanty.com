@@ -45,6 +45,7 @@ import { embers } from './world/embers.js'
 import { flames } from './world/flames.js'
 import { flotsam } from './world/flotsam.js'
 import { foam } from './world/foam.js'
+import { etch } from './world/etched.js'
 import { ground } from './world/ground.js'
 import { gusty } from './world/gusty.js'
 import { tides } from './world/moon.js'
@@ -97,7 +98,7 @@ const trail = trails()
 const weather = showers(light.uniforms,gusts)
 const life = living(weather)
 const drains = runoff()
-const {laid, far:distance, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
+const {laid, far:distance, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains,etch(renderer))
 door.loaded('place',0.3)
 await breath()
 const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
@@ -356,7 +357,7 @@ function frame(now) {
   // From further back there is sea in the picture sooner.
   adrift.always = sea.always = eyes.on || watcher.wide/glanced > 1.05
   distance.visible = sea.far = eyes.on
-  light.update(dt,time,focus,eyes.on ? eyes.facing : null)
+  light.update(dt,time,focus,eyes.on ? eyes.facing : null,camera)
   if (light.night > .5 !== dark) { document.body.classList.toggle('night',dark = light.night > .5); nameToggle() }
   camera.updateMatrixWorld()
 

@@ -333,15 +333,11 @@ export function sea(scene, sky, shore, sparks, coarse) {
       // How the small ripples lie: the same sea again, a fraction of the size,
       // twice over and drifting apart so that it never sits still.
       vec2 rippleAt(vec2 p) {
-        const float e = .035;
         // Longer across than they are deep, so what they throw back is a dash.
         p.x *= .55;
         vec2 a = p*.47+vec2(seaTime*.045,seaTime*.02), b = mat2(.6,.8,-.8,.6)*p*.31-vec2(seaTime*.027,-seaTime*.038);
         const mat2 back = mat2(.6,-.8,.8,.6);
-        float ha = swellIn(a).x, hb = swellIn(b).x;
-        vec2 one = vec2(swellIn(a+vec2(e*.47,0.)).x-ha,swellIn(a+vec2(0.,e*.47)).x-ha);
-        vec2 two = back*vec2(swellIn(b+vec2(e*.31,0.)).x-hb,swellIn(b+vec2(0.,e*.31)).x-hb);
-        return (one*.07+two*.1)/e;
+        return steepIn(a).xy*(.47*.07)+back*steepIn(b).xy*(.31*.1);
       }
       // The big waves alone: how high here, and how steep toward the beach.
       vec2 roller;
@@ -349,13 +345,12 @@ export function sea(scene, sky, shore, sparks, coarse) {
       vec3 crest;
       // Slope and foam of the whole surface, open sea and breakers together.
       vec3 slopeAt(vec2 p, float s, float open) {
-        const float e = .16;
         vec2 slope = vec2(0.);
         float froth = 0.;
         if (open > .004) {
-          vec4 here = swellAt(p);
-          slope = vec2(swellAt(p+vec2(e,0.)).x-here.x,swellAt(p+vec2(0.,e)).x-here.x)/e*.62*open;
-          froth = here.w*open;
+          vec3 here = steepAt(p);
+          slope = here.xy*.62*open;
+          froth = here.z*open;
         }
         // The front of a breaker bends across the strokes, and so do the edges of
         // a gap shot in one. Read at the stroke they would come out as steps.

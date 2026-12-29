@@ -90,6 +90,8 @@ Phones should hold 60 frames a second. Measured in December 2026, in the meadow 
 - Many of one thing are one instanced draw. Small moving parts go through `zoo.js`, small plants through `flora.js`, and the clear part of small wings through `gauze.js`.
 - Only what is in the picture is drawn. Anything spread over the whole field is parted into squares (`plots.js`), and grass beds, animals and ground tiles are looked at one by one.
 - The picture is small, about 420 pixels across, so a triangle far off is less than a pixel. Far grass and far ground have simpler shapes (`grass.js`, `ground.js`).
+- What never changes is worked out once and kept in a texture: what the ground is made of, and its noise (`etched.js`). The sea keeps how steep it is beside how high (`ocean.js`).
+- The shadow map covers what is in the picture and no more (`cover` in `sky.js`).
 - Make vectors once, outside the frame.
 - Anything that shows up later has to be in the scene from the start, hidden, or the first sight of it stutters.
 - `renderer.info` counts draws, and `robot.wild.cost` in the console says what each kind takes while developing.

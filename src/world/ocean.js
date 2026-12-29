@@ -66,8 +66,9 @@ export function ocean(random) {
     map.minFilter = map.magFilter = THREE.LinearFilter
     return map
   }
-  const maps = [texture(),texture()]
-  const uniforms = {swellA:{value:maps[0]}, swellB:{value:maps[1]}, swellMix:{value:0}}
+  // How it lies, and how steep it is there.
+  const maps = [texture(),texture()], slopes = [texture(),texture()]
+  const uniforms = {swellA:{value:maps[0]}, swellB:{value:maps[1]}, swellMix:{value:0}, steepA:{value:slopes[0]}, steepB:{value:slopes[1]}}
   const half = THREE.DataUtils.toHalfFloat
 
   function draw(time, into) {
@@ -87,7 +88,7 @@ export function ocean(random) {
     }
     transform(a,b)
     transform(c,d)
-    const data = maps[into].image.data, near = patch/size
+    const data = maps[into].image.data, steep = slopes[into].image.data, near = patch/size
     for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
       const k = j*size+i, r = j*size+(i+1)%size, l = j*size+(i+63)%size, u = ((j+1)%size)*size+i, n = ((j+63)%size)*size+i
       // Where the push folds the surface over itself, it breaks.
@@ -95,7 +96,14 @@ export function ocean(random) {
       foam[k] = Math.max(foam[k]*.955-.006,Math.min(1,(.62-fold)*2.2))
       data[k*4] = half(a[k]); data[k*4+1] = half(b[k]); data[k*4+2] = half(c[k]); data[k*4+3] = half(Math.max(0,foam[k]))
     }
-    maps[into].needsUpdate = true
+    // Worked out here for each of 4096 spots, or every pixel would have to look all round itself.
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+      const row = j*size, at = d => row+(i+d+size)%size, down = d => (j+d+size)%size*size+i, k = row+i
+      steep[k*4] = half((8*(a[at(1)]-a[at(-1)])-a[at(2)]+a[at(-2)])/12)
+      steep[k*4+1] = half((8*(a[down(1)]-a[down(-1)])-a[down(2)]+a[down(-2)])/12)
+      steep[k*4+2] = data[k*4+3]
+    }
+    maps[into].needsUpdate = slopes[into].needsUpdate = true
   }
 
   const beat = 1/30
@@ -115,6 +123,8 @@ export function ocean(random) {
       }
       uniforms.swellA.value = maps[next]
       uniforms.swellB.value = maps[next^1]
+      uniforms.steepA.value = slopes[next]
+      uniforms.steepB.value = slopes[next^1]
       uniforms.swellMix.value = at-whole
     }
   }
@@ -132,5 +142,13 @@ export const oceanShader = `
     vec4 two = swellIn(mat2(.8,.6,-.6,.8)*p/${(patch*.41).toFixed(3)}+.37);
     two.yz = mat2(.8,-.6,.6,.8)*two.yz;
     return one+two*vec4(.34,.34,.34,.35);
+  }
+  uniform sampler2D steepA, steepB;
+  // xy: how steep, from one side of the square to the other, z: foam.
+  vec3 steepIn(vec2 p) { return mix(textureLod(steepA,p,0.),textureLod(steepB,p,0.),swellMix).xyz*vec3(${size}.,${size}.,1.); }
+  // The slope and the foam of the same two seas.
+  vec3 steepAt(vec2 p) {
+    vec3 one = steepIn(p/${patch}.), two = steepIn(mat2(.8,.6,-.6,.8)*p/${(patch*.41).toFixed(3)}+.37);
+    return vec3(one.xy/${patch}.+mat2(.8,-.6,.6,.8)*two.xy*${(.34/(patch*.41)).toFixed(5)},one.z+two.z*.35);
   }
 `

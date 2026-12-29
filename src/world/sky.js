@@ -73,8 +73,7 @@ export function daylight(scene, coarse) {
   const sun = new THREE.DirectionalLight()
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048)
-  Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:60})
-  sun.shadow.normalBias = .035
+  sun.shadow.camera.near = 1
   const fill = new THREE.HemisphereLight()
   // The robot's eye, once it is dark enough to need it.
   const beam = new THREE.SpotLight(0xffa866,0,13,.52,.9,1.1)
@@ -95,8 +94,64 @@ export function daylight(scene, coarse) {
   const side = new THREE.Vector3()
   const rise = new THREE.Vector3()
   const middle = new THREE.Vector3()
-  let reach = 16
+  const corner = new THREE.Vector3(), ahead = new THREE.Vector3()
+  // Half of what the shadow map covers, across and along, and how deep it is.
+  const spread = {x:0, y:0, back:30, far:60}
   const asked = Number(new URLSearchParams(location.search).get('hour') ?? NaN)
+
+  /* Lays the shadow map over what is in the picture, and no more: what is outside it has no
+     shadow, and what is out of the picture is not worth one. It is turned the way the picture
+     is, so that an upright phone does not waste most of it to either side. */
+  function cover(focus, facing, camera) {
+    const {shadow} = sun, size = shadow.mapSize.x
+    let x = 26, y = 26, back = 50, far = 100
+    if (facing === null) ahead.setFromMatrixColumn(camera.matrixWorld,2).negate()
+    else ahead.set(-Math.sin(facing),0,-Math.cos(facing))
+    shadow.camera.up.set(ahead.x,0,ahead.z).normalize()
+    side.crossVectors(shadow.camera.up,from).normalize()
+    rise.crossVectors(from,side)
+    if (facing === null) {
+      let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity, near = Infinity, deep = -Infinity
+      // The ground in the four corners, in a dip and on a hill.
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? camera.right : camera.left,i & 2 ? camera.top : camera.bottom,0).divideScalar(camera.zoom)
+        corner.z = 0
+        corner.applyMatrix4(camera.matrixWorld)
+        corner.addScaledVector(ahead,(focus.y+(i & 4 ? 2.2 : -2.4)-corner.y)/ahead.y)
+        const a = corner.dot(side), b = corner.dot(rise), c = corner.dot(from)
+        left = Math.min(left,a); right = Math.max(right,a)
+        low = Math.min(low,b); high = Math.max(high,b)
+        near = Math.min(near,c); deep = Math.max(deep,c)
+      }
+      middle.set((left+right)/2,(low+high)/2,(near+deep)/2)
+      // Room for the steps it goes in.
+      x = (right-left)/2*(1+32/size)
+      y = (high-low)/2*(1+32/size)
+      // Whatever stands between there and the sun, up to the top of the oak.
+      back = Math.max(30,Math.ceil((deep-near)/2+Math.min(30,7/from.y)))
+      far = Math.max(60,back+Math.ceil((deep-near)/2)+4)
+    } else {
+      corner.copy(focus).addScaledVector(ahead,15)
+      middle.set(corner.dot(side),corner.dot(rise),corner.dot(from))
+    }
+    // It leans in and out all the time. The map only changes size when it has to.
+    const fits = (now, need) => need <= now && need > now-3 ? now : Math.ceil(need)+1
+    x = fits(spread.x,x)
+    y = fits(spread.y,y)
+    if (x !== spread.x || y !== spread.y || back !== spread.back || far !== spread.far) {
+      Object.assign(spread,{x,y,back,far})
+      Object.assign(shadow.camera,{left:-x,right:x,top:y,bottom:-y,far})
+      // The same map over more ground: bigger pixels, which would show as stripes.
+      shadow.normalBias = .035+.005*Math.max(0,Math.max(x,y)-16)
+      shadow.camera.updateProjectionMatrix()
+    }
+    // Follow in whole shadow pixels, so edges don't crawl or jump.
+    const across = 2*x/size*32, along = 2*y/size*32
+    sun.target.position.copy(from).multiplyScalar(middle.z)
+      .addScaledVector(side,Math.round(middle.x/across)*across)
+      .addScaledVector(rise,Math.round(middle.y/along)*along)
+    sun.position.copy(sun.target.position).addScaledVector(from,back)
+  }
 
   function clockHour() {
     if (pinned !== null) return pinned
@@ -157,7 +212,7 @@ export function daylight(scene, coarse) {
       if (this.dark !== (wanted === 'night')) forced = wanted
     },
     /* `facing` is which way somebody down there is looking, or null. */
-    update(dt, time, focus, facing = null) {
+    update(dt, time, focus, facing = null, camera) {
       const next = weights()
       const ease = day === null || pinned !== null ? 1 : 1-Math.exp(-1.6*dt)
       day = mix(day ?? 0,next.day,ease)
@@ -204,25 +259,7 @@ export function daylight(scene, coarse) {
       // From above the shade only stirs. Whoever sees the clouds as well sees it go their way.
       if (facing === null) uniforms.shadeDrift.value.set(time*.0035,time*.0016,-time*.00595,-time*.00272)
       else uniforms.shadeDrift.value.set(-time*.033,-time*.015,-time*.0759,-time*.0345)
-      // Follow in whole shadow pixels, so edges don't crawl or jump.
-      side.set(from.z,0,-from.x).normalize()
-      rise.crossVectors(from,side)
-      // From down there one sees further, and nothing of what is behind.
-      const wide = facing === null ? 16 : 26
-      if (wide !== reach) {
-        reach = wide
-        Object.assign(sun.shadow.camera,{left:-wide,right:wide,top:wide,bottom:-wide,far:wide > 16 ? 100 : 60})
-        // The same map over more ground: bigger pixels, which would show as stripes.
-        sun.shadow.normalBias = wide > 16 ? .085 : .035
-        sun.shadow.camera.updateProjectionMatrix()
-      }
-      middle.copy(focus)
-      if (facing !== null) { middle.x -= Math.sin(facing)*15; middle.z -= Math.cos(facing)*15 }
-      const grain = 2*reach/sun.shadow.mapSize.x*32
-      sun.target.position.copy(from).multiplyScalar(middle.dot(from))
-        .addScaledVector(side,Math.round(middle.dot(side)/grain)*grain)
-        .addScaledVector(rise,Math.round(middle.dot(rise)/grain)*grain)
-      sun.position.copy(sun.target.position).addScaledVector(from,reach > 16 ? 50 : 30)
+      cover(focus,facing,camera)
       uniforms.shadowMap.value = sun.shadow.map?.depthTexture ?? null
       uniforms.shadowReady.value = sun.shadow.map ? 1 : 0
     },

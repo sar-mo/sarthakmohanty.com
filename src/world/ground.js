@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { beyond } from './beyond.js'
-import { height, offshore, poolShader, streamShader, vergeShader, shadeShader, coastShader, cairn } from './terrain.js'
+import { height, offshore, cairn } from './terrain.js'
+import { etchedShader, grainShader } from './etched.js'
 import { burnShader, burnt } from './burn.js'
 import { trailShader } from './trail.js'
 import { skyShader } from './sky.js'
@@ -9,29 +10,23 @@ import { near, nearShader } from '../plants/near.js'
 import { underfootShader } from './underfoot.js'
 import { inside } from '../drawing/inside.js'
 import { foam } from './foam.js'
-import { plotShader } from '../plants/plot.js'
 import { runoffShader } from './runoff.js'
 import { field as open } from '../drawing/stencil.js'
 
 /* The soil, the trail, scorch marks, and puddles. */
-export function ground(scene, burn, sky, shore, trail, drains) {
+export function ground(scene, burn, sky, shore, trail, drains, etched) {
   const soil = inside.wears(foam.wears(new THREE.MeshStandardMaterial(open)))
   soil.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,burn.uniforms,sky,shore,near,foam.uniforms,{trailMap:{value:trail.map},wearMap:{value:trail.wear},runoffMap:{value:drains.map}})
+    Object.assign(shader.uniforms,burn.uniforms,sky,shore,near,foam.uniforms,etched,{trailMap:{value:trail.map},wearMap:{value:trail.wear},runoffMap:{value:drains.map}})
     shader.vertexShader = 'varying vec3 field;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nfield = vec3(position.x,position.z,-position.y);')
     shader.fragmentShader = `
       varying vec3 field;
       ${burnShader}
       ${skyShader}
-      ${poolShader}
-      ${vergeShader}
-      ${shadeShader}
-      ${coastShader}
+      ${etchedShader}
       ${beachShader}
-      ${streamShader}
       ${trailShader}
-      ${plotShader}
       ${runoffShader}
       // How black, how hot, how long a puddle stays boiled away here, and how
       // much soot is still afloat once the water has come back.
@@ -48,13 +43,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       }
       vec3 smolder;
       float wet, under;
-      float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); }
-      float grain(vec2 p) {
-        vec2 a = floor(p), f = fract(p);
-        f = f*f*(3.-2.*f);
-        return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),
-                   mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
-      }
+      ${grainShader}
       #ifdef INSIDE
       ${nearShader}
       ${underfootShader}
@@ -68,18 +57,20 @@ export function ground(scene, burn, sky, shore, trail, drains) {
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       vec2 p = field.xz;
       float n = grain(p*1.3) + .3*grain(p*8.);
+      vec4 turf, bed;
+      lieAt(p,turf,bed);
       // Each kind of ground is only worked out where some of it shows.
-      float sandy = sandAt(p), froth = 0., come = 0., damp = 0., bare = 1., cover_ = 0.;
+      float sandy = bed.x, froth = 0., come = 0., damp = 0., bare = 1., cover_ = 0.;
       // The first drops each leave a dark spot. The spots join up, and when it dries it
       // dries in patches. Under the oak little of it ever gets this far.
-      float roof = shadeOf(p), wetted = 0.;
+      float roof = turf.w, wetted = 0.;
       if (soaked > 0.) {
         float spots = mix(min(dabs(mat2(.83,.56,-.56,.83)*p*4.6),dabs(mat2(.34,-.94,.94,.34)*p*6.3+3.7)),grain(p*.8)*.7+.3*grain(p*4.),max(smoothstep(.0,.02,.02-rain),smoothstep(.45,.8,soaked)));
         wetted = smoothstep(0.,.2,soaked*1.35*(1.-.78*roof)-spots*.95);
       }
       if (sandy < .9) {
-        float edge = vergeAt(p)+.75*(n-.65);
-        float moss = reclaimedAt(p)*smoothstep(.35,.95,n+.25*reclaimedAt(p));
+        float edge = turf.x+.75*(n-.65);
+        float moss = turf.y*smoothstep(.35,.95,n+.25*turf.y);
         vec3 lawn = mix(vec3(.075,.13,.04),vec3(.25,.31,.085),n*.7);
         cover_ = max(smoothstep(-.5,.3,edge),moss*.7);
         bare = 1.-cover_;
@@ -90,7 +81,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         float way = wornAt(p);
         if (way > .02) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.4,.29,.17)*(.75+.36*n),smoothstep(.25,.9,way+.35*(n-.65))*.85);
         // The old garden's beds, dark and crumbly, going back to grass in places.
-        float dug = tilledAt(p);
+        float dug = turf.z;
         if (dug > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.175,.105)*(.62+.6*n),smoothstep(.1,.6,dug+.5*(n-.65)));
         // Leaf litter: overlapping flecks, thickest near the trunk.
         float litter = roof;
@@ -135,7 +126,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         damp = smoothstep(.55,1.,damp)*sandy;
       }
       #ifdef INSIDE
-      float by = closeTo(field,2.,8.5), shallow = bankAt(p);
+      float by = closeTo(field,2.,8.5), shallow = bed.y;
       if (by > .01) {
         vec2 sunward = normalize(toSun.xz+.0001);
         float open_ = bare*(1.-smoothstep(.0,.35,roof))*(1.-smoothstep(.1,.4,sandy))*smoothstep(-.02,.1,shallow)*by;
@@ -174,7 +165,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       float black = smoothstep(.1,.6,fire.x+.35*(n-.65));
       if (black > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p*11.)*.55),black*.9);
       // Mud along the stream, and under it a bed of silt and small stones.
-      float side = bankAt(p);
+      float side = bed.y;
       // Where it comes out on the beach the sand is soaked a long way to either side.
       if (sandy > 0. && side < 1.6) diffuseColor.rgb *= mix(vec3(1.),vec3(.6,.55,.5),sandy*(1.-damp)*(1.-smoothstep(-.1,1.3,side+.7*(n-.65))));
       if (side < 1.) {
@@ -186,8 +177,8 @@ export function ground(scene, burn, sky, shore, trail, drains) {
           vec3 stone = mix(vec3(.24,.21,.16),vec3(.52,.48,.4),pick);
           // Loose sand has fewer of them in it.
           pick *= 1.-.6*sandy;
-          vec3 bed = mix(vec3(.2,.16,.095)*(.7+.5*n),stone,(1.-smoothstep(.36,.5,round))*step(.45,pick));
-          diffuseColor.rgb = mix(diffuseColor.rgb,bed,(1.-smoothstep(-.06,.12,side+.12*(n-.65)))*(1.-.85*sandy));
+          vec3 silt = mix(vec3(.2,.16,.095)*(.7+.5*n),stone,(1.-smoothstep(.36,.5,round))*step(.45,pick));
+          diffuseColor.rgb = mix(diffuseColor.rgb,silt,(1.-smoothstep(-.06,.12,side+.12*(n-.65)))*(1.-.85*sandy));
         }
         diffuseColor.rgb *= mix(1.,.72,(1.-.8*sandy)*(1.-smoothstep(.02,.34,side+.2*(n-.65))));
       }
@@ -196,7 +187,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       if (wetted > 0.) diffuseColor.rgb *= mix(vec3(1.),mix(vec3(.82,.86,.84),mix(vec3(.5,.46,.45),vec3(.74,.62,.52),roof),bare),wetted*(1.-sandy)*(1.-black));
       // Cloud shadow drifts over; puddles darken the mud around them.
       diffuseColor.rgb *= mix(.68,1.06,cloudLight(field));
-      float q = poolAt(p);
+      float q = bed.z;
       if (q < 1.7) q += .32*(grain(p*2.6)-.5)+.08*(grain(p*9.)-.5);
       // It rises in the puddles there are, and finds every other hollow.
       float rills = 0.;
@@ -217,7 +208,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       wet = max(max((1.-smoothstep(.93,1.,q)),damp*.34),max(wetted*bare*(1.-sandy)*(1.-roof)*(.1+.2*brim*smoothstep(.45,.8,n)),rills*.55));
       float puddle = (1.-smoothstep(.93,1.,q));
       // The bottom of a puddle does not shine. The water over it does that.
-      under = 1.-.8*puddle*(1.-smoothstep(1.12,1.26,poolAt(p)));
+      under = 1.-.8*puddle*(1.-smoothstep(1.12,1.26,bed.z));
       // A shot boils its way through a puddle. The burnt bed shows until the
       // water closes over it from both sides, and leaves its soot on top.
       if (fire.z > 0.) wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));
