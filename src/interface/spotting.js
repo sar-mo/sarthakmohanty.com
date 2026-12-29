@@ -143,7 +143,8 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
 
   /* ---- The cursor ---- */
   const over = {x:0, y:0, here:false, animal:null, asking:false, at:null}
-  canvas.addEventListener('pointermove',event => { if (event.pointerType === 'mouse') Object.assign(over,{x:event.clientX,y:event.clientY,here:true}) })
+  // Once he has the mouse it is always in the middle.
+  canvas.addEventListener('pointermove',event => { if (event.pointerType === 'mouse') Object.assign(over,document.pointerLockElement === canvas ? {x:innerWidth/2,y:innerHeight/2} : {x:event.clientX,y:event.clientY},{here:true}) })
   canvas.addEventListener('pointerleave',() => { over.here = false })
   // They move about under a mouse that does not, so it is asked again all the time.
   async function look() {

@@ -27,7 +27,7 @@ export const life = `
   }
 `
 
-export const threads = {
+export const ribbons = {
   shader:`
   #define FOAM_KEPT
   ${tideShader}
@@ -38,14 +38,14 @@ export const threads = {
     vec2 e = metre*.045*fine;
     vec2 slope = vec2(texture2D(map,q+vec2(e.x,0.)).z-texture2D(map,q-vec2(e.x,0.)).z,texture2D(map,q+vec2(0.,e.y)).z-texture2D(map,q-vec2(0.,e.y)).z)/(.09*fine);
     float steep = length(slope);
-    float lane = here.z*2.7, line = floor(lane), off = (fract(lane)-.5)/2.7;
+    float lane = here.z*1.8, line = floor(lane), off = (fract(lane)-.5)/1.8;
     // Across the seam of two waves they do not go on.
     float seam = steep*fine;
-    float apart = 1./2.7/max(steep,.15), luck = dice(vec2(line,3.));
+    float apart = 1./1.8/max(steep,.15), luck = dice(vec2(line,3.));
     // A stroke is thickest in the middle and runs out at both ends.
     float ink = soft(vec2(p.y/fine*.95+luck*31.,line*7.3))*.75+soft(vec2(p.y/fine*3.3,line*3.1))*.25;
     float left = here.x*1.5-ink-.045*here.y;
-    float wide = min(apart*.62,fine*(.024+.13*luck*luck*luck)*(.6+.8*soft(vec2(p.y/fine*2.1,line*5.7)))*smoothstep(0.,.4,left)+apart*.62*(1.-smoothstep(.25,1.7,here.y+ink-.5)));
+    float wide = min(apart*.62,fine*(.03+.15*luck*luck)*(.6+.8*soft(vec2(p.y/fine*2.1,line*5.7)))*smoothstep(0.,.4,left)+apart*.62*(1.-smoothstep(.25,1.7,here.y+ink-.5)));
     if (left < .02 || seam > 4.) return vec3(0.);
     float across = off/max(steep,.15);
     if (abs(across) > wide) return vec3(0.,0.,.28*step(abs(across-.05*fine*sign(dot(slope,sun))),wide));

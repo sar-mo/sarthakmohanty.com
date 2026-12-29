@@ -18,7 +18,7 @@ export function eyes(scene, above, glass, calm) {
   // Where the visitor has turned to. And while he looks about by himself, where the picture has
   // got to: a bird's quick turns of the head are nothing to look out of, so it comes after him.
   const look = {yaw:0, pitch:-.1}, view = {yaw:0, pitch:0, roll:0, x:0, y:0}
-  let led = false, own = 0, bent = 0, drawn = 0, fast = 0, was = 0, surge = 0
+  let led = false, own = 0, bent = 0, low = 0, drawn = 0, fast = 0, was = 0, surge = 0
   // Where a click has sent his look, and for how much longer he peers at something far off.
   let sent = null, peering = 0, peered = 0
   // How much further up his neck goes to see into something.
@@ -114,14 +114,6 @@ export function eyes(scene, above, glass, calm) {
     },
     /* Whether it is still on its way there. */
     get sent() { return !!sent },
-    /* How high the water stands that he is looking into, or null if there is none near. */
-    get water() {
-      for (let far = .3; far < 4; far += .3) {
-        const x = camera.position.x-Math.sin(facing)*far, z = camera.position.z-Math.cos(facing)*far
-        if (depthAt(x,z) > .01) return surface(x,z)
-      }
-      return null
-    },
     /* The lower rim of what he sees, a little to one side: somewhere to sit. */
     sill:target => camera.localToWorld(target.set(.2,.04-.72*Math.tan(camera.fov*Math.PI/360),-.72)),
     /* How wide he sees, in degrees from top to bottom. */
@@ -139,9 +131,9 @@ export function eyes(scene, above, glass, calm) {
       if (force > .7) blink.age = 0
     },
     /* `at` is where he stands, `driven` whether the visitor turns his head, and `room` how
-       much space there is round a spot. `tip` is how much further up a scene has him look, `crane`
+       much space there is round a spot. `down` is where a scene has him look, if it matters, `crane`
        how much further his neck goes, and `shaking` whether he is at it like a wet dog. */
-    update(dt, time, {head, at, driven, feet, pace, going, room, tip = 0, crane = 0, shaking = false}) {
+    update(dt, time, {head, at, driven, feet, pace, going, room, down = null, crane = 0, shaking = false}) {
       const body = head.parent
       if (sent && driven) {
         sent.age += dt
@@ -153,7 +145,8 @@ export function eyes(scene, above, glass, calm) {
         look.pitch += down*some
         if (Math.hypot(left,down) < .004 || sent.age > 1.2) sent = null
       }
-      bent += (tip-bent)*easing(4,dt)
+      bent += ((down === null ? 0 : 1)-bent)*easing(4,dt)
+      if (down !== null) low = down
       if (!known) unseen(head)
       head.updateWorldMatrix(true,false)
       head.localToWorld(neck.set(0,0,0))
@@ -165,12 +158,13 @@ export function eyes(scene, above, glass, calm) {
       let yaw = look.yaw, pitch = look.pitch
       if (!driven) {
         // By himself he holds his head up for whoever is above him. In here that is a little high.
-        follow(turned.y,turned.x-.17+bent,dt)
+        const bow = bent*(low-turned.x+.17)
+        follow(turned.y,turned.x-.17+bow,dt)
         // A good shake would be sickening. A little of it will do, and the drops show the rest.
         yaw = view.yaw+(shaking && !calm.matches ? .1*wrap(turned.y-view.yaw) : 0)
         pitch = view.pitch
         to.subVectors(camera.position,neck).applyQuaternion(head.getWorldQuaternion(facingBy).invert())
-        camera.position.copy(neck).add(to.applyQuaternion(facingBy.setFromEuler(turned.set(pitch+.17-bent,yaw,turned.z))))
+        camera.position.copy(neck).add(to.applyQuaternion(facingBy.setFromEuler(turned.set(pitch+.17-bow,yaw,turned.z))))
       }
       view.roll += (turned.z-view.roll)*easing(driven ? 60 : 6,dt)
       craned += (crane-craned)*easing(2.5,dt)

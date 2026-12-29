@@ -95,7 +95,10 @@ function heaps() {
   const between = (a, b) => a+random()*(b-a)
   // [width, height, where it is highest, a second top], in squares. Towers, loaves and scraps.
   const shapes = [[.94,.42,-.3,.4],[.92,.62,.16,-.5],[.96,.27,.35,-.4],[.76,.5,-.15,.6],[.96,.34,-.5,.35],[.7,.22,.1,-.6],[.94,.5,.4,-.3],[.5,.2,-.2,.5]]
-  shapes.forEach(([wide,tall,lean,second],n) => {
+  const map = sheet(data,w,h)
+  // One at a time, so that nobody has to wait for all eight.
+  const paint = n => {
+    const [wide,tall,lean,second] = shapes[n]
     const lumps = []
     const crown = s => Math.max(.12,(1-Math.abs(s)**4)*(.5+.5*Math.max(Math.exp(-(((s-lean)/.42)**2)),.8*Math.exp(-(((s-second)/.3)**2)))))
     const body = Math.round(12+26*wide), under = Math.round(4+8*wide)
@@ -118,8 +121,11 @@ function heaps() {
     })
     const from = Math.floor(n/4)*size*w+n%4*size
     for (let j = 0; j < size; j++) data.set(one.subarray(j*size*4,(j+1)*size*4),(from+j*w)*4)
-  })
-  return {data,w,h,map:sheet(data,w,h)}
+    if (n+1 < shapes.length) setTimeout(paint,0,n+1)
+    else map.needsUpdate = true
+  }
+  paint(0)
+  return {data,w,h,map}
 }
 
 function bellies() {
@@ -172,8 +178,10 @@ function billows() {
     // Round the sheet once more at either end, so that it tiles.
     const line = [-h,0,h].flatMap(on => all.map(one => ({...one,y:one.y+on}))).sort((a, b) => b.y-a.y)
     for (const {x,y,r,wide,turn,dark} of line) for (let j = Math.max(0,Math.floor(y-r)); j < Math.min(h,y+r*1.2); j++) for (let i = Math.floor(x-wide*1.1); i < x+wide*1.1; i++) {
-      const u = (i-x)/wide, v = (j-y)/r, bump = .1*Math.abs(Math.sin(u*4.3+turn))+.05*Math.abs(Math.sin(u*9+turn*2))
-      const in_ = clamp((1.08-bump-Math.hypot(u,v))*r*.7)*clamp((v+.95)/1.1)
+      const u = (i-x)/wide, v = (j-y)/r, far = Math.sqrt(u*u+v*v)
+      if (far > 1.08 || v < -.95) continue
+      const bump = .1*Math.abs(Math.sin(u*4.3+turn))+.05*Math.abs(Math.sin(u*9+turn*2))
+      const in_ = clamp((1.08-bump-far)*r*.7)*clamp((v+.95)/1.1)
       if (in_ <= 0) continue
       const at = (j*w+(i%w+w)%w)*4+channel, belly = clamp((v+.75)/1.35)
       data[at] += (40+(dark-40)*belly*belly*(3-2*belly)-data[at])*in_

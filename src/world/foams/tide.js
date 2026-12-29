@@ -75,9 +75,9 @@ const water = `
     // Whatever stands in the water froths it up as it goes by, a bit here and a bit there.
     float dabs = smoothstep(.34,.62,soft(vec2(s,z)*4.+vec2(seaTime*.5,-seaTime*.4)));
     if (covered) for (int i = 0; i < ${most}; i++) {
-      if (stands[i].w <= 0.) continue;
+      if (stands[i].w == 0.) continue;
       float ring = max(0.,length(vec2(s-flood*11.-stands[i].x,z-stands[i].y))-stands[i].z);
-      beaten = max(beaten,exp(-ring*ring*70.)*stands[i].w*dabs*(.35+.5*smoothstep(.05,.3,wave.x)+.3*min(1.,abs(rushing))));
+      beaten = max(beaten,exp(-ring*ring*70.)*abs(stands[i].w)*dabs*(.35+.5*smoothstep(.05,.3,wave.x)+.3*min(1.,abs(rushing))));
     }
   }
 `

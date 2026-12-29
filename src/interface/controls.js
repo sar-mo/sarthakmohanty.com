@@ -78,9 +78,9 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     track(event)
     if (event.pointerType === 'mouse' && event.button === 0) {
       // Nobody means to shoot the one they are pointing at.
-      if (!door.open) {
+      if (!door.open && !eyes.on) {
         if (spotted(event.clientX,event.clientY)) return
-        if (!eyes.on && !document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
+        if (!document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       }
       if (eyes.on) press = gripped() ? {x:innerWidth/2, y:innerHeight/2, age:0} : {x:event.clientX, y:event.clientY, age:0}
       // The first click through his eyes takes the mouse, and Escape gives it back.

@@ -16,7 +16,7 @@ import { field as open } from '../drawing/stencil.js'
 export function ground(scene, burn, sky, shore, trail, drains) {
   const soil = foam.wears(new THREE.MeshStandardMaterial(open))
   soil.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,burn.uniforms,sky,shore,foam.uniforms,{trailMap:{value:trail.map},wearMap:{value:trail.wear},runoffMap:{value:drains.map}})
+    Object.assign(shader.uniforms,burn.uniforms,sky,shore,near,foam.uniforms,{trailMap:{value:trail.map},wearMap:{value:trail.wear},runoffMap:{value:drains.map}})
     shader.vertexShader = 'varying vec3 field;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nfield = vec3(position.x,position.z,-position.y);')
     shader.fragmentShader = `

@@ -1,8 +1,12 @@
 import * as THREE from 'three'
-import { lace } from './foams/lace.js'
+import { blocks } from './foams/blocks.js'
+import { net } from './foams/net.js'
+import { paper } from './foams/paper.js'
 import { rafts } from './foams/rafts.js'
-import { threads } from './foams/threads.js'
-import { layers } from './foams/layers.js'
+import { ribbons } from './foams/ribbons.js'
+import { skin } from './foams/skin.js'
+import { strokes } from './foams/strokes.js'
+import { woodcut } from './foams/woodcut.js'
 
 /*
  * White water, wherever it is: on the sea, on the sand, or down the steps of the stream.
@@ -65,8 +69,8 @@ const current = `
   // It is a small stream, and so are its clumps.
   vec3 foamOnBrook(vec2 way, float amount, float time, vec2 sunny) { return vec3(suds(vec2(way.x+time*.4,way.y)*2.1,amount,.8,sunny),0.); }
 `
+// Each cord is a run of short strokes, going faster the further it has dropped.
 const cords = `
-  // Each cord is a run of short strokes, going faster the further it has dropped.
   vec2 foamOverStep(vec2 way, float past, float held, float drop, float time) {
     float cord = floor(way.y/.075+drop*31.), luck = dice(vec2(cord,3.)), go = past*3.2+time*(1.5+.6*luck)+luck*7., bit = dice(vec2(cord,floor(go)));
     return held*(.55+drop) > .2+.5*bit*luck ? vec2(1.,.15+.85*bit) : vec2(0.);
@@ -77,19 +81,18 @@ const onSand = `
 `
 
 export const foams = {
-  current:{shader:current+cords+onSand},
-  // These live on the water and are carried by it. See `foams/`.
-  lace:{...lace,shader:lace.shader+cords},
-  rafts:{...rafts,shader:rafts.shader+cords},
-  threads:{...threads,shader:threads.shader+cords},
-  layers:{...layers,shader:layers.shader+cords}
+  current:{shader:current+cords+onSand}, paper, net, blocks, strokes, woodcut,
+  // These have a life of their own on the water, and are carried by it.
+  skin:{...skin,shader:skin.shader+cords},
+  ribbons:{...ribbons,shader:ribbons.shader+cords},
+  rafts:{...rafts,shader:rafts.shader+cords}
 }
 
 // What the living ones keep, for whoever draws the sea, the sand and the stream.
 const uniforms = {foamMap:{value:null}, brookFoam:{value:null}}
 const worn = new Set()
 const asked = new URLSearchParams(location.search).get('foam')
-let chosen = Object.hasOwn(foams,asked) ? asked : 'current'
+let chosen = Object.hasOwn(foams,asked) && !foams[asked].makes ? asked : 'current', world = null, living = null
 const lay = () => { THREE.ShaderChunk.foam = common+foams[chosen].shader }
 lay()
 export const foam = {
@@ -109,7 +112,10 @@ export const foam = {
     for (const material of worn) { material.defines.FOAM = foam.names.indexOf(name); material.needsUpdate = true }
   },
   /* Everything a living foam may want to know about. */
-  meet(all) { world = all },
+  meet(all) {
+    world = all
+    if (Object.hasOwn(foams,asked)) foam.choice = asked
+  },
   /* One moment more, along the stretch of the coast that is in view. */
   render(renderer, dt, focus, reach) {
     if (!living) return

@@ -42,7 +42,7 @@ export const life = `
   }
 `
 
-export const lace = {
+export const skin = {
   shader:`
   #define FOAM_KEPT
   ${tideShader}

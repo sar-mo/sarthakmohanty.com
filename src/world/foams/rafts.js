@@ -143,7 +143,7 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
       // The front of the wash pushes small ones along.
       if (going[j] > .35 && Math.random() < dt*step*7*going[j]) make(waterline(z)+now-between(.03,.2),z+between(-.5,.5)*step,between(.05,.12),between(.03,.05),{dx:going[j]})
     }
-    for (const stand of shore.stands) if (stand.w > 0 && stand.y > from && stand.y < to) {
+    for (const stand of shore.stands) if (stand.w && stand.y > from && stand.y < to) {
       const x = shoreline(stand.y)-stand.x, s = seaward(x,stand.y)
       if (s+read(edge,stand.y) < .1 || Math.random() > dt*(1.5+7*Math.abs(read(going,stand.y))+(Math.abs(read(crest,stand.y)-s) < .6 ? 22 : 0))) continue
       const angle = between(0,6.28), far = stand.z+between(.02,.12)

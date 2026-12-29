@@ -135,7 +135,7 @@ blaze.roof = oak.roof
 const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
 const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
-sea.around(buried.wet)
+sea.around(buried.wet,buried.afloat)
 foam.meet({renderer,scene,sky:light.uniforms,clock:burn.uniforms.clock,sea,shore,brook,sparks,coarse})
 const mud = prints(scene,light.uniforms,sparks)
 const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
@@ -156,9 +156,9 @@ const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y,finger) => spots.touch(x,y,focus,finger), touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
 const touched = poking({eye:() => eyes.on ? eyes.camera : camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
-const portrait = portraits({renderer, scene, post, sky:light.uniforms, scales:[sparks.scale,glowing.scale,drops.scale], solid:[...rocks,...oak.trunk,...buried.targets,...blooms,oak.leaves], him:() => him ? [him,...walk.parts] : []})
-const spots = spotting({camera, view, canvas:renderer.domElement, life, butterflies:flock, glowing, solid:[...rocks,...oak.trunk,...buried.targets], him:() => him, wild:() => wild, portraits:portrait, calm,
-  away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1)})
+const portrait = portraits({renderer, scene, post, scales:[sparks.scale,glowing.scale,drops.scale], night:light.uniforms.night})
+const spots = spotting({eye:() => eyes.on ? eyes.camera : camera, canvas:renderer.domElement, life, butterflies:flock, glowing, wild:() => wild, portraits:portrait, calm,
+  away:() => door.open, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,
@@ -362,11 +362,13 @@ function frame(now) {
     wire.update(dt)
   }
   if (eyes.on && head) {
-    // To see himself in the water he has to look well down into it.
-    const tip = mind.activity === 'mirror' && robot.pacing < .6 ? -.28 : 0
+    // He screws up his eye a little to take aim.
+    eyes.camera.zoom = 1+.07*fire.charge
+    // To see all of himself in the water he has to look well down into it.
+    const down = mind.peering ? -1.12 : null
     // And his nose only comes up to the rim of the nest.
     const crane = ['hatch','chick'].includes(mind.activity) && robot.pacing < .6 ? .45 : 0
-    eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, tip, crane, shaking:wetness.shaking})
+    eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, down, crane, shaking:wetness.shaking})
   }
   nearing.look(eyes.on && head ? eyes.camera : null)
   fire.update(dt,head,firing && driven,eyes.on ? eyes.camera : null)
@@ -380,7 +382,7 @@ function frame(now) {
     head.localToWorld(lens.set(0,.39,-.86))
     ahead.set(0,0,-1).transformDirection(head.matrixWorld)
     // Whoever looks along it has the brightest of it right in front of him.
-    light.shine(lens,ahead,mind.lantern*(eyes.on ? .45 : 1))
+    light.shine(lens,ahead,mind.lantern*(eyes.on ? .45 : 1),eyes.on)
     oak.update(dt,time,player,head,gusts,eyes.on ? [...walk.feet,wake] : walk.feet)
     zzz.update(dt,head,mind.asleep,camera,light.night)
   }
@@ -399,9 +401,8 @@ function frame(now) {
     foam.render(renderer,dt,focus,reach)
   }
   foam.brook(renderer,dt,focus,eyes.on ? 16 : camera.right/Math.min(1,glance.zoom)+3)
-  if (eyes.on && head) eyes.update(dt,time,head,controls.lift)
   spots.update(dt)
-  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, water:eyes.on ? eyes.water : null})
+  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
   eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, doused:wetness.doused, light:1-.6*light.night})
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready(eyeAt)
