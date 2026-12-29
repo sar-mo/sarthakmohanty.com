@@ -5,13 +5,14 @@ import { burnShader, burnt } from './burn.js'
 import { trailShader } from './trail.js'
 import { skyShader } from './sky.js'
 import { beachShader } from './sea.js'
+import { foam } from './foam.js'
 import { plotShader } from '../plants/plot.js'
 import { runoffShader } from './runoff.js'
 import { field as open } from '../drawing/stencil.js'
 
 /* The soil, the trail, scorch marks, and puddles. */
 export function ground(scene, burn, sky, shore, trail, drains) {
-  const soil = new THREE.MeshStandardMaterial(open)
+  const soil = foam.wears(new THREE.MeshStandardMaterial(open))
   soil.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,burn.uniforms,sky,shore,{trailMap:{value:trail.map},wearMap:{value:trail.wear},runoffMap:{value:drains.map}})
     shader.vertexShader = 'varying vec3 field;\n' + shader.vertexShader.replace(
@@ -174,7 +175,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       if (fire.z > 0.) wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));
       diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.075,.062,.045),min(wet,puddle)*.4);
       // What the wash leaves behind on the sand.
-      if (froth > .02 && seaward(p) < .3) { vec2 raft = suds(p,froth*.7,.35,vec2(.6,.8)); diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x*.6*smoothstep(.1,.4,froth)); }
+      if (froth > .02 && seaward(p) < .3) { vec2 raft = foamOnSand(p,froth); diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x); }
       if (puddle*wet*fire.w > .01) {
         vec2 drift = p+.09*vec2(sin(clock*.31+p.y*2.3),cos(clock*.27+p.x*1.9));
         float scum = smoothstep(0.,.14,fire.w-.1-.78*(.62*grain(drift*3.6)+.38*grain(drift*12.)));

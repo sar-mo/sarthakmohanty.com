@@ -3,7 +3,7 @@ import { bank, coastShader, flood, floodShader, height, levelAt, offshore, seawa
 import { breaker, breaking, shoreShader, wash as washed, water as standing } from './shore.js'
 import { ocean, oceanShader } from './ocean.js'
 import { surge, surgeShader } from './surge.js'
-import { foamShader } from './foam.js'
+import { foam } from './foam.js'
 import { skyShader } from './sky.js'
 import { above } from './burn.js'
 import { dimpleShader } from './rain.js'
@@ -209,7 +209,7 @@ export const beachShader = `
   ${floodShader}
   vec2 onStrip(vec2 p) { return vec2((offshore(p)-(${strip.from.toFixed(2)}))/${(strip.to-strip.from).toFixed(2)},p.y/${(strip.along*2).toFixed(1)}+.5); }
   bool inStrip(vec2 q) { return all(greaterThan(q,vec2(.002))) && all(lessThan(q,vec2(.998))); }
-  ${foamShader}
+  #include <foam>
 `
 
 /* The water itself, and everything that gets wet in it. */
@@ -289,6 +289,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       // The big waves alone: how high here, and how steep toward the beach.
       vec2 roller;
       float raised;
+      vec3 crest;
       // Slope and foam of the whole surface, open sea and breakers together.
       vec3 slopeAt(vec2 p, float s, float open) {
         const float e = .16;
@@ -303,7 +304,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         // a gap shot in one. Read at the stroke they would come out as steps.
         vec2 by = mix(p,spot,.8);
         s = seaward(by);
-        float here = wavesAt(s,by,seaTime).x;
+        crest = wavesAt(s,by,seaTime);
+        float here = crest.x;
         roller = vec2(here,(here-wavesAt(s+.09,by-vec2(.09,0.),seaTime).x)/.09);
         slope.x += roller.y;
         // Only the tallest crests out there blow over into white.
@@ -414,16 +416,12 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
         // Foam rides on top, sliding up the sand with the sheet it lies on.
         float froth = memory.z;
-        vec2 ride = spot+vec2(.12*sin(spot.y*1.7+seaTime*.4),.1*sin(spot.x*2.1-seaTime*.3));
-        ride.x -= edge*(1.-smoothstep(-.4,6.,s));
-        float run = 1.-smoothstep(.2,2.6,s);
-        vec2 raft = suds(ride,froth,run,normalize(toSun.xz+.001));
+        vec3 raft = foamOnSea(spot,s,edge,froth,crest,seaTime,normalize(toSun.xz+.001));
         float dab = raft.x, tone = raft.y;
-        // Where the water ends it holds itself up in a bead, thicker in places.
-        if (s < .4 && edge > .12 && s+edge < .012+.075*soft(vec2(spot.y*2.6,3.))) { dab = 1.; tone = max(tone,.67); }
         // It stands up out of the water, and shades what is just in front of it.
         float ahead = inStrip(q) ? texture2D(shoreMap,q-vec2(${(.16/(strip.to-strip.from)).toFixed(6)},0.)).z : 0.;
         color *= 1.-.22*smoothstep(.12,.5,ahead-froth)*(1.-dab);
+        color *= 1.-raft.z*(1.-dab);
         vec3 white = mix(vec3(.5,.69,.75),vec3(.9,.92,.87),tone)*(ambient*.95+direct*lit*.72);
         color = mix(color,white,dab*.96);
         // Far brighter than white, which is what the lens has to work with.
@@ -444,6 +442,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         gl_FragColor = vec4(gl_FragColor.rgb*cover,cover);
       }`
   })
+
+  foam.wears(material)
 
   // Fine across the beach, coarse out at sea, and cut into lengths so that only
   // the stretch on screen is drawn.

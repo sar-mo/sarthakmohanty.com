@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { bank, breadth, coastShader, falls, floodShader, heading, level, run, steps, streamShader, waterline } from './terrain.js'
 import { off, wake, wakes } from './streambed.js'
-import { foamShader } from './foam.js'
+import { foam } from './foam.js'
 import { skyShader } from './sky.js'
 
 // The surface is laid on in short strokes that lie along the current and go with it, and
@@ -96,7 +96,7 @@ export function stream(scene, sky, clock, stones, sparks) {
       ${floodShader}
       ${streamShader}
       ${currentShader}
-      ${foamShader}
+      #include <foam>
       ${boreShader}
       const vec2 falls[${falls.length}] = vec2[](${falls.map(f => `vec2(${f.x.toFixed(2)},${f.drop.toFixed(2)})`).join(',')});
       void main() {
@@ -123,7 +123,7 @@ export function stream(scene, sky, clock, stones, sparks) {
         color = mix(color,vec3(.16,.46,.35)*(ambient+direct*lit)*1.2,saltAt(p,clock));
         // It breaks white where it is squeezed, and round whatever stands in it. The white
         // is foam, the same as the sea's, and goes with the water.
-        vec2 sunny = normalize(toSun.xz+.001), ride = vec2(p.x+clock*.4,way.y);
+        vec2 sunny = normalize(toSun.xz+.001);
         float quick = (1.-smoothstep(.68,.92,wide))*(.45+.45*brim);
         float amount = .75*quick*smoothstep(.5,.72,fold)*(1.-smoothstep(-.25,.02,e));
         float wake = textureLod(wakeMap,vec2((way.x-(${wake.from.toFixed(1)}))/${wake.long.toFixed(1)},way.y/${(wake.wide*2).toFixed(2)}+.5),0.).r;
@@ -133,10 +133,9 @@ export function stream(scene, sky, clock, stones, sparks) {
         if (p.x > 23. || abs(p.x+6.2) < 2.) for (int i = 0; i < ${falls.length}; i++) {
           float past = way.x-falls[i].x, edge = 1.-smoothstep(.0,.16,e);
           if (past < -1.7 || past > .5) continue;
-          // Each cord is a run of short strokes, going faster the further it has dropped.
-          float cord = floor(way.y/.075+float(i)*7.), luck = dice(vec2(cord,3.)), go = past*3.2+clock*(1.5+.6*luck)+luck*7.;
-          float down = smoothstep(-.06,.02,past)*(1.-smoothstep(.15,.34,past)), bit = dice(vec2(cord,floor(go)));
-          if (edge*down*(.55+falls[i].y) > .2+.5*bit*luck) { cords = 1.; shade = max(shade,.15+.85*bit); }
+          float down = smoothstep(-.06,.02,past)*(1.-smoothstep(.15,.34,past));
+          vec2 cord = edge*down > .05 ? foamOverStep(way,past,edge*down,falls[i].y,clock) : vec2(0.);
+          if (cord.x > cords) { cords = cord.x; shade = cord.y; }
           float churn = smoothstep(.12,-.05,past)*exp(min(0.,past)*2.4);
           amount = max(amount,edge*churn*(.62+.5*falls[i].y)*(.75+.5*textureLod(cloudMap,p*.42+vec2(clock*.09,-clock*.07),0.).r));
           solid = max(solid,down*edge*.8);
@@ -144,8 +143,8 @@ export function stream(scene, sky, clock, stones, sparks) {
         vec2 bore = boreAt(way);
         color *= 1.+.4*(bore.x-1.7*bore.y);
         amount = max(amount,bore.y*(.5+.6*smoothstep(.36,.62,fold))*(1.-smoothstep(-.12,.03,e)));
-        // It is a small stream, and so are its clumps.
-        vec2 raft = suds(ride*2.1,amount,.8,sunny);
+        vec3 raft = foamOnBrook(vec2(p.x,way.y),amount,clock,sunny);
+        color *= 1.-raft.z;
         float white = max(raft.x,cords)*(1.-smoothstep(-.02,.06,e));
         shade = raft.x > cords ? raft.y : shade;
         color = mix(color,mix(vec3(.44,.6,.66),vec3(.88,.92,.88),floor(shade*3.99)/3.)*(ambient*.95+direct*lit*.7),white*.95);
@@ -156,6 +155,7 @@ export function stream(scene, sky, clock, stones, sparks) {
         #include <fog_fragment>
       }`
   })
+  foam.wears(material)
   const mesh = new THREE.Mesh(geometry,material)
   scene.add(mesh)
 

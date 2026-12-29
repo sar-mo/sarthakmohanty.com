@@ -1,11 +1,29 @@
-/* White water, wherever it is: on the sea, on the sand, or down the steps of the stream. */
-export const foamShader = `
+import * as THREE from 'three'
+
+/*
+ * White water, wherever it is: on the sea, on the sand, or down the steps of the stream.
+ * There are several ways to draw it, to choose from in #debug. Each is a piece of shader
+ * that answers the same four questions, and only the chosen one is ever compiled:
+ *
+ * - `foamOnSea`: p is the place and s how far out that is, edge how far up the sand the water
+ *   has got, amount how thick the foam lies, and wave the breaker here (see shore.js).
+ * - `foamOnBrook`: way is along the stream and across it.
+ * - `foamOverStep`: where the stream drops. past is how far below the lip, and held how much
+ *   water comes over it.
+ * - `foamOnSand`: what the last wave left lying.
+ *
+ * x is whether there is any here, y how light it is, and z how much it shades the water.
+ */
+const common = `
   float dice(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); }
   float soft(vec2 p) {
     vec2 a = floor(p), f = fract(p);
     f = f*f*(3.-2.*f);
     return mix(mix(dice(a),dice(a+vec2(1.,0.)),f.x),mix(dice(a+vec2(0.,1.)),dice(a+1.),f.x),f.y);
   }
+`
+
+const current = `
   // Foam is a raft of clumps, each with an edge and a side in the light. Where it is thick
   // they lie close. As it thins, holes open in the middle of them until only lace is left,
   // and then that breaks. It is there or it is not: it never turns to mist.
@@ -32,4 +50,43 @@ export const foamShader = `
     float tone = .56+.3*own+.55*dot(lean,sunny)-.22*(1.-smoothstep(0.,.1,seam))*smoothstep(.2,.6,left);
     return vec2(there,floor(clamp(tone,0.,.99)*4.)/3.);
   }
+  vec3 foamOnSea(vec2 p, float s, float edge, float amount, vec3 wave, float time, vec2 sunny) {
+    vec2 ride = p+vec2(.12*sin(p.y*1.7+time*.4),.1*sin(p.x*2.1-time*.3));
+    ride.x -= edge*(1.-smoothstep(-.4,6.,s));
+    vec2 raft = suds(ride,amount,1.-smoothstep(.2,2.6,s),sunny);
+    // Where the water ends it holds itself up in a bead, thicker in places.
+    if (s < .4 && edge > .12 && s+edge < .012+.075*soft(vec2(p.y*2.6,3.))) raft = vec2(1.,max(raft.y,.67));
+    return vec3(raft,0.);
+  }
+  // It is a small stream, and so are its clumps.
+  vec3 foamOnBrook(vec2 way, float amount, float time, vec2 sunny) { return vec3(suds(vec2(way.x+time*.4,way.y)*2.1,amount,.8,sunny),0.); }
+  // Each cord is a run of short strokes, going faster the further it has dropped.
+  vec2 foamOverStep(vec2 way, float past, float held, float drop, float time) {
+    float cord = floor(way.y/.075+drop*31.), luck = dice(vec2(cord,3.)), go = past*3.2+time*(1.5+.6*luck)+luck*7., bit = dice(vec2(cord,floor(go)));
+    return held*(.55+drop) > .2+.5*bit*luck ? vec2(1.,.15+.85*bit) : vec2(0.);
+  }
+  vec2 foamOnSand(vec2 p, float amount) { vec2 raft = suds(p,amount*.7,.35,vec2(.6,.8)); return vec2(raft.x*.6*smoothstep(.1,.4,amount),raft.y); }
 `
+
+export const foams = {current:{shader:current}}
+
+const worn = new Set()
+let chosen = 'current'
+const lay = () => { THREE.ShaderChunk.foam = common+foams[chosen].shader }
+lay()
+export const foam = {
+  names:Object.keys(foams),
+  get choice() { return chosen },
+  set choice(name) {
+    if (name === chosen || !foams[name]) return
+    chosen = name
+    lay()
+    for (const material of worn) { material.defines.FOAM = foam.names.indexOf(name); material.needsUpdate = true }
+  },
+  /* For a material with `#include <foam>` in it, so that it changes along with the choice. */
+  wears(material) {
+    worn.add(material)
+    material.defines = {...material.defines,FOAM:foam.names.indexOf(chosen)}
+    return material
+  }
+}
