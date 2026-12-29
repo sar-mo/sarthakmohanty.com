@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { shadowLookup } from '../drawing/shadows.js'
+import { hours } from './hours.js'
 
 const mix = THREE.MathUtils.lerp
 const smooth = THREE.MathUtils.smoothstep
@@ -60,6 +61,9 @@ export function daylight(scene, coarse) {
     // The weather's own: how hard it is raining, how damp the ground is, how much water
     // stands on it, and how much cloud there is. See weather.js.
     rain:{value:0}, soaked:{value:0}, brim:{value:0}, cover:{value:0},
+    // And what only shows from down there. See heavens.js.
+    dome:{value:[]}, orb:{value:new THREE.Vector4()}, luna:{value:new THREE.Vector4()}, rays:{value:new THREE.Vector2()},
+    skies:{value:[new THREE.Vector4(.42,0,0,0),new THREE.Vector4(.42,0,0,0)]}, heapMap:{value:null}, bellyMap:{value:null},
     shadowMap:{value:null}, shadowMatrix:{value:new THREE.Matrix4()}, shadowReady:{value:0},
     lampAt:{value:new THREE.Vector3()}, lampTo:{value:new THREE.Vector3(0,0,-1)}, lamp:{value:0},
     gust:{value:new THREE.Vector4(1,0,-99,0)},
@@ -80,6 +84,8 @@ export function daylight(scene, coarse) {
   scene.fog = new THREE.Fog('#fff',38,82)
 
   const tinted = new THREE.Color()
+  const stand = hours()
+  uniforms.dome.value = ['zenith','middle','glow','counter','lit','shade','under'].map(kind => stand.now[kind])
   let forced = null
   let pinned = null
   let day = null
@@ -106,6 +112,7 @@ export function daylight(scene, coarse) {
     const rise = 6.4+.9*season
     const set = 18.2-1.2*season
     return {
+      hour, rise, set,
       day:smooth(hour,rise-.7,rise+.9)*(1-smooth(hour,set-.7,set+.9)),
       dawn:Math.exp(-(((hour-rise-.4)/.95)**2)),
       golden:Math.exp(-(((hour-set+.4)/.9)**2))
@@ -114,6 +121,24 @@ export function daylight(scene, coarse) {
 
   const blend = (target,key) => target.copy(looks.night[key]).lerp(looks.day[key],day).lerp(looks.golden[key],golden).lerp(looks.dawn[key],early)
   const number = key => mix(mix(mix(looks.night[key],looks.day[key],day),looks.golden[key],golden),looks.dawn[key],early)
+
+  // Standing under it, one sees where the sun is, so it has to be where the light comes from.
+  function under(there) {
+    const {now,orb,moon,light,height,direct} = stand, late = 1-smooth(height,4,26)
+    uniforms.orb.value.set(orb.x,orb.y,orb.z,height < -5 ? 0 : .05+.028*late)
+    uniforms.luna.value.set(moon.x,moon.y,moon.z,smooth(-height,2,10))
+    if (!there) return
+    from.copy(light)
+    sun.color.copy(now.sun)
+    // And when it goes behind a cloud, that is felt. Under a grey sky it makes no difference.
+    const open = direct*(1-.62*uniforms.rays.value.y*(1-uniforms.cover.value))
+    sun.intensity *= open
+    uniforms.direct.value.multiplyScalar(open)
+    // With neither of them up there is still the whole sky to see by.
+    uniforms.ambient.value.lerp(tinted.copy(now.middle).multiplyScalar(.7),.35*late)
+    scene.background.copy(now.glow).lerp(now.counter,.5)
+    uniforms.zenith.value.copy(now.zenith)
+  }
 
   return {
     uniforms, sun,
@@ -153,6 +178,9 @@ export function daylight(scene, coarse) {
       fill.intensity = number('fill')
       uniforms.shafts.value = number('shafts')
       uniforms.mist.value = number('mist')
+      blend(from,'from').normalize()
+      stand.at(next.hour,next.rise,next.set)
+      under(facing !== null)
       // Cloud takes the sun away and gives some of it back from everywhere at once. It
       // cools whatever colors the hour has, and does not replace them.
       const veil = uniforms.cover.value
@@ -162,14 +190,15 @@ export function daylight(scene, coarse) {
         uniforms.direct.value.multiplyScalar(1-.6*veil)
         uniforms.ambient.value.multiply(tinted.setRGB(1-.12*veil,1-.03*veil,1+.07*veil))
         fill.color.multiply(tinted.setRGB(1-.12*veil,1-.03*veil,1))
-        scene.background.multiply(tinted.setRGB(1-.24*veil,1-.17*veil,1-.1*veil))
+        // From down there more of it is seen, and it is what the far hills go into.
+        if (facing === null) scene.background.multiply(tinted.setRGB(1-.24*veil,1-.17*veil,1-.1*veil))
+        else scene.background.multiply(tinted.setRGB(1-.4*veil,1-.32*veil,1-.24*veil))
         uniforms.zenith.value.lerp(scene.background,.7*veil)
         scene.fog.color.copy(scene.background)
         uniforms.shafts.value *= 1-.9*veil
       }
       // Falling water shows the light where it comes through.
       uniforms.shafts.value *= 1+1.6*Math.min(1,uniforms.rain.value*2)*(1-veil)
-      blend(from,'from').normalize()
       uniforms.toSun.value.copy(from)
       uniforms.cloudDrift.value.set(time*.0035,time*.0016)
       // Follow in whole shadow pixels, so edges don't crawl or jump.

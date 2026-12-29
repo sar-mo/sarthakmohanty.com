@@ -1,0 +1,162 @@
+import * as THREE from 'three'
+
+/*
+ * Two sheets of painted cloud, made once. `heaps` is how fair-weather cloud looks from the
+ * side: round tops piled on a flat base, eight of them, each in a square of its own. `bellies` is what hangs overhead, from below.
+ * Both keep round lumps and not a noise, so that a cloud has a lit side and a shaded one.
+ * r is how deep inside a cloud a place is, .5 being its edge: whoever draws it can let the
+ * cloud swell or shrink by moving that line. g and b are which way the lump faces.
+ */
+const clamp = (v, a = 0, b = 1) => Math.max(a,Math.min(b,v))
+
+function dice(seed) {
+  return () => (seed = seed*16807%2147483647)/2147483647
+}
+
+/* Every lump is x, y, r and how far forward it stands. `whole`, if there is one, says which
+   way the cloud faces at a place if it were only one big lump, and how high up in it that is. */
+function stamp(w, h, lumps, whole) {
+  const depth = new Float32Array(w*h).fill(-999), inside = new Float32Array(w*h).fill(-1), ways = new Float32Array(w*h*2)
+  for (const {x,y,r,z} of lumps) {
+    const reach = r*1.7
+    for (let j = Math.floor(y-reach); j <= y+reach; j++) {
+      if (whole && (j < 0 || j >= h)) continue
+      for (let i = Math.floor(x-reach); i <= x+reach; i++) {
+        if (whole && (i < 0 || i >= w)) continue
+        const dx = (i+.5-x)/r, dy = (j+.5-y)/r, d = Math.hypot(dx,dy)
+        if (d > 1.7) continue
+        const at = ((j%h+h)%h)*w+(i%w+w)%w
+        if (1-d > inside[at]) inside[at] = 1-d
+        const front = d < 1 ? z+r*Math.sqrt(1-d*d) : z-r*(d-1)*3-99
+        if (front > depth[at]) {
+          const far = Math.max(1,d*d*1.4)
+          depth[at] = front
+          ways[at*2] = dx/far
+          ways[at*2+1] = dy/far
+        }
+      }
+    }
+  }
+  // Under the flat base it goes on as if it were cloud, or the base would count as an edge.
+  if (whole) for (let j = 0; j < base*h; j++) for (let i = 0; i < w; i++) inside[j*w+i] = inside[Math.ceil(base*h)*w+i]
+  // How far in from its edge a place is, all lumps taken together: shrinking by that keeps
+  // a cloud in one piece, and shrinking lump by lump would leave it a heap of bubbles.
+  const deep = edges(inside,w,h,!whole), data = new Uint8Array(w*h*4)
+  for (let i = 0; i < w*h; i++) {
+    let x = ways[i*2], y = ways[i*2+1], up = 0
+    if (whole) {
+      const [bx,by,high] = whole(i%w+.5,Math.floor(i/w)+.5)
+      x = x*.55+bx*.6
+      y = y*.55+by*.6
+      up = high
+    }
+    data[i*4] = clamp(.5+deep[i]/w*2.6+Math.max(0,inside[i])*.05)*255
+    data[i*4+1] = clamp(.5+.5*x)*255
+    data[i*4+2] = clamp(.5+.5*y)*255
+    data[i*4+3] = clamp(up)*255
+  }
+  return data
+}
+
+/* Going over it there and back, passing on how far the nearest edge is. */
+function edges(inside, w, h, wraps) {
+  const away = new Float32Array(w*h).fill(99)
+  const row = j => wraps ? (j+h)%h : clamp(j,0,h-1)
+  for (let turn = 0; turn < (wraps ? 4 : 2); turn++) {
+    const back = turn%2, step = back ? 1 : -1
+    for (let n = 0; n < h; n++) {
+      const j = back ? h-1-n : n, own = j*w, last = row(j+step)*w
+      for (let m = -2; m < w; m++) {
+        const i = ((back ? w-1-m : m)+w)%w, at = own+i, l = (i+w+step)%w, r = (i+w-step)%w
+        const beside = own+l, under = last+i
+        if (inside[at] > 0 !== inside[beside] > 0 || inside[at] > 0 !== inside[under] > 0) away[at] = Math.min(away[at],.5)
+        away[at] = Math.min(away[at],away[beside]+1,away[under]+1,away[last+l]+1.414,away[last+r]+1.414)
+      }
+    }
+  }
+  return away.map((d,i) => inside[i] > 0 ? d : -d)
+}
+
+function sheet(data, w, h) {
+  const map = new THREE.DataTexture(data,w,h)
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
+}
+
+// Where the flat bases are, up from the bottom of the sheet.
+export const base = .1
+
+function heaps() {
+  const size = 256, random = dice(77), w = size*4, h = size*2, data = new Uint8Array(w*h*4)
+  const between = (a, b) => a+random()*(b-a)
+  // [width, height, where it is highest, a second top], in squares. Towers, loaves and scraps.
+  const shapes = [[.94,.42,-.3,.4],[.92,.62,.16,-.5],[.96,.27,.35,-.4],[.76,.5,-.15,.6],[.96,.34,-.5,.35],[.7,.22,.1,-.6],[.94,.5,.4,-.3],[.5,.2,-.2,.5]]
+  shapes.forEach(([wide,tall,lean,second],n) => {
+    const lumps = []
+    const crown = s => Math.max(.12,(1-Math.abs(s)**4)*(.5+.5*Math.max(Math.exp(-(((s-lean)/.42)**2)),.8*Math.exp(-(((s-second)/.3)**2)))))
+    const body = Math.round(12+26*wide), under = Math.round(4+8*wide)
+    for (let i = 0; i < body+under; i++) {
+      // First a row of broad ones for it to stand on, and then the pile.
+      const low = i < under, s = ((low ? i : i-under)+between(.1,.9))/(low ? under : body)*2-1
+      const k = low ? .1 : random()**.4, up = crown(s)*tall*k
+      const r = Math.min(tall*.5,.07+.13*tall+.05*wide)*between(.75,1.3)*(1-.3*k)*(.75+.25*(1-s*s))
+      const x = .5+s*(wide*.5-r), y = base+(low ? r*.35 : Math.max(r*.3,up-r*.6)), z = (1-k)*tall*.42+between(0,.02)
+      lumps.push({x:x*size,y:y*size,r:r*size,z:z*size})
+      // Smaller ones sit along the back of the high ones, as on a cauliflower.
+      if (k > .55) for (let c = 0; c < 4; c++) {
+        const a = between(.1,3.04), q = r*between(.3,.52)
+        lumps.push({x:(x+Math.cos(a)*r*.8)*size,y:(y+Math.sin(a)*r*.8)*size,r:q*size,z:z*size})
+      }
+    }
+    const one = stamp(size,size,lumps,(x,y) => {
+      const s = (x/size-.5)/(wide*.5), v = (y/size-base)/tall
+      return [clamp(s,-1,1)*.9,clamp(v*1.5-.55,-1,1),v]
+    })
+    const from = Math.floor(n/4)*size*w+n%4*size
+    for (let j = 0; j < size; j++) data.set(one.subarray(j*size*4,(j+1)*size*4),(from+j*w)*4)
+  })
+  return {data,w,h,map:sheet(data,w,h)}
+}
+
+function bellies() {
+  const w = 256, h = 256, random = dice(311), lumps = [], high = new Float32Array(w*h)
+  const between = (a, b) => a+random()*(b-a)
+  for (let c = 0; c < 15; c++) {
+    const mx = random()*w, my = random()*h, size = between(13,34), turn = random()*3.14
+    for (let i = 0; i < 6+size*.5; i++) {
+      const a = random()*6.283, k = Math.sqrt(random()), px = Math.cos(a)*k*size*1.5, py = Math.sin(a)*k*size*.8, r = size*between(.24,.5)*(1.1-.5*k)
+      lumps.push({x:mx+px*Math.cos(turn)-py*Math.sin(turn),y:my+px*Math.sin(turn)+py*Math.cos(turn),r,z:between(0,8)})
+    }
+  }
+  // High thin cloud is combed out by the wind: single strokes, thick at one end, that bend.
+  for (let i = 0; i < 150; i++) {
+    let x = random()*w, y = Math.floor(random()*6)*43+between(-13,13), turn = between(-.12,.12)
+    const long = between(34,120), wide = between(.7,2), bend = between(-.004,.008), strong = between(.35,1)
+    for (let s = 0; s < long; s += .7) {
+      const k = s/long, r = wide*Math.sin(Math.PI*Math.min(1,k*1.1+.06))**.7*(1-.5*k), dark = strong*(1-k*.6)
+      for (let j = Math.floor(y-r-1); j <= y+r+1; j++) for (let o = 0; o < 2; o++) {
+        const at = ((j%h+h)%h)*w+((Math.floor(x)+o)%w+w)%w
+        high[at] = Math.max(high[at],dark*clamp(r+.7-Math.abs(j+.5-y)))
+      }
+      x += Math.cos(turn)*.7
+      y += Math.sin(turn)*.7
+      turn += bend*.7
+    }
+  }
+  const data = stamp(w,h,lumps)
+  for (let i = 0; i < w*h; i++) data[i*4+3] = high[i]*255
+  return {data,w,h,map:sheet(data,w,h)}
+}
+
+export const painted = () => ({heaps:heaps(),bellies:bellies()})
+
+/* What the graphics card would find there, for whoever has to know it as well. */
+export function lookUp({data,w,h,width = w,height = h}, u, v) {
+  const x = (u-Math.floor(u))*width-.5, y = (v-Math.floor(v))*height-.5, i = Math.floor(x), j = Math.floor(y), s = x-i, t = y-j
+  const at = (a, b) => data[((b+height)%height*width+(a+width)%width)*4]/255
+  return (at(i,j)*(1-s)+at(i+1,j)*s)*(1-t)+(at(i,j+1)*(1-s)+at(i+1,j+1)*s)*t
+}

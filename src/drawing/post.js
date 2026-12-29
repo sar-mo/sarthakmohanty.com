@@ -214,6 +214,11 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       vec4 here = seen(at);
       vec3 color = here.rgb;
       float wet = 1.-clamp(here.a,0.,1.);
+      if (eyeAt.w > .5) {
+        // Of the open sea only the bed counts as being there, and further out not even that.
+        vec3 ray = -toEye(worldAt(at,d));
+        color = hazed(color,ray,d < .99999 ? metres(d) : ray.y < 0. ? min(118.,(eyeAt.y+1.)/-ray.y) : 0.,haze);
+      }
       if (wet > .02) {
         vec3 p = worldAt(at,d);
         // The sea has a sky of its own on it. Toward the mouth the stream hands over to that.
