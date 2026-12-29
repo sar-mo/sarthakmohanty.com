@@ -4,7 +4,6 @@ import { breaker, breaking, shoreShader, wash as washed, water as standing } fro
 import { ocean, oceanShader } from './ocean.js'
 import { surge, surgeShader } from './surge.js'
 import { foam } from './foam.js'
-import { heaps } from './heaps.js'
 import { skyShader } from './sky.js'
 import { above } from './burn.js'
 import { dimpleShader } from './rain.js'
@@ -195,7 +194,10 @@ export function coast(coarse) {
         // At the front it is asked of the water just behind, never of the dry sand.
         vec2 behind = vec2(max(from.x,at.x+(1.5*cell.x-(s+before)/${(strip.to-strip.from).toFixed(2)})),at.y);
         float come = covered ? texture(marks,s+before < ${(cell*1.5).toFixed(3)} ? behind : from).y+drag*dt : texture(marks,at).y;
-        marked.y = come*exp(-dt*(.04+3.*(1.-smoothstep(.0,.06,foam))+2.5*smoothstep(.85,1.,foam)*smoothstep(1.,2.,s)));
+        // Evened out, or strokes and lines laid by it would swell and close into rings.
+        vec2 off = 4.*cell;
+        come = mix(come,.25*(texture(marks,at+vec2(0.,off.y)).y+texture(marks,at-vec2(0.,off.y)).y+texture(marks,at+vec2(off.x,0.)).y+texture(marks,at-vec2(off.x,0.)).y),min(.2,dt*6.)*smoothstep(.3,1.,over));
+        marked.y = come*exp(-dt*(.1+2.5*(1.-smoothstep(.0,.06,foam))+.9*smoothstep(.8,1.,foam)*smoothstep(1.,2.,s)));
         #endif
       }`
   })
@@ -458,7 +460,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
         // Foam rides on top, sliding up the sand with the sheet it lies on.
         float froth = memory.z;
-        vec2 place = spot, ride = spot;
+        vec2 place = spot;
         #ifdef HEARTY
         place = ride = foamSpot(spot);
         if (inStrip(q)) {
@@ -467,7 +469,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
           ride.x -= texture2D(printMap,there).y;
         }
         #endif
-        vec3 raft = foamOnSea(place,ride,s,edge,froth,crest,seaTime,normalize(toSun.xz+.001));
+        vec3 raft = foamOnSea(place,s,edge,froth,crest,seaTime,normalize(toSun.xz+.001));
         float dab = raft.x, tone = raft.y;
         // It stands up out of the water, and shades what is just in front of it.
         float ahead = inStrip(q) ? texture2D(shoreMap,q-vec2(${(.16/(strip.to-strip.from)).toFixed(6)},0.)).z : 0.;
@@ -479,7 +481,12 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color += mix(direct,vec3(1.,.31,.05),dusk)*(glint*mix(mix(15.,8.,dusk),3.5,night)+shimmer*.22)*(1.-dab);
 
         color += (color*2.1+.02)*vec3(.75,.85,.2)*flyLight(at);
+        #ifdef HEARTY
+        // Not so much that it burns out, or there would be nothing left to see of it.
+        color += (color*1.6+.03)*vec3(1.,.62,.34)*lampLight(at)*(1.4-.8*dab);
+        #else
         color += (color*1.6+.03)*vec3(1.,.62,.34)*lampLight(at)*(1.4+dab);
+        #endif
         color += (color+.03)*vec3(1.,.4,.12)*fireLight(at)*mix(.8,1.6,night);
         // On the darkest nights something in the water answers a footstep.
         color += vec3(.05,.55,.6)*night*smoothstep(.012,.12,abs(memory.x))*.55;
@@ -555,7 +562,6 @@ export function sea(scene, sky, shore, sparks, coarse) {
   let feet = [], waded = 0, count = null, reached = 1
   const falls = []
   const boils = []
-  let piled
 
   return {
     uniforms,
@@ -603,9 +609,6 @@ export function sea(scene, sky, shore, sparks, coarse) {
       const near = this.always || player.x < -4
       for (const mesh of meshes) mesh.visible = near
       for (const mesh of outer) mesh.visible = this.far
-      const heaped = near && foam.choice === 'heaps'
-      if (heaped) piled ??= heaps(scene,uniforms,beachShader)
-      piled?.show(heaped,player.z)
       if (!near) return
       time += dt
       shore.uniforms.seaTime.value = time

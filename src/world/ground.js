@@ -177,7 +177,13 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       if (fire.z > 0.) wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));
       diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.075,.062,.045),min(wet,puddle)*.4);
       // What the wash leaves behind on the sand.
-      if (froth > .02 && seaward(p) < .3) { vec2 raft = foamOnSand(p,p-vec2(come,0.),froth); diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x); }
+      if (froth > .02 && seaward(p) < .3) {
+        #ifdef HEARTY
+        ride = foamSpot(p)-vec2(come,0.);
+        #endif
+        vec2 raft = foamOnSand(p,froth);
+        diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x);
+      }
       if (puddle*wet*fire.w > .01) {
         vec2 drift = p+.09*vec2(sin(clock*.31+p.y*2.3),cos(clock*.27+p.x*1.9));
         float scum = smoothstep(0.,.14,fire.w-.1-.78*(.62*grain(drift*3.6)+.38*grain(drift*12.)));

@@ -2,7 +2,6 @@ import * as THREE from 'three'
 import { bank, breadth, coastShader, falls, floodShader, heading, level, run, steps, streamShader, waterline } from './terrain.js'
 import { off, wake, wakes } from './streambed.js'
 import { foam } from './foam.js'
-import { boils } from './heaps.js'
 import { skyShader } from './sky.js'
 
 // The surface is laid on in short strokes that lie along the current and go with it, and
@@ -188,10 +187,7 @@ export function stream(scene, sky, clock, stones, sparks) {
       if (bore.y > .05) for (let n = 0; n < 3; n++) { const at = off(bore.x+.1*Math.random(),(n-1+Math.random()*.6-.3)*wide); ripples.push(at.x,at.z,.2,-22*bore.y*dt) }
     })
   }
-  let boiling
   return {update(dt, focus, sea, ripples) {
-    if (foam.choice === 'heaps') boiling ??= boils(scene,{...sky,clock})
-    if (boiling) boiling.visible = foam.choice === 'heaps'
     if (focus.x < -4 && dt > 0) swell(dt,sea,ripples)
     if (Math.abs(focus.x-middle.x) > 12 || Math.abs(focus.z-run(middle.x)) > 12) return
     for (due += dt*46; due > 1; due--) {

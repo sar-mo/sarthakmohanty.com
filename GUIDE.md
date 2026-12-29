@@ -58,7 +58,7 @@ Touching an animal takes its picture and puts it in the field book: `interface/s
 
 `world/weather.js` decides when it rains and how hard, and keeps count of what has fallen: `rain` coming down, `cover` overhead, `wet` ground, and `brim`, how much stands on it. Every shader that has the sky has these. Anything new that lives outdoors should have an opinion about rain, and about the minutes after it.
 
-- `foam.js` is all the white water: clumps with hard edges in a few flat tones, never a haze. Water is painted in short strokes of one colour each.
+- `foam.js` is all the white water: hard edges in a few flat tones, never a haze. It can be drawn in several ways, one to a file in `foams/`, and `#debug` changes between them. Water is painted in short strokes of one colour each.
 - `rain.js` is the drops, `runoff.js` finds the hollows where puddles stand, `damp.js` is the wet ground, and `robot/wet.js` is how wet he is.
 - `prints.js` is what his feet leave in mud, and `drips.js` is what the oak lets go of. Toadstools swell, worms come up, and birds come down for both.
 - About a quarter of the showers by day are sunshowers, and in most of the others the clouds part once.
