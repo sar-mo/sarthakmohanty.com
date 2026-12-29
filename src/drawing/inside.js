@@ -12,6 +12,7 @@ const worn = new Set(), waiting = [], brought = new Set()
 const alone = 9
 let on = false, joined = false, built = null
 const dress = (material, much) => {
+  if (material.dress) return material.dress(much)
   if (much) material.defines.INSIDE = ''
   else delete material.defines.INSIDE
   material.needsUpdate = true
@@ -24,7 +25,7 @@ export const inside = {
   /* For a material that has an INSIDE to it. `always` is for one that is never seen from above. */
   wears(material, always = false) {
     material.defines = {...material.defines}
-    if (always || on) material.defines.INSIDE = ''
+    if (always || on) dress(material,true)
     if (!always) worn.add(material)
     return material
   },

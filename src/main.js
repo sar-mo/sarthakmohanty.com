@@ -8,6 +8,7 @@ import { portraits } from './drawing/portrait.js'
 import { finish } from './drawing/post.js'
 import { readying, within } from './drawing/ready.js'
 import { inside } from './drawing/inside.js'
+import { WebGLNodesHandler } from 'three/addons/tsl/WebGLNodesHandler.js'
 import { shadowType } from './drawing/shadows.js'
 import { watcher as watching } from './interface/camera.js'
 import { poking } from './interface/poke.js'
@@ -58,6 +59,7 @@ import { puddleTops } from './world/puddles.js'
 import { rainfall } from './world/rain.js'
 import { rainbow } from './world/rainbow.js'
 import { heavens } from './world/heavens.js'
+import { soften } from './world/soil.js'
 import { runoff } from './world/runoff.js'
 import { stream } from './world/stream.js'
 import { swing as ropeSwing } from './world/swing.js'
@@ -82,6 +84,7 @@ const renderer = new THREE.WebGLRenderer({antialias:false,depth:false})
 // Asking each shader whether it is all right makes the page wait for the answer.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = true
+if (location.search.includes('tsl')) renderer.setNodesHandler(new WebGLNodesHandler())
 renderer.shadowMap.type = shadowType
 document.body.prepend(renderer.domElement)
 const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
@@ -89,6 +92,7 @@ const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
 // The place. It is made in a few turns, so the page can show its first words meanwhile.
 const breath = () => new Promise(done => setTimeout(done))
 const light = daylight(scene,coarse)
+if (location.search.includes('tsl')) soften(light.sun.shadow)
 const moon = tides(flood,light)
 const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)

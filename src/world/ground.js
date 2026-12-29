@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { beyond } from './beyond.js'
+import { soilMaterial } from './soil.js'
 import { height, offshore, cairn } from './terrain.js'
 import { etchedShader, grainShader } from './etched.js'
 import { burnShader, burnt } from './burn.js'
@@ -254,8 +255,10 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
       // The final pass reads this to know where to put reflections.
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet*under;')
   }
+  window.soils = {old:soil,make:() => inside.wears(soilMaterial(open,{...burn.uniforms,...sky,...shore,...near,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains.map}}))}
   // Only for whoever looks out of his eyes.
-  const far = new THREE.Mesh(beyond(56),soil)
+  const laidWith = new URLSearchParams(location.search).get('tsl') === '' ? window.soils.make() : soil
+  const far = new THREE.Mesh(beyond(56),laidWith)
   far.rotation.x = -Math.PI/2
   far.updateMatrixWorld()
   far.matrixAutoUpdate = far.visible = false
@@ -267,7 +270,7 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
     const {value, done} = tiles.next(), strip = []
     if (value) strips.push(strip)
     for (const tile of value ?? []) {
-      const mesh = new THREE.Mesh(tile,soil)
+      const mesh = new THREE.Mesh(tile,laidWith)
       mesh.rotation.x = -Math.PI / 2
       mesh.updateMatrixWorld()
       // It never moves, so that need not be worked out again every frame.
