@@ -93,6 +93,17 @@ nav{z-index:2}
 <body class="intro loading"><div id="veil"></div>
 <section id="intro"><div class="words"><h1><span>Hi, I’m </span><b>Sarthak</b><span>.</span></h1><p>I do machine learning at Google in San Francisco.</p><button type="button" disabled>Loading</button></div></section>
 <header><div><b>Sarthak</b><span> Mohanty</span></div></header>
+<div id="tools">
+  <button id="find" aria-expanded="false" aria-controls="places">Find things</button>
+  <button id="notes" aria-haspopup="dialog">Field notes</button>
+  <button id="snap" aria-label="Take photo" title="Take photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+</div>
+<div id="places" hidden></div><output id="found" role="status"></output>
+<dialog id="book" aria-labelledby="title"><form method="dialog"><button>Close</button></form><h2 id="title">Field notes</h2>
+  <div id="photo" hidden><img alt="Your latest picture of the meadow"><a download="meadow.jpg">Download photo</a> · Replaced on the next shot or reload</div>
+  <h3>In the meadow</h3><div id="pages"></div>
+  <h3>Through the lens</h3><p>Use the camera to catch these moments.</p><div id="moments"></div>
+</dialog>
 <button id="sound" type="button" aria-pressed="true" aria-label="Turn sound off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.300L12 18.500v-13L7.300 9.500z"/><path class="waves" d="M15.300 9.200a4 4 0 0 1 0 5.600M17.900 6.700a7.500 7.500 0 0 1 0 10.600"/><path class="off" d="M16 9.700l4.600 4.600M20.600 9.700 16 14.300"/></svg></button>
 <button id="light" type="button" aria-label="Switch between day and night"><svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.8 8.8 0 0 1 9.4 3.5a8.8 8.8 0 1 0 11.1 11.1z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5"/></svg></button>
 <nav aria-label="Social profiles">

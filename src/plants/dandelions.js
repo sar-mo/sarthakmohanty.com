@@ -305,9 +305,15 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
     heads,
     /* How much of the clearing is ready to be run through. */
     get ripeness() { return clocks.filter(ripe).length/clocks.length },
+    get ready() { return clocks.some(ripe) },
     /* Blow on whatever is within reach. */
     puff(point, reach, x, z) {
-      for (const head of clocks) if (ripe(head) && Math.hypot(head.x-point.x,head.z-point.z) < reach) release(head,x,z)
+      let blown = false
+      for (const head of clocks) if (ripe(head) && Math.hypot(head.x-point.x,head.z-point.z) < reach) {
+        release(head,x,z)
+        blown = true
+      }
+      return blown
     },
     /* A shot strips everything along its path. */
     shock(from, direction, length) {

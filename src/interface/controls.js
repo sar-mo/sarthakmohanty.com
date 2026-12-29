@@ -47,8 +47,8 @@ export function controls({canvas, watcher, coarse, door, busy, touched}) {
     if (event.pointerType === 'touch') return
     track(event)
     if (event.pointerType === 'mouse' && event.button === 0) {
+      if (!door.open && touched(event.clientX,event.clientY,document.body.classList.contains('driven'))) return
       clicking = true
-      if (!door.open && !document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       canvas.setPointerCapture(event.pointerId)
     }
   })
@@ -57,6 +57,7 @@ export function controls({canvas, watcher, coarse, door, busy, touched}) {
   window.addEventListener('keydown', event => {
     // Shortcuts belong to the browser. A Mac never says when their letter comes
     // back up, so it would be held down for good.
+    if (event.target instanceof HTMLElement && event.target.closest('dialog')) return keys.clear()
     if (event.metaKey || event.ctrlKey || event.altKey) return keys.clear()
     const key = event.key.toLowerCase()
     // Runs. Nobody is told; people try it anyway.

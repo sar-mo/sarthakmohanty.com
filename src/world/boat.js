@@ -133,7 +133,7 @@ export function boat({zoo, life, puddles, sea, robot, wind}) {
     // A visitor can put the leaf in, but cannot take it away mid-voyage.
     launch(x, z) {
       if (phase !== 'none' || x < -16 || bank(x,z) > -wide || steps.some(s => Math.hypot(x-s.x,z-s.z) < s.r+wide)) return
-      begin(x,z)
+      return begin(x,z)
     },
     /* 'none', 'afloat', or 'out' at sea. */
     get phase() { return phase },

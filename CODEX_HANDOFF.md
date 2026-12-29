@@ -21,3 +21,14 @@ Based on Claude's rain-polish at 25d218d. No changes to Claude's branch or main.
 Built on 389d273. Tap or click open stream water away from stepping stones to set one oak leaf afloat, even on a dry day. Tap beside it to push it with the existing ripples. The same boat must finish its voyage before another can start. Natural launches still work. No new models, controls, timers or render passes.
 
 Verified in phone-size Chromium with simulated touch at x=2.5 on the stream. A tap launched the leaf, a second did not reset it, and it moved with the water. No console errors during the check. Try the small-screen gestures on device. If launching without rain feels too common, consider limiting launches to damp ground. To leave this experiment out, use codex/rain-polish instead.
+
+## codex/field-notes — optional visitor experiment by Codex
+
+Based on codex/interactions at 1086938. The only new work after that commit is this experiment. No changes to Claude’s branches or the live site. Keep it separate for review.
+
+- After Explore, choose Find things. Up to three labels follow objects in view. Click the label or tap its tip. Hide hints returns to the normal view. Seed 7 at hour 13 starts near the oak, swing and dandelions on desktop. On a tall phone, look for the stream and a pebble first.
+- Shake the oak, push the swing in its direction of travel, kick a stone, stir a gust at a flower, blow a clearing of dandelion seeds or launch a leaf. The swing, tree, dandelions and water also record ordinary interactions with hints off. The visitor never commands a robot scene.
+- Field notes remembers six discoveries and three photo marks in localStorage under meadow-notes. The camera takes the next rendered frame without UI and opens the book. Only the latest JPEG stays in memory. Download before another shot or a reload. Nothing is uploaded. Rain in sunshine includes breaks in cloud cover. Rainbow checks the foot in frame and strength, not pixel occlusion.
+- src/interface/notes.js owns the prompts, collection and shutter. No new 3D draws, dependencies or continuous image capture. Projection only runs with hints open. The book leaves the simulation running.
+- Verified all six actions across camera positions, a mouse click while driving without firing, touch on a label and on the stream, saved notes after reload and Escape. Checked a real rendered phone-size photo and sunshower mark. Forced a downpour and rainbow to test their marks with rendering skipped. Build and source checks passed. See Actions for the full suite on this revision.
+- Still worth checking on a physical phone: moving labels under a thumb, notch clearance, sustained frame rate, JPEG download and whether Find things earns its screen space. To omit the whole experiment use codex/interactions. No publishing approval.
