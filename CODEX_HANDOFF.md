@@ -15,3 +15,9 @@ Based on Claude's rain-polish at 25d218d. No changes to Claude's branch or main.
 - Offline Web Audio render of isolated rain at intensity .82 with a fixed seed: about +1 dB during a full gust in the open, almost unchanged under the oak. Listen on speakers and headphones before choosing the mix. No subjective listening or physical phone test here.
 - Try phone heat, FPS and pinch vs walking on real hardware. Check the hat at night and coast, rainbow and puddle edges on mobile GPUs. No decision to publish.
 - Optional codex/interactions branches from this work. Review it separately. No personal content or minigames added.
+
+## codex/interactions — optional leaf boat
+
+Built on 389d273. Tap or click open stream water away from stepping stones to set one oak leaf afloat, even on a dry day. Tap beside it to push it with the existing ripples. The same boat must finish its voyage before another can start. Natural launches still work. No new models, controls, timers or render passes.
+
+Verified in phone-size Chromium with simulated touch at x=2.5 on the stream. A tap launched the leaf, a second did not reset it, and it moved with the water. No console errors during the check. Try the small-screen gestures on device. If launching without rain feels too common, consider limiting launches to damp ground. To leave this experiment out, use codex/rain-polish instead.

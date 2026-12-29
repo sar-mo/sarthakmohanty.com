@@ -138,7 +138,7 @@ const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
-const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
+const touched = poking({launch:(x,z) => wild?.kinds.boat?.launch(x,z), camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,

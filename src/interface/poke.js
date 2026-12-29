@@ -6,7 +6,7 @@ import { height, surface } from '../world/terrain.js'
  * and he carries on. But the grass shivers, water rings, clocks come apart, and whoever
  * was sitting there finds somewhere else to sit.
  */
-export function poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips, wetness}) {
+export function poking({launch, camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips, wetness}) {
   const from = new THREE.Vector3(), way = new THREE.Vector3(), at = new THREE.Vector3(), across = new THREE.Vector3()
   const near = (thing, reach) => Math.hypot(thing.x-at.x,thing.z-at.z) < reach
   // Down along the line of sight until there is ground, or water, in the way.
@@ -59,5 +59,6 @@ export function poking({camera, burn, flowers, clocks, flock, life, oak, plank, 
       flower.nudge(dx/d*(1.7-d)*1.6,dz/d*(1.7-d)*1.6)
     }
     life.startle(at,1.7,null,.55)
+    if (wet) launch(at.x,at.z)
   }
 }

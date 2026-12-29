@@ -68,9 +68,9 @@ export function boat({zoo, life, puddles, sea, robot, wind}) {
   }
   const current = (x, z, stones, target) => target.set(-(lines(x,z+.04,stones)-lines(x,z-.04,stones))/.08,0,(lines(x+.04,z,stones)-lines(x-.04,z,stones))/.08)
 
-  function begin(x = 27) {
+  function begin(x = 27, z) {
     if (phase !== 'none') return false
-    at.set(x,0,run(x)+between(-.3,.3)*breadth(x))
+    at.set(x,0,z ?? run(x)+between(-.3,.3)*breadth(x))
     current(at.x,at.z,false,going)
     phase = 'afloat'
     age = spin = whirl = turned = up = rising = snags = slippery = bay = idle = over = eddy.pull = eddy.lasts = 0
@@ -130,6 +130,11 @@ export function boat({zoo, life, puddles, sea, robot, wind}) {
 
   return {
     at, going, begin, nudge,
+    // A visitor can put the leaf in, but cannot take it away mid-voyage.
+    launch(x, z) {
+      if (phase !== 'none' || x < -16 || bank(x,z) > -wide || steps.some(s => Math.hypot(x-s.x,z-s.z) < s.r+wide)) return
+      begin(x,z)
+    },
     /* 'none', 'afloat', or 'out' at sea. */
     get phase() { return phase },
     get stuck() { return !!held },
