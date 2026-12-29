@@ -23,6 +23,8 @@ export function eyes(scene, above, glass, calm) {
   let sent = null, peering = 0, peered = 0
   // How much further up his neck goes to see into something.
   let craned = 0
+  // How high the ground is under him, and how fast it goes down.
+  let stood = 0, falling = 0
   // A step, or a bump: down, forward and a nod, each on a soft spring.
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
@@ -181,6 +183,11 @@ export function eyes(scene, above, glass, calm) {
       loose.lerp(to,easing(24-12*own,dt))
       camera.position.x += loose.x*(1-.6*own)-to.x
       camera.position.z += loose.z*(1-.6*own)-to.z
+      // Coming off a ledge or down a bank, he sinks into his knees where it levels out.
+      const drop = fresh ? 0 : ((ground-stood)/dt-falling)*easing(12,dt)
+      stood = ground
+      falling = fresh ? 0 : falling+drop
+      if (drop > 0 && falling < 0 && !calm.matches) dip.velocity -= .4*drop
       if (!calm.matches) tread(feet,pace,at)
       const still = 1-smoothstep(pace,.1,.8)
       dip.step(dt,calm.matches ? 0 : .007*still*Math.sin(time*1.5))
