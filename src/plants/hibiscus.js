@@ -698,8 +698,8 @@ export function hibiscus(world) {
         clock = day*24+hour
       }
       const d = Math.hypot(robot.at.x-at.x,robot.at.z-at.z)
-      bush.visible = d < 30
-      flowers.visible = d < 34
+      bush.visible = d < 60
+      flowers.visible = d < 60
       // Wind leans the whole bush; whatever touches it sets it shivering.
       const gust = wind?.at(at) ?? 0, breeze = .035+.03*Math.sin(time*.37)*Math.sin(time*.23+1)
       vx += ((.94*(breeze+gust*.3*(1+.3*Math.sin(time*9)))-lean.x)*42-vx*3.4)*dt

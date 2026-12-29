@@ -49,7 +49,7 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
       }
     },
     update(dt, time, feet, moving, gusts) {
-      mesh.visible = moving.x < -4
+      mesh.visible = this.always || moving.x < -4
       if (!mesh.visible) return
       leaves.forEach((leaf,i) => {
         const {at,speed,turn} = leaf

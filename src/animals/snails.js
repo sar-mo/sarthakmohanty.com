@@ -383,7 +383,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
         for (const what of ['alarm','seen','held','wave']) snail[what] = Math.max(0,snail[what]-dt)
         if (thinking) think(snail)
         // Far off it carries on, but nobody has to see how.
-        const near = flat(robot.at,snail.at) < 18
+        const near = flat(robot.at,snail.at) < Math.max(18,life.now.far)
         crawl(snail,dt)
         if (near || snail.out < 1) pose(snail,dt,time)
       }

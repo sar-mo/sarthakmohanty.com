@@ -5,6 +5,8 @@ import { waterShader } from '../world/water.js'
 import { currentShader } from '../world/stream.js'
 import { dimpleShader } from '../world/rain.js'
 import { bowShader } from '../world/rainbow.js'
+import { heavensShader } from '../world/heavens.js'
+import { twin } from './twin.js'
 
 const screen = `
   varying vec2 at;
@@ -34,7 +36,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     image:{value:frame.texture}, depth:{value:frame.depthTexture},
     toWorld:{value:new THREE.Matrix4()}, toScreen:{value:new THREE.Matrix4()},
     view:{value:new THREE.Vector3()}, sideways:{value:new THREE.Vector3()}, upward:{value:new THREE.Vector3()}, texel:{value:new THREE.Vector2()},
-    sunColor:{value:sun.color}, haze:{value:scene.background}, clock:{value:0}, centre:{value:new THREE.Vector3()}, focus:{value:.4}, simple:{value:0}
+    sunColor:{value:sun.color}, haze:{value:scene.background}, clock:{value:0}, centre:{value:new THREE.Vector3()}, focus:{value:.4}, simple:{value:0},
+    // Where it is seen from, if that is a place and not just a direction, and how far it reaches.
+    eyeAt:{value:new THREE.Vector4()}, range:{value:new THREE.Vector2()}
   }
   const common = `
     varying vec2 at;
@@ -43,8 +47,13 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     uniform vec3 view, sideways, upward, sunColor, haze;
     uniform vec2 texel;
     uniform float clock, focus, simple;
+    uniform vec4 eyeAt;
+    uniform vec2 range;
     ${skyShader}
     vec3 worldAt(vec2 uv, float d) { vec4 p = toWorld*vec4(vec3(uv,d)*2.-1.,1.); return p.xyz/p.w; }
+    vec3 toEye(vec3 p) { return eyeAt.w > .5 ? normalize(eyeAt.xyz-p) : view; }
+    // How far in it is, in metres. From one place, depth is not evenly spread.
+    float metres(float d) { return eyeAt.w > .5 ? range.x*range.y/(range.y-d*(range.y-range.x)) : range.x+d*(range.y-range.x); }
     // An ordered pattern hides the gaps between samples, and suits the pixels.
     float weave(vec2 p) { return fract(52.9829189*fract(dot(floor(p),vec2(.06711056,.00583715)))); }
   `
@@ -104,11 +113,12 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       shaft = (.12+1.5*smoothstep(.47,.64,streak))*shaft*(.1*smoothstep(-25.,-19.5,p.x)+fade)*(1.-simple);
       // The lantern hangs in the damp air too.
       if (lamp > .01) {
-        float nearest = dot(lampAt+lampTo*1.6-p,view);
+        vec3 back = toEye(p);
+        float nearest = dot(lampAt+lampTo*1.6-p,back);
         float beam = 0.;
         for (int i = 0; i < 6; i++) {
           float t = nearest+((float(i)+jitter)/6.-.5)*4.;
-          if (t > 0.) beam += lampLight(p+view*t);
+          if (t > 0.) beam += lampLight(p+back*t);
         }
         bright += vec3(1.,.5,.2)*beam*.055;
       }
@@ -127,7 +137,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       gl_FragColor = sum;
     }`)
 
-  const compose = pass({...shared,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector3()}},`
+  const own = twin(renderer,scene)
+  const compose = pass({...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector3()},bowWay:{value:new THREE.Vector3()}},`
     ${common}
     ${sane}
     uniform sampler2D glow;
@@ -139,13 +150,18 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${currentShader}
     ${dimpleShader}
     ${bowShader}
+    ${heavensShader}
+    uniform sampler2D ownMap;
+    uniform mat4 ownScreen;
+    uniform float ownLevel;
     // Damp sand only shows what stands right on it; open water shows it all.
-    vec3 mirror(vec3 p, vec2 at, vec2 slope, float far) {
+    vec3 mirror(vec3 p, vec2 lie, vec2 slope, float far) {
       // Barely moving water, ruffled when a gust goes over it.
-      float ruffle = .012+.09*gustAt(at);
-      vec3 normal = normalize(vec3(sin(at.x*9.+clock*1.3+sin(at.y*7.))*ruffle,1.,cos(at.y*11.-clock*1.1)*ruffle)-vec3(slope.x,0.,slope.y)*.75);
-      vec3 ray = reflect(-view,normal);
-      vec3 sky = mix(haze,ambient*mix(vec3(.95,1.25,1.6),vec3(1.6),night),.6)*mix(.75,1.,cloudLight(p));
+      float ruffle = .012+.09*gustAt(lie);
+      vec3 normal = normalize(vec3(sin(lie.x*9.+clock*1.3+sin(lie.y*7.))*ruffle,1.,cos(lie.y*11.-clock*1.1)*ruffle)-vec3(slope.x,0.,slope.y)*.75);
+      vec3 ray = reflect(-toEye(p),normal);
+      vec3 sky = eyeAt.w > .5 ? heavensAt(normalize(vec3(ray.x,abs(ray.y)+.02,ray.z)),sunColor,haze,clock)
+        : mix(haze,ambient*mix(vec3(.95,1.25,1.6),vec3(1.6),night),.6)*mix(.75,1.,cloudLight(p));
       sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
       // Fireflies are only points of light, so find them along the ray directly.
       for (int i = 0; i < 8 && night > .05; i++) {
@@ -153,18 +169,34 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         float off = length(v-ray*max(0.,dot(v,ray)));
         sky += (vec3(1.,.95,.42)*1.6*(1.-smoothstep(.02,.08,off))+vec3(.62,.8,.14)*.35*exp(-off*off*22.))*flies[i].w;
       }
-      float t = .1;
+      if (bow.y > .002) sky = bowOver(sky,p+ray*30.,-ray,30.,ambient*.55+direct*.6,clock);
+      // Whatever stands behind the water comes into it bit by bit. A blade of grass that is
+      // only just hit is only just there, so nothing jumps when the wind moves it.
+      vec3 sum = vec3(0.);
+      float t = .1, left = 1., rim = far > 6. ? .9 : far > 3. ? 3. : .2, end = min(far,far > 6. ? 3.4 : 5.);
       for (int i = 0; i < 30; i++) {
-        t += .17;
-        if (t > far) break;
+        t += .06+.0095*float(i);
+        if (t > far || left < .04) break;
         vec4 q = toScreen*vec4(p+ray*t,1.);
         vec3 s = q.xyz/q.w*.5+.5;
         if (s.x < 0. || s.x > 1. || s.y > 1.) break;
-        float behind = s.z-texture2D(depth,s.xy).r;
-        // Depth covers 120 units; only count things that are close behind.
-        if (behind > .0006 && behind < .0055) return mix(texture2D(image,s.xy).rgb,sky,smoothstep(far > 6. ? .9 : far > 3. ? 3. : .2,min(far,far > 6. ? 3.4 : 5.),t));
+        // Only count things that are close behind.
+        float behind = metres(s.z)-metres(texture2D(depth,s.xy).r);
+        float hit = smoothstep(.02,.16,behind)*(1.-smoothstep(.5,.85,behind))*(1.-smoothstep(rim,end,t));
+        if (hit < .01) continue;
+        vec2 beside = vec2(texel.x*1.5,0.);
+        vec3 seen_ = texture2D(image,s.xy).rgb*.5+(texture2D(image,s.xy+beside).rgb+texture2D(image,s.xy-beside).rgb)*.25;
+        sum += min(seen_,vec3(4.))*hit*left;
+        left *= 1.-hit;
       }
-      return sky;
+      vec3 shown = sum+sky*left;
+      // And himself, if these are his own eyes.
+      if (abs(p.y-ownLevel) < .1) {
+        vec4 q = ownScreen*vec4(p,1.);
+        vec4 him = texture2D(ownMap,q.xy/q.w*.5+.5+normal.xz*.09);
+        shown = mix(shown,him.rgb,clamp(him.a,0.,1.));
+      }
+      return shown;
     }
     void main() {
       float d = texture2D(depth,at).r;
@@ -178,23 +210,19 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         // Foam is not a mirror. It is the only thing out there that hides the bed altogether.
         if (runs) wet *= (1.-.85*saltAt(p.xz,clock))*(1.-smoothstep(.96,.99,wet));
         vec2 slope = slopeAt(p.xz);
-        // What it shows is broken up by the same strokes as it is painted in. A puddle has
-        // broad ones, and they lie still.
-        vec3 stroke = runs ? strokeAt(p.xz,vec2(.52,.085),clock*.6) : strokeAt(p.xz,vec2(.8,.12),0.);
-        vec2 lie = wet > .36 ? mix(p.xz,stroke.xy,runs ? .85 : 1.) : p.xz;
+        // The stream shows things in the strokes it is painted in. A puddle lies still, and is smooth.
+        vec3 stroke = runs ? strokeAt(p.xz,vec2(.52,.085),clock*.6) : vec3(p.xz,.5);
+        vec2 lie = runs ? mix(p.xz,stroke.xy,.7) : p.xz;
         if (runs) slope += currentAt(lie);
         vec3 dimples = dimplesAt(p.xz,clock,rain*smoothstep(.36,.6,wet));
         slope += dimples.xy*.75;
-        // And it is seen in dabs, or every blade on the bank would leave a speck of its own.
-        vec3 from = p;
-        if (wet > .36) from.xz = strokeAt(p.xz,vec2(.19,.07),runs ? clock*1.64 : 0.).xy;
-        vec3 shown = mirror(from,lie,slope,runs ? 6.4 : wet < .36 ? 1.9 : 5.4);
+        vec3 shown = mirror(p,lie,slope,runs ? 6.4 : wet < .36 ? 1.9 : 5.4);
         color = mix(color,runs ? shown*vec3(.8,.98,.95) : shown,wet*.62);
         // Waves are shaded like any surface: brighter toward the light.
         float facing = -dot(slope,normalize(toSun.xz));
         color *= 1.+wet*clamp(facing*1.5,-.36,.6);
         color += wet*sunColor*pow(max(0.,facing),3.)*.5;
-        if (wet > .36) color *= 1.+(stroke.z-.5)*(runs ? .2 : .1);
+        if (runs) color *= 1.+(stroke.z-.5)*.2;
         color += dimples.z*(ambient*.42+direct*.2*cloudLight(p));
       }
       // Fog lies in the low places before the sun has got to it. Whatever stands
@@ -216,9 +244,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         float drift = textureLod(cloudMap,p.xz*.035-vec2(clock*.05,-clock*.018),0.).r;
         color = mix(color,haze*.96,rain*mix(.35,1.,cover)*(.02+.14*smoothstep(3.,14.,length(p.xz-centre.xz)))*(.55+.9*drift));
       }
-      if (bow.z > .002) {
-        float drift = textureLod(cloudMap,at*vec2(.5,.3)+vec2(clock*.004,0.),0.).r;
-        color = bowOver(color,at,texel.y/texel.x,(d-focus)*120.,smoothstep(.35,.62,drift),ambient*.55+direct*.5);
+      if (bow.y > .002) {
+        vec3 p = worldAt(at,d);
+        color = bowOver(color,p,toEye(p),eyeAt.w > .5 ? distance(p,eyeAt.xyz) : 99.,ambient*.55+direct*.6,clock);
       }
       vec4 light = texture2D(glow,at);
       color += light.rgb*mix(.55,1.1,night);
@@ -298,9 +326,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
 
   return {
     simplify(amount) { shared.simple.value = amount },
-    frame, materials:[gather,compose,lens,soften], last:enlarge,
+    own, frame, materials:[gather,compose,lens,soften], last:enlarge,
     set waves(value) { compose.uniforms.waves.value = value },
-    set bow(value) { compose.uniforms.bow = value },
+    set bow({light, way}) { compose.uniforms.bow = light; compose.uniforms.bowWay = way },
     steady:true,
     /* The picture has a spare pixel on every side to slide into. */
     get size() { return `${frame.width}×${frame.height}` },
@@ -316,7 +344,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       for (const glow of glows) glow.setSize(Math.ceil(width/2),Math.ceil(height/2))
     },
     /* Through somebody else's eyes, if there is a second camera. `sharp` leaves out the blur, for a photograph. */
-    render(time, focus, {eye, sharp} = {}) {
+    render(time, focus, {eye, sharp, water = null} = {}) {
       shared.clock.value = time
       shared.centre.value.copy(focus)
       const slide = enlarge.uniforms.slide.value.set(0,0)
@@ -334,13 +362,13 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       const seen = eye ?? camera, simple = shared.simple.value
       // Shafts and blur are worked out for looking down from afar.
       if (eye) shared.simple.value = 1
-      // And the rainbow is where it is for us, not for him.
-      const {bow} = compose.uniforms, {z:strength} = bow.value
-      if (eye) bow.value.z = 0
+      shared.eyeAt.value.setFromMatrixPosition(seen.matrixWorld).w = seen.isPerspectiveCamera ? 1 : 0
+      shared.range.value.set(seen.near,seen.far)
       shared.toScreen.value.multiplyMatrices(seen.projectionMatrix,seen.matrixWorldInverse)
       shared.toWorld.value.copy(shared.toScreen.value).invert()
       seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
       shared.focus.value = (camera.position.clone().sub(focus).dot(shared.view.value)-camera.near)/(camera.far-camera.near)
+      own.draw(seen,eye ? water : null)
       renderer.setRenderTarget(frame)
       renderer.render(scene,seen)
       const shadows = renderer.shadowMap.autoUpdate
@@ -361,7 +389,6 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       run(enlarge,null)
       renderer.shadowMap.autoUpdate = shadows
       shared.simple.value = simple
-      bow.value.z = strength
     }
   }
 }

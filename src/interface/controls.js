@@ -82,6 +82,12 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     /* Whether a finger has asked for him, by resting on somewhere. A mouse button alone
        does not. */
     get calling() { return !!thumb.aim && !door.open },
+    /* How far up or down the visitor would like to look, from -1 to 1. A finger has to be
+       pointing. Without one it goes back to the middle. */
+    get lift() {
+      const finger = thumb.aim
+      return finger ? 1-finger.y/innerHeight*2 : document.body.classList.contains('thumbs') ? 0 : pointer.y
+    },
     /* Which way to go, over the ground. Nowhere, until the visitor has come in. */
     read() {
       direction.set(held('d','right')-held('a','left'),0,held('s','down')-held('w','up'))

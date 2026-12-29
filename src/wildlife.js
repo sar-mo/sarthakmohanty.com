@@ -69,8 +69,10 @@ export async function wildlife(world) {
   const cost = {}
   return {
     kinds, cost, world,
-    update(dt, time, focus, reach) {
+    /* `far` is from how far off the smallest of them have to be there, if it is further than usual. */
+    update(dt, time, focus, reach, far) {
       const {life, light} = world
+      life.now.far = far
       life.heat(dt,world.blaze)
       life.now.hour = light.hour
       life.now.night = light.night

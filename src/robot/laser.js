@@ -121,7 +121,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
   let length = 32
   let barred = false
   const muzzle = new THREE.Vector3()
-  const recoil = new THREE.Vector3()
+  const recoil = new THREE.Vector3(), along = new THREE.Vector3()
   const turn = new THREE.Quaternion()
 
   // What an impact is made of. One of each is kept, never shown, so the first
@@ -247,7 +247,10 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
   }
 
   let smoking = 0
-  const update = (dt,head,holding) => {
+  // `inside` is for whoever looks out of the same eye. All of it would be in his face, so
+  // it gathers a little way off and lower down, and goes from there.
+  const update = (dt,head,holding,inside = false) => {
+    const off = inside ? 1.5 : 0, low = inside ? .46 : 0, small = inside ? .3 : 1
     uniforms.clock.value += dt
     const before = remaining
     remaining = Math.max(0,remaining-dt)
@@ -268,20 +271,21 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       // Swells, then draws in to a point just before it goes.
       const breath = power < .82 ? smooth(power,0,.82) : 1-.8*smooth(power,.82,1)
       const quiver = 1+.1*Math.sin(uniforms.clock.value*70)*power
-      charge.position.copy(origin).addScaledVector(direction,.13)
+      charge.position.copy(origin).addScaledVector(direction,.13+off)
+      charge.position.y -= low
       light.position.copy(charge.position)
-      halo.scale.setScalar((.4+2.5*breath)*quiver)
+      halo.scale.setScalar((.4+2.5*breath)*quiver*small)
       light.intensity = 26*power*power
       turn.setFromUnitVectors(outward,direction)
       iris.quaternion.copy(turn)
-      iris.scale.setScalar(.13+1.25*(1-power)**1.6)
+      iris.scale.setScalar((.13+1.25*(1-power)**1.6)*small)
       iris.material.opacity = smooth(power,.05,.35)
       for (const {mote,angle,tilt,offset} of motes) {
         const fall = (elapsed*2.1+offset)%1
-        const radius = 1.45*(1-fall)**1.5
+        const radius = 1.45*(1-fall)**1.5*(inside ? .5 : 1)
         const spin = angle+fall*2.6
         mote.position.set(Math.cos(spin)*radius,Math.sin(spin)*radius,.55*tilt*radius).applyQuaternion(turn)
-        mote.scale.setScalar((.016+.04*fall)*smooth(power,0,.2)*(power > .9 ? 0 : 1))
+        mote.scale.setScalar((.016+.04*fall)*smooth(power,0,.2)*(power > .9 ? 0 : 1)*(inside ? .6 : 1))
       }
     }
 
@@ -308,9 +312,13 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       muzzle.copy(origin).addScaledVector(direction,slid)
     }
     if (beam.visible) {
-      const reach = length-muzzle.clone().sub(origin).dot(direction)
-      beam.quaternion.setFromUnitVectors(up,direction)
-      beam.position.copy(muzzle).addScaledVector(direction,reach/2)
+      // From wherever it starts to where it ends, which is the same for everybody.
+      along.copy(origin).addScaledVector(direction,length)
+      muzzle.addScaledVector(direction,Math.min(off,length*.5))
+      muzzle.y -= low
+      const reach = along.sub(muzzle).length()
+      beam.quaternion.setFromUnitVectors(up,along.normalize())
+      beam.position.copy(muzzle).addScaledVector(along,reach/2)
       beam.scale.y = reach
       uniforms.span.value = reach
     }

@@ -51,6 +51,7 @@ import { streaks } from './world/streaks.js'
 import { puddleTops } from './world/puddles.js'
 import { rainfall } from './world/rain.js'
 import { rainbow } from './world/rainbow.js'
+import { heavens } from './world/heavens.js'
 import { runoff } from './world/runoff.js'
 import { stream } from './world/stream.js'
 import { swing as ropeSwing } from './world/swing.js'
@@ -108,7 +109,7 @@ const stones = pebbles(scene,obstacles)
 obstacles.push(plank.core,...buried.obstacles,...large)
 for (const {center,radius} of buried.obstacles) lumps.push({x:center.x,z:center.z,r:radius-.8})
 await breath()
-const player = new THREE.Vector3(0,0,4), across = new THREE.Vector3()
+const player = new THREE.Vector3(0,0,4)
 focus.copy(player).setY(height(player.x,player.z) + .82)
 const flock = butterflies(scene,flowers,obstacles,new THREE.Vector3(0,0,4))
 const glowing = fireflies(scene,light.uniforms,flock.flock,coarse)
@@ -128,8 +129,8 @@ oak.adrift = adrift.take
 sea.around(buried.wet)
 const mud = prints(scene,light.uniforms,sparks)
 const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
-const bow = rainbow(light.uniforms,weather)
-post.bow = bow.light
+const bow = rainbow(light.uniforms,weather,view)
+post.bow = bow
 const blow = gusty({gusts,flowers,sparks,focus})
 
 // The visitor, and the robot they came to see. He has a head and a mind once he
@@ -141,7 +142,7 @@ const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
-const eyes = looking(scene)
+const eyes = looking(scene,heavens(scene,light.uniforms,light.sun))
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
 const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
@@ -180,6 +181,7 @@ const arrival = loadRobot().then(made => {
   wire = cable(him,head)
   weld(him,['Yaw_bearing'])
   weld(head,['Light','Aerial'])
+  post.own.of(him)
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
@@ -274,7 +276,7 @@ function frame(now) {
   // The world, and what he does to it.
   gusts.update(dt,focus)
   weather.update(dt)
-  bow.update(dt,across.setFromMatrixColumn(camera.matrixWorld,0))
+  bow.update(dt,player)
   if (body) rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
   rain.update(dt,time,focus)
   lawn.update(time)
@@ -306,7 +308,7 @@ function frame(now) {
   burn.uniforms.blastAge.value += dt
   sparks.update(dt)
   bendFlowers(dt)
-  wild?.update(dt,time,focus,camera.right/Math.min(1,glance.zoom)*1.1+3)
+  wild?.update(dt,time,focus,eyes.on ? 60 : camera.right/Math.min(1,glance.zoom)*1.1+3,eyes.on ? 45 : 0)
   dust.update(dt)
 
   // Where it is all seen from.
@@ -314,7 +316,7 @@ function frame(now) {
   watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.drive, friend:driven ? null : mind?.beside, frame:driven ? null : mind?.frame, framing:door.update(dt), fire, close:mind?.close ?? 1, glance:glanced})
   sparks.scale.value = glowing.scale.value = drops.scale.value = watcher.grain*glanced
   // From further back there is sea in the picture sooner.
-  sea.always = watcher.wide/glanced > 1.05
+  adrift.always = sea.always = eyes.on || watcher.wide/glanced > 1.05
   light.update(dt,time,focus)
   if (light.night > .5 !== dark) { document.body.classList.toggle('night',dark = light.night > .5); nameToggle() }
   camera.updateMatrixWorld()
@@ -325,7 +327,7 @@ function frame(now) {
     mind.apply(dt,fire.locked)
     wire.update(dt)
   }
-  fire.update(dt,head,firing && driven)
+  fire.update(dt,head,firing && driven,eyes.on)
   // The hum of it winding up lifts every head for a moment before the shot.
   if (fire.charge > .3 && !hummed && !fire.locked) { hummed = true; life.startle(player,9,'hum',.42) }
   else if (fire.charge < .1) hummed = false
@@ -349,8 +351,8 @@ function frame(now) {
   }
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,(camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
-  if (eyes.on && head) eyes.update(head)
-  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, sharp:spots.ready})
+  if (eyes.on && head) eyes.update(dt,time,head,controls.lift)
+  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, sharp:spots.ready, water:eyes.on ? eyes.water : null})
   spots.update(dt)
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready()

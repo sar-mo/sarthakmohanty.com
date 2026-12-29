@@ -961,7 +961,7 @@ export function spider(world) {
     get doing() { return state },
     get step() { return done+'/'+jobs.length },
     update(dt, time) {
-      near = Math.hypot(robot.at.x-middle.x,robot.at.z-middle.z) < 15
+      near = Math.hypot(robot.at.x-middle.x,robot.at.z-middle.z) < Math.max(15,life.now.far)
       net.visible = she.root.visible = near
       if ((thought += dt) > (near ? .1 : .5)) {
         think(thought)

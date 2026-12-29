@@ -9,18 +9,18 @@ const smooth = THREE.MathUtils.smoothstep
 const color = hex => new THREE.Color(hex)
 const looks = {
   day:{sun:color('#fffaff'),power:3,above:color('#ebf2ff'),below:color('#8a7da9'),fill:1.75,
-    ambient:new THREE.Color(.56,.59,.66),direct:new THREE.Color(.62,.56,.42),haze:color('#e6e3de'),
+    ambient:new THREE.Color(.56,.59,.66),direct:new THREE.Color(.62,.56,.42),haze:color('#e6e3de'),zenith:color('#5b9bd6'),
     from:new THREE.Vector3(-6,8,3),shafts:.13,mist:.0},
   golden:{sun:color('#ffb277'),power:3.1,above:color('#cdb6df'),below:color('#80607c'),fill:1.35,
-    ambient:new THREE.Color(.5,.42,.5),direct:new THREE.Color(1.02,.58,.22),haze:color('#f0c6a2'),
+    ambient:new THREE.Color(.5,.42,.5),direct:new THREE.Color(1.02,.58,.22),haze:color('#f0c6a2'),zenith:color('#6673b4'),
     from:new THREE.Vector3(-9,4.6,1.2),shafts:.55,mist:.0},
   // The sun comes up over the hill, on the other side from where it goes down:
   // shell pink on whatever it reaches, and the cool of the night still in the shade.
   dawn:{sun:color('#ffc9b4'),power:2.5,above:color('#b9c9f0'),below:color('#8d86b0'),fill:1.5,
-    ambient:new THREE.Color(.42,.48,.66),direct:new THREE.Color(1.06,.62,.5),haze:color('#e8d2dc'),
+    ambient:new THREE.Color(.42,.48,.66),direct:new THREE.Color(1.06,.62,.5),haze:color('#e8d2dc'),zenith:color('#7d9bd8'),
     from:new THREE.Vector3(8.5,4.2,-2.8),shafts:.3,mist:.0},
   night:{sun:color('#a9c0ff'),power:.95,above:color('#5d7cc9'),below:color('#2d2a5c'),fill:.92,
-    ambient:new THREE.Color(.13,.19,.34),direct:new THREE.Color(.17,.24,.38),haze:color('#1a2444'),
+    ambient:new THREE.Color(.13,.19,.34),direct:new THREE.Color(.17,.24,.38),haze:color('#1a2444'),zenith:color('#0b1130'),
     from:new THREE.Vector3(-5,7.5,-5.5),shafts:.11,mist:.006}
 }
 
@@ -54,7 +54,7 @@ function clouds() {
 /* Light for the visitor's own time of day, or whichever one they ask for. */
 export function daylight(scene, coarse) {
   const uniforms = {
-    night:{value:0}, dusk:{value:0}, dawn:{value:0}, ambient:{value:new THREE.Color()}, direct:{value:new THREE.Color()},
+    night:{value:0}, dusk:{value:0}, dawn:{value:0}, ambient:{value:new THREE.Color()}, direct:{value:new THREE.Color()}, zenith:{value:new THREE.Color()},
     toSun:{value:new THREE.Vector3(0,1,0)}, shafts:{value:0}, mist:{value:0},
     cloudMap:{value:clouds()}, cloudDrift:{value:new THREE.Vector2()},
     // The weather's own: how hard it is raining, how damp the ground is, how much water
@@ -144,6 +144,7 @@ export function daylight(scene, coarse) {
       blend(uniforms.ambient.value,'ambient')
       blend(uniforms.direct.value,'direct')
       blend(scene.background,'haze')
+      blend(uniforms.zenith.value,'zenith')
       scene.fog.color.copy(scene.background)
       sun.intensity = number('power')
       fill.intensity = number('fill')
@@ -159,6 +160,7 @@ export function daylight(scene, coarse) {
         uniforms.ambient.value.multiply(tinted.setRGB(1-.12*veil,1-.03*veil,1+.07*veil))
         fill.color.multiply(tinted.setRGB(1-.12*veil,1-.03*veil,1))
         scene.background.multiply(tinted.setRGB(1-.24*veil,1-.17*veil,1-.1*veil))
+        uniforms.zenith.value.lerp(scene.background,.7*veil)
         scene.fog.color.copy(scene.background)
         uniforms.shafts.value *= 1-.9*veil
       }
