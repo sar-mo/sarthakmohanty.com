@@ -32,10 +32,11 @@ export function portraits({renderer, scene, post, scales, night}) {
       }`
   })
 
-  /* `eye` is the camera the page is seen through, and the rest the piece of the page, in its
+  /* `camera` is the one the page is seen through, and the rest the piece of the page, in its
      pixels. `threads` are widths, in metres to a pixel, of what is always one pixel wide. */
-  function take(eye, {x, y, wide, tall}, threads = []) {
-    const camera = eye.clone(), finer = across/wide*innerWidth/(post.frame.width-2)
+  function take(camera, {x, y, wide, tall}, threads = []) {
+    // Not a copy of it: his own head is left out for that one camera only.
+    const finer = across/wide*innerWidth/(post.frame.width-2)
     camera.setViewOffset(innerWidth,innerHeight,x,y,wide,tall)
     camera.updateMatrixWorld()
     const swapped = [[shared.image,frame.texture],[shared.depth,frame.depthTexture],[compose.uniforms.glow,glows[0].texture],
@@ -64,6 +65,7 @@ export function portraits({renderer, scene, post, scales, night}) {
     renderer.readRenderTargetPixels(paper,0,0,across,down,dots)
     renderer.setRenderTarget(null)
     renderer.shadowMap.autoUpdate = shadows
+    camera.clearViewOffset()
     for (const back of swapped) back()
     shared.texel.value.set(dx,dy)
 
