@@ -3,10 +3,17 @@
 #tools button,#places button,#book button,#found{background:var(--disc);color:var(--icon);border:0;font:600 13px system-ui;border-radius:30px;box-shadow:inset 0 0 0 1px var(--rim,transparent),0 2px 6px #29291d24}
 #tools button,#places button,#book button{cursor:pointer;padding:0 14px;height:40px}
 #tools #snap{width:40px;padding:0;line-height:0}
-#places button{position:fixed;top:0;left:0;width:124px;padding:0;margin:-58px 0 0 -62px}
-#places button::after{content:'';position:absolute;top:100%;left:50%;margin-left:-6px;border:6px solid transparent;border-top:8px solid var(--disc)}
-#tools button:hover,#places button:hover,#book button:hover{box-shadow:0 0 0 2px var(--icon)}
+#places button{position:fixed;top:0;left:0;width:44px;height:44px;padding:0;margin:-44px 0 0 -22px;background:none;box-shadow:none}
+#places button::before{content:'✦';color:#fff6b0;font-size:22px;text-shadow:0 1px 3px #382e18,0 0 9px #ffbf49}
+#places span{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);background:var(--disc);border-radius:20px;padding:7px 12px;white-space:nowrap;opacity:0;pointer-events:none}
+#places button:is(:hover,:focus-visible) span{opacity:1}
+#tools button:hover,#book button:hover{box-shadow:0 0 0 2px var(--icon)}
+#finder{position:fixed;pointer-events:none;opacity:0;border:2px solid #fffdf5;border-radius:8px;box-shadow:0 0 0 1px #282d2066}
+#album{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;font-size:12px;text-align:center}
+#album span,#book #album img{display:block;width:100%;aspect-ratio:1;border-radius:6px;margin:0 0 4px;image-rendering:pixelated}
+#album span{border:1px dashed currentColor;opacity:.35}
 #found{position:fixed;bottom:calc(86px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:12px 18px;width:max-content;max-width:90%;text-align:center;pointer-events:none}
+#found img{margin:-6px 10px -6px -10px;border-radius:50%;vertical-align:middle;image-rendering:pixelated}
 #found:empty{display:none}
 #book{width:min(390px,92vw);max-height:80dvh;background:var(--disc);color:var(--icon);padding:22px;border:none;border-radius:22px;font-size:14px;line-height:1.45}
 #book::backdrop{background:#17241955}

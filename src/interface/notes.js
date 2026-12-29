@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { clearing, height, level, run } from '../world/terrain.js'
+import { album } from './album.js'
 import './notes.css'
 
 const entries = {
@@ -13,7 +14,7 @@ const entries = {
 }
 const moments = {sun:'Rain in sunshine', storm:'Downpour', bow:'Rainbow', fliesTogether:'Five fireflies together'}
 
-export function fieldNotes({canvas, camera, glowing, flowers, clocks, gusts, plank, oak, stones, life, weather, light, bow, boat}) {
+export function fieldNotes({shutter, canvas, camera, glowing, flock, flowers, clocks, gusts, plank, oak, stones, life, weather, light, bow, boat}) {
   const get = id => document.getElementById(id)
   const places = get('places'), find = get('find'), book = get('book'), found = get('found')
   const seen = new Set()
@@ -21,13 +22,26 @@ export function fieldNotes({canvas, camera, glowing, flowers, clocks, gusts, pla
     for (const key of JSON.parse(localStorage.getItem('meadow-notes') || '[]')) seen.add(key)
   } catch { /* This visit still counts. */ }
   let timer, snap = false
+  function say(text, print) {
+    clearTimeout(timer)
+    found.textContent = text
+    if (print) {
+      const thumbnail = new Image(42,42)
+      thumbnail.src = print
+      thumbnail.alt = ''
+      found.prepend(thumbnail)
+    }
+    timer = setTimeout(() => { found.textContent = '' },3600)
+  }
+  const animals = album({camera,canvas,life,flock,say,shutter})
+  canvas.addEventListener('pointermove',event => {
+    if (!places.hidden && event.pointerType === 'mouse') animals.hover(event.clientX,event.clientY)
+  })
   function collect(key) {
     if (seen.has(key)) return
     seen.add(key)
     try { localStorage.setItem('meadow-notes',JSON.stringify([...seen])) } catch {}
-    clearTimeout(timer)
-    found.textContent = entries[key] || 'Photographed · '+moments[key]
-    timer = setTimeout(() => { found.textContent = '' },3600)
+    say(entries[key] || 'Photographed · '+moments[key])
   }
   function open() {
     const pages = get('pages'), shots = get('moments')
@@ -39,8 +53,9 @@ export function fieldNotes({canvas, camera, glowing, flowers, clocks, gusts, pla
       parent.append(row)
     }
     for (const key in entries) if (seen.has(key)) line(pages,entries[key])
-    if (!pages.childElementCount) line(pages,'Follow the little labels as you walk to fill these pages.')
+    if (!pages.childElementCount) line(pages,'Follow the sparkles as you walk to fill these pages.')
     for (const key in moments) line(shots,(seen.has(key) ? '✓ ' : '○ ')+moments[key])
+    animals.show()
     book.showModal()
     book.scrollTop = 0
   }
@@ -48,6 +63,8 @@ export function fieldNotes({canvas, camera, glowing, flowers, clocks, gusts, pla
   get('snap').onclick = () => { snap = true }
   find.onclick = () => {
     places.hidden = !places.hidden
+    canvas.style.cursor = ''
+    say(places.hidden ? '' : 'Tap an animal for a photo or a sparkle to play.')
     find.setAttribute('aria-expanded',String(!places.hidden))
     find.textContent = places.hidden ? 'Find things' : 'Hide hints'
   }
@@ -60,6 +77,7 @@ export function fieldNotes({canvas, camera, glowing, flowers, clocks, gusts, pla
     const photo = get('photo')
     photo.querySelector('a').href = photo.querySelector('img').src = canvas.toDataURL('image/jpeg',.93)
     photo.hidden = false
+    shutter()
     if (weather.rain.value > .2 && weather.cover.value < .24 && light.night < .3) collect('sun')
     if (weather.pouring && weather.rain.value > .7) collect('storm')
     if (glowing.together(camera)) collect('fliesTogether')
@@ -86,7 +104,10 @@ export function fieldNotes({canvas, camera, glowing, flowers, clocks, gusts, pla
   let flower, stone
   function label(text, act) {
     const tag = document.createElement('button')
-    tag.textContent = text
+    const name = document.createElement('span')
+    name.textContent = text
+    tag.append(name)
+    tag.setAttribute('aria-label',text)
     tag.onclick = act
     tag.hidden = true
     places.append(tag)
@@ -142,6 +163,7 @@ export function fieldNotes({canvas, camera, glowing, flowers, clocks, gusts, pla
     lead(at) { if (glowing.following) glowing.gather(at) },
     touch(x,y) {
       if (places.hidden) return false
+      if (animals.touch(x,y)) return true
       for (const tag of shown) if (Math.hypot(x-tag.x,y-tag.y) < 22) {
         tag.click()
         return true
@@ -149,6 +171,7 @@ export function fieldNotes({canvas, camera, glowing, flowers, clocks, gusts, pla
       return false
     },
     frame() {
+      animals.frame()
       if (snap) picture()
       if (places.hidden || book.open) return
       shown.length = 0

@@ -98,9 +98,11 @@ nav{z-index:2}
   <button id="notes" aria-haspopup="dialog">Field notes</button>
   <button id="snap" aria-label="Take photo" title="Take photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
 </div>
-<div id="places" hidden></div><output id="found" role="status"></output>
+<div id="finder"></div><div id="places" hidden></div><output id="found" role="status"></output>
 <dialog id="book" aria-labelledby="title"><form method="dialog"><button>Close</button></form><h2 id="title">Field notes</h2>
   <div id="photo" hidden><img alt="Your latest picture of the meadow"><a download="meadow.jpg">Download photo</a> · Replaced on the next shot or reload</div>
+  <h3>Animals to spot</h3><p>With hints on, tap an animal to take its portrait. Tap it again to replace the photo. Pick a print below to download it.</p>
+  <div id="album"></div>
   <h3>In the meadow</h3><div id="pages"></div>
   <h3>Through the lens</h3><p>Use the camera to catch these moments.</p><div id="moments"></div>
 </dialog>

@@ -137,7 +137,7 @@ const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
-const notes = fieldNotes({canvas:renderer.domElement, camera, glowing, flowers, clocks, gusts, plank, oak, stones, life, weather, light, bow, boat:() => wild?.kinds.boat})
+const notes = fieldNotes({shutter:() => mind?.blink(), canvas:renderer.domElement, camera, glowing, flock, flowers, clocks, gusts, plank, oak, stones, life, weather, light, bow, boat:() => wild?.kinds.boat})
 const touched = poking({notes, camera, burn, flowers, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, touched})
 const {cursor, glance, direction} = controls

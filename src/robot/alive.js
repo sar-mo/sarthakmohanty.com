@@ -545,6 +545,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       }
     },
 
+    blink,
+
     /* Something got burned here. */
     regret() { regret = true; beyond.clear() },
 
