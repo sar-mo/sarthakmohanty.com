@@ -157,7 +157,7 @@ export function rainbow(sky, weather, view, life, random = Math.random) {
       if (weather.count !== seen) { seen = weather.count; due = random() < (weather.kind === 'sunshower' ? .65 : .35) }
       // The light end of the rain, and what hangs in the air after it. Harder rain is only grey.
       const {rain, cover, night, dawn} = sky, wet = smooth(weather.fine,.12,.7)*(1-smooth(rain.value,.18,.42))
-      const sun = (1-smooth(cover.value,.12,.5))*(1-smooth(night.value,.2,.5))
+      const sun = (1-smooth(cover.value,.25,.6))*(1-smooth(night.value,.2,.5))
       if (dawn.value > .45 || bank > 0) {
         if (bank < 0 && bank+dt >= 0) due = random() < .4
         bank += dt

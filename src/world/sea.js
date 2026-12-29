@@ -5,6 +5,7 @@ import { ocean, oceanShader } from './ocean.js'
 import { surge, surgeShader } from './surge.js'
 import { foam } from './foam.js'
 import { heavensShader } from './heavens.js'
+import { inside } from '../drawing/inside.js'
 import { skyShader } from './sky.js'
 import { above } from './burn.js'
 import { dimpleShader } from './rain.js'
@@ -325,7 +326,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
       ${dimpleShader}
       ${oceanShader}
       ${streamShader}
+      #ifdef INSIDE
       ${heavensShader}
+      #endif
       vec3 view = vec3(.2723,.5083,.8170);
       // How the small ripples lie: the same sea again, a fraction of the size,
       // twice over and drifting apart so that it never sits still.
@@ -432,12 +435,14 @@ export function sea(scene, sky, shore, sparks, coarse) {
         float facing = clamp(dot(normal,view),0.,1.);
         float sheen = .03+.5*pow(1.-facing,2.6);
         vec3 above = mix(fogColor,ambient*mix(vec3(.95,1.3,1.75),vec3(1.5),night),.7);
+        #ifdef INSIDE
         if (!isOrthographic) {
           // From down here it is the very sky that is over it, clouds and all, in strokes.
           vec3 ray = reflect(-view,normal);
           above = skimAt(normalize(vec3(ray.x,abs(ray.y)+.03,ray.z)),direct*1.35);
           sheen = .05+.8*pow(1.-facing,3.);
         }
+        #endif
         color = mix(color,above,sheen);
         // Along the top of each swell the sky lies flat: broken pale strokes.
         float top = smoothstep(.1,.3,roller.x)*(1.-smoothstep(.02,.16,abs(roller.y-.02)))*(1.-.85*smoothstep(.02,.1,abs(raised)));
@@ -529,7 +534,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       }`
   })
 
-  foam.wears(material)
+  inside.wears(foam.wears(material))
 
   // Fine across the beach, coarse out at sea, and cut into lengths so that only
   // the stretch on screen is drawn.

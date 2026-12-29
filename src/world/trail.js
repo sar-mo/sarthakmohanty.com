@@ -36,6 +36,34 @@ export function trails() {
   // Dew that has been knocked off takes the rest of the morning to settle again.
   const shaken = new Float32Array(cells*cells)
   let settling = 0
+  // A fresh footprint goes to the graphics card at once, as a few short rows. With many
+  // rows it is quicker to send the lot.
+  const low = new Int16Array(cells).fill(cells), high = new Int16Array(cells).fill(-1), fresh = new Set()
+  let sent = false
+  function send(all) {
+    let rows = 0
+    for (const k of fresh) {
+      show(k)
+      const row = Math.floor(k/cells), column = k-row*cells
+      if (high[row] < 0) rows++
+      low[row] = Math.min(low[row],column)
+      high[row] = Math.max(high[row],column)
+    }
+    map.clearUpdateRanges()
+    // They wait their turn until they have really been sent: it may be a while before anybody looks.
+    if (all || rows > 24) sent = false
+    else if (sent) for (let j = 0; j < cells; j++) if (high[j] >= 0) map.addUpdateRange((j*cells+low[j])*4,(high[j]-low[j]+1)*4)
+    low.fill(cells)
+    high.fill(-1)
+    map.needsUpdate = true
+  }
+  function show(k) {
+    data[k*4] = 128+127*lean[k*2]
+    data[k*4+1] = 128+127*lean[k*2+1]
+    data[k*4+2] = 255*Math.min(1,press[k])
+    data[k*4+3] = 255*shaken[k]
+  }
+  map.onUpdate = () => { sent = true; fresh.clear() }
 
   function stamp(x, z, radius, strength, dx = 0, dz = 0) {
     const reach = Math.ceil(radius/cell)
@@ -49,6 +77,7 @@ export function trails() {
         const k = j*cells+i
         shaken[k] = Math.max(shaken[k],Math.min(1,force*2.2))
         live.add(k)
+        fresh.add(k)
         if (force < press[k]) continue
         press[k] = force
         // Outward from the middle, and along with whatever is passing.
@@ -56,7 +85,6 @@ export function trails() {
         const l = Math.max(.2,Math.hypot(wx,wz))
         lean[k*2] = wx/l
         lean[k*2+1] = wz/l
-        live.add(k)
       }
     }
   }
@@ -94,27 +122,26 @@ export function trails() {
         wear.needsUpdate = true
       }
       if ((settling += dt) > 1) {
+        let drier = false
         for (let k = 0; k < shaken.length; k++) if (shaken[k] > 0) {
           shaken[k] = Math.max(0,shaken[k]-settling/150)
           data[k*4+3] = 255*shaken[k]
-          map.needsUpdate = true
+          drier = true
         }
         settling = 0
+        if (drier) send(true)
       }
-      // Recovery is slow, so half the frames are plenty.
       if (!live.size) { due = 0; return }
-      if (due < .03) return
+      // It gets up again so slowly that ten times a second is plenty.
+      if (due < .1) { if (fresh.size) send(); return }
       for (const k of live) {
         // Quick at first, then the last of it takes its time.
         press[k] -= due*(.035+.16*press[k])
         if (press[k] <= 0) { press[k] = 0; live.delete(k) }
-        data[k*4] = 128+127*lean[k*2]
-        data[k*4+1] = 128+127*lean[k*2+1]
-        data[k*4+2] = 255*Math.min(1,press[k])
-        data[k*4+3] = 255*shaken[k]
+        show(k)
       }
       due = 0
-      map.needsUpdate = true
+      send(true)
     }
   }
 }

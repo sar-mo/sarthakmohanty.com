@@ -226,10 +226,12 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       // only just hit is only just there, so nothing jumps when the wind moves it.
       vec3 sum = vec3(0.);
       float t = .1, left = 1., rim = far > 6. ? .9 : far > 3. ? 3. : .2, end = min(far,far > 6. ? 3.4 : 5.);
+      vec4 start = toScreen*vec4(p,1.), way = toScreen*vec4(ray,0.);
       for (int i = 0; i < 20; i++) {
         t += .07+.021*float(i);
-        if (t > far || left < .04) break;
-        vec4 q = toScreen*vec4(p+ray*t,1.);
+        // Nothing beyond the end counts, so there is no need to look.
+        if (t > end || left < .04) break;
+        vec4 q = start+way*t;
         vec3 s = q.xyz/q.w*.5+.5;
         if (s.x < 0. || s.x > 1. || s.y > 1.) break;
         // Only count things that are close behind.

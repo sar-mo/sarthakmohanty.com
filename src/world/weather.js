@@ -8,13 +8,13 @@
  */
 const kinds = {
   drizzle:{hard:.34, cover:.6, lasts:34, over:[.2,.12,1,.15], rays:0},
-  sunshower:{hard:.55, cover:.1, lasts:34, over:[.8,.3,0,.6], away:[.75,.66,0,.7], rays:1},
+  sunshower:{hard:.55, cover:.3, lasts:34, over:[.5,.84,0,.6], away:[.5,.9,0,.75], rays:1},
   shower:{hard:.72, cover:.72, lasts:38, over:[.5,.8,.2,.9], rays:0},
   downpour:{hard:1, cover:1, lasts:42, over:[.35,1,.3,1], rays:0}
 }
 // `over` is what there is to see up there: heaps, heavy cloud, a thin sheet, and rain hanging
 // from it further off, and `away` the same on the far side from the sea. It goes from one to the next by itself, in the west before the east.
-const fair = [.42,0,0,0], parting = [.8,.5,.06,.6], leaving = [.68,.16,0,.12]
+const fair = [.42,0,0,0], parting = [.8,.5,.06,.6], leaving = [.85,.4,0,.35]
 export const gathers = 15, clears = 20
 const clamp = (v, a = 0, b = 1) => Math.max(a,Math.min(b,v))
 const smooth = (a, b, v) => { v = clamp((v-a)/(b-a)); return v*v*(3-2*v) }
@@ -37,7 +37,7 @@ export function showers(sky, gusts, random = Math.random) {
     // breaks up first, and only goes when there is next to nothing coming out of it.
     const over = phase === 'clear' || easing && age > clears-4
     const goal = over && rain.value < .015 ? fair : over || easing && rain.value < .07 ? leaving : split || easing ? parting : kinds[kind].over
-    const [west,east] = sky.skies.value, shine = goal === fair ? 0 : split || easing ? .8 : kinds[kind].rays
+    const [west,east] = sky.skies.value, shine = goal === fair ? 0 : split || easing || goal === leaving ? .8 : kinds[kind].rays
     // Rain has to have a cloud to come out of, so it does not dawdle on the way in.
     const pace = goal === fair ? 9 : phase === 'gathering' ? 5.5 : 4.5
     drift(west,goal,1-Math.exp(-dt/pace))

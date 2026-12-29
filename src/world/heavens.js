@@ -14,6 +14,8 @@ import { base, lookUp, painted } from './clouds.js'
 // are drawn, and how soon it fills up. The nearest come first.
 const banks = [[.44,9,.1,.12],[.27,11,.4,0],[.2,17,.9,-.05],[.125,19,1.1,.08],[.085,25,1.5,0],[.052,26,1.7,.0],[.024,31,2.,.02]]
 const f = n => n.toFixed(4)
+// How much cloud a hole takes: the lower, the more of them.
+const torn = .66
 
 export const heavensShader = `
   uniform vec3 zenith;
@@ -42,15 +44,32 @@ export const heavensShader = `
     // Behind rain even a red evening is only a paler place.
     return mix(color,vec3(dot(color,vec3(.33))),.6*cover)*mix(vec3(1.),vec3(.6,.68,.76),cover);
   }
-  // Where the sun gets through, it comes down in shafts.
+  // In a sunshower the cloud is shut, but for a few holes. It is asked where a line of sight
+  // meets the cloud. One of them is never far from the sun.
+  float holeAt(vec2 spot) {
+    vec2 q = spot*.24+cloudDrift*vec2(-1.6,-.8), off = spot-orb.xz/(max(orb.y,.12)+.1);
+    float torn = textureLod(cloudMap,q*.8+.37,0.).r+(textureLod(cloudMap,q*3.1+.11,0.).r-.5)*.16+.24*exp(-dot(off,off)*6.);
+    return smoothstep(${f(torn)},${f(torn+.07)},torn);
+  }
+  // The sun comes down through those in shafts, which spread out from where it stands. There is
+  // one wherever the way from here up to the sun leads past a hole.
   vec3 shaftsAt(vec3 ray, vec3 sunlight) {
-    if (rays.x < .01 || orb.y < .02 || dot(ray,orb.xyz) < 0.) return vec3(0.);
+    // Without a cloud for it to come through there is nothing to see of it.
+    float shut = smoothstep(.3,.7,(skies[0].y+skies[1].y)*.5);
+    if (rays.x*shut < .01 || orb.y < .02) return vec3(0.);
     vec3 side = normalize(cross(orb.xyz,vec3(0.,1.,0.))), over = cross(side,orb.xyz);
     vec2 fan = vec2(dot(ray,side),dot(ray,over));
-    float angle = atan(fan.x,-fan.y), far = length(fan);
-    float beam = textureLod(cloudMap,vec2(angle*.42+.1,cloudDrift.x*1.4),0.).r*.7+textureLod(cloudMap,vec2(angle*1.1,.4+cloudDrift.x),0.).r*.3;
-    beam = smoothstep(.5,.56,beam)*.65+smoothstep(.58,.62,beam)*.35;
-    return sunlight*beam*rays.x*.13*(1.-rays.y*.85)*(1.-smoothstep(.9,1.7,abs(angle)))*smoothstep(.12,.4,far)*(1.-smoothstep(.6,1.35,far));
+    float toward = dot(ray,orb.xyz), below = smoothstep(.0,.16,-fan.y);
+    if (below < .01 || toward < -.2) return vec3(0.);
+    float sum = 0.;
+    for (int i = 0; i < 12; i++) {
+      vec3 way = mix(ray,orb.xyz,float(i)/12.);
+      if (way.y > .05) sum += holeAt(way.xz/(way.y+.1));
+    }
+    float angle = atan(fan.x,-fan.y);
+    float beam = textureLod(cloudMap,vec2(angle*.9+.1,cloudDrift.x*1.4),0.).r*.6+textureLod(cloudMap,vec2(angle*2.6,.4+cloudDrift.x),0.).r*.4;
+    beam = .16+.84*smoothstep(.44,.6,beam);
+    return mix(sunlight,vec3(1.),.2)*rays.x*shut*beam*smoothstep(.2,2.6,sum)*below*(.05+.24*smoothstep(-.2,.95,toward))*smoothstep(.02,.2,orb.y);
   }
   float step3(float v) { v *= 3.; float whole = floor(v); return (whole+smoothstep(.42,.58,v-whole))/3.; }
   vec3 heavensAt(vec3 ray, vec3 sunlight, vec3 low, float time) {
@@ -127,7 +146,8 @@ export const heavensShader = `
     }
     // Where a rain cloud has a gap there is more damp behind it, and not a summer's day.
     float laden = smoothstep(.48,.85,here.y);
-    sky = mix(sky,mix(veil*.9,pewter,.55),laden*.94);
+    float hole = rays.x > .01 ? rays.x*laden*holeAt(flat_)*smoothstep(.03,.12,up) : 0.;
+    sky = mix(sky,mix(veil*.9,pewter,.55),laden*.94*(1.-hole));
     float sunward = pow(near,7.)*smoothstep(-.1,.05,orb.y), left = 1.;
     vec3 sum = vec3(0.);
     // The banks, from the nearest back. Whatever is behind something need not be looked at.
@@ -182,11 +202,12 @@ export const heavensShader = `
       float line = max(.5,.5+(luck-.2-.36*here.x)*2.4);
       line = mix(line,.74-.82*here.y-.5*smoothstep(.75,1.,here.y)+(luck-.5)*1.5-.45*smoothstep(.5,.8,here.y)*smoothstep(.35,.7,up),gloomy);
       // A patch of blue around the sun, with a rain bank beyond its lip.
-      line += rays.x*exp((near-1.)*18.)*.9-break_*(1.-opening)*.28;
+      line += (rays.x*exp((near-1.)*18.)*.9-break_*(1.-opening)*.28)*(1.-laden);
       // Further down the fair-weather ones are seen from the side instead, so here they shrink away.
       line += (1.-reach)*.6;
       float in_ = lump.r-line;
       float on = mix(smoothstep(-.06*laden,.018+.04*laden,in_),1.,laden*.85)*mix(1.,smoothstep(.015,.07,up),gloomy);
+      on *= 1.-hole;
       if (on > .01) {
         vec2 n = lump.gb*2.-1.;
         float face = dot(n,toSun.xz)*.5+.5, tone, thick = smoothstep(.0,.42,in_);
@@ -203,7 +224,7 @@ export const heavensShader = `
           color = mix(color,mix(slate,pewter,1.-storm),gloomy);
           // The thinner edge catches light through the rain.
           float fringe = break_*(1.-smoothstep(.01,.23,in_))*smoothstep(.32,.92,near);
-          color = mix(color,mix(lit,sunlight,.35),fringe*.85);
+          color = mix(color,mix(lit,sunlight,.35),max(fringe*.85*(1.-laden),smoothstep(0.,.8,hole)*.55));
         }
         color = mix(color,sunlight*1.5+.12,(1.-smoothstep(.022,.03,in_))*sunward*(1.-smoothstep(.25,.6,here.y))*(1.-here.z));
         color = mix(rim,color,smoothstep(-.02,.2,up));
@@ -237,7 +258,7 @@ export const heavensShader = `
       float wet_ = .35+.42*step3(clamp(stroke*1.8-.4,0.,1.));
       sky = mix(sky,mix(slate,rim,.47-.32*here.y),hang*wet_*here.w*(1.-opening*break_));
     }
-    if (!brief) sky += shaftsAt(ray,sunlight)*(.25+.75*left);
+    if (!brief) sky += shaftsAt(ray,sunlight);
     // It all goes into the haze at the bottom.
     return mix(brink,sky,smoothstep(-.004,.05,ray.y));
   }
@@ -321,8 +342,10 @@ function cloudAt({x,y,z}, sky, sheets, time) {
   const gloomy = smoothstep(heavy,.05,.5), reach = Math.max(smoothstep(y,.4,.75),gloomy)
   const qx = x/(y+.1)*.24-drift.x*1.6, qz = z/(y+.1)*.24-drift.y*.8
   const luck = lookUp(cloudMap.value.image,qx*.25+.2,qz*.25+.2)
-  const line = lerp(Math.max(.5,.5+(luck-.2-.36*heaped)*2.4),.74-.82*heavy-.5*smoothstep(heavy,.75,1)+(luck-.5)*1.5-.45*smoothstep(heavy,.5,.8)*smoothstep(y,.35,.7),gloomy)+rays.value.x*.9+(1-reach)*.6
-  const on = lerp(smoothstep(lookUp(sheets.bellies,qx,qz)-line,-.06*laden,.018+.04*laden),1,laden*.85)
+  const line = lerp(Math.max(.5,.5+(luck-.2-.36*heaped)*2.4),.74-.82*heavy-.5*smoothstep(heavy,.75,1)+(luck-.5)*1.5-.45*smoothstep(heavy,.5,.8)*smoothstep(y,.35,.7),gloomy)+rays.value.x*.9*(1-laden)+(1-reach)*.6
+  const {x:sx,y:sy,z:sz} = sky.orb.value, far = (x/(y+.1)-sx/(Math.max(sy,.12)+.1))**2+(z/(y+.1)-sz/(Math.max(sy,.12)+.1))**2
+  const open = smoothstep(lookUp(cloudMap.value.image,qx*.8+.37,qz*.8+.37)+(lookUp(cloudMap.value.image,qx*3.1+.11,qz*3.1+.11)-.5)*.16+.24*Math.exp(-far*6.),torn,torn+.07)
+  const on = lerp(smoothstep(lookUp(sheets.bellies,qx,qz)-line,-.06*laden,.018+.04*laden),1,laden*.85)*(1-rays.value.x*laden*open)
   return 1-left*(1-on*lerp(1,smoothstep(y,.015,.07),gloomy))
 }
 

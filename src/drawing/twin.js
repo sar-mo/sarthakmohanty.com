@@ -17,7 +17,7 @@ const lean = .42
  */
 export function twin(renderer, scene) {
   const target = (w, h) => new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:4})
-  const small = target(320,320), full = target(4,4), around = target(4,4)
+  const small = target(208,208), full = target(4,4), around = target(4,4)
   const inside = new THREE.PerspectiveCamera(), above = new THREE.OrthographicCamera(-1.9,1.9,1.9,-1.9,1,40)
   const ahead = new THREE.Vector3(), up = new THREE.Vector3(), to = new THREE.Vector3(), eyeAt = new THREE.Vector3()
   const right = new THREE.Vector3(), back = new THREE.Vector3(), normal = new THREE.Vector3(), foot = new THREE.Vector3()
