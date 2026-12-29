@@ -45,7 +45,7 @@ export function blades(list) {
   }
   return shaded(position,color)
 }
-const joined = shapes => shaded(...['position','color'].map(name => shapes.flatMap(shape => [...shape.attributes[name].array])))
+export const joined = shapes => shaded(...['position','color'].map(name => shapes.flatMap(shape => [...shape.attributes[name].array])))
 
 function shapes(coat) {
   const body = skin([[-.118,.012,0,0],[-.105,.012,.02,.017],[-.06,.004,.045,.043],[.0,-.002,.059,.06],[.055,.004,.057,.06],[.098,.024,.04,.044],[.122,.04,.022,.026]],8,(x,y,z) => {

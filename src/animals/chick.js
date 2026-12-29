@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
-import { blades, skin } from './finch.js'
+import { skin } from './finch.js'
+import { glow, hatchling, nape } from './chickshape.js'
 
 /*
  * What is in the nest: an egg, and then whoever was in the egg. Once it has begun to
@@ -13,9 +14,6 @@ const chance = p => Math.random() < p
 const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
 const size = 3.4
 const front = .32
-const down = '#ffd765', pale = '#fff2bd', gold = '#f0a92c', yolk = '#ff9a2e', gape = '#ff5f55'
-// It lives in the shade, and has to be seen there.
-const glow = geometry => { const {array} = geometry.attributes.color; for (let i = 0; i < array.length; i++) array[i] *= 1.5; return geometry }
 
 // Half an egg, standing on end, torn off in points round the middle.
 const long = .062, wide = .047, sides = 10
@@ -45,44 +43,6 @@ function half(sign) {
   return glow(geometry)
 }
 
-function model(zoo) {
-  const root = new THREE.Group(), body = new THREE.Group(), neck = new THREE.Group()
-  root.rotation.order = body.rotation.order = neck.rotation.order = 'YXZ'
-  const trunk = zoo.part(glow(skin([[-.066,.05,0,0],[-.052,.048,.034,.03],[-.014,.044,.06,.052],[.024,.044,.058,.052],[.05,.05,.03,.03],[.06,.054,0,0]],8,
-    (x,y,z) => z > .02 && y < .06 ? pale : down)))
-  // Most of it is head.
-  const head = zoo.part(glow(skin([[-.058,.036,0,0],[-.044,.037,.038,.038],[-.006,.04,.062,.056],[.03,.038,.053,.049],[.05,.034,.024,.026],[.054,.032,0,0]],9,down)))
-  // Its eyes are too big for it, and so is its mouth.
-  const eyes = zoo.part(blades([-1,1].flatMap(s => [
-    ['#1e1820',[s*.0625,.054,.004],[s*.055,.06,.032],[s*.047,.05,.046],[s*.048,.028,.046],[s*.058,.022,.028],[s*.0635,.034,.006]],
-    ['#ffffff',[s*.0615,.056,.018],[s*.0555,.057,.034],[s*.0575,.045,.03]],
-    ['#ff9f7a',[s*.0585,.02,.02],[s*.05,.02,.041],[s*.049,.008,.036],[s*.056,.008,.018]]
-  ])))
-  const tuft = zoo.part(blades([[-.6,.04,-.01],[.1,.052,.0],[.8,.036,-.014]].map(([lean,tall,back]) =>
-    [gold,[-.01,.088,back],[.01,.088,back+.006],[lean*.03,.088+tall*.75,back-.02]])))
-  const bill = side => skin([[0,0,.022,.01],[.02,side*.001,.016,.008],[.04,-side*.004,0,0]],4,yolk)
-  const upper = zoo.part(bill(1)), lower = zoo.part(bill(-1)), throat = zoo.part(skin([[0,0,0,0],[.002,0,.017,.013],[.016,0,.008,.005],[.02,0,0,0]],5,gape))
-  for (const part of [upper,lower,throat]) part.position.set(0,.026,.047)
-  const wing = blades([[gold,[0,.012,.02],[.012,-.022,.012],[.006,-.03,-.022],[0,.006,-.026]],[down,[.006,-.03,-.022],[.012,-.022,.012],[.01,-.04,-.006]]])
-  const wings = [-1,1].map(side => {
-    const part = zoo.part(wing)
-    part.position.set(side*.055,.062,.002)
-    part.scale.x = side
-    part.rotation.order = 'YXZ'
-    body.add(part)
-    return part
-  })
-  const foot = blades([['#e59a4b',[-.004,.03,0],[.004,.03,0],[.004,.0,.004],[-.004,0,.004]],['#e59a4b',[-.014,.001,.026],[.014,.001,.026],[0,.003,-.004]]])
-  const feet = [-1,1].map(side => { const part = zoo.part(foot); part.position.set(side*.022,0,.004); root.add(part); return part })
-  neck.position.set(0,.078,.026)
-  neck.add(head,eyes,tuft,upper,lower,throat)
-  body.add(trunk,neck)
-  root.add(body)
-  root.scale.setScalar(size)
-  zoo.add(root)
-  return {root,body,neck,eyes,tuft,upper,lower,throat,wings,feet}
-}
-
 const calm = {turn:0, nod:0, tilt:0, beak:0, open:0, pitch:0, roll:0, squash:0, rise:0, blink:0, fluff:0}
 const quick = {turn:15, nod:15, tilt:13, beak:26, open:20, pitch:14, roll:14, squash:18, rise:11, blink:30, fluff:5}
 
@@ -94,12 +54,12 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   egg.rotation.order = 'YXZ'
   egg.scale.setScalar(size*1.12)
   zoo.add(egg)
-  const it = model(zoo), {root} = it
+  const it = hatchling(zoo), {root} = it
   root.visible = false
   const now = {...calm}, goal = {...calm}
   const at = root.position, eye = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), spot = new THREE.Vector3(), tint = new THREE.Color()
   const lid = {on:false, age:0, at:new THREE.Vector3(), speed:new THREE.Vector3(), spin:new THREE.Vector3()}
-  let yaw = front, face = front, phase = 'egg', doing = null, time = 0, grown = 0, aboard = null, scared = 0, out = 0, eager = 0, hop = 0, fall = 0
+  let yaw = front, face = front, phase = 'egg', doing = null, time = 0, grown = 0, aboard = null, scared = 0, out = 0, eager = 0, wink = 2, hop = 0, fall = 0
   const ask = changes => Object.assign(goal,calm,changes)
   const toward = point => Math.atan2(point.x-at.x,point.z-at.z)
   const say = (what, force = 1) => voice?.tiny(what,at,force)
@@ -137,7 +97,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     dark.visible = false
     yaw = face = front-.35
     ask({squash:.5, nod:-.1})
-    const lift = k => { top.position.y = .015+.062*k; top.rotation.z = -.22*k; rising = -.16+.12*k }
+    const lift = k => { top.position.y = .015+.062*k; top.rotation.z = -.22*k; rising = -.16+.12*k; bottom.scale.set(1+.3*k,1-.22*k,1+.3*k) }
     say('tap',.8)
     yield* rest(.3,k => lift(.55*smoothstep(k,0,1)))
     yield* rest(.4)
@@ -160,7 +120,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     yield* rest(.5)
   }
   const jog = new THREE.Vector3()
-  let lean = .26, rising = 0, hatted = false
+  let lean = .26, rising = 0, hatted = false, shed = 0
   // Off it slides, and away over the edge.
   function unhat(way = 1) {
     if (!hatted) return
@@ -345,6 +305,15 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       if (scared && phase === 'out') { scared = 0; run('cower',cower()) }
       if (!doing && phase === 'out') run('pass',passing())
       bed(egg.position).add(jog).y += .115
+      // It steps out of the other half and kicks it behind, where it lies until they carry it off.
+      if (phase !== 'egg' && lid.age > 0 && bottom.visible) {
+        shed += (1-shed)*(1-Math.exp(-5*dt))
+        egg.position.x -= .27*shed*Math.sin(front+.5); egg.position.z -= .27*shed*Math.cos(front+.5)
+        egg.position.y += .07*Math.sin(shed*Math.PI)-.03*shed
+        egg.rotation.x = -.35-.2*shed
+        if (lid.age < 40) bottom.scale.set(1.3-.25*shed,.78+.12*shed,1.3-.25*shed)
+        else { bottom.scale.multiplyScalar(Math.exp(-3*dt)); if (lid.age > 43) bottom.visible = false }
+      }
       if (!root.visible) { middle(eye); at.copy(eye); return }
       grown = Math.min(1,grown+dt/240)
       if (phase === 'out' || phase === 'aboard') out += dt
@@ -360,23 +329,33 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
         if (sitter()) { at.x += Math.sin(front)*.16; at.z += Math.cos(front)*.16; at.y -= .03 }
       }
       // Tipped over it rests on its back, not in the straw.
-      at.y += hop+now.rise+size*(.055*Math.abs(Math.sin(now.pitch))+.02*Math.abs(Math.sin(now.roll)))
+      at.y += hop+now.rise+size*(.036*Math.abs(Math.sin(now.pitch))+.02*Math.abs(Math.sin(now.roll)))
       if (phase === 'out') for (const foot of it.feet) foot.visible = true
       yaw += wrap(face-yaw)*(1-Math.exp(-11*dt))
       root.rotation.y = yaw
       root.scale.setScalar(size*(.9+.12*grown))
       it.body.rotation.set(now.pitch,0,now.roll)
-      const fat = 1+.25*now.squash+now.fluff+.012*Math.sin(time*5)
-      it.body.scale.set(fat,1-.42*now.squash,fat)
+      const fat = 1+.22*now.squash+now.fluff+.016*Math.sin(time*5)-.2*(1-shed)
+      it.body.scale.set(fat,1-.34*now.squash,fat)
+      // On its back its feet are in the air, and not where it stood.
+      it.legs.rotation.x = Math.min(0,now.pitch)
+      it.feet.forEach((foot, i) => { foot.rotation.x = clamp(-now.pitch-.3,0,1)*.9*Math.sin(time*19+i*2.6) })
+      // Whoever wants something gets longer.
+      it.neck.position.y = nape+.014*now.beak
       it.neck.rotation.set(now.nod,now.turn,now.tilt)
-      it.eyes.scale.set(1,1-.9*now.blink,1)
-      it.eyes.position.y = .034*.9*now.blink
-      it.upper.rotation.x = -.62*now.beak
-      it.lower.rotation.x = .55*now.beak
-      it.throat.visible = now.beak > .12
-      it.throat.scale.set(1,now.beak,1)
+      // Everybody blinks, whatever else they are doing.
+      wink -= dt
+      if (wink < -.13) wink = between(1.2,4.5)
+      it.eyes.scale.y = 1-.88*Math.max(now.blink,wink < 0 ? 1 : 0)
+      // The mouth spans whatever is open between the two halves of the beak.
+      const agape = .06+.92*now.beak, broad = 1+.3*now.beak
+      it.upper.rotation.x = .06-agape
+      it.lower.rotation.x = agape-.06
+      it.throat.visible = now.beak > .08
+      it.throat.scale.set(broad,Math.sin(agape),Math.cos(agape))
+      it.upper.scale.x = it.lower.scale.x = it.corners.scale.x = broad
       it.tuft.rotation.x = -.25*now.open+.1*Math.sin(time*3)-clamp(fall*.12,-.5,.5)
-      it.wings.forEach((wing, i) => { const side = i ? 1 : -1; wing.rotation.z = side*(.12+1.75*now.open); wing.rotation.y = -side*.2 })
+      it.wings.forEach((wing, i) => { const side = i ? 1 : -1; wing.rotation.z = side*(.1+1.75*now.open); wing.rotation.y = -side*.12 })
       root.updateWorldMatrix(true,true)
       it.neck.localToWorld(eye.set(0,.034,.02))
       // The rest of the shell stays where it was, until they tidy it away.
