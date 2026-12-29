@@ -24,6 +24,12 @@ export function showers(sky, gusts, random = Math.random) {
   // One visit in five has a shower almost at once. The rest have to wait for theirs.
   let wait = random() < .2 ? between(35,100) : between(240,480)
   let phase = 'clear', kind = null, age = 0, crown = 0, fine = 0, sprinkling = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
+  function drift(side, wanted, amount) {
+    side.x += (wanted[0]-side.x)*amount
+    side.y += (wanted[1]-side.y)*amount
+    side.z += (wanted[2]-side.z)*amount
+    side.w += (wanted[3]-side.w)*amount
+  }
   function overhead(dt) {
     const split = phase === 'raining' && age > parts && age < parts+9
     // As long as a last drop falls there has to be something left for it to fall from.
@@ -32,7 +38,8 @@ export function showers(sky, gusts, random = Math.random) {
     const [west,east] = sky.skies.value, shine = goal === fair ? 0 : split || goal === leaving ? .8 : kinds[kind].rays
     // Rain has to have a cloud to come out of, so it does not dawdle on the way in.
     const pace = goal === fair ? 9 : phase === 'gathering' ? 5.5 : 4.5
-    for (const [side,wanted,late] of [[west,goal,1],[east,goal === kinds[kind]?.over && kinds[kind].away || goal,1.7]]) ['x','y','z','w'].forEach((axis,i) => { side[axis] += (wanted[i]-side[axis])*(1-Math.exp(-dt/(pace*late))) })
+    drift(west,goal,1-Math.exp(-dt/pace))
+    drift(east,goal === kinds[kind]?.over && kinds[kind].away || goal,1-Math.exp(-dt/(pace*1.7)))
     sky.rays.value.x += (shine-sky.rays.value.x)*(1-Math.exp(-dt/4))
   }
   const set = next => { phase = next; age = 0 }
