@@ -3,7 +3,8 @@
  * a shower and a grey minute can come to nothing. What has fallen is counted three
  * times over: how damp the ground is, how much stands on it, and how much the oak is
  * still holding on to. Each comes and goes at a pace of its own, which is why it goes
- * on having rained long after the last drop.
+ * on having rained long after the last drop. The finest drops hang in the air for a
+ * minute more, with a last few falling through them.
  */
 const kinds = {
   drizzle:{hard:.34, cover:.6, lasts:34},
@@ -19,7 +20,7 @@ export function showers(sky, gusts, random = Math.random) {
   const {rain, soaked, brim, cover} = sky, between = (a, b) => a+random()*(b-a)
   // One visit in five has a shower almost at once. The rest have to wait for theirs.
   let wait = random() < .2 ? between(35,100) : between(240,480)
-  let phase = 'clear', kind = null, age = 0, crown = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
+  let phase = 'clear', kind = null, age = 0, crown = 0, fine = 0, sprinkling = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
   const set = next => { phase = next; age = 0 }
   return {
     rain, wet:soaked, brim, cover,
@@ -31,6 +32,10 @@ export function showers(sky, gusts, random = Math.random) {
     get count() { return count },
     /* What the leaves of the oak are still holding, from 0 to 1. */
     get crown() { return crown },
+    /* The fine drops hanging in the air, from 0 to 1. */
+    get fine() { return fine },
+    /* Nothing in the air any more, and nothing on its way. */
+    get dry() { return phase === 'clear' && !sprinkling && fine < .1 },
     /* Hard enough to want a roof. */
     get pouring() { return phase === 'raining' && kinds[kind].hard > .9 },
     begin(name) {
@@ -46,8 +51,11 @@ export function showers(sky, gusts, random = Math.random) {
     },
     /* Somebody has shaken some of it out of the oak. Says how much. */
     shed(share) { const lost = crown*Math.min(1,share); crown -= lost; return lost },
+    /* A few fine drops out of a clear sky, too few to call it a shower. */
+    sprinkle(seconds) { sprinkling = seconds },
     /* Lets up early. */
     stop() {
+      sprinkling = 0
       if (phase === 'gathering' || phase === 'raining') { from = rain.value; veil = cover.value; set('clearing') }
     },
     update(dt) {
@@ -70,12 +78,17 @@ export function showers(sky, gusts, random = Math.random) {
           cover.value = thick*(1-.88*smooth(parts,parts+3,age)*(1-smooth(parts+8,parts+12,age)))
           if (age > lasts) { from = rain.value; veil = cover.value; set('clearing') }
         } else {
-          rain.value = from*(1-smooth(0,8,age))**1.6
+          // With the sun out it thins slowly, down to the last few drops.
+          rain.value = from*(1-smooth(0,kind === 'sunshower' ? 16 : 8,age))**1.6
           cover.value = veil*(1-smooth(3,clears-2,age))
           if (age > clears) { rain.value = 0; wait = between(600,900); set('clear') }
         }
       }
-      const falling = rain.value
+      // Drizzle fills the air as well as a downpour does. It takes a minute to clear.
+      sprinkling = Math.max(0,sprinkling-dt)
+      if (phase !== 'raining') rain.value = Math.max(phase === 'clear' ? 0 : rain.value,.075*smooth(0,9,sprinkling)*smooth(0,.35,fine),.05*smooth(.25,.7,fine))
+      const falling = rain.value, full = sprinkling ? 1 : smooth(.02,.2,falling)
+      fine += (full-fine)*(1-Math.exp(-dt/(full > fine ? 7 : 42)))
       // Quick to wet and slow to dry; and only what the ground will not take stands on it.
       soaked.value = clamp(soaked.value+(falling > .01 ? falling*dt/13*(1.15-soaked.value) : -dt/330))
       brim.value = clamp(brim.value+(falling > .1 ? falling*smooth(.25,.7,soaked.value)*dt/24 : -dt/(phase === 'clearing' ? 900 : 260)))

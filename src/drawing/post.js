@@ -139,7 +139,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     }`)
 
   const own = twin(renderer,scene)
-  const compose = pass({...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector3()},bowWay:{value:new THREE.Vector3()}},`
+  const compose = pass({...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()}},`
     ${common}
     ${sane}
     uniform sampler2D glow;
@@ -251,6 +251,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         float drift = textureLod(cloudMap,p.xz*.035-vec2(clock*.05,-clock*.018),0.).r;
         color = mix(color,haze*.96,rain*mix(.35,1.,cover)*(.02+.14*smoothstep(3.,14.,length(p.xz-centre.xz)))*(.55+.9*drift));
       }
+      if (bow.w > .01) color = bowMist(color,worldAt(at,d),centre,ambient*.55+direct*.6,clock);
       if (bow.y > .002) {
         vec3 p = worldAt(at,d);
         color = bowOver(color,p,toEye(p),eyeAt.w > .5 ? distance(p,eyeAt.xyz) : 99.,ambient*.55+direct*.6,clock);
@@ -338,7 +339,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     parts:{shared,gather,soften,compose,run},
     own, frame, materials:[gather,compose,lens,soften], last:enlarge,
     set waves(value) { compose.uniforms.waves.value = value },
-    set bow({light, way}) { compose.uniforms.bow = light; compose.uniforms.bowWay = way },
+    set bow({light, way, at, stands}) { Object.assign(compose.uniforms,{bow:light, bowWay:way, bowAt:at, bowEnds:stands}) },
     steady:true,
     /* The picture has a spare pixel on every side to slide into. */
     get size() { return `${frame.width}×${frame.height}` },
