@@ -1,4 +1,4 @@
-import './random.js'
+import { deal } from './random.js'
 import * as THREE from 'three'
 import { butterflies, pollen } from './animals/butterflies.js'
 import { fireflies } from './animals/fireflies.js'
@@ -169,6 +169,7 @@ const robot = driving({
   }
 })
 const arrival = loadRobot().then(made => {
+  deal(1)
   him = made.robot
   head = made.head
   scene.add(him)
@@ -364,4 +365,4 @@ const built = ready.first(focus)
 // While the graphics card is busy is also the time to ask for the sound card.
 laid.then(listen.open)
 const peopled = Promise.all([arrival,laid]).then(populate).catch(error => console.error(error))
-Promise.all([built,arrival.then(() => within(peopled,12))]).then(() => ready.build(scene)).then(() => renderer.setAnimationLoop(frame))
+Promise.all([built,arrival.then(() => within(peopled,12))]).then(() => ready.build(scene)).then(() => { deal(2); renderer.setAnimationLoop(frame) })

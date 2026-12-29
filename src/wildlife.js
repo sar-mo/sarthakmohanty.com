@@ -1,3 +1,4 @@
+import { deal } from './random.js'
 import { menagerie } from './animals/zoo.js'
 import { flora } from './plants/flora.js'
 import { banks } from './plants/banks.js'
@@ -50,14 +51,19 @@ const breath = () => new Promise(done => setTimeout(done))
 
 export async function wildlife(world) {
   const {scene, burn, sky, trail} = world
+  deal(3)
   world.flora = flora(scene,burn,sky,trail)
   world.zoo = menagerie(scene)
   const kinds = {}
+  // Each kind has dice of its own, whatever else is loading in between.
+  let part = 4
   for (const [name,{make,uses}] of Object.entries(makers)) {
     await breath()
+    deal(part++)
     try { world[name] = kinds[name] = make(view(world,name,uses)) } catch (error) { console.error(name,error) }
   }
   await breath()
+  deal(part)
   world.flora.settle()
   const all = Object.entries(kinds)
   const cost = {}
