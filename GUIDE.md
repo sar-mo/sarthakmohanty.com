@@ -36,6 +36,14 @@ Some things matter more than whatever else he had in mind: the egg, the chick, t
 
 A visitor can take over at any moment, so nobody else's story may hang on a scene. The chick, the duck and the rainbow each know for themselves what comes next. The scene only sets it off and watches, and if he is driven away, they finish without him.
 
+## Spotting
+
+Touching an animal takes its picture and puts it in the book: `interface/spotting.js` finds who is there, `interface/book.js` keeps count. It never pulls him out of what he is doing.
+
+- To put another kind in the book, add it to `pages` in `book.js`, with a flat shape for before it is found. Everyone in `life` of that kind counts.
+- Give it `shown` if it is not always there to be seen. It answers with `reply()`, or by being a little startled.
+- Nothing says how it works. A viewfinder settles on somebody now and then until the first picture, and that is all.
+
 ## Weather
 
 `world/weather.js` decides when it rains and how hard, and keeps count of what has fallen: `rain` coming down, `cover` overhead, `wet` ground, and `brim`, how much stands on it. Every shader that has the sky has these. Anything new that lives outdoors should have an opinion about rain, and about the minutes after it.
@@ -43,7 +51,7 @@ A visitor can take over at any moment, so nobody else's story may hang on a scen
 - `rain.js` is the drops, `runoff.js` finds the hollows where puddles stand, `damp.js` is the wet ground, and `robot/wet.js` is how wet he is.
 - `prints.js` is what his feet leave in mud, and `drips.js` is what the oak lets go of. Toadstools swell, worms come up, and birds come down for both.
 - About a quarter of the showers by day are sunshowers, and in most of the others the clouds part once.
-- Things that only happen because it rained: the snails come out (`animals/snails.js`), an oak leaf sails down the stream (`boat.js`), and a dock leaf makes a hat (`plants/docks.js`).
+- Things that only happen because it rained: the snails come out (`animals/snails.js`), and so do the worms.
 - `rainbow.js` comes after most sunshowers and some of the rest. It is only there from a distance.
 - A shower stays under a minute, and it is bright. No thunder.
 

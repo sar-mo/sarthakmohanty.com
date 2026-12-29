@@ -1,0 +1,182 @@
+import * as THREE from 'three'
+import { book as binding, pages } from './book.js'
+
+/*
+ * Touch an animal and it has its picture taken, and goes in the book. There is no mode
+ * and nothing to read. Until somebody has found that out, a viewfinder settles on one
+ * of them every now and then, as if about to.
+ */
+// Out at night there are more of these than anyone would count.
+const fireflies = 7
+const flying = ['butterfly','firefly','bird','gull']
+const patience = {first:6, next:11, lasts:2.4}
+
+export function spotting({camera, view, canvas, life, butterflies, glowing, solid, him, calm, away, click}) {
+  const finder = document.querySelector('#finder')
+  const point = new THREE.Vector3(), ray = new THREE.Raycaster()
+  const crop = document.createElement('canvas')
+  crop.width = crop.height = 128
+  const pen = crop.getContext('2d')
+  pen.imageSmoothingEnabled = false
+  const {flock} = butterflies, parts = []
+  // Everybody there is to find, and which of its kind each one is.
+  let all = [], known = -1, totals = {}
+  const insects = [
+    ...flock.map((fly,who) => ({kind:'butterfly', who, at:fly.position, size:.25, get hidden() { return !fly.group.visible || fly.group.scale.x < .55 }, touched:from => butterflies.shoo(fly,from)})),
+    ...[...flock,...glowing.strays].map((fly,who) => ({kind:'firefly', who, at:fly.position, size:.16, get hidden() { return !glowing.awake || fly.glow < .12 }, touched() { fly.push?.set(0,3,0) }}))
+  ]
+  function everybody() {
+    if (known === life.all.length) return all
+    known = life.all.length
+    totals = {}
+    all = life.all.filter(animal => pages[animal.kind]).map(animal => {
+      totals[animal.kind] = (totals[animal.kind] ?? 0)+1
+      return {kind:animal.kind, who:totals[animal.kind]-1, at:animal.at, size:animal.size, get hidden() { return 'shown' in animal ? !animal.shown : animal.hidden || animal.here === false },
+        // It does something back, or at least looks up.
+        touched(from) { if (!animal.reply?.()) animal.startled?.(from,.13,'hello') }}
+    })
+    all.push(...insects)
+    totals.butterfly = flock.length
+    totals.firefly = fireflies
+    return all
+  }
+  const book = binding({totals:() => { everybody(); return totals }})
+
+  // Where it is on the page, and how large, or nothing if it is not in the picture.
+  const spot = {x:0, y:0, size:0}
+  function locate(animal) {
+    if (animal.hidden) return null
+    point.copy(animal.at)
+    point.y += animal.kind === 'butterfly' || animal.kind === 'firefly' ? 0 : animal.size*.5
+    point.project(camera)
+    if (Math.abs(point.x) >= 1 || Math.abs(point.y) >= 1 || Math.abs(point.z) > 1) return null
+    spot.x = (1+point.x)*innerWidth/2
+    spot.y = (1-point.y)*innerHeight/2
+    spot.size = animal.size*camera.zoom*innerHeight/(2*camera.top)
+    return spot
+  }
+  // A picture of the rock it is sitting behind would not count, nor one of his back.
+  function covered({at, size}) {
+    ray.set(point.copy(at).addScaledVector(view,.3).setY(at.y+size*.5+view.y*.3),view)
+    ray.far = 12
+    // All of him but the glow, which is only light.
+    if (!parts.length) him()?.traverse(part => { if (part.isMesh) parts.push(part) })
+    return ray.intersectObjects(solid,false).length > 0 || ray.intersectObjects(parts,false).length > 0
+  }
+  function under(x, y) {
+    const near = []
+    for (const animal of everybody()) {
+      const at = locate(animal)
+      if (!at) continue
+      const far = Math.hypot(at.x-x,at.y-y)
+      // A fingertip is a good deal wider than a snail, and whatever flies has moved on
+      // by the time it lands.
+      if (far < Math.max(flying.includes(animal.kind) ? 36 : 24,at.size*1.3)) near.push({animal,far})
+    }
+    return near.sort((a,b) => a.far-b.far).find(({animal}) => !covered(animal))?.animal
+  }
+  const side = size => Math.min(innerWidth,innerHeight,Math.max(72,size*4.2))
+  function frame(at, wide) {
+    finder.style.translate = `${at.x-wide/2}px ${at.y-wide/2}px`
+    finder.style.width = finder.style.height = `${wide}px`
+  }
+
+  let subject = null, from = null
+  const pointer = {x:-1, y:-1, over:false}
+  function take() {
+    const animal = subject, at = locate(animal)
+    subject = null
+    if (!at) return
+    const wide = side(at.size), size = canvas.width/innerWidth
+    const x = Math.min(innerWidth-wide,Math.max(0,at.x-wide/2)), y = Math.min(innerHeight-wide,Math.max(0,at.y-wide/2))
+    pen.drawImage(canvas,x*size,y*size,wide*size,wide*size,0,0,crop.width,crop.height)
+    // At night there is a flash.
+    if (glowing.awake) {
+      pen.globalCompositeOperation = 'screen'
+      pen.drawImage(crop,0,0)
+      pen.globalCompositeOperation = 'source-over'
+    }
+    const print = crop.toDataURL('image/jpeg',.88)
+    const fresh = book.add(animal.kind,animal.who,print)
+    hint.animal = null
+    click(animal.at)
+    animal.touched(from)
+    frame({x:x+wide/2,y:y+wide/2},wide)
+    finder.animate([{opacity:1,scale:1.12},{opacity:1,scale:1,offset:.25},{opacity:0,scale:1}],520)
+    post(print,x,y,wide,() => {
+      book.count(animal.kind)
+      if (fresh && !calm.matches) book.button.animate([{scale:1},{scale:1.22},{scale:.95},{scale:1}],420)
+    })
+  }
+  // The print goes into the book by itself.
+  function post(print, x, y, wide, landed) {
+    const card = new Image()
+    card.src = print
+    card.alt = ''
+    card.className = 'print'
+    card.style.cssText = `left:${x}px;top:${y}px;width:${wide}px;height:${wide}px`
+    document.body.append(card)
+    const to = book.button.getBoundingClientRect(), dx = to.x+to.width/2-x-wide/2, dy = to.y+to.height/2-y-wide/2
+    const steps = calm.matches ? [{opacity:1},{opacity:0}] : [
+      {transform:'none',easing:'cubic-bezier(.2,.8,.3,1)'},
+      {transform:'translateY(-10px) rotate(-5deg) scale(1.12)',offset:.38,easing:'cubic-bezier(.6,0,.3,1)'},
+      {transform:`translate(${dx}px,${dy}px) rotate(8deg) scale(${26/wide})`}]
+    card.animate(steps,{duration:1050,fill:'forwards'}).finished.catch(() => {}).then(() => { card.remove(); landed() })
+  }
+
+  /* ---- Letting on ---- */
+  const hint = {wait:patience.first, animal:null, left:0}
+  // Somebody large, near the middle, and not under a button.
+  function likely() {
+    let best = null, most = 0
+    for (const animal of everybody()) {
+      if (['worm','spider','firefly'].includes(animal.kind)) continue
+      const at = locate(animal)
+      if (!at || at.x < 60 || at.x > innerWidth-60 || at.y < 120 || at.y > innerHeight-120) continue
+      const score = Math.min(40,at.size)/(1+Math.hypot(at.x/innerWidth-.5,at.y/innerHeight-.5)*3)
+      if (score > most && !covered(animal)) { most = score; best = animal }
+    }
+    return best
+  }
+  function letOn(dt) {
+    if (hint.animal) {
+      const at = (hint.left -= dt) > 0 && locate(hint.animal)
+      if (at) return frame(at,side(at.size))
+      hint.animal = null
+      hint.wait = patience.next
+      finder.classList.remove('on')
+      return
+    }
+    if (!book.empty || (hint.wait -= dt) > 0) return
+    hint.animal = likely()
+    hint.left = patience.lasts
+    if (!hint.animal) { hint.wait = 1; return }
+    const at = locate(hint.animal)
+    frame(at,side(at.size))
+    finder.classList.add('on')
+  }
+
+  canvas.addEventListener('pointermove',event => { if (event.pointerType === 'mouse') { pointer.x = event.clientX; pointer.y = event.clientY; pointer.over = true } })
+  canvas.addEventListener('pointerleave',() => { pointer.over = false })
+  let turn = 0
+  return {
+    book, everybody, locate,
+    /* About to take one, so the next picture had better be sharp. */
+    get ready() { return !!subject },
+    /* Whether there was somebody there. The picture is taken once it has been drawn. */
+    touch(x, y, ground) {
+      if (away()) return false
+      subject = under(x,y) ?? null
+      from = ground
+      return !!subject
+    },
+    /* Right after the picture was drawn, while it can still be read. */
+    update(dt) {
+      if (away()) { subject = null; finder.classList.remove('on'); hint.animal = null; return }
+      if (subject) take()
+      if (!book.open) letOn(dt)
+      // They move about under a mouse that does not.
+      if (pointer.over && ++turn%6 === 0) canvas.style.cursor = under(pointer.x,pointer.y) ? 'pointer' : ''
+    }
+  }
+}

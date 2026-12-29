@@ -104,9 +104,7 @@ export function rain({before_, blink, body, dab, drips, ease, either, free, head
         yield* rest(.45)
         // Oh. It is that.
         const hard = weather.kind === 'downpour'
-        // Not every time, or it would be a habit.
-        const leaf = random() < .5 && now.wild?.docks?.near(player)
-        const next = leaf && flat(leaf,player) < Math.min(11,flat(tree.base,player)) ? 'hat' : hard && flat(tree.base,player) < 17 && roof() ? 'shelter' : wade() ? 'stomp' : null
+        const next = hard && flat(tree.base,player) < 17 && roof() ? 'shelter' : wade() ? 'stomp' : null
         if (next) now.next = {name:next}
         if (hard) { intent.height = -.12; intent.eye = 1.6; perk(1.4) }
         else { say?.('happy'); perk(2); now.wiggle = .6 }

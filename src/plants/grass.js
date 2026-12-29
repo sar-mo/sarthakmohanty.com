@@ -259,8 +259,9 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       const tall = size*2.4*axis.y
       return at+room+Math.max(0,tall) > low/camera.zoom && at-room+Math.min(0,tall) < high/camera.zoom
     }
-    // While everything is being shown to the graphics card, leave nothing out.
-    for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled
+    // While everything is being shown to the graphics card, or he is looking out
+    // over it himself, leave nothing out here.
+    for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || camera.isPerspectiveCamera
       || inside(right,camera.left,camera.right,field) && inside(up,camera.bottom,camera.top,field)
   }
   return {

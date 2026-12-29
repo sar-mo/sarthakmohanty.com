@@ -295,11 +295,12 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       shared.texel.value.set(1/width,1/height)
       for (const glow of glows) glow.setSize(Math.ceil(width/2),Math.ceil(height/2))
     },
-    render(time, focus) {
+    /* Through somebody else's eyes, if there is a second camera. `sharp` leaves out the blur, for a photograph. */
+    render(time, focus, {eye, sharp} = {}) {
       shared.clock.value = time
       shared.centre.value.copy(focus)
       const slide = enlarge.uniforms.slide.value.set(0,0)
-      if (this.steady) {
+      if (this.steady && !eye) {
         const pixel = (camera.top-camera.bottom)/camera.zoom/frame.height
         camera.updateMatrixWorld()
         camera.matrixWorld.extractBasis(right,up,ahead)
@@ -310,12 +311,15 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         }
         camera.updateMatrixWorld()
       }
-      shared.toScreen.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      const seen = eye ?? camera, simple = shared.simple.value
+      // Shafts and blur are worked out for looking down from afar.
+      if (eye) shared.simple.value = 1
+      shared.toScreen.value.multiplyMatrices(seen.projectionMatrix,seen.matrixWorldInverse)
       shared.toWorld.value.copy(shared.toScreen.value).invert()
-      camera.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
+      seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
       shared.focus.value = (camera.position.clone().sub(focus).dot(shared.view.value)-camera.near)/(camera.far-camera.near)
       renderer.setRenderTarget(frame)
-      renderer.render(scene,camera)
+      renderer.render(scene,seen)
       const shadows = renderer.shadowMap.autoUpdate
       renderer.shadowMap.autoUpdate = false
       run(gather,glows[0])
@@ -329,9 +333,11 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         run(soften,glows[0])
       }
       run(compose,finished)
+      if (sharp) shared.simple.value = 1
       run(lens,focused)
       run(enlarge,null)
       renderer.shadowMap.autoUpdate = shadows
+      shared.simple.value = simple
     }
   }
 }

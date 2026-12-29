@@ -8,7 +8,7 @@ import { thumbs } from './thumbs.js'
  */
 const steering = ['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']
 
-export function controls({canvas, watcher, coarse, door, busy, touched}) {
+export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, touched}) {
   const {camera, offset, view} = watcher
   const keys = new Set(), direction = new THREE.Vector3(), touch = new THREE.Vector2(), pointer = new THREE.Vector2()
   const pivot = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3()
@@ -37,7 +37,7 @@ export function controls({canvas, watcher, coarse, door, busy, touched}) {
   const glance = lens(canvas,{coarse, asleep:() => door.open || busy()})
   const thumb = thumbs(canvas,{
     push(x,y) { touch.set(x,y) },
-    tap(x,y) { if (!door.open) touched(x,y) },
+    tap(x,y) { if (!door.open && !eyes.on && !spotted(x,y)) touched(x,y) },
     pinch(times) { if (!door.open) glance.by(times) }
   })
   canvas.addEventListener('pointermove', event => { if (event.pointerType !== 'touch') track(event) })
@@ -47,8 +47,12 @@ export function controls({canvas, watcher, coarse, door, busy, touched}) {
     if (event.pointerType === 'touch') return
     track(event)
     if (event.pointerType === 'mouse' && event.button === 0) {
+      // Nobody means to shoot the one they are pointing at.
+      if (!door.open && !eyes.on) {
+        if (spotted(event.clientX,event.clientY)) return
+        if (!document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
+      }
       clicking = true
-      if (!door.open && !document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       canvas.setPointerCapture(event.pointerId)
     }
   })
@@ -57,6 +61,7 @@ export function controls({canvas, watcher, coarse, door, busy, touched}) {
   window.addEventListener('keydown', event => {
     // Shortcuts belong to the browser. A Mac never says when their letter comes
     // back up, so it would be held down for good.
+    if (event.target instanceof HTMLElement && event.target.closest('dialog')) return keys.clear()
     if (event.metaKey || event.ctrlKey || event.altKey) return keys.clear()
     const key = event.key.toLowerCase()
     // Runs. Nobody is told; people try it anyway.
@@ -82,7 +87,7 @@ export function controls({canvas, watcher, coarse, door, busy, touched}) {
       direction.set(held('d','right')-held('a','left'),0,held('s','down')-held('w','up'))
       direction.x += touch.x
       direction.z += touch.y
-      direction.applyAxisAngle(camera.up,course).clampLength(0,1)
+      direction.applyAxisAngle(camera.up,eyes.on ? eyes.facing : course).clampLength(0,1)
       if (door.open) direction.set(0,0,0)
       return direction.lengthSq() > .001
     },
@@ -111,7 +116,8 @@ export function controls({canvas, watcher, coarse, door, busy, touched}) {
       const z = (pivot.y - pointer.y) * camera.top * offset.length() / offset.y
       aimed += dt
       const watching = aiming && (aimed < 1.6 || firing || fire.charge > 0)
-      const angle = watching ? Math.hypot(x,z) > .24 ? Math.atan2(-x,-z) + course : null
+      // Through his own eyes, he keeps turning towards the pointer, faster the further out it is.
+      const angle = watching && eyes.on ? eyes.facing-pointer.x*Math.abs(pointer.x)*.16 : watching ? Math.hypot(x,z) > .24 ? Math.atan2(-x,-z) + course : null
         : drive.length() > .8 ? Math.atan2(-drive.x,-drive.z) : null
       mind.aim(dt,angle,watching ? 30 : 9)
     }

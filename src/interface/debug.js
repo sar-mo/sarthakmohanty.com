@@ -9,7 +9,7 @@ const style = `
 #debug .row{display:flex;flex-wrap:wrap;gap:4px}
 #debug button{min-height:28px;padding:3px 8px;border:0;border-radius:6px;background:#ffffff1c;color:inherit;font:inherit;cursor:pointer}
 #debug button:hover{background:#ffffff33}#debug button[aria-pressed=true]{background:#c4213a}
-#debug .slide{display:flex;align-items:center;gap:8px}#debug .slide input{flex:1;min-width:0;height:28px;margin:0;accent-color:#c4213a;cursor:pointer}
+#debug .slide[hidden]{display:none}#debug .slide{display:flex;align-items:center;gap:8px}#debug .slide input{flex:1;min-width:0;height:28px;margin:0;accent-color:#c4213a;cursor:pointer}
 #debug.small{width:auto}#debug.small>:not(.fps,.doing){display:none}
 #debug .doing{display:flex;align-items:center;gap:7px;font-size:15px}#debug .doing::before{content:'';width:8px;height:8px;border-radius:50%;background:#7fd08a}#debug .doing.manual::before{background:#f0c356}
 @media(max-width:720px),(max-height:600px){#debug{top:calc(76px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:210px;max-height:calc(55dvh)}}`
@@ -18,7 +18,7 @@ const style = `
  * Numbers and switches for whoever is building this. Opens with #debug in the
  * address, and is only downloaded then. Click the frame rate to fold it away.
  */
-export function debug({renderer, state, doing, acts, act, tools, places, visit, animals, switches, light, moon, zoom, canvas}) {
+export function debug({eyes, renderer, state, doing, acts, act, tools, places, visit, animals, switches, light, moon, zoom, canvas}) {
   const sheet = document.createElement('style')
   sheet.textContent = style
   const panel = document.createElement('section')
@@ -26,7 +26,7 @@ export function debug({renderer, state, doing, acts, act, tools, places, visit, 
   panel.setAttribute('aria-label','Debug panel')
   panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div><div class="doing" title="What the robot is doing"></div>
     <canvas class="graph" width="424" height="72"></canvas><dl></dl>
-    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>Take him to</h2><div class="row places"></div><h2>World</h2><div class="row tools"></div><h2>Who is about</h2><dl class="wild"></dl>`
+    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Camera</h2><div class="row camera"></div><div class="slide sight" hidden><input type="range" min="40" max="110" step="1" aria-label="How wide he sees"><output></output></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>Take him to</h2><div class="row places"></div><h2>World</h2><div class="row tools"></div><h2>Who is about</h2><dl class="wild"></dl>`
   document.head.append(sheet)
   document.body.append(panel)
   const find = name => panel.querySelector(name)
@@ -92,6 +92,20 @@ export function debug({renderer, state, doing, acts, act, tools, places, visit, 
   const wheel = event => { event.preventDefault(); look(Number(lens.value)-event.deltaY*.0025) }
   canvas.addEventListener('wheel',wheel,{passive:false})
   look(0)
+
+  // From above, or from where the beam comes out of his head.
+  const sight = find('.sight'), wide = sight.querySelector('input'), degrees = sight.querySelector('output')
+  const cameras = [['from above',false],['his eyes',true]].map(([name,on]) => [on,button('.camera',name,() => see(on))])
+  function see(on) {
+    eyes.on = on
+    sight.hidden = !on
+    for (const [which,made] of cameras) made.setAttribute('aria-pressed',which === on)
+    wide.value = eyes.wide
+    degrees.textContent = `${eyes.wide}°`
+  }
+  wide.addEventListener('input',() => { eyes.wide = Number(wide.value); degrees.textContent = `${eyes.wide}°` })
+  wide.addEventListener('change',() => wide.blur())
+  see(eyes.on)
 
   for (const [name,flip] of Object.entries(switches)) {
     const made = button('.tools',name,() => {
@@ -163,6 +177,7 @@ export function debug({renderer, state, doing, acts, act, tools, places, visit, 
     },
     close() {
       // Nothing it changed about the view outlives it.
+      see(false)
       zoom(1)
       moon.level = null
       for (const flip of Object.values(switches)) flip(false)

@@ -9,6 +9,8 @@ import { readying, within } from './drawing/ready.js'
 import { shadowType } from './drawing/shadows.js'
 import { watcher as watching } from './interface/camera.js'
 import { poking } from './interface/poke.js'
+import { eyes as looking } from './interface/eyes.js'
+import { spotting } from './interface/spotting.js'
 import { controls as controlling } from './interface/controls.js'
 import { intro } from './interface/intro.js'
 import { panels } from './interface/panel.js'
@@ -129,16 +131,19 @@ const blow = gusty({gusts,flowers,sparks,focus})
 
 // The visitor, and the robot they came to see. He has a head and a mind once he
 // has been loaded, and the animals are there once they have.
-let head, mind, walk, body, wire, wild
+let him, head, mind, walk, body, wire, wild
 const feet = () => walk?.feet ?? []
 const listen = sound({weather, feet, side:watcher.side, oak, plank, edge, blaze, stones, clocks, puddles, sea})
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
-const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, touched:(x,y) => touched(x,y)})
+const eyes = looking(scene)
+const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
 const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
+const spots = spotting({camera, view, canvas:renderer.domElement, life, butterflies:flock, glowing, solid:[...rocks,...oak.trunk,...buried.targets], him:() => him, calm,
+  away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,
@@ -161,7 +166,7 @@ const robot = driving({
   }
 })
 const arrival = loadRobot().then(made => {
-  const him = made.robot
+  him = made.robot
   head = made.head
   scene.add(him)
   walk = gait(scene,him,footing)
@@ -179,7 +184,7 @@ const arrival = loadRobot().then(made => {
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
@@ -214,7 +219,7 @@ function nameToggle() {
 }
 toggle.addEventListener('click', () => { light.toggle(); nameToggle(); toggle.blur(); listen.dusk(light.dark) })
 nameToggle()
-const panel = panels({weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind})
+const panel = panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind})
 
 // The animals and the taller plants. Fetched while the ground is being laid.
 const fetched = import('./wildlife.js')
@@ -265,12 +270,10 @@ function frame(now) {
   gusts.update(dt,focus)
   weather.update(dt)
   bow.update(dt,player,robot.pacing,(at,what) => listen.tiny(what,at,1))
-  // Under a leaf the rain lands on that instead.
-  const hat = wild?.kinds.docks?.hat
-  if (body) rain.over(player.x,height(player.x,player.z)+(hat ? 2.2 : 1.5),player.z,hat ? .9 : .62)
+  if (body) rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
   rain.update(dt,time,focus)
   lawn.update(time)
-  flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 || hat ? null : mind?.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
+  flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 ? null : mind?.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
   blow(dt)
   strokes.update(dt,time,focus,gusts)
   if (driven && robot.pacing > 1.5) for (const foot of feet()) stones.disturb(foot,.38,direction.x,direction.z,3)
@@ -282,7 +285,7 @@ function frame(now) {
   edge.update(dt,time,player,robot.pressing)
   blaze.rain = weather.rain.value
   blaze.update(dt,time,feet())
-  wetness.update(dt,player,head,!!hat)
+  wetness.update(dt,player,head)
   dripping.update(dt)
   marks.tread(dt,feet(),body)
   mud.update(dt,feet(),walk?.yaw ?? 0)
@@ -339,7 +342,9 @@ function frame(now) {
   }
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,(camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
-  post.render(time,focus)
+  if (eyes.on && head) eyes.update(head)
+  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, sharp:spots.ready})
+  spots.update(dt)
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready()
   panel.end()

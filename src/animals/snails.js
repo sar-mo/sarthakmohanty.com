@@ -164,7 +164,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
     root.scale.setScalar([1.45,1.35,1.2,1.15,1.38][n])
     zoo.add(root)
     const snail = {kind:'snail', size:.3, at:root.position, root, neck, body, shell, horns, home:homes[start], climb:homes[start].long, turn:between(-3,3), out:0, alarm:0, shut:true, normal:new THREE.Vector3(0,1,0),
-      had:'', want:null, stay:0, lost:0, close:Infinity, steer:0, seen:0, held:0, hurry:0, wave:0, touch:null, beat:between(0,6), luck:between(0,9), last:new THREE.Vector3(), slow:0, going:0,
+      had:'', want:null, stay:0, lost:0, close:Infinity, steer:0, seen:0, held:0, wave:0, beat:between(0,6), luck:between(0,9), last:new THREE.Vector3(), slow:0, going:0,
       get free() { return snail.climb === null && snail.out > .9 && snail.alarm <= 0 && !snail.shut },
       get doing() { return snail.shut ? 'shut' : snail.alarm > 0 ? 'hiding' : snail.climb !== null ? 'climbing' : snail.stay > 0 ? snail.want?.kind ?? 'resting' : `to the ${snail.want?.kind ?? '…'}` },
       startled(at, force, by) {
@@ -172,16 +172,10 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
         if (force < .1) return
         if (snail.alarm <= 0 && snail.out > .5 && flat(robot.at,snail.at) < 7) say?.tiny?.('tap',snail.at,.5)
         snail.alarm = Math.max(snail.alarm,1.2+Math.min(2,force)*1.6)
-        snail.touch = null
       },
       // Both up as high as they go, and then one down, and the other.
       reply() { if (!snail.free) return 0; snail.wave = 1.9; snail.held = 2.2; return 1.9 },
-      visited(near) { snail.seen = 1; if (near) snail.held = .7 },
-      /* Somebody's foot, at a point. It has a feel, with one eye. */
-      greet(point) { if (!snail.free) return false; snail.touch = {point, t:0}; snail.held = 3; return true },
-      get touched() { return snail.touch?.t > 1.25 },
-      /* Whoever is walking beside it is not going to wait for ever. */
-      hasten() { snail.hurry = 1.5; snail.seen = 1; snail.held = 0 }
+      visited(near) { snail.seen = 1; if (near) snail.held = .7 }
     }
     life.claim(snail.home,snail)
     life.add(snail)
@@ -306,7 +300,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
       } else if (keen && snail.want) {
         const off = wrap(snail.steer+.22*Math.sin(snail.beat*2.3)-snail.turn)
         snail.turn += clamp(off,-dt*.8,dt*.8)
-        speed = pace*(snail.hurry > 0 ? 1.6 : 1)*(Math.abs(off) > 1 ? .35 : 1)
+        speed = pace*(Math.abs(off) > 1 ? .35 : 1)
         if (flat(snail.want,at) < .09) {
           if (snail.want.kind === 'home') {
             snail.home = snail.want.key
@@ -314,7 +308,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
             snail.climb = 0
           } else snail.stay = between(12,26)
         }
-      } else if (snail.touch) snail.turn += clamp(wrap(Math.atan2(snail.touch.point.x-at.x,snail.touch.point.z-at.z)-snail.turn),-dt*.8,dt*.8)
+      }
       at.x += Math.sin(snail.turn)*speed*dt
       at.z += Math.cos(snail.turn)*speed*dt
       at.y = ground(at.x,at.z)
@@ -344,14 +338,13 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
     const long = 1+.09*wave*(snail.going ? 1 : .25)
     body.scale.set(.5+.5*k,.4+.6*k,(.2+.8*k)*long)
     // Eating is a small nod, over and over.
-    const reach = snail.touch ? smoothstep(snail.touch.t,.2,.9)*(1-smoothstep(snail.touch.t,2.1,2.6)) : 0
     const tall = snail.wave > 0 ? Math.sin(Math.min(1,(1.9-snail.wave)*2)*Math.PI/2)*smoothstep(snail.wave,0,.3) : 0
-    neck.position.set(0,.03+.05*tall,-.01-.12*k*long-.05*reach)
+    neck.position.set(0,.03+.05*tall,-.01-.12*k*long)
     neck.scale.setScalar(.2+.8*k)
     let look = .28*Math.sin(time*.7+snail.luck)*(snail.going ? .5 : 1)
     if (snail.seen > 0 && snail.climb === null) look = clamp(wrap(Math.atan2(robot.at.x-at.x,robot.at.z-at.z)-snail.turn),-.7,.7)
     snail.look = lerp(snail.look ?? 0,look,1-Math.exp(-3*dt))
-    neck.rotation.set((busy ? -.25+.16*Math.sin(time*5+snail.luck) : .1)+.35*tall+.1*reach,snail.look*k,0,'YXZ')
+    neck.rotation.set((busy ? -.25+.16*Math.sin(time*5+snail.luck) : .1)+.35*tall,snail.look*k,0,'YXZ')
     // It rides upright on the back and is dragged along a little behind. With nobody in it, it lies on its side.
     const lying = 1-smoothstep(snail.out,0,.4)
     shell.position.set(0,lerp(.19,.1,lying),.05+.02*wave*k)
@@ -363,29 +356,18 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
       let l = .2*(1+.12*Math.sin(time*1.3+i*2.2+snail.luck)+.3*tall)
       // Each dips in turn.
       if (snail.wave > 0) l *= 1-.65*Math.max(0,Math.sin((1.9-snail.wave)*6.6+i*Math.PI))*smoothstep(snail.wave,0,.4)
-      let out = 0
-      if (snail.touch && i === 0) {
-        // Out, a touch, back in a hurry, and out again.
-        const {t} = snail.touch
-        out = smoothstep(t,.6,1.15)*(1-smoothstep(t,1.3,1.4))
-        l *= 1+.6*out-.75*smoothstep(t,1.3,1.4)*(1-smoothstep(t,1.7,2.2))
-      }
       l = Math.max(.004,l*horn.out)
       horn.hinge.visible = horn.out > .05
       horn.stem.visible = horn.eye.visible = horn.hinge.visible
       horn.stem.scale.y = l
       horn.eye.position.y = l
-      horn.hinge.rotation.set(-.5+.12*Math.sin(time*1.1+i*1.9)-.8*out,0,-horn.side*(.42-.3*out)+.1*Math.sin(time*.9+i))
+      horn.hinge.rotation.set(-.5+.12*Math.sin(time*1.1+i*1.9),0,-horn.side*.42+.1*Math.sin(time*.9+i))
     })
   }
 
   let due = 0, drawn = false
   return {
     all, homes, ground,
-    /* One out on the bare trail, for whoever is about to walk into it. */
-    crossing(from, reach = 9) {
-      return all.find(snail => snail.free && snail.stay <= 0 && snail.want && Math.abs(snail.at.x-path(snail.at.z)) < 1.5 && flat(snail.at,from) < reach) ?? null
-    },
     update(dt, time) {
       now.value += dt
       const {weather} = life, asleep = all.every(snail => snail.shut && snail.out <= 0 && snail.alarm <= 0)
@@ -398,8 +380,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
       if (asleep && drawn && damp < .3) return
       drawn = true
       for (const snail of all) {
-        for (const what of ['alarm','seen','held','hurry','wave']) snail[what] = Math.max(0,snail[what]-dt)
-        if (snail.touch && (snail.touch.t += dt) > 2.7) snail.touch = null
+        for (const what of ['alarm','seen','held','wave']) snail[what] = Math.max(0,snail[what]-dt)
         if (thinking) think(snail)
         // Far off it carries on, but nobody has to see how.
         const near = flat(robot.at,snail.at) < 18

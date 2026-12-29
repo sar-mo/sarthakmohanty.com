@@ -542,9 +542,10 @@ export function effects(ctx, out) {
     },
 
     /* Someone very small: `peep` and `beg`, a `tap` from inside a shell, the `crack` of it, and a `flap`.
+       A camera's `shutter`.
        Or next to nothing: the `shimmer` of a rainbow moving off, and of it coming to `settle`. */
     tiny(what = 'peep', force = 1, pan = 0) {
-      const share = {peep:-31, beg:-33, tap:-23, crack:-25, flap:-22, shimmer:-33, settle:-33}[what] ?? -31
+      const share = {peep:-31, beg:-33, tap:-23, crack:-25, flap:-22, shimmer:-33, settle:-33, shutter:-25}[what] ?? -31
       const one = sound('tiny',{pan,level:decibels(share+5*(clamp(force,0,1.3)-1))})
       if (!one) return
       const at = one.start
@@ -565,6 +566,9 @@ export function effects(ctx, out) {
           const from = at+i*(what === 'settle' ? .15 : .075)
           one.through(one.play(tone('sine',pitch),from,from+1.6),level(from,.02,.34,what === 'settle' ? .34 : .2))
         })
+      } else if (what === 'shutter') {
+        // Open, and shut again.
+        for (const [from,pitch] of [[at,2600],[at+.062,1900]]) one.through(hiss(one,white,from,from+.1),filter('bandpass',pitch*between(.96,1.04),1.6),level(from,.001,.8,.009))
       } else if (what === 'flap') {
         for (let i = 0; i < 9; i++) one.through(hiss(one,pink,at+i*.062,at+i*.062+.2),filter('bandpass',between(900,1300),.8),level(at+i*.062,.012,.7-.05*i,.014))
       } else {

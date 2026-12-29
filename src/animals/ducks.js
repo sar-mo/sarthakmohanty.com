@@ -748,7 +748,7 @@ export function ducks(world) {
   let guest = -9
   const visited = () => { guest = clock+1 }
   function reply() {
-    if (!game()) return 0
+    if (!game() || troop.on) return 0
     plan(doIt('flap',1.3),doIt('wag',.8),doIt('peer',1,1.6))
     brood.forEach((b,i) => { if (b.mode === 'near') { b.mimic = 'flap'; b.mimicFor = 1.1; b.wait = .25+i*.16 } })
     return 1.7

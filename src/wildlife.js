@@ -3,7 +3,6 @@ import { flora } from './plants/flora.js'
 import { banks } from './plants/banks.js'
 import { plants } from './plants/plants.js'
 import { garden } from './plants/garden.js'
-import { docks } from './plants/docks.js'
 import { hibiscus } from './plants/hibiscus.js'
 import { fireweed } from './plants/fireweed.js'
 import { songbirds } from './animals/songbirds.js'
@@ -12,7 +11,6 @@ import { seaside } from './animals/seaside.js'
 import { rabbits } from './animals/rabbits.js'
 import { spider } from './animals/spider.js'
 import { crawlers } from './animals/crawlers.js'
-import { boat } from './world/boat.js'
 import { snails } from './animals/snails.js'
 
 /*
@@ -26,7 +24,6 @@ const makers = {
   banks:{make:banks},
   plants:{make:plants},
   garden:{make:garden},
-  docks:{make:docks},
   hibiscus:{make:hibiscus, uses:['fireweed']},
   fireweed:{make:fireweed, uses:['hibiscus']},
   songbirds:{make:songbirds, uses:['banks','plants','garden']},
@@ -35,7 +32,6 @@ const makers = {
   rabbits:{make:rabbits, uses:['garden']},
   spider:{make:spider},
   crawlers:{make:crawlers},
-  boat:{make:boat},
   snails:{make:snails, uses:['garden']}
 }
 /* The world as one of them sees it. While developing, using another without

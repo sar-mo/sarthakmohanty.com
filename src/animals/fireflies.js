@@ -74,6 +74,8 @@ export function fireflies(scene, sky, flock, coarse) {
   }
 
   return {
+    strays,
+    get awake() { return points.visible },
     scale,
     /* Send nearby strays scattering. */
     startle(from, direction, length) {
