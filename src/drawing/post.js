@@ -133,8 +133,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
           float t = nearest+((float(i)+jitter)/6.-.5)*4.;
           if (t > 0.) beam += lampLight(p+back*t);
         }
-        // Against the open sky there is nothing for it to hang in front of.
-        bright += vec3(1.,.5,.2)*beam*(texture2D(depth,at).r > .9999 ? .008 : eyeAt.w > .5 ? .01*clamp(seen(at).a,.15,1.) : .055);
+        // Against the open sky there is nothing for it to hang in front of. From behind the lamp
+        // there is little of it, or dark water would go brown.
+        bright += vec3(1.,.5,.2)*beam*(texture2D(depth,at).r > .9999 ? .008 : eyeAt.w > .5 ? .005*clamp(seen(at).a,.06,1.) : .055);
       }
       gl_FragColor = vec4(bright,shaft);
     }`)
@@ -296,6 +297,11 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         color += dimples.z*(ambient*.42+direct*.2*cloudLight(p));
       }
       #ifdef INSIDE
+      // His own shins are pale, and so close that in the sun they would be nothing but white.
+      if (eyeAt.w > .5) {
+        float peak = max(color.r,max(color.g,color.b)), over = max(0.,peak-.55);
+        color *= mix(1.,(.55+over/(1.+2.*over))/max(peak,.55),1.-smoothstep(1.,2.2,metres(d)));
+      }
       if (d < .99999) { vec3 p = worldAt(at,d); color = airOver(color,p,toEye(p),distance(p,eyeAt.xyz)); }
       #endif
       // Fog lies in the low places before the sun has got to it. Whatever stands

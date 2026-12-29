@@ -236,6 +236,8 @@ export function daylight(scene, coarse) {
       lamp.value = uniforms.night.value*strength
       beam.position.copy(origin)
       beam.target.position.copy(origin).add(lampTo.value)
+      // From where he looks, all is lit by it alone, and so orange a light leaves no other color.
+      beam.color.set(close ? 0xffcc9a : 0xffa866)
       beam.decay = close ? .35 : 1.1
       beam.intensity = (close ? 5 : 26)*lamp.value
     }
