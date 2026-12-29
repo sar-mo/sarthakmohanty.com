@@ -57,7 +57,7 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
         'Edge of the world':[{hidden() { edge.shown = false }, shown() { edge.shown = true }}, () => edge.shown ? 'shown' : 'hidden'],
         'Left alone, he':[{roams() { still = false }, 'stays put'() { still = true }}, () => still ? 'stays put' : 'roams']
       },
-      closed() { edge.shown = still = false; foam.choice = 'current' }
+      closed() { edge.shown = still = false }
     })
   }
   window.addEventListener('hashchange',toggled)

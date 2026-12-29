@@ -88,7 +88,8 @@ export const foams = {
 // What the living ones keep, for whoever draws the sea, the sand and the stream.
 const uniforms = {foamMap:{value:null}, brookFoam:{value:null}}
 const worn = new Set()
-let chosen = 'current', world = null, living = null
+const asked = new URLSearchParams(location.search).get('foam')
+let chosen = Object.hasOwn(foams,asked) ? asked : 'current'
 const lay = () => { THREE.ShaderChunk.foam = common+foams[chosen].shader }
 lay()
 export const foam = {

@@ -143,7 +143,7 @@ export function coast(coarse) {
         // The crest whitens just before it goes over.
         #ifdef HEARTY
         // It goes over from the top, and tumbles down the front.
-        foam = max(foam,smoothstep(.13,.3,wave.x-.1*patchy)*(1.-smoothstep(2.4,3.8,s+patchy))*.95);
+        foam = max(foam,smoothstep(.13,.3,wave.x-.1*patchy)*(1.-smoothstep(3.2,5.2,s+patchy))*.95);
         #else
         foam = max(foam,smoothstep(.2,.36,wave.x)*(1.-smoothstep(2.2,3.6,s))*.8);
         #endif
@@ -200,6 +200,9 @@ export function coast(coarse) {
         // At the front it is asked of the water just behind, never of the dry sand.
         vec2 behind = vec2(max(from.x,at.x+(1.5*cell.x-(s+before)/${(strip.to-strip.from).toFixed(2)})),at.y);
         float come = covered ? texture(marks,s+before < ${(cell*1.5).toFixed(3)} ? behind : from).y+drag*dt : texture(marks,at).y;
+        // Two places side by side go nearly as far as each other, or what lies there is pulled askew.
+        const float beyond = ${(.45/(strip.along*2)).toFixed(6)};
+        if (covered) come = mix(come,.5*(texture(marks,from+vec2(0.,beyond)).y+texture(marks,from-vec2(0.,beyond)).y),min(.3,dt*5.)*smoothstep(.05,.3,over));
         // Evened out, or strokes and lines laid by it would swell and close into rings.
         vec2 off = 4.*cell;
         come = mix(come,.25*(texture(marks,at+vec2(0.,off.y)).y+texture(marks,at-vec2(0.,off.y)).y+texture(marks,at+vec2(off.x,0.)).y+texture(marks,at-vec2(off.x,0.)).y),min(.2,dt*6.)*smoothstep(.3,1.,over));
@@ -461,8 +464,10 @@ export function sea(scene, sky, shore, sparks, coarse) {
           vec3 between = normalize(view+toSun);
           vec2 want = -between.xz/between.y*.4;
           vec2 off = slope*vec2(1.,.6)+fine-want;
-          glint = exp(-dot(off,off)*mix(60.,42.,shafts))*clear;
-          shimmer = exp(-dot(off,off)*11.)*clear;
+          // Close to his own eyes each would be as big as a plate, so there they are smaller.
+          float close = isOrthographic ? 0. : 1.-smoothstep(1.5,9.,length(cameraPosition-at));
+          glint = exp(-dot(off,off)*mix(60.,42.,shafts)*(1.+9.*close))*clear;
+          shimmer = exp(-dot(off,off)*11.*(1.+3.*close))*clear*(1.-.6*close);
           // The breeze ruffles some stretches and leaves others smooth.
           float breeze = smoothstep(.38,.62,textureLod(cloudMap,spot*.045+vec2(seaTime*.004,0.),0.).r);
           glint *= .2+.8*breeze;
@@ -482,8 +487,18 @@ export function sea(scene, sky, shore, sparks, coarse) {
           ride.x -= texture2D(printMap,there).y;
         }
         #endif
+        #ifdef HEARTY
+        brink = smoothstep(.04,.14,-roller.y)*smoothstep(.09,.2,roller.x);
+        form = .82+1.5*min(0.,roller.y)+.5*min(.2,max(0.,roller.x-.25));
+        #endif
         vec3 raft = foamOnSea(place,s,edge,froth,crest,seaTime,normalize(toSun.xz+.001));
         float dab = raft.x, tone = raft.y;
+        #ifdef HEARTY
+        // Too far off to draw one by one, they run together into a paler sea and do not flicker.
+        float grain = smoothstep(.05,.22,length(fwidth(spot)));
+        dab = mix(dab,.75*smoothstep(.1,.9,laid),grain);
+        tone = mix(tone,form,grain);
+        #endif
         // It stands up out of the water, and shades what is just in front of it.
         float ahead = inStrip(q) ? texture2D(shoreMap,q-vec2(${(.16/(strip.to-strip.from)).toFixed(6)},0.)).z : 0.;
         color *= 1.-.22*smoothstep(.12,.5,ahead-froth)*(1.-dab);
