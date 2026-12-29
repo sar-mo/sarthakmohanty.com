@@ -23,9 +23,9 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   // Whoever is there has his picture taken. Anything else is touched, and from inside he looks at it.
   function tap(x, y, finger) {
     if (door.open || spotted(x,y,finger)) return
-    const met = touched(x,y)
+    const far = touched(x,y)
     if (!eyes.on) return
-    eyes.toward(x,y,!met)
+    eyes.toward(x,y,far)
     looked = 0
   }
   // The point floats a little in front of the robot, toward the viewer, so looking

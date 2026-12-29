@@ -31,23 +31,24 @@ export function poking({eye, burn, flowers, clocks, flock, life, oak, plank, pud
     }
     return Infinity
   }
-  // How far the line of sight passes from something.
+  // How far along the line of sight something is, and how far from it that passes.
+  const off = point => across.subVectors(point,from).dot(way)
   const past = point => across.subVectors(point,from).addScaledVector(way,-across.dot(way)).length()
 
-  /* Whether there was anything there to feel it. */
+  /* How far off whatever felt it is, or Infinity if nothing did. */
   return (x, y) => {
     const camera = eye(), inside = camera.isPerspectiveCamera, far = land(x,y,camera)
-    if (!inside && far === Infinity) return false
+    if (!inside && far === Infinity) return far
     // Through his eyes most things are in front of something, and some of them behind him.
-    const before = inside ? point => { const along = across.subVectors(point,from).dot(way); return along > 0 && along < Math.min(reach,far+1) } : () => true
-    let met = false
-    for (const fly of flock.flock) if (before(fly.position) && past(fly.position) < (inside ? .4 : .7) && !fly.seat) { flock.shoo(fly,inside ? from : at); met = true }
-    if (before(plank.seat) && past(plank.seat) < (inside ? .5 : .7)) { plank.nudge(.7); return true }
+    const before = inside ? point => { const along = off(point); return along > 0 && along < Math.min(reach,far+1) } : () => true
+    let met = Infinity
+    for (const fly of flock.flock) if (before(fly.position) && past(fly.position) < (inside ? .4 : .7) && !fly.seat) { flock.shoo(fly,inside ? from : at); met = off(fly.position) }
+    if (before(plank.seat) && past(plank.seat) < (inside ? .5 : .7)) { plank.nudge(.7); return off(plank.seat) }
     if (before(oak.crown) && past(oak.crown) < 2.1 && (inside || at.z < oak.base.z+1.5)) {
       // Up in the leaves, and a few come down.
       oak.bump(way.x*.4,way.z*.4,.16)
       life.startle(oak.base,2.5,null,.3)
-      return true
+      return off(oak.crown)
     }
     if (inside && far > reach) return met
     const wet = at.y > height(at.x,at.z)+.02
@@ -69,6 +70,6 @@ export function poking({eye, burn, flowers, clocks, flock, life, oak, plank, pud
       flower.nudge(dx/d*(1.7-d)*1.6,dz/d*(1.7-d)*1.6)
     }
     life.startle(at,1.7,null,.55)
-    return true
+    return far
   }
 }

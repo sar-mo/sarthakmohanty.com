@@ -103,13 +103,13 @@ export function eyes(scene, above, glass, calm) {
       look.yaw = wrap(look.yaw+x)
       look.pitch = clamp(look.pitch+y,-1.22,1)
     },
-    /* A click on this spot of the page: his look goes there by itself, unless something else turns
-       it. If it is `far` he screws up his eye to see what it is. */
+    /* A click on this spot of the page, with something there this `far` off: his look goes there by
+       itself, unless something else turns it. If it is nothing near he screws up his eye. */
     toward(x, y, far) {
       to.set(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(camera).sub(camera.position)
-      sent = {yaw:Math.atan2(-to.x,-to.z), pitch:clamp(Math.atan2(to.y,Math.hypot(to.x,to.z)),-1.1,.9), age:0}
+      sent = {at:to.setLength(Math.min(far,60)).add(camera.position).clone(), age:0}
       if (calm.matches) return
-      if (far) peering = 1.5
+      if (far > 60) peering = 1.5
       else nod.velocity -= .22
     },
     /* Whether it is still on its way there. */
@@ -145,10 +145,13 @@ export function eyes(scene, above, glass, calm) {
       const body = head.parent
       if (sent && driven) {
         sent.age += dt
-        const some = easing(8*Math.min(1,sent.age/.14),dt), left = wrap(sent.yaw-look.yaw)
+        // His eye goes along with his head, so it is worked out again all the way.
+        to.subVectors(sent.at,camera.position)
+        const some = easing(8*Math.min(1,sent.age/.14),dt), left = wrap(Math.atan2(-to.x,-to.z)-look.yaw)
+        const down = clamp(Math.atan2(to.y,Math.hypot(to.x,to.z)),-1.1,.9)-look.pitch
         look.yaw = wrap(look.yaw+left*some)
-        look.pitch += (sent.pitch-look.pitch)*some
-        if (Math.hypot(left,sent.pitch-look.pitch) < .004) sent = null
+        look.pitch += down*some
+        if (Math.hypot(left,down) < .004 || sent.age > 1.2) sent = null
       }
       bent += (tip-bent)*easing(4,dt)
       if (!known) unseen(head)
