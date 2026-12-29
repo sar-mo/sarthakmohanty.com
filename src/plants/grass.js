@@ -4,7 +4,8 @@ import { burnShader, regrow } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
 import { field } from '../drawing/stencil.js'
 import { trailShader } from '../world/trail.js'
-import { near, nearShader } from './near.js'
+import { clearOf, near, nearShader } from './near.js'
+import { inside } from '../drawing/inside.js'
 import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
 
 const half = 48
@@ -64,7 +65,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     density:{value:1}, sparse:{value:0}, time:{value:0}, trailMap:{value:trail.map}, wearMap:{value:trail.wear}
   }
-  /* LENS is for looking out over it from among it: blades have two sides and a rib, light comes
+  /* INSIDE is for looking out over it from among it: blades have two sides and a rib, light comes
      through them, and one sees the wind come. FINE is for the slender ones in between. */
   const made = defines => new THREE.ShaderMaterial({
     defines, uniforms, fog:true, side:THREE.DoubleSide, ...field,
@@ -73,7 +74,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       uniform float time, density, sparse;
       attribute float rank;
       attribute vec4 stem, spot, trait;
-      #ifdef LENS
+      #ifdef INSIDE
         attribute vec3 broad;
         varying vec3 blade;
       #endif
@@ -81,7 +82,9 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       ${burnShader}
       ${skyShader}
       ${trailShader}
-      ${nearShader}
+      #ifdef INSIDE
+        ${nearShader}
+      #endif
       void main() {
         float c = cos(trait.x), s = sin(trait.x);
         mat2 turn = mat2(c,s,-s,c);
@@ -98,7 +101,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         // Short and sparse where animals keep passing.
         size *= 1.-smoothstep(.25,.95,wornAt(root.xz)+.3*(luck-.5))*.85;
         vec2 flat2 = position.xz;
-        #ifdef LENS
+        #ifdef INSIDE
           // Broad ones suit someone up in the air. Beside him they are slender.
           float close = closeTo(root,2.,9.);
           #ifdef FINE
@@ -122,7 +125,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         float shiver = sin(root.x*3.1+root.z*2.3-time*3.4+luck*5.);
         float squall = gustAt(root.xz);
         vec2 breeze = vec2(.94,-.34)*(smoothstep(.35,.75,swell)*.5+.06*shiver+.05);
-        #ifdef LENS
+        #ifdef INSIDE
           // From in here one sees it coming, one long wave after another.
           float paw = textureLod(cloudMap,root.xz*vec2(.021,.03)-vec2(time*.052,-time*.026),0.).r;
           paw = smoothstep(.48,.72,paw)*(.8+.2*sin(time*5.+root.x*1.3+luck*3.));
@@ -142,7 +145,9 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
           p.y -= weight*(.2*soaked+.42*hit);
           p.xz += weight*hit*.3*vec2(sin(luck*50.),cos(luck*50.));
         }
-        p += aside(root.xz,p)*t;
+        #ifdef INSIDE
+          p += aside(root.xz,p,1.7)*t;
+        #endif
         // The shot's pressure wave rolls outward and flattens the field.
         vec2 away;
         float beam = fromBeam(root.xz,away);
@@ -165,7 +170,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
 
         // Dew turns it silver, except where something has been through.
         float dewy = dawn > .02 ? dawn*(1.-shakenAt(root.xz)) : 0.;
-        #ifdef LENS
+        #ifdef INSIDE
           // Only the tips have it, and not every one.
           dewy *= .35+.4*step(.6,luck);
         #endif
@@ -176,7 +181,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         // Blades glow a little when the light is behind them.
         float through = 1.+.5*t*(1.-smoothstep(-.5,.35,toSun.z));
         tint = color*(ambient*(.72+.28*t)+direct*lit*(.55+.6*t)*through)*1.12;
-        #ifdef LENS
+        #ifdef INSIDE
           blade = vec3(broad.z,t,close);
           // Deep down between them it is dark, and toward the sun every tip is a small lamp.
           tint *= mix(1.,.62+.5*smoothstep(0.,.75,t),close*.8+.2);
@@ -205,12 +210,13 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     fragmentShader:`
       #include <fog_pars_fragment>
       centroid varying vec3 tint;
-      #ifdef LENS
+      #ifdef INSIDE
         varying vec3 blade;
       #endif
       void main() {
         vec3 color = max(tint,0.);
-        #ifdef LENS
+        #ifdef INSIDE
+          ${clearOf}
           // Folded along the middle: one half has the light, the other has not.
           float rib = 1.-smoothstep(.06,.16,abs(blade.x));
           color *= 1.+blade.z*(mix(-.15,.1,step(0.,blade.x))*smoothstep(0.,.1,blade.y)+.16*rib*(1.-blade.y));
@@ -221,7 +227,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       }`
   })
 
-  const material = made({}), among = made({LENS:''}), fine = made({LENS:'',FINE:''})
+  const material = inside.wears(made({})), fine = inside.wears(made({FINE:''}),true)
 
   // Sow a jittered grid, thinner on phones.
   const step = coarse ? .4 : .33
@@ -262,8 +268,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const e = bank(x,z), lowly = z > run(x) ? 1-.66*(1-THREE.MathUtils.smoothstep(e,.3,3)) : 1-.4*(1-THREE.MathUtils.smoothstep(e,.1,1.2))
     const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)*(1-.45*short)*(1-.42*under)*(1-.35*dry)*(1-.42*THREE.MathUtils.smoothstep(within(x,z),-1.5,.2))*(1-.6*beforeWeb(x,z))*lowly*(1-.55*Math.exp(-(((x+6.6)/1.9)**2))*(z > run(x) ? 1-THREE.MathUtils.smoothstep(e,.8,2.4) : 0))*(1-.72*cropped(x,z))
     // The old garden keeps some of its earth clear, and is thin between the rows.
-    const inside = within(x,z), dug = inside > 0 ? tilled(x,z) : 0
-    if (inside > .15 && a*7.3%1 < Math.max(.3,dug*.93)) continue
+    const garden = within(x,z), dug = garden > 0 ? tilled(x,z) : 0
+    if (garden > .15 && a*7.3%1 < Math.max(.3,dug*.93)) continue
     const y = height(x,z)
     const column = Math.floor((x*across.x+z*across.z)/wide), row = Math.floor((x*away.x+z*away.z)/long)
     const key = column+','+row
@@ -307,7 +313,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     between.boundingSphere = geometry.boundingSphere
     const thicket = new THREE.Mesh(between,fine)
     thicket.matrixAutoUpdate = thicket.visible = false
-    scene.add(thicket)
+    inside.brings(scene,thicket)
     fields.push({mesh,thicket,geometry,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
     // It never moves, so its place is not worked out again every frame.
     mesh.matrixAutoUpdate = false
@@ -322,7 +328,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     // Blades lean out of their bed, and further in a gust or a blast.
     const {gust,blastAge} = uniforms
     const lean = 1.8+1.7*gust.value.w+2.2*Math.exp(-2.6*blastAge.value)
-    const inside = (axis, low, high, {center,rise,size}) => {
+    const framed = (axis, low, high, {center,rise,size}) => {
       const at = center.dot(axis)-from.dot(axis), spill = .25+size*lean
       const room = (wide/2+spill)*Math.abs(axis.x*across.x+axis.z*across.z)+(long/2+spill)*Math.abs(axis.x*away.x+axis.z*away.z)+rise*Math.abs(axis.y)
       // They stand up from the ground, never below it.
@@ -333,12 +339,11 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     // over it himself, leave nothing out here.
     const inIt = camera.isPerspectiveCamera, sparse = inIt ? .25 : 0
     for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || inIt
-      || inside(right,camera.left,camera.right,field) && inside(up,camera.bottom,camera.top,field)
+      || framed(right,camera.left,camera.right,field) && framed(up,camera.bottom,camera.top,field)
     if (!inIt && !uniforms.sparse.value) return
     uniforms.sparse.value = sparse
     const eyed = near.lensTo.value.z > .5
-    for (const {mesh,thicket,geometry,full,center} of fields) {
-      mesh.material = eyed ? among : material
+    for (const {thicket,geometry,full,center} of fields) {
       const off = Math.hypot(center.x-from.x,center.z-from.z)-long/2-wide/2
       thicket.visible = eyed && off < 9
       geometry.instanceCount = count(full,inIt ? THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34)) : 1)

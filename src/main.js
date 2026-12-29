@@ -7,6 +7,7 @@ import { pace } from './drawing/pace.js'
 import { portraits } from './drawing/portrait.js'
 import { finish } from './drawing/post.js'
 import { readying, within } from './drawing/ready.js'
+import { inside } from './drawing/inside.js'
 import { shadowType } from './drawing/shadows.js'
 import { watcher as watching } from './interface/camera.js'
 import { poking } from './interface/poke.js'
@@ -370,7 +371,7 @@ function frame(now) {
     const crane = ['hatch','chick'].includes(mind.activity) && robot.pacing < .6 ? .45 : 0
     eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, down, crane, shaking:wetness.shaking})
   }
-  nearing.look(eyes.on && head ? eyes.camera : null)
+  nearing.look(eyes.on && head ? eyes.camera : null,dt)
   fire.update(dt,head,firing && driven,eyes.on ? eyes.camera : null)
   // The hum of it winding up lifts every head for a moment before the shot.
   if (fire.charge > .3 && !hummed && !fire.locked) { hummed = true; life.startle(player,9,'hum',.42) }
@@ -413,6 +414,7 @@ function frame(now) {
 // the animals. If the animals cannot be fetched, or take too long, the rest still
 // goes on without them, and they turn up when they can.
 const ready = readying({renderer,scene,camera,post,portrait})
+eyes.prepare = () => inside.build({renderer,scene,camera:eyes.camera,post})
 const built = ready.first(focus)
 // While the graphics card is busy is also the time to ask for the sound card.
 laid.then(listen.open)

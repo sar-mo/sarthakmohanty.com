@@ -7,6 +7,7 @@ import { skyShader } from './sky.js'
 import { beachShader } from './sea.js'
 import { near, nearShader } from '../plants/near.js'
 import { underfootShader } from './underfoot.js'
+import { inside } from '../drawing/inside.js'
 import { foam } from './foam.js'
 import { plotShader } from '../plants/plot.js'
 import { runoffShader } from './runoff.js'
@@ -14,7 +15,7 @@ import { field as open } from '../drawing/stencil.js'
 
 /* The soil, the trail, scorch marks, and puddles. */
 export function ground(scene, burn, sky, shore, trail, drains) {
-  const soil = foam.wears(new THREE.MeshStandardMaterial(open))
+  const soil = inside.wears(foam.wears(new THREE.MeshStandardMaterial(open)))
   soil.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,burn.uniforms,sky,shore,near,foam.uniforms,{trailMap:{value:trail.map},wearMap:{value:trail.wear},runoffMap:{value:drains.map}})
     shader.vertexShader = 'varying vec3 field;\n' + shader.vertexShader.replace(
@@ -54,8 +55,10 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),
                    mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
       }
+      #ifdef INSIDE
       ${nearShader}
       ${underfootShader}
+      #endif
       // Round, each in its own time, and wider the more has fallen.
       float dabs(vec2 p) {
         vec2 home = floor(p);
@@ -131,6 +134,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.66,.61,.57),wetted*sandy*(1.-drying));
         damp = smoothstep(.55,1.,damp)*sandy;
       }
+      #ifdef INSIDE
       float by = closeTo(field,2.,8.5), shallow = bankAt(p);
       if (by > .01) {
         vec2 sunward = normalize(toSun.xz+.0001);
@@ -165,6 +169,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
           diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.93,.84,.74)*(.82+.25*step(.5,fract(atan(at.x,at.y+.08)*2.6))),shell*dryish);
         }
       }
+      #endif
       vec4 fire = singed < .5 ? vec4(0.) : smoothSoot(p+.12*vec2(grain(p*5.)-.5,grain(p*5.+9.)-.5));
       float black = smoothstep(.1,.6,fire.x+.35*(n-.65));
       if (black > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p*11.)*.55),black*.9);

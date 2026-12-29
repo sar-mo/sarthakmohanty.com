@@ -10,6 +10,7 @@ import { cropped, within } from './plot.js'
 import { boulderSpots, cobble, hewn } from './boulders.js'
 import { fineStalk, poppy, skyward, stalk, susan, tulip } from './blooms.js'
 import { near, nearing } from './near.js'
+import { inside } from '../drawing/inside.js'
 
 export function meadow(scene, sky) {
   let seed = 35
@@ -18,8 +19,8 @@ export function meadow(scene, sky) {
   const palette = ['#fbf0cf', '#f4b94e', '#e98468'], kinds = [tulip,susan,poppy]
   const stones = new THREE.InstancedMesh(cobble(4,false), new THREE.MeshStandardMaterial({flatShading:true}), 290)
   const stems = new THREE.InstancedMesh(stalk(), new THREE.MeshStandardMaterial({color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}), 2500)
-  stems.material.onBeforeCompile = shader => skyward(shader,1,sky)
-  const petal = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid})
+  inside.wears(stems.material).onBeforeCompile = shader => skyward(shader,1,sky)
+  const petal = inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}))
   const blooms = kinds.map(kind => new THREE.InstancedMesh(kind.shape(),petal,1100))
   const picked = kinds.map(() => 0)
   // Petals hold a little of the day's light after dark.
@@ -30,16 +31,16 @@ export function meadow(scene, sky) {
   }
   petal.onBeforeCompile = dyeing(false)
   // Those he stands among, better made. As many as there are in the thick of it.
-  const fineStems = new THREE.InstancedMesh(fineStalk(),stems.material.clone(),220)
+  const fineStems = new THREE.InstancedMesh(fineStalk(),inside.wears(stems.material.clone(),true),220)
   fineStems.material.onBeforeCompile = shader => skyward(shader,1,sky,true)
-  const finePetal = petal.clone()
+  const finePetal = inside.wears(petal.clone(),true)
   finePetal.onBeforeCompile = dyeing(true)
   const fine = [fineStems,...kinds.map(kind => new THREE.InstancedMesh(kind.fine(),finePetal,120))], whole = [stems,...blooms]
   for (const mesh of fine) {
     mesh.material.customProgramCacheKey = () => 'fine'
     mesh.setColorAt(0,new THREE.Color())
     mesh.frustumCulled = mesh.visible = false
-    scene.add(mesh)
+    inside.brings(scene,mesh)
   }
   const copied = new THREE.Matrix4(), dyed = new THREE.Color(), looked = new THREE.Vector2(1e9,0)
   let among = []

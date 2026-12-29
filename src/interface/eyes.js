@@ -29,7 +29,7 @@ export function eyes(scene, above, glass, calm) {
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
   const steps = [], blink = {age:9, next:6}
-  let shaken = false, shut = 0, closing = 0, wish = null, before = null
+  let shut = 0, closing = 0, wish = null, before = null, held = 0
   // The ground around him, without its small bumps.
   const floor = ({x,z}) => (height(x-.8,z)+height(x+.8,z)+height(x,z-.8)+height(x,z+.8))/4
   const easing = (rate, dt) => 1-Math.exp(-rate*dt)
@@ -93,7 +93,12 @@ export function eyes(scene, above, glass, calm) {
       scene.fog.far = on ? 118 : fog.far
     },
     /* In or out with his lids closing over the change. */
-    enter(value) { wish = value === on ? null : value },
+    enter(value) {
+      wish = value === on ? null : value
+      if (wish && held !== null) { held = null; api.prepare().catch(() => {}).then(() => { held = 0 }) }
+    },
+    /* Whatever has to be there before he can look out. His lids stay shut until it is. */
+    prepare:async () => {},
     /* Which way he looks, over the ground. Walking on means that way. */
     get facing() { return facing },
     /* Which way and how far up the visitor wants to look, for his head to follow. */
@@ -246,8 +251,10 @@ export function eyes(scene, above, glass, calm) {
     over(dt, {time, lid = 1, driven, rain, doused, light}) {
       if (wish !== null) {
         closing = Math.min(1,closing+dt/.17)
-        if (closing === 1) { api.on = wish; wish = null }
-      } else closing = Math.max(0,closing-dt/.34)
+        if (closing === 1 && !(wish && held === null)) { api.on = wish; wish = null; held = 4 }
+      // And over the first few pictures, which take the longest.
+      } else if (held > 0) held--
+      else closing = Math.max(0,closing-dt/.34)
       let goal = 0
       if (on) {
         // The visitor's eyes blink with his: now and then, and in a quick turn.

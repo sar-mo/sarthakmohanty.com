@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { near, nearing, nearShader } from '../plants/near.js'
 import { skyShader } from './sky.js'
+import { inside } from '../drawing/inside.js'
 import { glowing } from '../drawing/stencil.js'
 
 /*
@@ -60,6 +61,6 @@ export function motes({scene, sky, coarse}) {
   points.frustumCulled = points.visible = false
   points.renderOrder = 3
   points.onBeforeRender = renderer => { tall.value = renderer.getRenderTarget()?.height ?? 400 }
-  scene.add(points)
+  inside.brings(scene,points)
   return {update(dt, now) { time.value = now; points.visible = nearing.on }}
 }

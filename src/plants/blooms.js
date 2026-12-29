@@ -1,4 +1,4 @@
-import { near, nearShader } from './near.js'
+import { givesWay, near, nearShader } from './near.js'
 import { skyShader } from '../world/sky.js'
 import * as THREE from 'three'
 
@@ -183,22 +183,28 @@ export function fineStalk() {
    `fine` ones take over from the others a pixel at a time, close to his eye. */
 export const skyward = (shader, much, sky, fine = false) => {
   Object.assign(shader.uniforms,sky,near)
-  shader.vertexShader = `varying float tier, lit;\n${fine ? 'attribute float plain;\n' : ''}${skyShader}\n${nearShader}\n`+shader.vertexShader
+  shader.vertexShader = `#ifdef INSIDE\nvarying float tier, lit;\n${fine ? 'attribute float plain;\n' : ''}${skyShader}\n${nearShader}\n#endif\n`+shader.vertexShader
     .replace('#include <color_vertex>',fine ? '#include <color_vertex>\nvColor.rgb = mix(vColor.rgb,color,plain);' : '#include <color_vertex>')
     .replace('#include <project_vertex>',`
+      #ifdef INSIDE
       vec4 mvPosition = instanceMatrix*vec4(transformed,1.);
       tier = 0.; lit = 0.;
       if (lensTo.z > .5) {
         vec3 root = instanceMatrix[3].xyz;
         tier = closeTo(root,4.,5.4);
         lit = against(root)*shadowAt(root+toSun*.2);
-        mvPosition.xyz += aside(root.xz,mvPosition.xyz);
+        mvPosition.xyz += aside(root.xz,mvPosition.xyz,2.4);
       }
       mvPosition = modelViewMatrix*mvPosition;
-      gl_Position = projectionMatrix*mvPosition;`)
-  shader.fragmentShader = `varying float tier, lit;\nuniform vec3 direct;\n`+shader.fragmentShader.replace('#include <normal_fragment_begin>',
+      gl_Position = projectionMatrix*mvPosition;
+      #else
+      #include <project_vertex>
+      #endif`)
+  shader.fragmentShader = `#ifdef INSIDE\nvarying float tier, lit;\nuniform vec3 direct;\n#endif\n`+shader.fragmentShader.replace('#include <normal_fragment_begin>',
     `#include <normal_fragment_begin>\nnormal = normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,${much.toFixed(2)}));`)
     .replace('#include <color_fragment>',`#include <color_fragment>
-      if (tier ${fine ? '<=' : '>'} fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard;`)
-    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb*direct*lit*.75;')
+      #ifdef INSIDE
+      ${givesWay(fine)}
+      #endif`)
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef INSIDE\ntotalEmissiveRadiance += vColor.rgb*direct*lit*.75;\n#endif')
 }

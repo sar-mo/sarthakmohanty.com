@@ -4,7 +4,8 @@ import { flood, height, grove, shade, tide } from '../world/terrain.js'
 import { post } from './meadow.js'
 import { skyShader } from '../world/sky.js'
 import { solid } from '../drawing/stencil.js'
-import { near, nearing, nearShader } from './near.js'
+import { clearOf, near, nearing, nearShader } from './near.js'
+import { inside } from '../drawing/inside.js'
 import { sprig as drawn } from './sprig.js'
 
 const base = new THREE.Vector3(grove.x,height(grove.x,grove.z),grove.z)
@@ -43,20 +44,24 @@ function build(parts) {
 /* A leaf from close by is an oak leaf: lobed, with a rib and veins, and the sun comes through it. */
 const veined = (shader, sky) => {
   Object.assign(shader.uniforms,sky,near)
-  shader.vertexShader = 'attribute vec2 lies;\nvarying vec2 leafAt;\nvarying vec3 leafIn;\n'+shader.vertexShader
-    .replace('#include <fog_vertex>','#include <fog_vertex>\nleafAt = lies;\nleafIn = (inverse(viewMatrix)*mvPosition).xyz;')
-  shader.fragmentShader = `varying vec2 leafAt;\nvarying vec3 leafIn;\n${skyShader.replace('uniform float night,','uniform float night, ')}\n${nearShader}\n`+shader.fragmentShader
-    .replace('uniform float night;\n','')
+  shader.vertexShader = '#ifdef INSIDE\nattribute vec2 lies;\nvarying vec2 leafAt;\nvarying vec3 leafIn;\n#endif\n'+shader.vertexShader
+    .replace('#include <fog_vertex>','#include <fog_vertex>\n#ifdef INSIDE\nleafAt = lies;\nleafIn = (inverse(viewMatrix)*mvPosition).xyz;\n#endif')
+  shader.fragmentShader = `#ifdef INSIDE\nvarying vec2 leafAt;\nvarying vec3 leafIn;\n${skyShader}\n${nearShader}\n#else\nuniform float night;\n#endif\n`+shader.fragmentShader
     .replace('#include <color_fragment>',`#include <color_fragment>
+      #ifdef INSIDE
+      ${clearOf}
       float closeLeaf = closeTo(leafIn,3.,9.), t = leafAt.y, rim = t < .42 ? t/.42 : (1.-t)/.58;
       float out_ = abs(leafAt.x)/max(rim,.02);
       if (out_ > mix(1.2,.72+.27*cos(t*27.),closeLeaf)) discard;
       float rib = 1.-smoothstep(.03,.09,abs(leafAt.x)), vein = 1.-smoothstep(.08,.22,abs(fract(t*4.3-abs(leafAt.x)*.55)-.5));
-      diffuseColor.rgb *= 1.+closeLeaf*(.3*rib+.1*vein*(1.-rib)+(leafAt.x > 0. ? .07 : -.07));`)
+      diffuseColor.rgb *= 1.+closeLeaf*(.3*rib+.1*vein*(1.-rib)+(leafAt.x > 0. ? .07 : -.07));
+      #endif`)
     .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      #ifdef INSIDE
       vec3 looking = normalize(leafIn-cameraPosition);
       float sunny_ = max(0.,dot(looking,toSun)), lit_ = mix(.35,1.,cloudLight(leafIn))*(1.-.6*cover);
-      totalEmissiveRadiance += diffuseColor.rgb*direct*lit_*(.32*smoothstep(-.1,.6,looking.y)+1.5*sunny_*sunny_)*(1.-.25*(1.-closeLeaf));`)
+      totalEmissiveRadiance += diffuseColor.rgb*direct*lit_*(.32*smoothstep(-.1,.6,looking.y)+1.5*sunny_*sunny_)*(1.-.25*(1.-closeLeaf));
+      #endif`)
 }
 const matrix = (x, y, z, rx, ry, rz, s = 1) => new THREE.Matrix4().compose(
   new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),new THREE.Vector3(s,s,s))
@@ -180,15 +185,18 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   const bark = new THREE.Mesh(mergeGeometries(wood),new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1,...solid}))
   bark.castShadow = bark.receiveShadow = true
   // Rooted: the higher up, the further it goes.
-  bark.material.onBeforeCompile = shader => {
+  inside.wears(bark.material).onBeforeCompile = shader => {
     Object.assign(shader.uniforms,near,{sway:uniforms.sway,toSun:sky.toSun})
-    shader.vertexShader = 'uniform vec2 sway;\nattribute vec2 rough;\nvarying vec2 barkAt;\nvarying vec3 barkIn;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    shader.vertexShader = 'uniform vec2 sway;\n#ifdef INSIDE\nattribute vec2 rough;\nvarying vec2 barkAt;\nvarying vec3 barkIn;\n#endif\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       float high = max(0.,position.y)/${tall};
       transformed.xz += sway*high*high;
+      #ifdef INSIDE
       barkAt = rough;
-      barkIn = (modelMatrix*vec4(transformed,1.)).xyz;`)
+      barkIn = (modelMatrix*vec4(transformed,1.)).xyz;
+      #endif`)
     // Oak bark: long plates with deep furrows between them, broken across here and there.
     shader.fragmentShader = `
+      #ifdef INSIDE
       varying vec2 barkAt;
       varying vec3 barkIn;
       uniform vec3 toSun;
@@ -202,7 +210,9 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
         vec2 in_ = vec2(abs(fract(p.x)-.5),abs(fract(row)-.5));
         return min(smoothstep(.5,.3,in_.x),.42+.58*smoothstep(.5,.465,in_.y+.03*sin(p.x*17.)));
       }
+      #endif
       `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      #ifdef INSIDE
       float closeBark = closeTo(barkIn,2.5,9.5);
       if (closeBark > .01) {
         float own, other, high_ = furrowed(barkAt,own), beside = furrowed(barkAt+vec2(.16,.0),other);
@@ -211,7 +221,8 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
         // One edge of each plate has the light and the other the shade.
         plate *= 1.+.45*clamp(high_-beside,-.6,.8);
         diffuseColor.rgb = mix(diffuseColor.rgb,mix(diffuseColor.rgb*vec3(.3,.27,.3),plate,smoothstep(.1,.6,high_)),closeBark);
-      }`)
+      }
+      #endif`)
   }
   bark.userData.round = true
   group.add(bark)
@@ -300,26 +311,20 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
         mvPosition.xyz += (outward.xyz*.6+vec3(luck-.5,.3,.5-luck))*tip*(.05*sin(time*(2.1+2.3*luck)+luck*50.)+(.13*squall+.11*rattle)*sin(time*(7.+2.6*luck)+luck*91.));
         mvPosition = modelViewMatrix*mvPosition;
         gl_Position = projectionMatrix*mvPosition;`)
-    shader.fragmentShader = `uniform float night;\n`+shader.fragmentShader
+    shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_fragment_begin>','float faceDirection = 1.;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
       // Light comes through leaves.
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*diffuseColor.rgb*mix(.42,.06,night);')
   }
   group.add(leaves)
   // What he sees when he stands under it. The shade under it moves as well, for him.
-  const close = []
-  const swapped = (mesh, name) => {
-    const plain = mesh.material, own = plain.clone(), before = plain.onBeforeCompile
-    own.onBeforeCompile = shader => { before.call(plain,shader); veined(shader,sky) }
-    own.customProgramCacheKey = () => name
-    // There from the start, or the first look up would be a jerk.
-    const waiting = new THREE.InstancedMesh(mesh.geometry,own,1)
-    waiting.visible = false
-    waiting.setColorAt(0,new THREE.Color())
-    group.add(waiting)
-    close.push([mesh,plain,own])
+  const closely = (material, name) => {
+    const before = material.onBeforeCompile
+    inside.wears(material).onBeforeCompile = shader => { before.call(material,shader); veined(shader,sky) }
+    material.customProgramCacheKey = () => name
+    return material
   }
-  swapped(leaves,'veined sprig')
+  closely(leaves.material,'sprig')
   const stirred = new THREE.MeshDepthMaterial({side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking})
   stirred.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,{time:uniforms.time})
@@ -334,7 +339,6 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   const closer = () => {
     if (among === nearing.on) return
     among = nearing.on
-    for (const [mesh,plain,own] of close) mesh.material = among ? own : plain
     for (const [mesh,plain,own] of finer) mesh.geometry = among ? own : plain
     leaves.customDepthMaterial = among ? stirred : undefined
   }
@@ -342,11 +346,14 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   // What grows in the shade: ferns by the roots, bluebells further out.
   const swaying = (material,amount) => {
     material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms,sky,uniforms)
-      shader.vertexShader = `uniform float time;\n${skyShader}\n`+shader.vertexShader.replace('#include <project_vertex>',`
+      Object.assign(shader.uniforms,sky,uniforms,near)
+      shader.vertexShader = `uniform float time;\n${skyShader}\n#ifdef INSIDE\n${nearShader}\n#endif\n`+shader.vertexShader.replace('#include <project_vertex>',`
         vec4 mvPosition = instanceMatrix*vec4(transformed,1.);
         float bend = position.y*position.y*${amount.toFixed(2)};
         mvPosition.xyz += bend*vec3(.94,-.1,-.34)*(.1+.13*sin(time*1.4+mvPosition.x*1.9+mvPosition.z)+1.3*gustAt(mvPosition.xz));
+        #ifdef INSIDE
+        mvPosition.xyz += aside(instanceMatrix[3].xz,mvPosition.xyz,2.);
+        #endif
         mvPosition = modelViewMatrix*mvPosition;
         gl_Position = projectionMatrix*mvPosition;`)
     }
@@ -386,15 +393,15 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   const finer = []
   const ring = (angle,away) => [grove.x+Math.cos(angle)*away,grove.z+Math.sin(angle)*away]
   // Kept off the front, where the robot comes and goes.
-  swapped(plant(build(frond),swaying(new THREE.MeshStandardMaterial({color:'#5f8a3a',side:THREE.DoubleSide,...solid}),.5),
-    [[3.5,1.15],[3.95,1.7],[4.45,1.3],[5.2,1.6],[5.75,1.25],[2.85,1.55],[2.35,1.9]].map(([a,r]) => [...ring(a,r),span(.75,1.15)])),'veined fern')
+  plant(build(frond),closely(swaying(new THREE.MeshStandardMaterial({color:'#5f8a3a',side:THREE.DoubleSide,...solid}),.5),'fern'),
+    [[3.5,1.15],[3.95,1.7],[4.45,1.3],[5.2,1.6],[5.75,1.25],[2.85,1.55],[2.35,1.9]].map(([a,r]) => [...ring(a,r),span(.75,1.15)]))
   const bell = [paint(new THREE.CylinderGeometry(.012,.018,.5,4).translate(0,.25,0),'#5b7a3a')]
   for (let i = 0; i < 5; i++) {
     const side = i%2 ? 1 : -1, y = .3+i*.055
     bell.push(paint(new THREE.CylinderGeometry(.018,.05,.085,5).translate(side*(.075-.008*i),y-.02,.02*side),i > 3 ? '#8f8fe8' : '#6f73d6'))
   }
   const clumps = Array.from({length:11}, (_,i) => ring(i*.571+span(-.15,.15),span(2.75,3.95)))
-  const bells = plant(mergeGeometries(bell),swaying(new THREE.MeshStandardMaterial({vertexColors:true,...solid}),1.1),
+  const bells = plant(mergeGeometries(bell),swaying(inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,...solid})),1.1),
     clumps.flatMap(([x,z]) => Array.from({length:9}, () => [x+span(-.42,.42),z+span(-.42,.42),span(.75,1.25)])))
   finer.push([bells,bells.geometry,bluebell()])
   const cap = new THREE.SphereGeometry(.1,8,4,0,Math.PI*2,0,Math.PI*.55).scale(1,.72,1).translate(0,.12,0)
@@ -431,7 +438,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   fallen.frustumCulled = false
   fallen.castShadow = fallen.receiveShadow = true
   scene.add(fallen)
-  swapped(fallen,'veined leaf')
+  closely(fallen.material,'leaf')
   const between = (a,b) => a+random()*(b-a)
   const hidden = new THREE.Matrix4().makeScale(0,0,0)
   const quaternion = new THREE.Quaternion()

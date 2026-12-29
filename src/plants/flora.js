@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { burnShader, charred, regrow } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
-import { near, nearing, nearShader } from './near.js'
+import { givesWay, near, nearing, nearShader } from './near.js'
+import { inside } from '../drawing/inside.js'
 import { trailShader } from '../world/trail.js'
 import { solid } from '../drawing/stencil.js'
 
@@ -31,7 +32,7 @@ export function flora(scene, burn, sky, trail) {
   const push = Array.from({length:pushers}, () => new THREE.Vector4(0,0,1,0))
   // `fine` ones are drawn one by one, and only for whoever stands beside them. See closeup() below.
   const grown = fine => {
-    const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,...solid})
+    const material = inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,...solid}),fine)
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms,burn.uniforms,sky,near,{trailMap:{value:trail.map},wearMap:{value:trail.wear},time,rest,leans:{value:leans},push:{value:push}})
       shader.vertexShader = `
@@ -40,7 +41,6 @@ export function flora(scene, burn, sky, trail) {
         attribute vec4 toned;
         attribute float sway_, thin;` : `attribute vec4 root;
         attribute vec2 trait;`}
-        varying float tier;
         uniform float time, rest;
         uniform vec4 leans[${most}], push[${pushers}];
         varying float charring, wetness;
@@ -48,7 +48,10 @@ export function flora(scene, burn, sky, trail) {
         ${burnShader}
         ${skyShader}
         ${trailShader}
+        #ifdef INSIDE
+        varying float tier;
         ${nearShader}
+        #endif
       `+shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>${fine ? '\nvColor.rgb *= toned.rgb;' : ''}`)
         .replace('#include <beginnormal_vertex>',fine ? 'vec3 objectNormal = normalize(mat3(place)*normal);' : '#include <beginnormal_vertex>').replace('#include <begin_vertex>',`
         ${fine ? `vec4 root = vec4(place[3].xyz,sway_);
@@ -56,7 +59,9 @@ export function flora(scene, burn, sky, trail) {
         vec3 transformed = (place*vec4(position,1.)).xyz, shut = mat3(place)*shut;` : 'vec3 transformed = position;'}
         // One gives way to the other a pixel at a time.
         float twin = ${fine ? '1.' : 'step(1.5,trait.x)'}, lucent = trait.x-${fine ? '0.' : '2.*twin'};
+        #ifdef INSIDE
         tier = twin*closeTo(root.xyz,5.,6.6);
+        #endif
         float luck = fract(root.x*3.7+root.z*5.3);
         // Each closes in its own time.
         transformed += shut*smoothstep(luck*.5,luck*.5+.5,rest);
@@ -95,20 +100,26 @@ export function flora(scene, burn, sky, trail) {
         }
         // Late and early light comes in low, through the leaves instead of off them.
         float low = max(dusk,dawn);
-        if (!woody) transformed += aside(root.xz,transformed)*sway;
-        through = lucent > 0. ? direct*lucent*(.1+.55*low+1.1*against(root.xyz))*shadowAt(transformed+toSun*.12)*mix(.3,1.,cloudLight(root.xyz)) : vec3(0.);
+        float past = 0.;
+        #ifdef INSIDE
+        if (!woody) transformed += aside(root.xz,transformed,2.)*sway;
+        past = against(root.xyz);
+        #endif
+        through = lucent > 0. ? direct*lucent*(.1+.55*low+1.1*past)*shadowAt(transformed+toSun*.12)*mix(.3,1.,cloudLight(root.xyz)) : vec3(0.);
       `)
       // Its plainer self casts the shadow, and would cast it on this one too.
       if (fine) shader.vertexShader = shader.vertexShader.replace('#include <shadowmap_vertex>','worldPosition.xyz += toSun*.34;\n#include <shadowmap_vertex>')
       shader.fragmentShader = `
+        #ifdef INSIDE
         uniform vec3 lensTo;
         varying float tier;
+        #endif
         varying float charring, wetness;
         varying vec3 through;
-      `+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat dice = fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));\nif (tier '+(fine ? '<=' : '>')+' dice) discard;\ndiffuseColor.rgb = mix(diffuseColor.rgb*mix(vec3(1.),vec3(.8,.86,.82),wetness),vec3(.03,.024,.026),charring);')
+      `+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n#ifdef INSIDE\n'+givesWay(fine)+'\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb*mix(vec3(1.),vec3(.8,.86,.82),wetness),vec3(.03,.024,.026),charring);')
         .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.45,wetness);')
         // Lit from both sides alike: leaves let the light through.
-        .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;\n// Seen from the side they would be all shade.\nif (lensTo.z > .5) normal = normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,'+(fine ? '.2' : '.45')+'));')
+        .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;\n#ifdef INSIDE\n// Seen from the side they would be all shade.\nif (lensTo.z > .5) normal = normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,'+(fine ? '.2' : '.45')+'));\n#endif')
         .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*(.35+diffuseColor.rgb)*through;')
     }
     material.customProgramCacheKey = () => 'flora'+fine
@@ -170,7 +181,7 @@ export function flora(scene, burn, sky, trail) {
     const mesh = new THREE.Mesh(geometry,closely), spots = []
     mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false
     mesh.receiveShadow = true
-    scene.add(mesh)
+    inside.brings(scene,mesh)
     return {spots, gather({x,z}) {
       let count = 0
       if (nearing.on) for (const spot of spots) if (count < crowd && Math.hypot(spot.x-x,spot.z-z) < 7) {
