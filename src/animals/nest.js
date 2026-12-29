@@ -67,10 +67,11 @@ export function nest({zoo, oak}) {
     cup.add(node)
     return node
   })
-  // The lining is a bowl, and darkest at the bottom, where somebody pale has to be seen.
-  const floor = zoo.part(skin([[-.03,0,0,0],[-.024,0,.1,.1],[.03,0,.182,.182],[.058,0,.198,.198],[.052,0,.176,.176],[.012,0,.13,.13],[0,0,0,0]],11,(x,y,z) => {
+  // The lining is a bowl, and darkest at the bottom, where somebody pale has to be seen. It
+  // goes all the way down, or whoever stands under it would look right through.
+  const floor = zoo.part(skin([[-.112,0,0,0],[-.105,0,.07,.07],[-.07,0,.138,.138],[-.02,0,.172,.172],[.03,0,.186,.186],[.058,0,.198,.198],[.052,0,.176,.176],[.012,0,.13,.13],[0,0,0,0]],11,(x,y,z) => {
     const r = Math.hypot(x,y)
-    return r > .178 ? '#c9a868' : z > .02 && r > .145 && r < .165 ? '#94724a' : z >= 0 ? '#5f4736' : '#86664c'
+    return r > .178 ? '#c9a868' : z > .02 && r > .145 && r < .165 ? '#94724a' : z >= 0 && r < .16 ? '#5f4736' : ['#7d5e46','#93714f','#6d513e','#a5835c'][Math.floor((Math.atan2(x,y)+4)*3.6+z*60)&3]
   }))
   floor.rotation.x = -Math.PI/2
   cup.add(floor)
