@@ -219,7 +219,7 @@ export function atmosphere(ctx, out) {
     const plips = Array.from({length:7},() => plip(buffer(1,.12),rate))
     const sides = [-.7,-.3,.1,.45,.75].map(at => pan(at,filter('lowpass',6500,.2,out)))
     let next = 0, leafAt = 0, waterAt = 0, falling = false
-    return (now,{rain,roof,pond,crown},late) => {
+    return (now,{rain,roof,pond,crown,wind},late) => {
       if (rain < .004 && crown < .04) {
         if (falling) for (const node of [wash,body]) glide(node.gain,0,1.2)
         if (sources && !falling && now > next+6) { for (const source of sources) { source.stop(); source.disconnect() } sources = null }
@@ -243,10 +243,12 @@ export function atmosphere(ctx, out) {
       falling = true
       if (now >= next) {
         next = now+.15
+        // A passing gust carries the hiss across the field. The oak takes the edge off.
+        const gust = wind*(1-roof)
         const strong = rain**.8
-        glide(wash.gain,level.rain*strong*(1-.45*roof)*between(.92,1.08),.4)
+        glide(wash.gain,level.rain*strong*(1-.45*roof+.24*gust)*between(.92,1.08),.4)
         glide(body.gain,level.patter*strong*(1+.5*roof),.5)
-        glide(veil.frequency,5200-3100*roof,.5)
+        glide(veil.frequency,4200+1000*rain+1400*gust-2700*roof,.5)
       }
       // How many of each there are in a second. Only the first few can be counted.
       const leaves = 1.2*Math.min(1,rain*12)+16*rain+(5+9*roof)*crown*(.35+.65*roof), water = (1+8*rain)*pond*Math.min(1,rain*8+.4*crown)

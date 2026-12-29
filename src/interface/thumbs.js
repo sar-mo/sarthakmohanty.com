@@ -37,8 +37,8 @@ export function thumbs(surface, {push, pinch, tap}) {
     const [other] = fingers.values()
     fingers.set(event.pointerId,finger)
     surface.setPointerCapture(event.pointerId)
-    // Together, or near enough.
-    if (other && other.doing !== 'aim' && event.timeStamp-other.landed < 220) {
+    // Once walking, the other hand can aim straight away.
+    if (other && !other.doing && event.timeStamp-other.landed < 220) {
       mean(other,'pinch')
       mean(finger,'pinch')
       apart = gap()

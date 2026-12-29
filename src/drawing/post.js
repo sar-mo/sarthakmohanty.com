@@ -99,7 +99,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       vec2 entry = normalize(vec2(dot(upstream,sideways),dot(upstream,upward)));
       float fade = smoothstep(-.75,.55,dot(at-.5,entry));
       // Thinner over the sea, or it would drown the light on the water.
-      fade *= 1.-.7*smoothstep(-19.5,-25.,p.x);
+      fade *= 1.-.7*(1.-smoothstep(-25.,-19.5,p.x));
       shaft = (.12+1.5*smoothstep(.47,.64,streak))*shaft*(.1*smoothstep(-25.,-19.5,p.x)+fade)*(1.-simple);
       // The lantern hangs in the damp air too.
       if (lamp > .01) {

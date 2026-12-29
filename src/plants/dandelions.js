@@ -175,7 +175,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
           float open = smoothstep(.35,.8,state.x);
           float rim = r*mix(1.,length(vec2(q.x,q.y*1.3))/max(r,.01),open)+.07*open*cos(turn*9.+state.w*20.);
           vec3 yellow = mix(vec3(.98,.55,.05),vec3(1.,.8,.14),smoothstep(.1,.6,rim))*(1.08-.18*q.y);
-          vec3 green = mix(vec3(.36,.48,.2),vec3(.95,.72,.16),smoothstep(-.1,-.6,q.y)*step(.05,state.x));
+          vec3 green = mix(vec3(.36,.48,.2),vec3(.95,.72,.16),(1.-smoothstep(-.6,-.1,q.y))*step(.05,state.x));
           color = vec4(mix(state.x < .05 ? vec3(.62,.6,.42) : green,yellow,open),1.-smoothstep(.82,1.,rim));
         }
         if (color.a < .03) discard;

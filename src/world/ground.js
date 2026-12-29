@@ -94,7 +94,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       // Sand: pale and plain, darker where the sea has just been.
       if (sandy > .001) {
         float s = offshore(p);
-        float ripple = sin(s*7.+1.6*sin(p.y*1.3+s*.7)+n*3.)*smoothstep(-1.6,-2.6,s);
+        float ripple = sin(s*7.+1.6*sin(p.y*1.3+s*.7)+n*3.)*(1.-smoothstep(-2.6,-1.6,s));
         vec3 grit = mix(vec3(.74,.525,.28),vec3(.87,.655,.375),n*.75+.05*ripple);
         float speck = hash(floor(p*17.));
         grit *= 1.-.2*step(.965,speck);
@@ -126,16 +126,16 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       // Mud along the stream, and under it a bed of silt and small stones.
       float side = bankAt(p);
       if (side < 1.) {
-        float muddy = smoothstep(.62,.02,side+.5*(n-.65))*(1.-.75*sandy);
+        float muddy = (1.-smoothstep(.02,.62,side+.5*(n-.65)))*(1.-.75*sandy);
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.3,.21,.125)*(.7+.4*n),muddy*.85);
         if (side < .12) {
           vec2 lie = p*vec2(5.2,6.4)+.7*vec2(grain(p*3.),grain(p*3.+7.));
           float pick = hash(floor(lie)), round = length(fract(lie)-.5);
           vec3 stone = mix(vec3(.24,.21,.16),vec3(.52,.48,.4),pick);
-          vec3 bed = mix(vec3(.2,.16,.095)*(.7+.5*n),stone,smoothstep(.5,.36,round)*step(.45,pick));
-          diffuseColor.rgb = mix(diffuseColor.rgb,bed,smoothstep(.12,-.06,side+.12*(n-.65))*(1.-.5*sandy));
+          vec3 bed = mix(vec3(.2,.16,.095)*(.7+.5*n),stone,(1.-smoothstep(.36,.5,round))*step(.45,pick));
+          diffuseColor.rgb = mix(diffuseColor.rgb,bed,(1.-smoothstep(-.06,.12,side+.12*(n-.65)))*(1.-.5*sandy));
         }
-        diffuseColor.rgb *= mix(1.,.72,smoothstep(.34,.02,side+.2*(n-.65)));
+        diffuseColor.rgb *= mix(1.,.72,(1.-smoothstep(.02,.34,side+.2*(n-.65))));
       }
       // Bare earth drinks it and goes dark and rich, fallen leaves deepen, and the roots of
       // the grass hardly change.
@@ -147,7 +147,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       // It rises in the puddles there are, and finds every other hollow.
       float rills = 0.;
       if (brim > .01) {
-        q -= brim*.3*smoothstep(1.7,1.2,q);
+        q -= brim*.3*(1.-smoothstep(1.2,1.7,q));
         vec4 r = runoffAt(p+.18*vec2(grain(p*2.1)-.5,grain(p*2.1+5.)-.5));
         float open_ = max(smoothstep(.35,.75,bare),.0)*(1.-smoothstep(.1,.4,sandy))*(1.-.9*roof)*smoothstep(.1,.5,side);
         q = min(q,1.5-.85*smoothstep(-.02,.3,r.x+.1*(grain(p*6.)-.5)-(1.-brim*.8))*open_);
@@ -160,8 +160,8 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         }
       }
       diffuseColor.rgb *= mix(.52,1.,smoothstep(.95,1.4,q));
-      wet = max(max(smoothstep(1.,.93,q),damp*.34),max(wetted*bare*(1.-sandy)*(1.-roof)*(.1+.2*brim*smoothstep(.45,.8,n)),rills*.55));
-      float puddle = smoothstep(1.,.93,q);
+      wet = max(max((1.-smoothstep(.93,1.,q)),damp*.34),max(wetted*bare*(1.-sandy)*(1.-roof)*(.1+.2*brim*smoothstep(.45,.8,n)),rills*.55));
+      float puddle = (1.-smoothstep(.93,1.,q));
       // A shot boils its way through a puddle. The burnt bed shows until the
       // water closes over it from both sides, and leaves its soot on top.
       if (fire.z > 0.) wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));

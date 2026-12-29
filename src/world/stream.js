@@ -10,7 +10,7 @@ export const currentShader = `
     return textureLod(cloudMap,q,0.).r*.6+textureLod(cloudMap,q*vec2(2.7,2.1)+vec2(clock*.06*min(quick,1.3),.37),0.).r*.4;
   }
   vec2 currentAt(vec2 p) {
-    float a = foldAt(p), quick = smoothstep(2.,.6,breadthAt(p.x));
+    float a = foldAt(p), quick = (1.-smoothstep(.6,2.,breadthAt(p.x)));
     return vec2(foldAt(p+vec2(.09,0.))-a,foldAt(p+vec2(0.,.09))-a)/.09*mix(.1,.3,quick);
   }
 `
@@ -60,8 +60,8 @@ export function stream(scene, sky, clock) {
       void main() {
         vec2 p = field.xz;
         float e = bankAt(p), fold = foldAt(p);
-        float deep = smoothstep(.03,-.95,e), sea = smoothstep(-.9,.1,seaward(p));
-        float solid = (.3+.52*deep)*smoothstep(.05,-.07,e+.12*(fold-.5))*(1.-sea);
+        float deep = (1.-smoothstep(-.95,.03,e)), sea = smoothstep(-.9,.1,seaward(p));
+        float solid = (.3+.52*deep)*(1.-smoothstep(-.07,.05,e+.12*(fold-.5)))*(1.-sea);
         if (solid < .01) discard;
         vec3 color = mix(vec3(.2,.19,.1),vec3(.035,.1,.085),deep);
         // After rain it carries some of the field away with it.
@@ -70,12 +70,12 @@ export function stream(scene, sky, clock) {
         color *= ambient*.9+direct*lit*.6;
         // It breaks white only where it is squeezed: round the stones, and
         // where it hurries down to the beach.
-        float quick = smoothstep(.92,.68,breadthAt(p.x))*(.6+.35*brim)+smoothstep(-13.6,-15.2,p.x)*smoothstep(-18.6,-16.4,p.x);
-        float white = quick*smoothstep(.56,.72,fold)*smoothstep(.02,-.25,e);
+        float quick = (1.-smoothstep(.68,.92,breadthAt(p.x)))*(.6+.35*brim)+(1.-smoothstep(-15.2,-13.6,p.x))*smoothstep(-18.6,-16.4,p.x);
+        float white = quick*smoothstep(.56,.72,fold)*(1.-smoothstep(-.25,.02,e));
         if (abs(p.x) < 3.) for (int i = 0; i < ${steps.length}; i++) {
           vec2 d = p-stones[i].xy;
           float ring = length(d)-stones[i].z;
-          float lee = smoothstep(.3,-.5,d.x);
+          float lee = (1.-smoothstep(-.5,.3,d.x));
           white += smoothstep(.1+.16*lee,0.,ring)*(.2+.5*lee)*smoothstep(.4,.62,fold);
         }
         white = min(white,.75);

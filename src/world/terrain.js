@@ -208,9 +208,12 @@ export const surface = (x, z) => Math.max(height(x,z),tide+flood.value,bank(x,z)
 export const poolShader = `
   const vec4 pools[${pools.length}] = vec4[](${pools.map(p => `vec4(${[p.x,p.z,p.rx,p.rz].map(v => v.toFixed(3)).join(',')})`).join(',')});
   float poolAt(vec2 p) {
-    float q = 9.;
-    for (int i = 0; i < ${pools.length}; i++) q = min(q, length((p-pools[i].xy)/pools[i].zw));
-    return q;
+    float q = 81.;
+    for (int i = 0; i < ${pools.length}; i++) {
+      vec2 delta = (p-pools[i].xy)/pools[i].zw;
+      q = min(q,dot(delta,delta));
+    }
+    return sqrt(q);
   }
   // The ground dips to meet each of them.
   float dipped(vec2 p, float y) {

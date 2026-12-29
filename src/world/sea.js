@@ -99,12 +99,12 @@ export function coast(coarse) {
           if (q < 7.) rise -= hits[i].w*(1.-q)*exp(-q);
         }
         level = (level+rise*beat);
-        float alive = covered ? smoothstep(0.,.35,over)*smoothstep(0.,.06,min(at.y,1.-at.y))*smoothstep(1.,.93,at.x) : 0.;
+        float alive = covered ? smoothstep(0.,.35,over)*smoothstep(0.,.06,min(at.y,1.-at.y))*(1.-smoothstep(.93,1.,at.x)) : 0.;
         level = clamp(level*alive,-.5,.5);
         rise = clamp(rise*alive,-9.,9.);
 
         // Water leaves the sand soaked. It drains, then dries from the top down.
-        float wet = covered ? 1. : here.w*exp(-dt*mix(.05,.34,smoothstep(-.7,-2.6,s)));
+        float wet = covered ? 1. : here.w*exp(-dt*mix(.05,.34,(1.-smoothstep(-2.6,-.7,s))));
         wet = max(wet,smoothstep(-1.1,-.1,s)*.72);
         // What a low tide has bared never quite dries.
         wet = max(wet,smoothstep(-1.4,.9,b)*.5);
@@ -138,9 +138,9 @@ export function coast(coarse) {
           float c = cos(soles[i].z), n = sin(soles[i].z);
           d = abs(mat2(c,n,-n,c)*d)-vec2(.13,.15);
           float away = length(max(d,0.))+min(max(d.x,d.y),0.)-.035;
-          float hollow = -smoothstep(.035,-.05,away);
+          float hollow = -(1.-smoothstep(-.05,.035,away));
           float lip = .42*exp(-(away-.055)*(away-.055)*420.);
-          print = mix(print,min(print,0.)*step(.03,away)+hollow+lip,soles[i].w*smoothstep(.16,.09,away));
+          print = mix(print,min(print,0.)*step(.03,away)+hollow+lip,soles[i].w*(1.-smoothstep(.09,.16,away)));
         }
         // A gull's: three toes spread to the front, and the skin between them.
         for (int i = 0; i < 4; i++) {
@@ -150,7 +150,7 @@ export function coast(coarse) {
           d = mat2(c,n,-n,c)*d/webs[i].w;
           if (dot(d,d) > 2.) continue;
           float away = max(d.y-.5+.25*abs(d.x),abs(d.x)-.3*(d.y+.62));
-          print = min(print,-.8*smoothstep(.2,-.1,away));
+          print = min(print,-.8*(1.-smoothstep(-.1,.2,away)));
         }
         marked = vec4(print,0.,0.,1.);
       }`
@@ -376,7 +376,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         body = mix(body,mix(vec3(.02,.2,.15),vec3(.008,.1,.13),1.-exp(-out1/9.))*(.8+.4*luck),face*.78);
         body = mix(body,body*1.12+vec3(.01,.02,.02),back);
         // Thin crests let the light through from behind.
-        float thin = smoothstep(.2,.5,roller.x)*smoothstep(-.06,-.4,roller.y)*smoothstep(-1.5,-.5,roller.y);
+        float thin = smoothstep(.2,.5,roller.x)*(1.-smoothstep(-.4,-.06,roller.y))*smoothstep(-1.5,-.5,roller.y);
         vec3 color = body*light*1.25+vec3(.12,.5,.36)*(ambient*.4+direct*lit)*thin*.42;
 
         // The sky lies on it, more the flatter it is seen.

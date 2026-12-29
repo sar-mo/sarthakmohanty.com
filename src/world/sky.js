@@ -238,6 +238,6 @@ export const skyShader = `
   }
   float gustAt(vec2 p) {
     float s = dot(p,gust.xy)-gust.z;
-    return gust.w*smoothstep(1.8,-1.2,s)*exp(min(s,0.)*.17);
+    return gust.w*(1.-smoothstep(-1.2,1.8,s))*exp(min(s,0.)*.17);
   }
 `
