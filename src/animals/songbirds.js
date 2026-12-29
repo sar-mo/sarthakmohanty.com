@@ -1016,7 +1016,7 @@ export function songbirds(world) {
     b.nerve = Math.max(0,b.nerve-every/22)
     // It gets used to a robot that means no harm.
     if (d < 5 && pace < 1 && !b.nerve) { trust = Math.min(1,trust+every*.0009); if (chance(.01)) keep('trust',+trust.toFixed(3)) }
-    const above = at.y-height(robot.at.x,robot.at.z), comfort = (.85+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(above > 2.2 ? .35 : 1)/Math.sqrt(b.bold)
+    const above = at.y-height(robot.at.x,robot.at.z), comfort = (.85+(nearing.on ? .7 : 0)+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(above > 2.2 ? .35 : 1)/Math.sqrt(b.bold)
     const riding = b.place?.key === 'robot'
     if (b.flying) return
     if (riding ? pace > .12 || robot.driven || still < 1 : d < comfort) { b.threat = robot.at; flush(b); return }

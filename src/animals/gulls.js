@@ -266,7 +266,7 @@ export function gulls(world, beach) {
           // It would not move.
           if (left < .75) return off()
         }
-        if (left > .5 && (shy || spot.kind !== 'robot' && away(robot.at,at.x,at.z) < 1.9 && at.y < robot.at.y+2.4)) return off()
+        if (left > .5 && (shy || spot.kind !== 'robot' && away(robot.at,at.x,at.z) < 1.9 && at.y < height(robot.at.x,robot.at.z)+2.4)) return off()
         yield
       }
       if (spot.perch && !life.claim(spot.perch,me)) return off()
