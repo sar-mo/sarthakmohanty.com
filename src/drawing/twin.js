@@ -86,7 +86,8 @@ export function twin(renderer, scene) {
     if (!things) {
       things = []
       scene.traverse(thing => {
-        if (!thing.isMesh || thing.isInstancedMesh || thing.material.transparent || thing.renderOrder < -9) return
+        // He has a picture of his own.
+        if (!thing.isMesh || thing.layers.isEnabled(his) || thing.isInstancedMesh || thing.material.transparent || thing.renderOrder < -9) return
         if (!thing.geometry.boundingSphere) thing.geometry.computeBoundingSphere()
         things.push(thing)
       })
