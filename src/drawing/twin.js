@@ -10,7 +10,7 @@ export function twin(renderer, scene) {
   const target = new THREE.WebGLRenderTarget(320,320,{type:THREE.HalfFloatType})
   const camera = new THREE.PerspectiveCamera(), ahead = new THREE.Vector3(), up = new THREE.Vector3(), to = new THREE.Vector3()
   const shown = {ownMap:{value:target.texture}, ownScreen:{value:new THREE.Matrix4()}, ownLevel:{value:-99}}
-  let him = null, ease = 1.15
+  let him = null, ease = 2.1
   return {
     shown, target,
     /* The one it is all about. Lights have to be on the same layer, or he would be dark. */
@@ -36,7 +36,7 @@ export function twin(renderer, scene) {
       // Water shows one's own face straight below, where nobody looks. His lies a little further
       // out, so that he meets it. With his feet in it they have to stay together.
       const {x,z} = eye.position, l = Math.hypot(ahead.x,ahead.z) || 1
-      ease += ((depthAt(x-ahead.x/l,z-ahead.z/l) > .01 ? .25 : 1.15)-ease)*.08
+      ease += ((depthAt(x-ahead.x/l,z-ahead.z/l) > .01 ? .5 : 2.1)-ease)*.08
       camera.position.x -= ahead.x/l*ease
       camera.position.z -= ahead.z/l*ease
       camera.updateMatrixWorld()
