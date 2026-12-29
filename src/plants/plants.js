@@ -9,17 +9,38 @@ const face = (span, tip = .3) => [span(-tip,tip),1,span(.25,.7)]
 
 /* Oxeye daisy: a wiry stem, a few toothed leaves low down, and one wide flower
    whose white rays fold up at night. */
-function daisy(span, stems = 1) {
+function daisy(span, stems = 1, fine = false) {
   const s = sprig()
+  // The same one, for whoever has his nose in it.
+  function wide(p, n, i) {
+    const [x,h,z] = p, l = Math.hypot(...n), rays = 17
+    s.pipe([[0,0,0],[x*.2,h*.28,z*.2],[x*.45,h*.55,z*.4],[x*.75,h*.8,z*.7],p],.0085,.0062,'#3f6a30','#7d9c4c')
+    for (let k = 0; k < 5; k++) s.folded([x*.2,.06+k*.075,z*.2],[Math.cos(k*2.4+i)*(.12-.01*k),.07,Math.sin(k*2.4+i)*(.12-.01*k)],.042,'#3d672f','#6f9845',{rows:6,teeth:.3,droop:.2})
+    for (let k = 0; k < rays; k++) {
+      const luck = (Math.sin(k*12.9+i*7+h*90)*43.7)%1
+      s.petal([x,h-.004*(k%2),z],n,i+(k+.22*luck)/rays*6.283,.026,.119*(1-.07*Math.abs(luck)),.036,'#e4dfc6','#fffdf5',{cup:-.05,droop:.1+.16*luck,shuts:true})
+    }
+    s.thin = 0
+    s.turned([x+n[0]/l*.004,h-.002,z+n[2]/l*.004],[[-.016,.012],[0,.036]],8,['#6f8f45','#88a556'])
+    s.turned([x+n[0]/l*.008,h+.002,z+n[2]/l*.008],[[0,.04],[.014,.037],[.024,.024],[.028,.006]],9,['#c9851b','#eeb02a','#f7c640','#d9a02a'])
+    for (let k = 0; k < 26; k++) {
+      const a = k*2.4, q = .037*Math.sqrt((k+.5)/26)
+      s.turned([x+n[0]/l*.012+Math.cos(a)*q,h+.03-9.5*q*q,z+n[2]/l*.012+Math.sin(a)*q],[[-.004,.0042],[.006,0]],3,['#d8941f',k%3 ? '#ffd658' : '#ffe58a'],{turn:a})
+    }
+    s.thin = 1
+  }
   let tip
   for (let i = 0; i < stems; i++) {
     const h = (i ? .5 : .68)+span(0,.14), x = span(-.06,.06)+i*.13, z = span(-.06,.06), p = [x,h,z], n = face(span)
-    s.stem([[0,0,0],[x*.45,h*.55,z*.4],p],.026,'#3f6a30','#6f8f45')
-    for (let k = 0; k < 2; k++) s.leaf([x*.2,.12+k*.13,z*.2],[k ? -.1 : .11,.08,.03],.05,'#456f33','#6b9443')
-    s.bloom(p,.118,10,.66,'#fdf8ea','#e8dcb4',n,{turn:i,cup:-.08,shuts:true})
-    s.thin = 0
-    s.turned([x+n[0]*.012,h+.004,z+n[2]*.012],[[0,.044],[.024,.03],[.034,0]],6,['#d6901c','#f2b72c','#f7c640'])
-    s.thin = 1
+    if (fine) wide(p,n,i)
+    else {
+      s.stem([[0,0,0],[x*.45,h*.55,z*.4],p],.026,'#3f6a30','#6f8f45')
+      for (let k = 0; k < 2; k++) s.leaf([x*.2,.12+k*.13,z*.2],[k ? -.1 : .11,.08,.03],.05,'#456f33','#6b9443')
+      s.bloom(p,.118,10,.66,'#fdf8ea','#e8dcb4',n,{turn:i,cup:-.08,shuts:true})
+      s.thin = 0
+      s.turned([x+n[0]*.012,h+.004,z+n[2]*.012],[[0,.044],[.024,.03],[.034,0]],6,['#d6901c','#f2b72c','#f7c640'])
+      s.thin = 1
+    }
     if (!i) tip = [x,h+.03,z]
   }
   return s.done(.6,tip)
@@ -27,9 +48,29 @@ function daisy(span, stems = 1) {
 
 /* Cow parsley: a stout ribbed stalk that forks, each fork ending in a full
    dome of blossom made of smaller ones, with nothing to be seen through it. */
-function parsley(span, seeding = false) {
+function parsley(span, seeding = false, fine = false) {
   const s = sprig(), stalk = seeding ? '#a08a58' : '#5d7f40', white = seeding ? '#a5825a' : '#faf4df', under = seeding ? '#6b4f34' : '#c3cf9a'
+  // From close by it is nothing but small flowers, each head of them on a spoke of its own.
+  function lace([x,y,z], size, n, r) {
+    const hub = [x,y-size*.62,z]
+    for (let i = 0; i < n; i++) {
+      const luck = span(-.008,.008), much = span(.88,1.1), [c,d] = round(i*2.4+.3,size*.86*Math.sqrt(i/n)), k = (c*c+d*d)/(size*size)
+      const at = [x+c,y+size*(.42-.4*k)+luck,z+d], way = [c*1.5,size*.95,d*1.5], l = Math.hypot(...way), out = way.map(v => v/l)
+      s.pipe([hub,[hub[0]+c*.55,hub[1]+(at[1]-hub[1])*.42,hub[2]+d*.55],[at[0],at[1]-r*.35,at[2]]],.0062,.0038,stalk,seeding ? '#b79c64' : '#a9bd78',3)
+      const many = seeding ? 9 : 21, over = r*1.12*much
+      for (let j = 0; j < many; j++) {
+        const [e,f] = round(j*2.4+i,over*Math.sqrt((j+.4)/many)), q = (e*e+f*f)/(over*over)
+        // A small dome, turned the way its spoke goes.
+        const p = [at[0]+e,at[1]+r*.42*(1-q)-(e*out[0]+f*out[2])*.7,at[2]+f], lie = [out[0]*.5+e/over*.5,1,out[2]*.5+f/over*.5]
+        if (seeding) s.folded([p[0],p[1]-.02,p[2]],[lie[0]*.02,.05,lie[2]*.02],.02,under,j%3 ? white : '#c09a68',{rows:2})
+        else s.floret(p,r*(.24+.08*q)*(j%4 ? 1 : .86),5,j%5 ? '#fffcee' : '#f6efd8',j%3 ? '#dfe4b4' : '#c9d694',lie,j*1.7+i)
+        if (j%3 === 0) s.strip([[at[0],at[1]-r*.35,at[2]],p],.0045,'#9db36c','#c3cf9a')
+      }
+    }
+    return [x,y+size*.62,z]
+  }
   function umbel([x,y,z], size) {
+    if (fine) return lace([x,y,z],size,size > .24 ? 12 : 8,size*(size > .24 ? .36 : .42))
     // The spokes close up into a cup that carries the blossom.
     s.thin = 0
     s.turned([x,y-size*.5,z],[[0,.016],[size*.5,size*.62]],6,[stalk,'#a3b872'],{turn:x*9})
@@ -42,27 +83,54 @@ function parsley(span, seeding = false) {
     return [x,y+size*.62,z]
   }
   const h = span(.98,1.14), fork = [span(-.04,.04),h*.5,0]
-  s.stem([[0,0,0],fork],.062,'#4b6a38',stalk)
+  if (fine) s.pipe([[0,0,0],[fork[0]*.4,h*.25,0],fork],.021,.016,'#4b6a38',stalk,7)
+  else s.stem([[0,0,0],fork],.062,'#4b6a38',stalk)
   const ends = [[span(-.04,.04),h,.02,.29],[.33,h*span(.74,.82),.12,.21],[-.32,h*span(.62,.72),.06,.2]]
   let tip
   ends.forEach(([x,y,z,size],i) => {
-    s.stem([fork,[(fork[0]+x)*.5+x*.12,(fork[1]+y)*.5-.06,z*.5],[x,y-size*.4,z]],.042,stalk)
+    const arm = [fork,[(fork[0]+x)*.5+x*.12,(fork[1]+y)*.5-.06,z*.5],[x,y-size*(fine ? .62 : .4),z]]
+    if (fine) s.pipe(arm,.013,.009,stalk,'#7f9a52')
+    else s.stem(arm,.042,stalk)
     const top = umbel([x,y,z],size)
     if (!i) tip = top
   })
-  if (!seeding) for (let i = 0; i < 5; i++) fernlet(s,[0,.08+.07*i,0],i*2.4+.4,.5-.05*i,.2,'#3f6a2f','#7a9f4a',3,.46)
+  if (!seeding) for (let i = 0; i < 5; i++) (fine ? feather : fernlet)(s,[0,.08+.07*i,0],i*2.4+.4,.5-.05*i,.2,'#3f6a2f','#7a9f4a',fine ? 7 : 3,.46)
   return s.done(.7,tip)
 }
 
 /* Foxglove: a rosette of broad leaves and one tall spire, its bells all hung on
    the side the light comes from, biggest and oldest at the bottom. */
-function foxglove(span) {
+function foxglove(span, fine = false) {
   const s = sprig(), h = span(1.25,1.5), lean = span(-.06,.06), at = y => [lean*y,y,.03*y]
-  for (let i = 0; i < 7; i++) { const a = i*2.4, long = span(.3,.4); s.leaf([Math.cos(a)*.03,.04,Math.sin(a)*.03],[Math.cos(a)*long,.13,Math.sin(a)*long],.19,'#3d6635','#7fa351',{lift:.04}) }
-  s.stem([at(0),at(h*.5),at(h)],.05,'#557a3d','#8aa356')
+  for (let i = 0; i < 7; i++) { const a = i*2.4, long = span(.3,.4); const from = [Math.cos(a)*.03,.04,Math.sin(a)*.03], way = [Math.cos(a)*long,.13,Math.sin(a)*long]
+    if (fine) s.folded(from,way,.19,'#3d6635','#7fa351',{lift:.05,rows:8,teeth:.07,droop:.25,fold:.22})
+    else s.leaf(from,way,.19,'#3d6635','#7fa351',{lift:.04}) }
+  if (fine) s.pipe([at(0),at(h*.3),at(h*.6),at(h)],.018,.007,'#557a3d','#93a95c',7)
+  else s.stem([at(0),at(h*.5),at(h)],.05,'#557a3d','#8aa356')
   const n = 13
+  // A bell from close by: a mouth with a lip that hangs out, pale and spotted inside.
+  function bell([x,y,z], a, size, t, i) {
+    const c = Math.cos(a), d = Math.sin(a), neck = [x+c*size*.5,y+size*.35,z+d*size*.5]
+    s.pipe([[x,y,z],neck],.006,.005,'#7f9a52','#a08a78',3)
+    s.thin = .55
+    if (t > .8) { s.folded(neck,[c*size*.9,-size*.5,d*size*.9],size*1.1,'#93a45e','#d9b6c6',{rows:4}); s.puff([x+c*.026,y,z+d*.026],size*.95,'#d3b2c0','#93a45e',{flat:1.2,turn:i,sides:7}); s.thin = 1; return }
+    const out = [c*.62,-.78,d*.62], u = unitOf([-d,0,c]), w = [out[1]*u[2]-out[2]*u[1],out[2]*u[0]-out[0]*u[2],out[0]*u[1]-out[1]*u[0]], sides = 8
+    const ring = (far, r, tone, flip, lip = 0) => Array.from({length:sides}, (_,k) => {
+      const b = (k+.5)/sides*6.283, x1 = Math.cos(b)*r, y1 = Math.sin(b)*r*.86, low = lip*Math.max(0,y1*(w[1] < 0 ? 1 : -1)/r)
+      const n = [0,1,2].map(j => (u[j]*Math.cos(b)+w[j]*Math.sin(b))*flip+(j === 1 ? .35 : 0))
+      return s.put([0,1,2].map(j => neck[j]+out[j]*(far+low*size)+u[j]*x1+w[j]*y1),Array.isArray(tone) && k%2 ? tone[1] : Array.isArray(tone) ? tone[0] : tone,unitOf(n))
+    })
+    const skin = [ring(0,size*.3,'#a85a88',1),ring(size*.6,size*.62,['#c26f9d','#b8648f'],1),ring(size*1.45,size*.7,['#d98fb4','#cd80a8'],1),ring(size*1.9,size*1.02,['#efc0d4','#e6abc6'],1,.5)]
+    const inner = [ring(size*1.88,size*.98,['#f7dfe8','#f2d2df'],-1,.5),ring(size*1.1,size*.56,['#f0cfdc','#a34f78'],-1),ring(size*.4,size*.36,'#8c4468',-1)]
+    for (const rows of [skin,inner]) for (let j = 0; j+1 < rows.length; j++) for (let k = 0; k < sides; k++) {
+      const l = (k+1)%sides
+      s.face(rows[j][k],rows[j][l],rows[j+1][k]); s.face(rows[j][l],rows[j+1][l],rows[j+1][k])
+    }
+    s.thin = 1
+  }
   for (let i = 0; i < n; i++) {
     const t = i/(n-1), y = h*(.42+.55*t), size = .075*(1-.68*t), [x,,z] = at(y), a = 1.15+(i%3-1)*1.0+span(-.15,.15), c = Math.cos(a), d = Math.sin(a), out = size*1.5
+    if (fine) { bell([x,y,z],a,size,t,i); continue }
     // Buds at the very top; below them the open bells, tipped downward.
     s.thin = .4
     if (t > .8) s.puff([x+c*.03,y,z+d*.03],size*1.15,'#c9b48e','#93a45e',{flat:1.1,turn:i,sides:4})
@@ -84,6 +152,23 @@ function crowfoot(span) {
   return s.done(0)
 }
 
+const unitOf = v => { const l = Math.hypot(...v) || 1; return v.map(x => x/l) }
+
+/* The same leaf from close by: every tooth is a small leaf with teeth of its own. */
+function feather(s, p, turn, long, rise, from, to, pairs = 11, broad = .34) {
+  const c = Math.cos(turn), d = Math.sin(turn)
+  const at = t => [p[0]+c*long*t,p[1]+rise*(2.2*t-1.7*t*t),p[2]+d*long*t]
+  s.pipe([at(0),at(.35),at(.7),at(1)],.0065,.002,from,to,3)
+  for (let i = 0; i < pairs; i++) {
+    const t = .12+.86*i/pairs, w = long*broad*Math.sin(Math.PI*Math.min(1,.25+.75*t))*1.05
+    for (const side of [-1,1]) {
+      const way = [-d*w*side+c*w*.45,-w*.2,c*w*side+d*w*.45]
+      s.folded(at(t),way,w*.42,mix(from,to,.2+.5*t),mix(from,to,.5+.5*t),{rows:6,teeth:.34,at:.34,droop:.12})
+    }
+  }
+  s.folded(at(.94),[c*long*.12,-rise*.12,d*long*.12],long*.07,to,to,{rows:3})
+}
+
 /* One feathery leaf: a rib with toothed sides that narrow to the tip. */
 function fernlet(s, p, turn, long, rise, from, to, teeth = 5, broad = .34) {
   const c = Math.cos(turn), d = Math.sin(turn)
@@ -102,11 +187,13 @@ function fernlet(s, p, turn, long, rise, from, to, teeth = 5, broad = .34) {
 
 /* Lady fern: a shuttlecock. Fronds rise from one crown, lean out and tip over,
    widest a third of the way along, with one still unrolling. */
-function fern(span) {
+function fern(span, fine = false) {
   const s = sprig()
   for (let i = 0; i < 8; i++) {
     const a = i*2.4+span(-.15,.15), inner = i/8, long = span(.66,.8)*(1-.22*inner)
-    fernlet(s,[Math.cos(a)*.04,.03,Math.sin(a)*.04],a,long,span(.4,.5)*(1+.35*inner),'#2c5630',mix('#5d9440','#93bb55',inner),6,.4)
+    const args = [s,[Math.cos(a)*.04,.03,Math.sin(a)*.04],a,long,span(.4,.5)*(1+.35*inner),'#2c5630',mix('#5d9440','#93bb55',inner)]
+    if (fine) feather(...args,15,.4)
+    else fernlet(...args,6,.4)
   }
   s.strip([[.02,0,0],[.04,.34,0],[.06,.5,.02],[.12,.55,.03],[.16,.49,.03]],.045,'#6b7a3a','#a9b85c',{end:.05})
   return s.done(.4)
@@ -150,9 +237,16 @@ export function plants(world) {
   const {flock, flowers} = world
   const {span, drift, set, dry, kinds} = planter(world,9203)
   const many = (n, make) => Array.from({length:n}, make)
-  const daisies = [daisy(span),daisy(span),daisy(span,2),daisy(span)]
-  const parsleys = many(3,() => parsley(span)), gone = [parsley(span,true)]
-  const ferns = many(2,() => fern(span)), marrams = [marram(span,1),marram(span,2),marram(span,0)]
+  // Thrown once and made twice: as it is seen from up there, and as it is with one's nose in it.
+  const both = (make, ...how) => {
+    const thrown = [], plain = make((a, b) => { const v = span(a,b); thrown.push(v); return v },...how)
+    let next = 0
+    plain.userData.fine = make(() => thrown[next++%thrown.length],...how,true)
+    return plain
+  }
+  const daisies = [both(daisy,1),both(daisy,1),both(daisy,2),both(daisy,1)]
+  const parsleys = many(3,() => both(parsley,false)), gone = [both(parsley,true)]
+  const ferns = many(2,() => both(fern)), marrams = [marram(span,1),marram(span,2),marram(span,0)]
   // Some of each drift move on their own, so they can be landed on and sniffed.
   const heads = []
   const live = (name, shapes, x, z, count, long, wide, how) => drift(name,shapes,x,z,count,long,wide,{...how,tip:true}).forEach(({stalk}) => stalk && heads.push(stalk))
@@ -181,7 +275,7 @@ export function plants(world) {
   drift('daisy',daisies,21.9,3.75,15,2.5,1,{gap:.3,size:[.75,.9],tall:[.42,.55],fits:lawnful})
 
   // Foxgloves where the shade gives out, at the back, where they can be tall.
-  const spires = [foxglove(span),foxglove(span),foxglove(span)], cool = {gap:.5,size:[.95,1.2]}
+  const spires = many(3,() => both(foxglove)), cool = {gap:.5,size:[.95,1.2]}
   live('foxglove',spires,11.6,-.7,1,.3,.3,cool)
   drift('foxglove',spires,11.7,-.6,5,1,.6,{...cool,turn:-.5})
   drift('foxglove',spires,-5.2,-1.7,3,.6,.4,cool)

@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { burnShader, charred, regrow } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
+import { parted, partedShader } from './parted.js'
+import { near, nearing, nearShader } from './near.js'
 import { trailShader } from '../world/trail.js'
 import { solid } from '../drawing/stencil.js'
 
@@ -23,18 +25,23 @@ const most = 40, pushers = 2
  *   thin  1 where low light shines through it, 0 where it is solid
  */
 export function flora(scene, burn, sky, trail) {
-  const squares = new Map()
-  const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,...solid})
+  const squares = new Map(), closeups = new Map()
   const time = {value:0}, rest = {value:0}
   const leans = Array.from({length:most}, () => new THREE.Vector4())
   // Where something is shouldering through: x, z, how far around it, how hard.
   const push = Array.from({length:pushers}, () => new THREE.Vector4(0,0,1,0))
+  // `fine` ones are drawn one by one, and only for whoever stands beside them. See closeup() below.
+  const grown = fine => {
+  const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,...solid})
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,burn.uniforms,sky,{trailMap:{value:trail.map},wearMap:{value:trail.wear},time,rest,leans:{value:leans},push:{value:push}})
+    Object.assign(shader.uniforms,burn.uniforms,sky,parted,near,{trailMap:{value:trail.map},wearMap:{value:trail.wear},time,rest,leans:{value:leans},push:{value:push}})
     shader.vertexShader = `
-      attribute vec4 root;
       attribute vec3 shut;
-      attribute vec2 trait;
+      ${fine ? `attribute mat4 place;
+      attribute vec4 toned;
+      attribute float sway_, thin;` : `attribute vec4 root;
+      attribute vec2 trait;`}
+      varying float tier;
       uniform float time, rest;
       uniform vec4 leans[${most}], push[${pushers}];
       varying float charring, wetness;
@@ -42,16 +49,24 @@ export function flora(scene, burn, sky, trail) {
       ${burnShader}
       ${skyShader}
       ${trailShader}
-    `+shader.vertexShader.replace('#include <begin_vertex>',`
-      vec3 transformed = position;
+      ${partedShader}
+      ${nearShader}
+    `+shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>${fine ? '\nvColor.rgb *= toned.rgb;' : ''}`)
+      .replace('#include <beginnormal_vertex>',fine ? 'vec3 objectNormal = normalize(mat3(place)*normal);' : '#include <beginnormal_vertex>').replace('#include <begin_vertex>',`
+      ${fine ? `vec4 root = vec4(place[3].xyz,sway_);
+      vec2 trait = vec2(thin,toned.w);
+      vec3 transformed = (place*vec4(position,1.)).xyz, shut = mat3(place)*shut;` : 'vec3 transformed = position;'}
+      // One gives way to the other a pixel at a time.
+      float twin = ${fine ? '1.' : 'step(1.5,trait.x)'}, lucent = trait.x-${fine ? '0.' : '2.*twin'};
+      tier = twin*closeTo(root.xyz,5.6,7.2);
       float luck = fract(root.x*3.7+root.z*5.3);
       // Each closes in its own time.
       transformed += shut*smoothstep(luck*.5,luck*.5+.5,rest);
       bool woody = root.w < 0.;
-      vec2 fire = burnAt(woody ? position.xz : root.xz);
+      vec2 fire = burnAt(woody ? transformed.xz : root.xz);
       charring = charred(fire.x)*smoothstep(.12,.5,fire.y);
       wetness = soaked;
-      float sway = max(root.w,0.), tall = position.y-root.y;
+      float sway = max(root.w,0.), tall = ${fine ? 'transformed.y' : 'position.y'}-root.y;
       if (woody) charring *= .72;
       else transformed = mix(transformed,root.xyz,charring*(.45+.5*sway));
       vec2 lean;
@@ -82,17 +97,26 @@ export function flora(scene, burn, sky, trail) {
       }
       // Late and early light comes in low, through the leaves instead of off them.
       float low = max(dusk,dawn);
-      through = trait.x > 0. ? direct*trait.x*(.1+.55*low)*shadowAt(transformed+toSun*.12)*mix(.3,1.,cloudLight(root.xyz)) : vec3(0.);
+      if (!woody) transformed += aside(root.xz,transformed)*sway;
+      through = lucent > 0. ? direct*lucent*(.1+.55*low+1.1*against(root.xyz))*shadowAt(transformed+toSun*.12)*mix(.3,1.,cloudLight(root.xyz)) : vec3(0.);
     `)
+    // Its plainer self casts the shadow, and would cast it on this one too.
+    if (fine) shader.vertexShader = shader.vertexShader.replace('#include <shadowmap_vertex>','worldPosition.xyz += toSun*.34;\n#include <shadowmap_vertex>')
     shader.fragmentShader = `
+      uniform vec3 lensTo;
+      varying float tier;
       varying float charring, wetness;
       varying vec3 through;
-    `+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb*mix(vec3(1.),vec3(.8,.86,.82),wetness),vec3(.03,.024,.026),charring);')
+    `+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat dice = fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));\nif (tier '+(fine ? '<=' : '>')+' dice) discard;\ndiffuseColor.rgb = mix(diffuseColor.rgb*mix(vec3(1.),vec3(.8,.86,.82),wetness),vec3(.03,.024,.026),charring);')
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.45,wetness);')
       // Lit from both sides alike: leaves let the light through.
-      .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;')
+      .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;\n// Seen from the side they would be all shade.\nif (lensTo.z > .5) normal = normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,.45));')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*(.35+diffuseColor.rgb)*through;')
   }
+  material.customProgramCacheKey = () => 'flora'+fine
+  return material
+  }
+  const material = grown(false), closely = grown(true)
   const spot = new THREE.Matrix4(), turn = new THREE.Matrix3(), quarter = new THREE.Quaternion(), angles = new THREE.Euler(0,0,0,'YXZ')
   const point = new THREE.Vector3(), scale = new THREE.Vector3(), tint = new THREE.Color()
   const stalks = []
@@ -134,6 +158,36 @@ export function flora(scene, burn, sky, trail) {
     }
   }
 
+  /* All of one shape that are near enough for it to matter how they are made. */
+  const crowd = 26
+  function closeup(shape) {
+    const geometry = new THREE.InstancedBufferGeometry()
+    for (const name of ['position','normal','color','shut','thin']) geometry.setAttribute(name,shape.attributes[name])
+    geometry.setAttribute('sway_',shape.attributes.sway)
+    geometry.setIndex(shape.index)
+    const place = new THREE.InstancedBufferAttribute(new Float32Array(crowd*16),16), toned = new THREE.InstancedBufferAttribute(new Float32Array(crowd*4),4)
+    geometry.setAttribute('place',place)
+    geometry.setAttribute('toned',toned)
+    geometry.instanceCount = 0
+    const mesh = new THREE.Mesh(geometry,closely), spots = []
+    mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false
+    mesh.receiveShadow = true
+    scene.add(mesh)
+    return {spots, gather({x,z}) {
+      let count = 0
+      if (nearing.on) for (const spot of spots) if (count < crowd && Math.hypot(spot.x-x,spot.z-z) < 7.6) {
+        spot.matrix.toArray(place.array,count*16)
+        spot.color.toArray(toned.array,count*4)
+        toned.array[count++*4+3] = spot.live
+      }
+      mesh.visible = count > 0
+      if (count === geometry.instanceCount && !count) return
+      geometry.instanceCount = count
+      place.needsUpdate = toned.needsUpdate = true
+    }}
+  }
+  const looked = new THREE.Vector2(1e9,0)
+
   const api = {
     material, stalks, push,
     /*
@@ -165,7 +219,12 @@ export function flora(scene, burn, sky, trail) {
         square.root.push(x,y,z,sway ? sway.getX(i) : 0)
         const a = shut ? shut.getX(i) : 0, b = shut ? shut.getY(i) : 0, c = shut ? shut.getZ(i) : 0
         square.shut.push(m[0]*a+m[4]*b+m[8]*c,m[1]*a+m[5]*b+m[9]*c,m[2]*a+m[6]*b+m[10]*c)
-        square.trait.push(thin ? thin.getX(i) : 0,live)
+        square.trait.push((thin ? thin.getX(i) : 0)+(geometry.userData.fine ? 2 : 0),live)
+      }
+      const {fine} = geometry.userData
+      if (fine) {
+        if (!closeups.has(geometry)) closeups.set(geometry,closeup(fine))
+        closeups.get(geometry).spots.push({x,z,matrix:spot.clone(),color:tint.clone(),live})
       }
       counted += position.count
       if (geometry.index) for (const i of geometry.index.array) square.index.push(first+i)
@@ -194,6 +253,9 @@ export function flora(scene, burn, sky, trail) {
     update(now, dt = 0, world) {
       time.value = now
       if (!world) return
+      const eye = near.lensAt.value
+      if (!nearing.on) { if (looked.x < 1e8) { looked.x = 1e9; closeups.forEach(kind => kind.gather(eye)) } }
+      else if (Math.hypot(eye.x-looked.x,eye.z-looked.y) > .25) { looked.set(eye.x,eye.z); closeups.forEach(kind => kind.gather(eye)) }
       // Flowers shut as it gets dark, and take their time about it.
       const dim = Math.min(1,sky.night.value*1.5+sky.dusk.value*.55+sky.dawn.value*.35)
       rest.value += THREE.MathUtils.clamp(dim-rest.value,-.12*dt,.12*dt)

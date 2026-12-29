@@ -87,6 +87,62 @@ export function sprig() {
       api.turned([p[0],p[1]-r*flat*.8,p[2]],[[0,r*.35],[r*flat*.75,r],[r*flat*1.45,r*.66],[r*flat*1.75,0]],sides,[shade,mix(shade,light,.75),light,light],{turn})
       api.thin = was
     },
+    /* The rest is for looking at from up close. A stem that is round. */
+    pipe(points, from, to, low, high, sides = 5) {
+      let was
+      points.forEach((p,i) => {
+        const t = i/(points.length-1), r = from+(to-from)*t, next = points[Math.min(i+1,points.length-1)], last = points[Math.max(0,i-1)]
+        const along = unit(add(next,last,-1)), u = unit(cross(along,[.3,.1,1])), w = cross(along,u), c = mix(low,high,t)
+        const ring = Array.from({length:sides}, (_,k) => {
+          const a = k/sides*2*Math.PI, n = add(add(none,u,Math.cos(a)),w,Math.sin(a))
+          return api.put(add(p,n,r),mix(c,[c[0]*.7,c[1]*.75,c[2]*.7],k%2),unit(add(n,[0,1,0],.5)))
+        })
+        if (was) ring.forEach((v,k) => { const l = (k+1)%sides; index.push(was[k],was[l],v,was[l],ring[l],v) })
+        was = ring
+      })
+    },
+    /* A leaf with a rib, folded a little along it, with a toothed edge if `teeth` is more than 0. */
+    folded(p, v, wide, from, to, {lift = 0, rows = 5, teeth = 0, fold = .3, at = .42, droop = 0} = {}) {
+      const long = Math.hypot(v[0],v[1],v[2]) || 1, side = unit(cross(v,Math.abs(v[1]) > .9*long ? [.3,0,1] : [0,1,0])), up = unit(cross(side,v))
+      if (up[1] < 0) for (let k = 0; k < 3; k++) up[k] *= -1
+      let was
+      for (let i = 0; i <= rows; i++) {
+        const t = i/rows, m = add(p,v,t), bell = Math.sin(Math.PI*Math.pow(t,Math.log(.5)/Math.log(at)))
+        m[1] += lift*bell-droop*long*t*t
+        const half = wide/2*(i && i < rows ? Math.max(.16,bell)*(1+teeth*(i%2 ? 1 : -1)) : i ? 0 : .12), c = mix(from,to,t), rib = mix(c,[1,1,.7],.12)
+        const row = [-1,1].map(k => {
+          const n = unit(add(add([0,.8,.15],up,.6),side,-k*.55)), edge = add(add(m,side,k*half),up,half*fold)
+          return [api.put(m,rib,n),api.put(edge,mix(c,[0,.05,.01],k > 0 ? .1 : 0),n)]
+        })
+        if (was) for (const k of [0,1]) index.push(was[k][0],was[k][1],row[k][0],was[k][1],row[k][1],row[k][0])
+        was = row
+      }
+    },
+    /* The smallest of flowers: petals broad at the end, with gaps between them. */
+    floret(p, r, petals, outer, inner, n, turn = 0) {
+      n = unit(n)
+      const u = unit(cross(n,[.2,.1,1])), w = cross(n,u), hub = api.put(p,inner,n)
+      for (let i = 0; i < petals; i++) {
+        const [a,b] = [-.4,.4].map(k => {
+          const at = turn+(i+k)/petals*2*Math.PI, far = r*(1-.12*(i%2))
+          return api.put(add(add(add(p,u,Math.cos(at)*far),w,Math.sin(at)*far),n,r*.22),outer,n)
+        })
+        index.push(hub,a,b)
+      }
+    },
+    /* One petal out of a flat flower's middle at p, facing n: narrow at its foot, notched at its end. */
+    petal(p, n, turn, near, far, wide, from, to, {cup = 0, droop = 0, notch = .1, shuts = false} = {}) {
+      n = unit(n)
+      const u = unit(cross(n,[.2,.1,1])), w = cross(n,u), c = Math.cos(turn), d = Math.sin(turn)
+      const out = [0,1,2].map(k => u[k]*c+w[k]*d), across = cross(n,out)
+      const at = (r, x, up = 0) => add(add(add(p,out,r),across,x),n,cup*r-droop*(r/far)**2*far+up)
+      const put = (r, x, up, colour, tip) => api.put(at(r,x,up),colour,unit(add(n,across,tip)),shuts && add(add(add(p,out,r*.24),n,r*.92),across,x*.6))
+      const mid = near+(far-near)*.6, half = mix(from,to,.55), groove = mix(half,from,.35)
+      const a = put(near,-wide*.24,0,from,-.2), b = put(near,wide*.24,0,from,.2)
+      const l = put(mid,-wide/2,.004,half,-.35), m = put(mid,0,-.004,groove,0), r = put(mid,wide/2,.004,half,.35)
+      const x = put(far,-wide*.24,0,to,-.2), y = put(far*(1-notch),0,-.002,mix(to,from,.2),0), z = put(far,wide*.24,0,to,.2)
+      index.push(a,l,m,a,m,b,b,m,r,l,x,m,x,y,m,m,y,z,m,z,r)
+    },
     /* Something round, given as [height, radius] from the bottom up. */
     turned(p, profile, sides, colors, {turn = 0, lean = [0,0]} = {}) {
       const rings = profile.map(([y,r],k) => {
