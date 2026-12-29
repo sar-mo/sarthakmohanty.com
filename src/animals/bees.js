@@ -23,7 +23,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
   // Flowers of the meadow, dressed up to be visited like the rest.
   const patch = flowers.filter(flower => flower.open && Math.hypot(flower.x-at.x,flower.z-at.z) < 16)
     .map(flower => ({at:flower, meadow:true, lie:new THREE.Vector3(0,1,0), good:() => flower.health > .85 && !life.holder(flower),
-      seat(h, into) { return flower.seat(into,this.lie).addScaledVector(this.lie,.1) }}))
+      seat(h, into) { return flower.seat(into,this.lie).addScaledVector(this.lie,.086) }}))
   let hour = life.now.hour, gale = 0, busy = false
 
   const parts = zoo ? beeShapes() : null
@@ -32,7 +32,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
     root.add(body,zoo.part(parts.legs))
     const wings = [1,-1].map(s => { const wing = zoo.part(parts.frame[s > 0 ? 0 : 1]); wing.position.set(.014*s,.044,-.066); root.add(wing); return wing })
     const loads = [1,-1].map(s => { const load = zoo.part(parts.load,'#5a4020'); load.position.set(.056*s,-.05,.006); root.add(load); return load })
-    root.scale.setScalar(between(1.25,1.45))
+    root.scale.setScalar(between(1.08,1.24))
     root.visible = false
     zoo.add(root)
     wings.forEach((wing,k) => gauze.hang(root,wing,parts.clear[k],'#dcd8e4'))

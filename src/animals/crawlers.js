@@ -451,7 +451,7 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
     {geometry:slab(stone.r,.17,7).translate(0,.1,0),color:'#8f8a88'},
     {geometry:slab(.13,.1,6).translate(-.33,.02,.2),color:'#a39a8d'}
   ]),{x:stone.x,z:stone.z,spin:.5,tilt:.07})
-  const plates = 9, long = .185, big = 1.3
+  const plates = 9, long = .185, big = 1.06
   const {gap,girth,...shapes} = pillbugShapes(plates,long)
   const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), upright = new THREE.Quaternion(), up = new THREE.Vector3(0,1,0)
   const all = Array.from({length:3},(_,n) => {
@@ -464,8 +464,9 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
     zoo.add(root)
     const a = n*2.1, bug = {root,ball,legs,horns,segments,ends,at:root.position,turn:between(-3,3),curl:0,shut:0,vx:0,vz:0,beat:between(0,9),home:(n-1)*.95+between(-.2,.2),goal:{x:stone.x,z:stone.z},timer:0,pace:between(.1,.14),calm:0}
     bug.at.set(stone.x+Math.sin(a)*.55,0,stone.z+Math.cos(a)*.55)
-    life.add({kind:'pillbug',at:bug.at,size:.22,
-      get shown() { return root.visible },
+    life.add({kind:'pillbug',at:bug.at,size:.18,get facing() { return bug.turn },
+      // The stone hides whoever is behind it.
+      get shown() { const x = bug.at.x-stone.x, z = bug.at.z-stone.z; return root.visible && (x*view.x+z*view.z < .1 || Math.abs(x*view.z-z*view.x) > stone.r*Math.hypot(view.x,view.z)) },
       reply() { if (bug.shut > 0) return 0; bug.shut = 1.5; bug.vx = bug.vz = 0; return 2.6 },
       get doing() { return bug.shut > 0 ? 'rolled up' : 'walking' },startled(from, force) { if (force > .3) shut(bug,from,force) }})
     return bug

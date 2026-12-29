@@ -75,7 +75,7 @@ Touching an animal takes its picture and puts it in the field book: `interface/s
 - Everything touches something else. A fence nobody sits on does not belong here.
 - The beach stays nearly empty.
 - Clicking is for the visitor. It never pulls him out of what he is doing.
-- Everything appears at once, when all of it is ready.
+- Everything appears at once, when all of it is ready. Until then his eye opens in `index.html`, by what `door.loaded()` is told and nothing else, and lands on his real one.
 - Comments say why, in plain words. Two spaces, single quotes, no semicolons.
 - `terrain.js` has the ground twice, for the page and for the graphics card. Change both.
 

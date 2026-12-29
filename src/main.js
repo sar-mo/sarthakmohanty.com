@@ -70,6 +70,8 @@ import { wind } from './world/wind.js'
  */
 const coarse = matchMedia('(pointer: coarse)').matches
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
+door.loaded('code')
 const scene = new THREE.Scene()
 const renderer = new THREE.WebGLRenderer({antialias:false})
 // Asking each shader whether it is all right makes the page wait for the answer.
@@ -93,6 +95,7 @@ const weather = showers(light.uniforms,gusts)
 const life = living(weather)
 const drains = runoff()
 const {laid, far:distance} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
+door.loaded('place',0.3)
 await breath()
 const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing, lumps} = rockCollision(rocks)
@@ -104,12 +107,14 @@ const edge = barrier(scene,light.uniforms)
 const rain = rainfall(scene,light.uniforms,burn.uniforms.clock,gusts,pads,coarse)
 puddleTops(scene,light.uniforms,burn)
 const drops = dew(scene,light.uniforms,trail,coarse)
+door.loaded('place',0.6)
 await breath()
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
 const stones = pebbles(scene,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
 obstacles.push(plank.core,...buried.obstacles,...large)
 for (const {center,radius} of buried.obstacles) lumps.push({x:center.x,z:center.z,r:radius-.8})
+door.loaded('place',0.8)
 await breath()
 const player = new THREE.Vector3(0,0,4)
 focus.copy(player).setY(height(player.x,player.z) + .82)
@@ -140,7 +145,6 @@ const blow = gusty({gusts,flowers,sparks,focus})
 let him, head, mind, walk, body, wire, wild
 const feet = () => walk?.feet ?? []
 const listen = sound({weather, feet, side:watcher.side, oak, plank, edge, blaze, stones, clocks, puddles, sea})
-const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
@@ -174,6 +178,7 @@ const robot = driving({
   }
 })
 const arrival = loadRobot().then(made => {
+  door.loaded('robot')
   deal(1)
   him = made.robot
   head = made.head
@@ -238,7 +243,7 @@ fetched.catch(() => {})
 async function populate() {
   const {wildlife} = await fetched
   const made = await wildlife({
-    scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock, rocks,
+    loaded:much => door.loaded('animals',much), scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock, rocks,
     wind:gusts, detail:() => keepUp.level, say:listen, view, obstacles,
     robot:{at:player, get feet() { return feet() }, get head() { return head }, get pace() { return robot.pacing }, get driven() { return driven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
   })
@@ -254,6 +259,11 @@ async function populate() {
 let time = 0, last = performance.now()
 let driven = false, dark = null, hummed = false, shown = 0
 const lens = new THREE.Vector3(), ahead = new THREE.Vector3()
+// Where in the window his eye is, and how wide.
+function eyeAt() {
+  ahead.copy(lens).project(camera)
+  return {x:(ahead.x+1)/2*innerWidth, y:(1-ahead.y)/2*innerHeight, wide:.62*camera.zoom*innerHeight/(camera.top-camera.bottom)}
+}
 function frame(now) {
   panel.begin(now)
   const passed = (now-last)/1000
@@ -366,7 +376,7 @@ function frame(now) {
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, water:eyes.on ? eyes.water : null})
   eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, light:1-.6*light.night})
   // The first few pictures are still for the graphics card to catch its breath.
-  if (++shown === 4) door.ready()
+  if (++shown === 4) door.ready(eyeAt)
   panel.end()
 }
 
@@ -377,5 +387,11 @@ const ready = readying({renderer,scene,camera,post,portrait})
 const built = ready.first(focus)
 // While the graphics card is busy is also the time to ask for the sound card.
 laid.then(listen.open)
+laid.then(() => door.loaded('place'))
+// The graphics card is the slowest of all on a phone, and says which of the shaders it has done.
+const painting = setInterval(() => {
+  const all = renderer.info.programs
+  if (all?.length) door.loaded('paint',.7*all.filter(program => program.isReady()).length/all.length)
+},100)
 const peopled = Promise.all([arrival,laid]).then(populate).catch(error => console.error(error))
-Promise.all([built,arrival.then(() => within(peopled,12))]).then(() => ready.build(scene)).then(() => { deal(2); renderer.setAnimationLoop(frame) })
+Promise.all([built,arrival.then(() => within(peopled,12))]).then(() => ready.build(scene)).then(() => { clearInterval(painting); door.loaded('paint'); deal(2); renderer.setAnimationLoop(frame) })

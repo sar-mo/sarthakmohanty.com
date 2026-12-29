@@ -64,6 +64,7 @@ export async function wildlife(world) {
   for (const [name,{make,uses}] of Object.entries(makers)) {
     await breath()
     deal(part++)
+    world.loaded?.((part-4)/Object.keys(makers).length)
     try { world[name] = kinds[name] = make(view(world,name,uses)) } catch (error) { console.error(name,error) }
   }
   await breath()

@@ -55,7 +55,7 @@ export function gulls(world, beach) {
   }
 
   function live(n) {
-    const size = between(.96,1.08), bold = between(.75,1.3), upright = tall*size
+    const size = between(1.26,1.4), bold = between(.75,1.3), upright = tall*size
     const figure = gull(zoo,size), {root,torso,legs,jaw,tail,head} = figure, at = root.position
     const feet = [0,1].map(i => Object.assign(foothold(i),{leg:legs[i]})), gait = {span:.2,last:-1}
     const me = {

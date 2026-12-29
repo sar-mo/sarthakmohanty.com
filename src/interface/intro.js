@@ -6,7 +6,11 @@
 const smooth = t => t*t*t*(t*(6*t-15)+10)
 const seconds = 1.900
 
+// Roughly how much of the wait each of these is, in percent.
+const shares = {code:25, place:20, robot:10, animals:20, paint:25}
+
 export function intro({calm, enter}) {
+  const loader = document.querySelector('#loader'), lens = loader.firstElementChild, there = {}
   const page = document.querySelector('#intro')
   const button = page.querySelector('button')
   const name = page.querySelector('b')
@@ -24,6 +28,17 @@ export function intro({calm, enter}) {
     return name.animate([{transform:'none'},{transform:`translate(${to.x-from.x}px,${to.y-from.y}px) scale(${to.width/from.width},${to.height/from.height})`}],
       {duration:1150,easing:'cubic-bezier(.6,0,.16,1)',fill:'forwards'}).finished.catch(() => {})
   }
+  // The eye that has been opening goes to where his is, and is his from there on.
+  // He may be on the move already, so it asks every time.
+  let landing = null
+  function land(dt) {
+    const {from, eye} = landing, t = landing.t = Math.min(1,landing.t+dt/1.2), k = smooth(Math.min(1,t/.65)), {x,y,wide} = eye()
+    lens.style.transform = `translate(${(x-from.x)*k}px,${(y-from.y)*k}px) scale(${1+(wide/from.wide-1)*k})`
+    lens.style.opacity = 1-smooth(Math.max(0,t-.6)/.4)
+    if (t < 1) return
+    landing = null
+    loader.remove()
+  }
   function go() {
     if (!ready || !open) return
     open = false
@@ -40,22 +55,40 @@ export function intro({calm, enter}) {
     go,
     /* Still on the doorstep. */
     get open() { return open },
-    /* There is something to look at now. */
-    ready() {
+    /* How much of something there is by now, from 0 to 1. His eye opens by that and nothing else. */
+    loaded(what, much = 1) {
+      there[what] = Math.max(there[what] ?? 0,much)
+      let all = 0
+      for (const name in there) all += shares[name]*there[name]
+      loader.style.setProperty('--done',(all/100).toFixed(3))
+      lens.setAttribute('aria-valuenow',Math.round(all))
+    },
+    /* There is something to look at now. `eye` says where in the window his eye is, and how wide. */
+    ready(eye) {
       if (ready) return
       ready = true
+      const box = lens.getBoundingClientRect()
+      // Done before anybody saw it, or somebody would rather it did not fly about.
+      if (calm.matches || getComputedStyle(loader).opacity < .1) loader.remove()
+      else {
+        loader.classList.add('leaving')
+        setTimeout(() => { loader.lastElementChild.textContent = 'Ready' },300)
+        landing = {eye, t:0, from:{x:box.x+box.width/2, y:box.y+box.height/2, wide:box.width}}
+      }
       body.classList.remove('loading')
       button.disabled = false
       button.textContent = 'Explore'
     },
     /* It is not coming, so the button stops saying that it is. */
     failed() {
+      body.classList.add('failed')
       button.disabled = false
       button.textContent = 'Try again'
       button.addEventListener('click',() => location.reload())
     },
     /* How far in, and where that puts the robot on the screen. */
     update(dt) {
+      if (landing) land(dt)
       if (!open) left = Math.min(1,left+dt/seconds)
       away = 1-smooth(left)
       const wide = innerWidth > innerHeight*1.05
