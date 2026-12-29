@@ -58,7 +58,7 @@ export function rainbow(scene, camera, sky, weather, obstacles, random = Math.ra
         float up = at.y-hillAt(at.xz);
         // Strongest where it touches, and hardly there at the top.
         float a = strength*mix(.24,.52,exp(-max(0.,up)*.4));
-        a *= smoothstep(-.1,.3,up)*smoothstep(0.,.16,on.y)*smoothstep(1.,.84,on.y);
+        a *= smoothstep(-.1,.3,up)*smoothstep(0.,.16,on.y)*(1.-smoothstep(.84,1.,on.y));
         if (a < .004) discard;
         gl_FragColor = vec4(bowColor(on.y)*(ambient*.8+direct*.42+.12),a);
         #include <colorspace_fragment>

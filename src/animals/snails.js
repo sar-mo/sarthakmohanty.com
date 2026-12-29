@@ -45,7 +45,7 @@ const head = () => skin([hoop(6,.06,-.01,.05,.04),hoop(6,-.06,.035,.052,.046),ho
 export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks, trail, obstacles, coarse, say}) {
   // What stands in the way of somebody this small. Fences do not.
   const stops = [...obstacles,...garden?.obstacles ?? []]
-  const clear = (x, z, room = .1) => wet(x,z) > 1.04 && bank(x,z) > .25 && sand(x,z) < .3 && stops.every(stop => stop.gap(x,z)+.8 > room)
+  const clear = (x, z, room = .1) => wet(x,z) > 1.04+.3*life.weather.brim.value && bank(x,z) > .25 && sand(x,z) < .3 && stops.every(stop => stop.gap(x,z)+.8 > room)
 
   // The flat stones by the stream, where one of them lives.
   const x0 = -.4, z0 = run(x0)-breadth(x0)-.55
@@ -130,7 +130,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
     for (const cap of oak?.toadstools ?? []) if (cap.size > .9) add('toadstool',cap,beside(cap,.3,snail),cap,.8)
     for (const crop of garden?.crops ?? []) if (crop.kind !== 'carrot' && crop.left > .4 && !crop.pulling) add('crop',crop,beside(crop.at,.2+.27*crop.size,snail),crop.at,.5)
     if (life.weather.brim.value > .2) for (const pool of pools) {
-      const a = between(0,6.3), q = 1.1, spot = {x:pool.x+Math.cos(a)*pool.rx*q,z:pool.z+Math.sin(a)*pool.rz*q}
+      const a = between(0,6.3), q = 1.1+.3*life.weather.brim.value, spot = {x:pool.x+Math.cos(a)*pool.rx*q,z:pool.z+Math.sin(a)*pool.rz*q}
       if (clear(spot.x,spot.z)) add('puddle',{},spot,pool,1.3)
     }
     if (life.weather.rain.value < .05 && life.now.night < .5) for (const rock of boulderSpots) add('shade',rock,shaded(rock),{x:rock[0],z:rock[1]},1)
@@ -249,7 +249,8 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
       const angle = direct+off, cost = Math.abs(off)+.4*Math.abs(wrap(angle-snail.steer))
       if (cost >= least) continue
       let open = true
-      for (let d = .2; d <= reach && open; d += .2) open = clear(at.x+Math.sin(angle)*d,at.z+Math.cos(angle)*d,.06)
+      const dx = Math.sin(angle), dz = Math.cos(angle)
+      for (let d = .2; d <= reach && open; d += .2) open = clear(at.x+dx*d,at.z+dz*d,.06)
       if (open) { best = angle; least = cost }
     }
     return best

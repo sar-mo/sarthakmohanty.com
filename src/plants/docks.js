@@ -146,6 +146,8 @@ export function docks(world) {
       },
       update(dt, time) {
         age += dt
+        grown.setScalar(1+.42*sky.night.value)
+        if (!scorched && !withered) mesh.material.color.copy(grown)
         const rain = life.weather.rain.value, squall = wind?.at(state === 'worn' ? robot.at : mesh.position) ?? 0
         let ask = 0, hang = -.15
         if (state === 'gone' || state === 'growing') {

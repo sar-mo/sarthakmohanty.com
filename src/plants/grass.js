@@ -132,7 +132,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         vec3 at = root+vec3(0.,.12+.2*t*size,0.);
         float lit = shadowAt(at)*mix(.3,1.,cloudLight(root));
         // Blades glow a little when the light is behind them.
-        float through = 1.+.5*t*smoothstep(.35,-.5,toSun.z);
+        float through = 1.+.5*t*(1.-smoothstep(-.5,.35,toSun.z));
         tint = color*(ambient*(.72+.28*t)+direct*lit*(.55+.6*t)*through)*1.12;
         tint += color*vec3(1.,.62,.34)*lampLight(at)*3.4*(.3+.7*t);
 

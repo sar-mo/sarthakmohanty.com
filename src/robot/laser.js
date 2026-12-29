@@ -76,7 +76,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       float wind=exp(-abs(at.x-sin(turn)*swing)*30.)*(.6+.4*cos(turn))
                 +exp(-abs(at.x+sin(turn)*swing)*30.)*(.6-.4*cos(turn));
       float heat=max(core,sheath*.72)+wind*.5*smoothstep(.25,.8,body);
-      heat*=smoothstep(0.,.12,width)*smoothstep(1.5,.7,r);
+      heat*=smoothstep(0.,.12,width)*(1.-smoothstep(.7,1.5,r));
       heat=max(heat,sight*(1.-smoothstep(.012,.03,r))*(.45+.3*step(.5,fract(s*1.6-clock*5.)))*exp(-s*.07));
       // Step the falloff so it sits with the pixels around it.
       float dither=(mod(floor(gl_FragCoord.x)+2.*floor(gl_FragCoord.y),4.)-1.5)*.012;
