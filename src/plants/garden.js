@@ -304,7 +304,8 @@ export function garden(world) {
   flora.add(can,{x:p.x,z:p.z,y:p.y+.03,spin:2.7,tilt:.16,size:1.15})
 
   const scarecrow = strawman(world,stand,dice,age)
-  scarecrow.obstacle = post(new THREE.Vector3(stand.x,stand.y,stand.z),.96)
+  // His arms are out: no head comes nearer than their reach.
+  scarecrow.obstacle = Object.assign(post(new THREE.Vector3(stand.x,stand.y,stand.z),.96),{berth:.1})
   obstacles.push(scarecrow.obstacle)
 
   /* ---- Keeping it all going ---- */
