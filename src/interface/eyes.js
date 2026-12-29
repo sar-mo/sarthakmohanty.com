@@ -30,7 +30,7 @@ export function eyes(scene, above, glass, calm) {
   const easing = (rate, dt) => 1-Math.exp(-rate*dt)
 
   // A foot that comes down is felt, softly, and every other pair a little to the other side.
-  function tread(feet, pace) {
+  function tread(feet, pace, {x,z}) {
     let landed = 0
     feet.forEach((foot,i) => {
       const up = foot.y-height(foot.x,foot.z)-.185, was = steps[i] ?? 0
@@ -41,6 +41,8 @@ export function eyes(scene, above, glass, calm) {
     const weight = .35+.65*smoothstep(pace,.5,5)
     dip.velocity -= .4*weight
     sway.velocity += .12*weight*landed
+    // Going through water at a trot, some of it gets up here.
+    if (pace > 2.2 && surface(x,z)-height(x,z) > .1 && Math.random() < .2) glass.splash(1)
   }
 
   const hide = (parts, hidden) => { for (const part of parts) hidden ? part.layers.disable(0) : part.layers.enable(0) }
@@ -51,7 +53,7 @@ export function eyes(scene, above, glass, calm) {
   }
 
   const api = {
-    camera, glass,
+    camera,
     get on() { return on },
     set on(value) {
       if (value === on) return
@@ -96,7 +98,7 @@ export function eyes(scene, above, glass, calm) {
       push.z.velocity -= z*force*1.1
       dip.velocity -= .25+force*.75
       nod.velocity -= .3+force*1.1
-      if (force > .55) blink.age = 0
+      if (force > .7) blink.age = 0
     },
     /* `at` is where he stands, `driven` whether the visitor turns his head, and `room` how
        much space there is round a spot. */
@@ -133,7 +135,7 @@ export function eyes(scene, above, glass, calm) {
       loose.lerp(to,easing(12,dt))
       camera.position.x += loose.x*(1-.6*own)-to.x
       camera.position.z += loose.z*(1-.6*own)-to.z
-      if (!calm.matches) tread(feet,pace)
+      if (!calm.matches) tread(feet,pace,at)
       const still = 1-smoothstep(pace,.1,.8)
       dip.step(dt,calm.matches ? 0 : .007*still*Math.sin(time*1.5))
       // Getting going lifts his chin a little, and stopping lets it drop.
@@ -175,7 +177,7 @@ export function eyes(scene, above, glass, calm) {
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       above.update(time)
-      api.spun = spun; api.dbg={dip:dip.value,nod:nod.value,sway:sway.value,drawn,push:push.x.value}
+      api.spun = spun
     },
     /* How fast the view is turning. */
     spun:0,
@@ -201,8 +203,7 @@ export function eyes(scene, above, glass, calm) {
       const turn = closing*closing*(3-2*closing)
       glass.close(Math.max(on ? shut : 0,turn),light)
       glass.render()
-    },
-    splash:count => { if (on) glass.splash(count) }
+    }
   }
   return api
 }

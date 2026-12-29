@@ -101,7 +101,7 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
   const sight = find('.sight'), wide = sight.querySelector('input'), degrees = sight.querySelector('output')
   const cameras = [['from above',false],['his eyes',true]].map(([name,on]) => [on,button('.camera',name,() => see(on))])
   function see(on) {
-    if (on !== eyes.on) eyes.enter(on)
+    eyes.enter(on)
     sight.hidden = !on
     for (const [which,made] of cameras) made.setAttribute('aria-pressed',which === on)
     wide.value = eyes.wide

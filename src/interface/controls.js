@@ -84,7 +84,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   })
   document.addEventListener('pointerlockerror',() => { refused = true })
   document.addEventListener('pointerlockchange',() => { clicking = aiming = refused = false })
-  window.addEventListener('pointerup',event => { if (event.pointerType !== 'touch') clicking = false })
+  window.addEventListener('pointerup',event => { if (eyes.on && event.pointerType !== 'touch') clicking = false })
   canvas.addEventListener('lostpointercapture',event => { if (event.pointerType !== 'touch') clicking = false })
   canvas.addEventListener('contextmenu',event => { if (coarse) event.preventDefault() })
   window.addEventListener('keydown', event => {

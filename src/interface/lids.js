@@ -116,7 +116,6 @@ export function lids(renderer, post, random = Math.random) {
       })
       spots.needsUpdate = true
     },
-    drops, wet,
     clear() { for (const drop of drops) drop.life = 0 },
     /* Over whatever is on the screen by now. */
     render() {
