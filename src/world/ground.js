@@ -62,7 +62,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       vec2 p = field.xz;
       float n = grain(p*1.3) + .3*grain(p*8.);
       // Each kind of ground is only worked out where some of it shows.
-      float sandy = sandAt(p), froth = 0., damp = 0., bare = 1., cover_ = 0.;
+      float sandy = sandAt(p), froth = 0., come = 0., damp = 0., bare = 1., cover_ = 0.;
       // The first drops each leave a dark spot. The spots join up, and when it dries it
       // dries in patches. Under the oak little of it ever gets this far.
       float roof = shadeOf(p), wetted = 0.;
@@ -108,7 +108,9 @@ export function ground(scene, burn, sky, shore, trail, drains) {
           froth = memory.z;
           // A print is only ever seen by its lit and shaded sides.
           vec2 e = vec2(.045);
-          float print = texture2D(printMap,q).x;
+          vec2 marked = texture2D(printMap,q).xy;
+          float print = marked.x;
+          come = marked.y;
           vec2 lean = vec2(texture2D(printMap,onStrip(p+vec2(e.x,0.))).x-print,texture2D(printMap,onStrip(p+vec2(0.,e.y))).x-print);
           grit *= clamp(1.-dot(lean,normalize(toSun.xz+vec2(.0001)))*mix(.75,.35,night)+min(print,0.)*.2,.5,1.35);
         }
@@ -175,7 +177,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       if (fire.z > 0.) wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));
       diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.075,.062,.045),min(wet,puddle)*.4);
       // What the wash leaves behind on the sand.
-      if (froth > .02 && seaward(p) < .3) { vec2 raft = foamOnSand(p,froth); diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x); }
+      if (froth > .02 && seaward(p) < .3) { vec2 raft = foamOnSand(p,p-vec2(come,0.),froth); diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x); }
       if (puddle*wet*fire.w > .01) {
         vec2 drift = p+.09*vec2(sin(clock*.31+p.y*2.3),cos(clock*.27+p.x*1.9));
         float scum = smoothstep(0.,.14,fire.w-.1-.78*(.62*grain(drift*3.6)+.38*grain(drift*12.)));

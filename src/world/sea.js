@@ -4,6 +4,7 @@ import { breaker, breaking, shoreShader, wash as washed, water as standing } fro
 import { ocean, oceanShader } from './ocean.js'
 import { surge, surgeShader } from './surge.js'
 import { foam } from './foam.js'
+import { heaps } from './heaps.js'
 import { skyShader } from './sky.js'
 import { above } from './burn.js'
 import { dimpleShader } from './rain.js'
@@ -65,6 +66,7 @@ export function coast(coarse) {
       ${floodShader}
       ${shoreShader}
       ${surgeShader}
+      #include <foam>
       void main() {
         const vec2 cell = vec2(${(1/wide).toFixed(8)},${(1/tall).toFixed(8)});
         // b is the place on the beach, s how far that is from the water's edge now.
@@ -81,8 +83,18 @@ export function coast(coarse) {
         // and together they can go over where neither would alone.
         float steep = length(surgeSlope(place));
         wave.x += max(0.,surge.x)*smoothstep(0.,1.,s);
-        float drag = move*(1.-smoothstep(-.4,1.8,s))*(covered ? 1. : 0.);
+        #ifdef HEARTY
+        // It is drawn in from further out, or it would be pulled into long streaks.
+        const float reach = 5.;
+        #else
+        const float reach = 1.8;
+        #endif
+        float drag = move*(1.-smoothstep(-.4,reach,s))*(covered ? 1. : 0.);
         drag += .5*smoothstep(.1,.35,wave.x)*smoothstep(-.4,1.8,s);
+        #ifdef HEARTY
+        // Drawing back, the water runs out from under it, and some is left lying.
+        if (move < 0.) drag *= .6;
+        #endif
         vec4 here = texture(was,at);
         vec2 from = at+vec2(drag*dt/${(strip.to-strip.from).toFixed(2)},0.);
         float foam = texture(was,from).z;
@@ -114,12 +126,26 @@ export function coast(coarse) {
 
         // Foam is made where a wave goes over and along the front of the wash.
         // Thick foam lasts, and thin foam goes quickly.
+        #ifdef HEARTY
+        foam = max(0.,foam*exp(-dt*(covered ? .12 : .5))-dt*.035);
+        #else
         foam = max(0.,foam*exp(-dt*(covered ? .16 : .75))-dt*.06);
+        #endif
         float patchy = .5+.5*sin(z*1.3+wave.z*9.+.8*sin(z*.53))*sin(z*.71-wave.z*5.);
-        float broken = (1.-smoothstep(1.7,3.3,s))*smoothstep(.3,.75,wave.z)*smoothstep(0.,.12,wave.y)*exp(-wave.y*1.5);
+        #ifdef HEARTY
+        float tall = smoothstep(.05,.4,wave.z);
+        #else
+        float tall = smoothstep(.3,.75,wave.z);
+        #endif
+        float broken = (1.-smoothstep(1.7,3.3,s))*tall*smoothstep(0.,.12,wave.y)*exp(-wave.y*1.5);
         foam = max(foam,broken*mix(.5,1.,patchy)*(covered ? 1. : 0.));
         // The crest whitens just before it goes over.
+        #ifdef HEARTY
+        // It goes over from the top, and tumbles down the front.
+        foam = max(foam,smoothstep(.13,.3,wave.x-.1*patchy)*(1.-smoothstep(2.4,3.8,s+patchy))*.95);
+        #else
         foam = max(foam,smoothstep(.2,.36,wave.x)*(1.-smoothstep(2.2,3.6,s))*.8);
+        #endif
         foam = max(foam,smoothstep(.8,1.5,steep)*smoothstep(.1,.25,surge.x)*smoothstep(0.,.6,s)*mix(.25,.6,patchy));
         float front = covered ? exp(-over*2.6) : 0.;
         foam = max(foam,front*(move > 0. ? mix(.62,1.,patchy) : .4*smoothstep(-1.2,-.05,move)));
@@ -127,6 +153,9 @@ export function coast(coarse) {
         if (covered) for (int i = 0; i < ${most+4}; i++) {
           if (stands[i].w <= 0.) continue;
           float ring = max(0.,length(vec2(b-stands[i].x,z-stands[i].y))-stands[i].z);
+          #ifdef HEARTY
+          foam = max(foam,(1.-smoothstep(.02,.2,ring))*stands[i].w*(.5+.4*smoothstep(.03,.2,wave.x)+.3*min(1.,abs(move))));
+          #endif
           foam = max(foam,exp(-ring*ring*110.)*stands[i].w*(.4+.4*smoothstep(.05,.3,wave.x)+.2*min(1.,abs(move))));
         }
         shore = vec4(level,rise,foam,wet);
@@ -156,8 +185,15 @@ export function coast(coarse) {
           print = min(print,-.8*(1.-smoothstep(-.1,.2,away)));
         }
         marked = vec4(print,0.,0.,1.);
+        #ifdef HEARTY
+        // How far the water here has come. It is forgotten where nobody would see: where there
+        // is no foam, or nothing but foam.
+        float come = covered ? texture(marks,from).y+drag*dt : texture(marks,at).y;
+        marked.y = come*exp(-dt*(.04+3.*(1.-smoothstep(.0,.06,foam))+2.5*smoothstep(.85,1.,foam)*smoothstep(1.,2.,s)));
+        #endif
       }`
   })
+  foam.wears(material)
   const scene = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1,1,1,-1,0,1)
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2),material)
   quad.frustumCulled = false
@@ -416,7 +452,16 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
         // Foam rides on top, sliding up the sand with the sheet it lies on.
         float froth = memory.z;
-        vec3 raft = foamOnSea(spot,s,edge,froth,crest,seaTime,normalize(toSun.xz+.001));
+        vec2 place = spot, ride = spot;
+        #ifdef HEARTY
+        place = ride = foamSpot(spot);
+        if (inStrip(q)) {
+          vec2 there = onStrip(place);
+          froth = texture2D(shoreMap,there).z;
+          ride.x -= texture2D(printMap,there).y;
+        }
+        #endif
+        vec3 raft = foamOnSea(place,ride,s,edge,froth,crest,seaTime,normalize(toSun.xz+.001));
         float dab = raft.x, tone = raft.y;
         // It stands up out of the water, and shades what is just in front of it.
         float ahead = inStrip(q) ? texture2D(shoreMap,q-vec2(${(.16/(strip.to-strip.from)).toFixed(6)},0.)).z : 0.;
@@ -504,6 +549,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
   let feet = [], waded = 0, count = null, reached = 1
   const falls = []
   const boils = []
+  let piled
 
   return {
     uniforms,
@@ -551,6 +597,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
       const near = this.always || player.x < -4
       for (const mesh of meshes) mesh.visible = near
       for (const mesh of outer) mesh.visible = this.far
+      const heaped = near && foam.choice === 'heaps'
+      if (heaped) piled ??= heaps(scene,uniforms,beachShader)
+      piled?.show(heaped,player.z)
       if (!near) return
       time += dt
       shore.uniforms.seaTime.value = time
