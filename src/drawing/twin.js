@@ -86,7 +86,7 @@ export function twin(renderer, scene) {
     }
     for (const thing of things) {
       const {center,radius} = thing.geometry.boundingSphere
-      if (to.copy(center).applyMatrix4(thing.matrixWorld).distanceTo(eyeAt)-radius < 7) thing.layers.enable(theirs)
+      if (!thing.frustumCulled || to.copy(center).applyMatrix4(thing.matrixWorld).distanceTo(eyeAt)-radius < 7) thing.layers.enable(theirs)
       else thing.layers.disable(theirs)
     }
   }

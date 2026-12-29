@@ -124,7 +124,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
           if (t > 0.) beam += lampLight(p+back*t);
         }
         // Against the open sky there is nothing for it to hang in front of.
-        bright += vec3(1.,.5,.2)*beam*(texture2D(depth,at).r > .9999 ? .008 : .055);
+        bright += vec3(1.,.5,.2)*beam*(texture2D(depth,at).r > .9999 ? .008 : eyeAt.w > .5 ? .01 : .055);
       }
       gl_FragColor = vec4(bright,shaft);
     }`)
@@ -166,15 +166,27 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       vec3 back = toEye(p);
       // Barely moving water, ruffled when a gust goes over it. Far off it is too fine to see.
       float ruffle = (.012+.09*gustAt(lie))/(inside ? 1.+.02*dot(p-eyeAt.xyz,p-eyeAt.xyz) : 1.);
-      vec3 normal = normalize(vec3(sin(lie.x*9.+clock*1.3+sin(lie.y*7.))*ruffle,1.,cos(lie.y*11.-clock*1.1)*ruffle)-vec3(slope.x,0.,slope.y)*.75);
+      vec2 stir = vec2(textureLod(cloudMap,lie*.19+clock*vec2(.006,.003),0.).r,textureLod(cloudMap,lie.yx*.19-clock*vec2(.004,.005)+.37,0.).r)-.5;
+      vec3 normal = normalize(vec3(stir.x*ruffle*4.,1.,stir.y*ruffle*4.)-vec3(slope.x,0.,slope.y)*.75);
       vec3 ray = reflect(-back,normal);
       // From above, every line of sight is as steep as the next, and a pond would show one spot
       // of the sky. So it is seen from a place after all, a long way back.
       vec3 to = ray;
-      if (!inside) { vec2 off = p.xz-centre.xz; to.xz += off*.1/(1.+length(off)*.07); }
+      if (!inside) {
+        vec2 off = p.xz-centre.xz;
+        // And a little to the side where the day begins and ends, where the colours are.
+        to.xz += off*.26/(1.+length(off)*.09)+normalize(toSun.xz)*max(dusk,dawn)*.5;
+        to.y *= .7;
+      }
       vec3 sky = heavensAt(normalize(vec3(to.x,abs(to.y)+.02,to.z)),sunColor,haze,clock);
       if (!inside) {
         sky = mix(sky,haze,.18)*mix(.8,1.,cloudLight(p));
+        // The stars up there are finer than a pixel. These are not, and there are few of them.
+        if (night > .4) {
+          vec2 q = (p.xz-centre.xz*.8)*2.6+normal.xz*2., cell = floor(q);
+          float luck = starDice(vec3(cell,1.)), off = length(fract(q)-.3-.4*vec2(starDice(vec3(cell,2.)),starDice(vec3(cell,3.))));
+          sky += vec3(.7,.82,1.)*step(.86,luck)*(1.-smoothstep(.05,.1,off))*(.5+.5*sin(clock*(.8+luck)+luck*90.))*night*(1.-cover);
+        }
         sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
       }
       // Fireflies are only points of light, so find them along the ray directly.
@@ -263,7 +275,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         float facing = -dot(slope,normalize(toSun.xz));
         color *= 1.+wet*clamp(facing*1.5,-.36,.6);
         color += wet*sunColor*pow(max(0.,facing),3.)*.5;
-        if (runs) color *= 1.+(stroke.z-.5)*.2;
+        if (runs) color *= 1.+(stroke.z-.5)*(eyeAt.w > .5 ? .1 : .2);
         color += dimples.z*(ambient*.42+direct*.2*cloudLight(p));
       }
       if (eyeAt.w > 1.5 && d < .99999) { vec3 p = worldAt(at,d); color = airOver(color,p,toEye(p),distance(p,eyeAt.xyz)); }
