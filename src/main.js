@@ -281,6 +281,7 @@ function frame(now) {
   if (taken !== driven) document.body.classList.toggle('driven',driven = taken)
   if (mind) {
     if (!driven) controls.locate(dt,head)
+    mind.sill = eyes.on ? eyes.sill : null
     mind.update(dt,driven,fire.charge)
     panel.perform()
     cursor.travel = 0

@@ -5,9 +5,9 @@ import { wrap } from '../range.js'
  * The nest is just over his head. There is an egg in it, and it is never the same twice
  * after that. The little one runs its own life: all he does is turn up.
  */
-export function nest({blink, body, ease, free, head, intent, look, now, perk, player, rest, say, travel,
+export function nest({atop, blink, body, ease, free, intent, look, now, perk, player, rest, say, travel,
   tree, view, viewYaw}) {
-  const top = target => head.localToWorld(target.set(.02,.925,.06))
+  const top = target => atop(target,.02,.925,.06)
   const birds = () => now.wild?.songbirds
   // Beside it and a little nearer the viewer, so that the two of them are face to face.
   function stand() {

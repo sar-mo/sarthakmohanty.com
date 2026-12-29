@@ -120,6 +120,8 @@ export function eyes(scene, above, glass, calm) {
       }
       return null
     },
+    /* The lower rim of what he sees, a little to one side: somewhere to sit. */
+    sill:target => camera.localToWorld(target.set(.2,.04-.72*Math.tan(camera.fov*Math.PI/360),-.72)),
     /* How wide he sees, in degrees from top to bottom. */
     get wide() { return wide },
     set wide(value) { wide = value },
@@ -207,6 +209,7 @@ export function eyes(scene, above, glass, calm) {
       drawn += (back-drawn)*easing(back > drawn ? 28 : 5,dt)
       if (drawn > .01) camera.position.lerp(neck,drawn)
       // Nor under the ground or the water, though he may well dip his nose in.
+      camera.position.y += .4*drawn*(1-own)
       const {x,y,z} = camera.position
       camera.position.y = Math.max(y,surface(x,z)+.14+.2*own)
 

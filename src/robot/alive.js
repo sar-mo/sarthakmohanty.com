@@ -42,7 +42,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const velocity = new THREE.Vector3()
   const desired = new THREE.Vector3()
   const pivot = new THREE.Vector3()
-  const perch = target => head.localToWorld(target.set(-.1,.95,-.25))
+  // On top of his head, or right in front of whoever is looking out of it.
+  let sill = null
+  const atop = (target, x, y, z) => sill ? sill(target) : head.localToWorld(target.set(x,y,z))
+  const perch = target => atop(target,-.1,.95,-.25)
   const fixation = {yaw, pitch:0}
   const attention = {on:false, near:0, away:0, called:0, patience:4, familiarity:0, travel:0, limit:3, bored:0}
   const last = {}
@@ -110,7 +113,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     // The two in it.
     player, cursor,
     // Him: what he means to do, and how he is held.
-    now, intent, last, attention, look, body, pose, velocity, jolt, jaw, pivot, perch, smelled, beyond,
+    now, intent, last, attention, look, body, pose, velocity, jolt, jaw, pivot, perch, atop, smelled, beyond,
     // Small things to say.
     between, either, viewYaw, elsewhere, ablaze, perk, blink
   }
@@ -394,6 +397,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     get seat() { return !controlled && now.clock < now.hosting ? perch : quiet > 1.2 && (current?.name === 'guest' || now.clock-(last.guest ?? -99) > 45) ? perch : null },
     heading:yaw,
     lantern:1,
+    /* Where that can be seen from in here, or null while nobody is. */
+    set sill(place) { sill = place },
     /* How far his eye is open. */
     lid:1,
     /* Bent over the water, looking at himself. */
