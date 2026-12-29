@@ -68,31 +68,51 @@ nav{transition:opacity .25s,visibility .25s}.thumbs.driven nav{opacity:0;visibil
 #album{position:fixed;top:calc(23px + env(safe-area-inset-top));right:calc(max(clamp(16px,4vw,64px),env(safe-area-inset-right) + 8px) + 100px);width:42px;height:42px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--disc);color:var(--icon);box-shadow:inset 0 0 0 1px var(--rim,#fffdf500);cursor:pointer}
 @media(max-width:720px){#album{right:calc(max(16px,env(safe-area-inset-right)) + 96px)}}@media(max-width:350px){header{font-size:18px}}
 #album:hover,#album:focus-visible{transform:translateY(-3px)}#album svg{width:21px;height:21px}
-#album i{position:absolute;top:48px;padding:4px 9px;border-radius:20px;background:var(--disc);font:600 12px system-ui;white-space:nowrap;opacity:0;transform:translateY(-6px);transition:opacity .3s,transform .3s;pointer-events:none}
-#album.counting i{opacity:1;transform:none}
+#album.taking{animation:taken .45s cubic-bezier(.3,1.6,.5,1)}@keyframes taken{40%{transform:scale(1.18) rotate(-6deg)}}
 /* The four corners of a viewfinder. */
 #finder{--c:#fffdf5;position:fixed;left:0;top:0;opacity:0;pointer-events:none;scale:1.5;transition:opacity .35s,scale .7s cubic-bezier(.2,.8,.3,1);filter:drop-shadow(0 0 2px #282d2099);background:linear-gradient(var(--c) 0 0) 0 0/16px 3px,linear-gradient(var(--c) 0 0) 0 0/3px 16px,linear-gradient(var(--c) 0 0) 100% 0/16px 3px,linear-gradient(var(--c) 0 0) 100% 0/3px 16px,linear-gradient(var(--c) 0 0) 0 100%/16px 3px,linear-gradient(var(--c) 0 0) 0 100%/3px 16px,linear-gradient(var(--c) 0 0) 100% 100%/16px 3px,linear-gradient(var(--c) 0 0) 100% 100%/3px 16px;background-repeat:no-repeat}
 #finder.on{opacity:.95;scale:1}#finder i{position:absolute;inset:3px;background:#fffdf5;opacity:0}
-/* A print: warm paper with a thick foot, and the picture let into it. `--across` is how wide it is. */
-.print,.paper{box-sizing:border-box;padding:calc(var(--across)*.055) calc(var(--across)*.055) 0;border-radius:calc(var(--across)*.014 + 1px);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .5 -.17'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23a)' opacity='.5'/%3E%3C/svg%3E"),linear-gradient(168deg,#fffdf6,#faf4e4 62%,#f1e8d2);color:#3d3a4a;box-shadow:inset 0 0 0 1px #fffefa,inset 0 -1px 1px #cbbd9c80,0 1px 1px #282d2040,0 3px 8px #282d2030;text-align:center}
-.print{position:fixed;z-index:3;pointer-events:none;box-shadow:inset 0 1px 0 #fff,inset 1px 0 0 #fffefa,inset -1px 0 1px #cbbd9c70,0 1px 0 #e6dabd,0 2px 0 #d3c5a3,0 3px 3px #282d2050,0 6px 12px #282d2030,0 20px 44px #282d2059}
-.print span,.paper span{position:relative;display:block;aspect-ratio:1;overflow:hidden;border-radius:calc(var(--across)*.008);background:#ece4d0}
-.print span::after,.paper span::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #3d3a4a33,inset 0 2px 5px #1f1c2866,inset 0 0 calc(var(--across)*.05) #1f1c2824}
-.print canvas,.paper img,.paper svg{display:block;width:100%;height:100%;image-rendering:auto}
-.print b,.paper b{display:grid;place-items:center;height:calc(var(--across)*.2);font:650 calc(var(--across)*.068)/1 system-ui,sans-serif;letter-spacing:-.025em}
-#book{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:22px;border:0;border-radius:22px;background:var(--disc);color:var(--icon);overscroll-behavior:contain}
-#book::backdrop{background:#17241955}
-#book [hidden]{display:none}#book p{margin:0 0 14px;text-align:center;font-weight:650;font-size:15px}
-#book ul{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:0;padding:0;list-style:none}
-@media(max-width:480px){#book{padding:18px}#book ul{grid-template-columns:repeat(3,1fr);gap:12px}}
-@media(min-width:700px){#book ul{grid-template-columns:repeat(5,1fr)}#book:has(ul:not([hidden])){width:620px}}
-#book li{container-type:inline-size}#book .paper{--across:100cqw;display:block;width:100%;border:0;font:inherit;cursor:pointer}
-#book li .paper b{height:30px;font-size:12.500px}#book li button{transition:transform .15s}#book li button:hover,#book li button:focus-visible{transform:translateY(-3px) rotate(-.6deg)}
-#book .missing{background-image:none;background-color:color-mix(in srgb,var(--icon) 5%,transparent);color:color-mix(in srgb,var(--icon) 62%,transparent);box-shadow:none}
-#book .missing span{background:color-mix(in srgb,var(--icon) 6%,transparent)}#book .missing span::after{box-shadow:none}
-#book svg{box-sizing:border-box;padding:17%;fill:color-mix(in srgb,var(--icon) 26%,transparent)}
-#book figure{container-type:inline-size;width:min(420px,100%,72dvh);margin:0 auto;cursor:pointer}#book figure p{margin:16px 0 0;font-weight:500}#book figure p:empty{display:none}
-#book .close{display:block;margin:18px auto 0;height:40px;padding:0 24px;border:0;border-radius:99px;background:color-mix(in srgb,var(--icon) 9%,transparent);color:inherit;font:600 14px system-ui;cursor:pointer}
+/* The field book. Pages are `--wide` by `--tall`, and what is on them goes by that. */
+#book{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:hidden;outline:none;color:#4a3a44}
+#book[open]{display:grid;place-items:center}#book::backdrop{background:#1a241f73}
+.bound{position:relative;width:calc(var(--wide)*2);height:var(--tall);perspective:2200px;touch-action:none;filter:drop-shadow(0 12px 0 #1a201c33)}
+.single .bound{width:var(--wide);margin-bottom:64px}
+.bound canvas,.arriving canvas,.held canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.bound .boards{position:absolute;left:-10px;top:-10px;width:calc(100% + 20px);height:calc(100% + 20px)}.single .boards{left:0;width:calc(100% + 10px)}
+.page{position:absolute;left:0;top:0;width:var(--wide);height:var(--tall)}.page.right{left:auto;right:0}
+.page::after{content:'';position:absolute;inset:0;background:#3b2a35;opacity:var(--shade,0);pointer-events:none}
+.leaf{position:absolute;right:0;top:0;width:var(--wide);height:var(--tall);transform-origin:0 50%;transform-style:preserve-3d;will-change:transform}
+.leaf .page{backface-visibility:hidden;-webkit-backface-visibility:hidden}.leaf .behind{transform:rotateY(180deg)}
+.page>canvas{position:absolute;inset:0}
+.slot{position:absolute}.slot .print,.gap{rotate:var(--turn)}
+.print{position:relative;display:block;width:100%;aspect-ratio:4/3;padding:2.2%;border:0;background:#fbf4e2;box-shadow:2px 3px 0 #4a344433;cursor:pointer;font:inherit}
+/* Held by its corners, in paper ones. */
+.print i{position:absolute;width:10.5%;aspect-ratio:1;background:#5d4668;clip-path:polygon(0 0,100% 0,0 100%)}
+.print i:nth-of-type(1){left:-1.5%;top:-2%}.print i:nth-of-type(2){right:-1.5%;top:-2%;rotate:90deg}.print i:nth-of-type(3){right:-1.5%;bottom:-2%;rotate:180deg}.print i:nth-of-type(4){left:-1.5%;bottom:-2%;rotate:270deg}
+.slot .print{transition:translate .16s}.slot .print:hover{translate:0 -3px}
+#book :focus-visible{outline:3px solid #d9694f;outline-offset:3px}#book:focus-visible{outline:none}
+.gap svg{display:block;width:100%;fill:none;stroke:#8c7f6e;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round;opacity:.8}.gap .hatch{stroke-width:.4;opacity:.55}
+.name{display:block;height:calc(var(--wide)*.075);margin-top:3.5%;text-align:center}
+.hand{height:100%;aspect-ratio:var(--long);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.gap+.name{color:#8c7f6e}
+.mark{position:absolute;width:11%;aspect-ratio:1;padding:0;border:0;background:none;translate:-50% -50%;cursor:pointer}
+.mark svg{display:block;width:100%;overflow:visible;fill:#fbf4e2;stroke:#fbf4e2;stroke-width:7;stroke-linejoin:round;paint-order:stroke;transition:scale .15s}.mark path{fill:#4a3a44}.mark:hover svg{scale:1.15}
+.mark.missing svg{stroke-width:1.6;stroke:#5d5648}.mark.missing path{fill:#fbf4e266}
+#book>button{position:absolute;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--disc);color:var(--icon);cursor:pointer;transition:transform .15s,opacity .2s}
+#book>button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#book>button:hover{transform:translateY(-3px)}
+#book .back{left:calc(50vw - var(--wide) - 66px);top:calc(50% - 22px)}#book .on{right:calc(50vw - var(--wide) - 66px);top:calc(50% - 22px)}#book>button:disabled{opacity:0;pointer-events:none}
+#book .close{right:calc(50vw - var(--wide) - 66px);top:calc(50% - var(--tall)/2 - 10px)}
+#book.single>button{top:auto;bottom:calc(26px + env(safe-area-inset-bottom))}#book.single .back{left:calc(50vw - 96px)}#book.single .on{right:calc(50vw - 96px)}#book.single .close{right:calc(50vw - 22px)}
+body:has(#book[open]) :is(nav,footer){opacity:0}
+#book .told{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.held{position:absolute;inset:0;display:none;place-content:center;justify-items:center;cursor:pointer;color:#fbf4e2}.looking .held{display:grid}
+.held .print{transform:rotate(-.8deg);box-shadow:4px 7px 0 #1a201c40}.held .name{height:40px;margin-top:22px}
+.looking .bound{filter:brightness(.45)}.looking#book>button{visibility:hidden}
+.night .bound,.night .arriving{filter:brightness(.82)}.night .looking .bound{filter:brightness(.38)}
+/* A page brought in from the side for a new print to be put on. */
+.arriving{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right));top:calc(50% - var(--tall)/2);width:var(--wide);height:var(--tall);pointer-events:none}
+.arriving .page{filter:drop-shadow(4px 6px 0 #1a201c40)}.arriving .print{z-index:1}
+.writing .slot.new .hand path{stroke-dasharray:1 1.2;animation:write .2s linear calc(2.35s + var(--n)*.1s) backwards}@keyframes write{from{stroke-dashoffset:1.1;opacity:0}1%{opacity:1}}
 /* The way in: the same view as ever, with a few words in the open grass. */
 body{--mist:#f3f0d8}body.night{--mist:#131c33}
 #veil{position:fixed;inset:0;background:var(--mist);opacity:0;pointer-events:none;transition:opacity 1.6s ease}.loading #veil{opacity:1}
@@ -124,7 +144,7 @@ nav{z-index:2}
 <header><div><b>Sarthak</b><span> Mohanty</span></div></header>
 <button id="sound" type="button" aria-pressed="true" aria-label="Turn sound off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.300L12 18.500v-13L7.300 9.500z"/><path class="waves" d="M15.300 9.200a4 4 0 0 1 0 5.600M17.900 6.700a7.500 7.500 0 0 1 0 10.600"/><path class="off" d="M16 9.700l4.600 4.600M20.600 9.700 16 14.300"/></svg></button>
 <button id="light" type="button" aria-label="Switch between day and night"><svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.8 8.8 0 0 1 9.4 3.5a8.8 8.8 0 1 0 11.1 11.1z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5"/></svg></button>
-<button id="album" type="button" aria-label="Animals you have spotted" title="Animals you have spotted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.500C10 5 7 4.500 3.500 4.800v13.400c3.500-.3 6.500.2 8.500 1.700 2-1.500 5-2 8.500-1.700V4.800C17 4.500 14 5 12 6.500zM12 6.500v13.400"/></svg><i aria-live="polite"></i></button>
+<button id="album" type="button" aria-label="Field book" title="Field book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.500C10 5 7 4.500 3.500 4.800v13.400c3.500-.3 6.500.2 8.500 1.700 2-1.500 5-2 8.500-1.700V4.800C17 4.500 14 5 12 6.500zM12 6.500v13.400"/></svg></button>
 <nav aria-label="Social profiles">
   <a href="https://www.github.com/sar-mo" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" > <path fill="currentColor" d="M256,32C132.3,32,32,134.9,32,261.7c0,101.5,64.2,187.5,153.2,217.9a17.56,17.56,0,0,0,3.8.4c8.3,0,11.5-6.1,11.5-11.4,0-5.5-.2-19.9-.3-39.1a102.4,102.4,0,0,1-22.6,2.7c-43.1,0-52.9-33.5-52.9-33.5-10.2-26.5-24.9-33.6-24.9-33.6-19.5-13.7-.1-14.1,1.4-14.1h.1c22.5,2,34.3,23.8,34.3,23.8,11.2,19.6,26.2,25.1,39.6,25.1a63,63,0,0,0,25.6-6c2-14.8,7.8-24.9,14.2-30.7-49.7-5.8-102-25.5-102-113.5,0-25.1,8.7-45.6,23-61.6-2.3-5.8-10-29.2,2.2-60.8a18.64,18.64,0,0,1,5-.5c8.1,0,26.4,3.1,56.6,24.1a208.21,208.21,0,0,1,112.2,0c30.2-21,48.5-24.1,56.6-24.1a18.64,18.64,0,0,1,5,.5c12.2,31.6,4.5,55,2.2,60.8,14.3,16.1,23,36.6,23,61.6,0,88.2-52.4,107.6-102.3,113.3,8,7.1,15.2,21.1,15.2,42.5,0,30.7-.3,55.5-.3,63,0,5.4,3.1,11.5,11.4,11.5a19.35,19.35,0,0,0,4-.4C415.9,449.2,480,363.1,480,261.7,480,134.9,379.7,32,256,32Z" ></path> </svg></a>
   <a href="https://www.linkedin.com/in/s-mohanty" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" > <path fill="currentColor" d="M34,2.5v29A2.5,2.5,0,0,1,31.5,34H2.5A2.5,2.5,0,0,1,0,31.5V2.5A2.5,2.5,0,0,1,2.5,0h29A2.5,2.5,0,0,1,34,2.5ZM10,13H5V29h5Zm.45-5.5A2.88,2.88,0,0,0,7.59,4.6H7.5a2.9,2.9,0,0,0,0,5.8h0a2.88,2.88,0,0,0,2.95-2.81ZM29,19.28c0-4.81-3.06-6.68-6.1-6.68a5.7,5.7,0,0,0-5.06,2.58H17.7V13H13V29h5V20.49a3.32,3.32,0,0,1,3-3.58h.19c1.59,0,2.77,1,2.77,3.52V29h5Z" ></path> </svg></a>
@@ -134,5 +154,5 @@ nav{z-index:2}
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="aim" aria-hidden="true"><i></i><i></i></div>
 <div id="finder" aria-hidden="true"><i></i></div>
-<dialog id="book" aria-label="Animals you have spotted"><p></p><ul></ul><figure hidden></figure><button class="close" type="button">Close</button></dialog>
+<dialog id="book" tabindex="-1" aria-label="Field book"><div class="bound"></div><button class="back" type="button" aria-label="Page back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button class="on" type="button" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button><button class="close" type="button" aria-label="Close the book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button><p class="told" aria-live="polite"></p><div class="held"></div></dialog>
 <footer><span class="rest"><kbd>W A S D</kbd> / arrows to take over</span><span class="drive">Mouse to aim · Hold to fire</span><span class="touch">Tap to interact<br>Drag to walk<i> · </i>Hold to fire</span></footer><div id="error" role="alert"></div><script type="module" src="/src/main.js"></script></html>

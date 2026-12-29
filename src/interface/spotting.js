@@ -40,7 +40,7 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
     all.push(...insects)
     return all
   }
-  const book = binding()
+  const book = binding({calm})
 
   // Pixels of the page to a metre, that far from whoever is looking.
   const scale = at => {

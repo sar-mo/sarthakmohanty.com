@@ -59,15 +59,15 @@ function weaver(zoo) {
     if (y < -.008) return '#4a3226'
     const side = Math.abs(x)
     // A pale leaf shape down the middle, with a dark scalloped border.
-    if (side < .014+.012*Math.max(0,Math.sin(z*95+.5)) && y > .02) return '#f3e3bd'
-    if (side > .036 || Math.sin(z*95+2.4) > .8) return '#7b4c27'
-    return '#c8883a'
+    if (side < .014+.012*Math.max(0,Math.sin(z*95+.5)) && y > .02) return '#fbeecb'
+    if (side > .036 || Math.sin(z*95+2.4) > .8) return '#6a3a22'
+    return '#d8862c'
   })
   const chest = patterned(new THREE.SphereGeometry(1,7,5).scale(.036,.026,.048),(x,y,z) => Math.abs(x) < .012 && z > -.02 ? '#d9b98a' : '#8a5a38')
   const limb = (thick,thin,bands) => patterned(new THREE.CylinderGeometry(thin,thick,1,4,bands.length).rotateX(-Math.PI/2).translate(0,0,-.5),
     (x,y,z) => bands[clamp(Math.floor(-z*bands.length),0,bands.length-1)])
-  const thigh = limb(.0105,.0095,['#b9803f','#b9803f','#5a3723'])
-  const shin = limb(.0095,.0055,['#e2c795','#5a3723','#e2c795','#5a3723'])
+  const thigh = limb(.0135,.012,['#a8672f','#a8672f','#6e4326'])
+  const shin = limb(.012,.006,['#c08a4c','#a8672f','#6e4326'])
   const palp = limb(.008,.006,['#c99a5c','#5a3723'])
   const root = new THREE.Group(), body = new THREE.Group()
   root.add(body)

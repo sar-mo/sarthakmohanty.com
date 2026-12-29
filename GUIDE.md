@@ -39,12 +39,11 @@ A visitor can take over at any moment, so nobody else's story may hang on a scen
 
 ## Spotting
 
-Touching an animal takes its picture and puts it in the book: `interface/spotting.js` finds who is there, `interface/book.js` keeps count. It never pulls him out of what he is doing.
+Touching an animal takes its picture and puts it in the field book: `interface/spotting.js` finds who is there, `interface/book.js` is the book, `paper.js` paints its pages and the map, `hand.js` writes in it. It never pulls him out of what he is doing.
 
-- One of a kind is enough. To put another kind in the book, add it to `pages` in `book.js`, with a flat shape for before it is found, and to `where`, with where to look. A kind that is in the book cannot be photographed again: touching it is only touching it.
-- The print is not cut from the screen. `drawing/portrait.js` draws the world once more, through a lens pointed at that one animal, so all kinds are about as large in theirs. It measures whoever is in the zoo by itself. `ways` in there has how each kind is best looked at, and which way its nose points. `plants/parted.js` moves the grass aside meanwhile, and he and the neighbours are left out.
-- `posed()` holds an animal still in its best light for that one picture, and returns what puts it back.
-- `facing` is which way its face is, as a turn about y with 0 looking down -z, for whoever wants to stand in front of it.
+- One of a kind is enough, and a kind that is in the book is not offered again. To add another, give it an outline in `pages`, a page in `leaves` and a home on the map in `homes`, all in `book.js`. Its name may need letters that `hand.js` does not have yet.
+- The photograph is what was on the page at that moment, from the same place, around that animal: `drawing/portrait.js` only draws that piece again with more pixels. Nobody is posed and nothing is moved aside.
+- The cursor and the click ask the same question: is one of them there, and can enough of it be seen? `drawing/sight.js` answers from the depth of the last frame. For that, `measure(tell)` tells every corner of an animal as last drawn. Those in the zoo have it already.
 - Give it `shown` if it is not always there to be seen. It answers with `reply()`, or by being a little startled.
 - Nothing says how it works. A viewfinder settles on somebody now and then until the first picture, and that is all.
 

@@ -1,5 +1,6 @@
 import { seated } from '../plants/seats.js'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from '../world/terrain.js'
 import { menagerie } from './zoo.js'
 
@@ -7,24 +8,49 @@ const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
 const clamp = THREE.MathUtils.clamp
 
-function wing(points) {
-  const shape = new THREE.Shape()
-  shape.moveTo(...points[0])
-  for (const point of points.slice(1)) shape.lineTo(...point)
-  return new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2)
+// Flat faces, each in one tone. The colour of the coat goes over all of them.
+function faces(list) {
+  const at = [], tones = []
+  for (const [points,tone] of list) for (const point of points) { at.push(...point); tones.push(tone,tone,tone) }
+  const shape = new THREE.BufferGeometry()
+  shape.setAttribute('position',new THREE.Float32BufferAttribute(at,3))
+  shape.setAttribute('color',new THREE.Float32BufferAttribute(tones,3))
+  return shape
 }
+/* A wing, from where it is hinged: cells between veins, a little cupped, and a dark hem
+   along the outside. The points are across and forward; `hem` is which of them have one. */
+function wing(points, hem) {
+  const root = [.012,0,-points[0][1]], list = []
+  const out = ([x,z]) => [x,.018*Math.sin(Math.min(1,x/.3)*Math.PI),-z], within = (p, i) => hem.includes(i) ? [p[0]*.86+.002,p[1]*.86+.002] : p
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i-1], b = points[i], c = within(a,i-1), d = within(b,i)
+    list.push([[root,out(d),out(c)],i%2 ? 1 : .88])
+    if (c !== a || d !== b) list.push([[out(c),out(b),out(a)],.2],[[out(c),out(d),out(b)],.2])
+  }
+  return faces(list)
+}
+const fleck = (x, z, r) => [[[x-r,.021,-z],[x,.021,-z+r],[x+r,.021,-z]],[[x-r,.021,-z],[x+r,.021,-z],[x,.021,-z-r]]].map(face => [face,1])
 // Forewing and hindwing, drawn for the right side with the nose toward -z.
-const fore = wing([[0,.02],[.1,.25],[.27,.33],[.33,.22],[.24,.02],[0,-.03]])
-const hind = wing([[0,.01],[.22,-.01],[.25,-.13],[.15,-.25],[.05,-.16],[0,-.05]])
-const spot = wing([[.19,.17],[.25,.26],[.3,.22],[.25,.13]]).translate(0,.004,0)
+const fore = wing([[0,.02],[.09,.22],[.23,.335],[.325,.33],[.345,.25],[.3,.14],[.255,.03],[.1,-.02],[0,-.03]],[2,3,4,5,6])
+const hind = wing([[0,.01],[.2,.02],[.275,-.04],[.28,-.13],[.225,-.225],[.14,-.27],[.07,-.19],[0,-.05]],[2,3,4,5])
+const flecks = faces([...fleck(.285,.285,.017),...fleck(.29,.235,.014),...fleck(.165,.17,.026),...fleck(.2,-.12,.024),...fleck(.13,-.165,.018)])
 // The left side is drawn, not scaled over, so that its faces point the right way.
 const mirrored = shape => {
-  const other = shape.clone().scale(-1,1,1), {array} = other.index
-  for (let i = 0; i < array.length; i += 3) [array[i],array[i+1]] = [array[i+1],array[i]]
+  const other = shape.clone().scale(-1,1,1), {array} = other.attributes.position
+  for (let i = 0; i < array.length; i += 9) for (let k = 3; k < 6; k++) [array[i+k],array[i+k+3]] = [array[i+k+3],array[i+k]]
   return other
 }
-const sides = [[fore,hind,spot],[fore,hind,spot].map(mirrored)]
-const abdomen = new THREE.BoxGeometry(.045,.045,.3)
+const sides = [[fore,hind,flecks],[fore,hind,flecks].map(mirrored)]
+// A long tail, a stout chest, a head, and two feelers with a knob at the end.
+const body = mergeGeometries([
+  new THREE.ConeGeometry(.024,.21,5).rotateX(Math.PI/2).translate(0,-.004,.125),
+  new THREE.IcosahedronGeometry(.036,0).scale(.9,.9,1.5).translate(0,.004,-.02),
+  new THREE.IcosahedronGeometry(.026,0).translate(0,.006,-.083),
+  ...[-1,1].flatMap(side => [
+    new THREE.CylinderGeometry(.0035,.0035,.17,3).translate(0,.085,0).rotateX(-1.1).rotateY(-side*.42).translate(side*.012,.016,-.095),
+    new THREE.OctahedronGeometry(.011).translate(0,.172,0).rotateX(-1.1).rotateY(-side*.42).translate(side*.012,.016,-.095)])
+].map(piece => piece.index ? piece.toNonIndexed() : piece))
+body.computeVertexNormals()
 
 /*
  * The meadow's butterflies. They live by the flowers: feed, move a few blooms
@@ -48,7 +74,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*.24;')
   }
-  const zoo = menagerie(scene,{parts:coats.length*7,vertices:400,material})
+  const zoo = menagerie(scene,{parts:coats.length*7,vertices:900,material})
   const flock = coats.map(([main,accent]) => {
     const group = new THREE.Group()
     const wings = sides.map(shapes => {
@@ -57,7 +83,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
       group.add(hinge)
       return hinge
     })
-    group.add(zoo.part(abdomen,'#33263a'))
+    group.add(zoo.part(body,'#43323f'))
     const size = between(.82,1.12)
     group.scale.setScalar(size)
     zoo.add(group)

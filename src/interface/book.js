@@ -1,11 +1,16 @@
 import { keep, recall } from '../keep.js'
+import { across, down } from '../drawing/portrait.js'
+import { path, pond, run } from '../world/terrain.js'
+import { webSpan } from '../plants/plot.js'
+import { written } from './hand.js'
+import { cover, onMap, page as paper } from './paper.js'
 
 /*
- * The book of everybody who has been spotted: a print of each kind, or the shape of
- * one that has not been found yet, and where to look for it. One of a kind is enough:
- * whoever is in the book is left in peace.
+ * The field book: a map of the meadow, and then a place for a photograph of each kind.
+ * Until there is one its outline is pencilled in, there and on the map, where it might be.
+ * One of a kind is enough. Whoever is in the book is left in peace.
  */
-// How each is called. Drawn as flat shapes, like everything else here.
+// How each is called, and its outline, for as long as there is no picture of it.
 export const pages = {
   rabbit:['Rabbit','M14 40l-4-7 2-8 8-6 7 1 3-5-5-11 2-2 5 5 2 7 2-9 3 0 0 10 3 5-1 5-5 3 1 6 4 4 0 2-9 0-3-3-5 3z'],
   bird:['Songbird','M4 33l12-7 5-9 8-5 7 1 3 4 6 2-6 2-1 8-7 7-6 2-1 5 3 0 0 2-7 0 1-7-6-2-10 1z'],
@@ -27,93 +32,323 @@ export const pages = {
   chick:['Chick','M24 6l7 6 5 11 0 9-5 7-7 3-7-3-5-7 0-9 5-11z']
 }
 
-// Where to find one.
-const where = {
-  rabbit:'By the burrows, east of the oak',
-  bird:'Around the big oak',
-  bee:'On the hibiscus and the fireweed',
-  butterfly:'Wherever there are flowers',
-  dragonfly:'Over the pond, and among the bulrushes',
-  duck:'On the pond',
-  duckling:'Never far from their mother',
-  gull:'Down by the sea',
-  crab:'On the sand, if you stand still',
-  snail:'On the stones, and more of them after rain',
-  ladybird:'Up the stem of a flower, on a dry day',
-  ant:'In a line, on the way to somewhere',
-  pillbug:'Under the leaves, where it is damp',
-  worm:'Comes up when it rains',
-  firefly:'After dark',
-  spider:'In its web, by the old garden',
-  chick:'There is an egg in the oak'
+// Two to a page, by where they live. The smallest have one for the three of them.
+const leaves = [['butterfly','bee'],['ladybird','ant','pillbug'],['bird','chick'],['rabbit','spider'],['snail','worm'],['duck','duckling'],['dragonfly','firefly'],['gull','crab']]
+const count = leaves.length+2, pageOf = kind => leaves.findIndex(kinds => kinds.includes(kind))+2
+const homes = {
+  rabbit:[21,2.8], bird:[10.2,-3.2], chick:[5.4,1], bee:[-14.4,5], butterfly:[-6.5,0], dragonfly:[4.6,run(4.6)], duck:[pond.x-1.2,pond.z], duckling:[pond.x+1.8,pond.z+.6], gull:[-24.5,0], crab:[-18.6,5.5],
+  snail:[12,12.4], ladybird:[-8,-8], ant:[path(3),3], pillbug:[path(-1.5)+1.4,-1.8], worm:[path(10.9)+1.6,10.9], firefly:[4,-9.5], spider:[(webSpan[0].x+webSpan[1].x)/2,webSpan[0].z]
 }
+// Pixels in a print to one of the photograph, so that they are even at any size.
+const coarse = 3
 
-export function book() {
-  const button = document.querySelector('#album'), sheet = document.querySelector('#book'), page = sheet.querySelector('ul'), one = sheet.querySelector('figure'), score = sheet.querySelector('p'), tally = button.querySelector('i')
-  // An earlier book had other prints in it, cut from the screen. They are not worth keeping.
-  if (recall('spotted')) keep('spotted',undefined)
-  const found = recall('prints',{}), kinds = Object.keys(pages)
-  let fading
-  const have = () => kinds.filter(kind => found[kind]).length
-  const make = (name, text = '') => Object.assign(document.createElement(name),{textContent:text})
+export function book({calm}) {
+  const button = document.querySelector('#album'), sheet = document.querySelector('#book'), bound = sheet.querySelector('.bound'), held = sheet.querySelector('.held'), told = sheet.querySelector('[aria-live]')
+  const [back,on] = ['.back','.on'].map(name => sheet.querySelector(name))
+  // Earlier books had other prints in them.
+  for (const old of ['spotted','prints']) if (recall(old)) keep(old,undefined)
+  const found = Object.fromEntries(Object.entries(recall('fieldbook',{})).filter(([kind,shot]) => pages[kind] && shot?.print)), shots = {}
+  const make = (name, look = '', inside = '') => Object.assign(document.createElement(name),{className:look,innerHTML:inside})
+  let at = 0, single = false, wide = 0, tall = 0, painted = new Map()
 
-  function picture(kind) {
-    const face = make('span')
-    if (found[kind]) face.append(Object.assign(new Image(),{src:found[kind].print,alt:''}))
-    else face.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="${pages[kind][1]}"/></svg>`
-    return face
+  /* ---- What is on a page ---- */
+  function photograph(kind) {
+    const made = make('canvas')
+    made.width = across*coarse
+    made.height = down*coarse
+    const pen = made.getContext('2d'), draw = image => { pen.imageSmoothingEnabled = false; pen.drawImage(image,0,0,made.width,made.height) }
+    if (shots[kind]) draw(shots[kind])
+    else { const image = new Image(); image.onload = () => { shots[kind] = image; draw(image) }; image.src = found[kind].print }
+    return made
   }
+  function print(kind) {
+    const made = make('button','print')
+    made.type = 'button'
+    made.setAttribute('aria-label',`${pages[kind][0]}, look closer`)
+    made.append(photograph(kind),make('i'),make('i'),make('i'),make('i'))
+    made.addEventListener('click',() => hold(kind,made))
+    return made
+  }
+  const sketch = kind => {
+    const line = pages[kind][1]
+    return `<svg viewBox="0 0 64 48" aria-hidden="true"><g transform="translate(8.5 1)"><clipPath id="in-${kind}"><path d="${line}"/></clipPath>
+      <path class="hatch" clip-path="url(#in-${kind})" d="${Array.from({length:19},(_,i) => `M${i*5-34+i%3*.4} 50l${32+i%2} -${52-i%4}`).join('')}"/>
+      <path d="${line}"/><path d="${line}" transform="rotate(1.3 24 24) translate(.3 -.2)" opacity=".5"/></g><path class="corners" d="M.7 5V.7H6M58 .7h5.3V5M63.3 43v4.3H58M6 47.3H.7V43"/></svg>`
+  }
+  function slot(kind, i, of, lean) {
+    const made = make('div','slot'), size = of > 2 ? .45 : single ? .72 : .66, right = (i+lean)%2
+    const edge = single ? [.12,.05] : lean ? [.11,.08] : [.08,.11]
+    made.dataset.kind = kind
+    made.style.cssText = `width:${size*100}%;${right ? `right:${edge[1]*100}` : `left:${edge[0]*100}`}%;top:${(of > 2 ? [.045,.35,.655] : [.05,.525])[i]*100}%;--turn:${[-1.7,1.3,-1.1,2,-.8][(pageOf(kind)*2+i)%5]}deg`
+    const name = make('span','name',written(pages[kind][0]))
+    if (found[kind]) made.append(print(kind))
+    else {
+      const gap = make('div','gap',sketch(kind))
+      gap.setAttribute('role','img')
+      gap.setAttribute('aria-label',`${pages[kind][0]}, no photograph yet`)
+      made.append(gap)
+    }
+    made.append(name)
+    return made
+  }
+  // Who lives where, and where those in the book were met.
+  function marks(half) {
+    const spots = Object.keys(pages).map(kind => {
+      const place = found[kind] ? [found[kind].x,found[kind].z] : homes[kind], {u,v} = onMap(...place,tall/wide), room = .07
+      return {kind, half:u < 0 || u > 1 ? 0 : onMap(...place,tall/wide).half, x:Math.max(room,Math.min(1-room,u)), y:Math.max(.06,Math.min(.94,v))}
+    }).filter(spot => spot.half === half)
+    // They would sit on top of each other at the pond.
+    for (let turn = 0; turn < 30; turn++) for (const a of spots) for (const b of spots) {
+      const dx = b.x-a.x || .001, dy = (b.y-a.y)*tall/wide, d = Math.hypot(dx,dy)
+      if (a === b || d > .1) continue
+      const push = (.1-d)/d*.5
+      a.x -= dx*push; b.x += dx*push; a.y -= dy*push*wide/tall; b.y += dy*push*wide/tall
+    }
+    return spots.map(({kind, x, y}) => {
+      const made = make('button',found[kind] ? 'mark' : 'mark missing',`<svg viewBox="-3 -3 54 54" aria-hidden="true"><path d="${pages[kind][1]}"/></svg>`)
+      made.type = 'button'
+      made.setAttribute('aria-label',`${pages[kind][0]}, go to its page`)
+      made.style.cssText = `left:${x*100}%;top:${y*100}%`
+      made.addEventListener('click',() => go(pageOf(kind)))
+      return made
+    })
+  }
+  const spine = n => single || n%2 ? -1 : 1
+  function painting(n) {
+    if (!painted.has(n)) painted.set(n,paper(wide,tall,spine(n),n+1,n < 2 ? n+1 : 0))
+    return painted.get(n)
+  }
+  function page(n) {
+    const made = make('div','page')
+    made.setAttribute('role','group')
+    if (n < 0 || n >= count) { made.append(paper(wide,tall,1,40)); return made }
+    made.setAttribute('aria-label',n < 2 ? 'Map of the meadow' : `Page ${n+1} of ${count}`)
+    made.append(painting(n),...(n < 2 ? marks(n+1) : leaves[n-2].map((kind,i,{length}) => slot(kind,i,length,n%2))))
+    return made
+  }
+
+  /* ---- Turning them ---- */
+  const step = () => single ? 1 : 2
+  const can = way => way > 0 ? at+step() < count : at > 0
+  let leaf = null, boards = null
+  function measure() {
+    single = innerWidth < innerHeight*1.15
+    const aspect = single ? Math.max(1.32,Math.min(1.56,(innerHeight-190)/(innerWidth-26))) : 1.32
+    const now = Math.floor(single ? Math.min(innerWidth-26,(innerHeight-150)/aspect,460) : Math.min((innerWidth-150)/2,(innerHeight-64)/aspect,540))
+    if (now === wide && Math.round(now*aspect) === tall && boards) return
+    wide = now
+    tall = Math.round(now*aspect)
+    painted = new Map()
+    boards = cover(wide*(single ? 1 : 2)+(single ? 10 : 20),tall+20,single)
+    boards.className = 'boards'
+    for (const [name,value] of [['--wide',wide],['--tall',tall]]) sheet.style.setProperty(name,`${value}px`)
+    sheet.classList.toggle('single',single)
+  }
+  const put = (side, content) => { content.classList.add(side); return content }
+  // Whatever had the keyboard may be gone with its page.
+  function fill(...all) {
+    const had = bound.contains(document.activeElement)
+    bound.replaceChildren(boards,...all)
+    if (had) sheet.focus()
+  }
+  function lay() {
+    leaf = null
+    fill(...(single ? [put('right',page(at))] : [put('left',page(at)),put('right',page(at+1))]))
+    back.disabled = !can(-1)
+    on.disabled = !can(1)
+    told.textContent = single ? `Page ${at+1} of ${count}` : `Pages ${at+1} and ${at+2} of ${count}`
+    // The next ones are painted while nobody waits for them.
+    setTimeout(() => { if (sheet.open) for (let n = at-step(); n < at+step()*2; n++) if (n >= 0 && n < count) painting(n) },60)
+  }
+  // Lifts one, the way it is going. How far it has got is from 0 to 1.
+  function lift(way) {
+    const made = make('div','leaf'), first = way > 0 ? at : at-step()
+    const front = page(single ? first : first+1), behind = page(single ? -1 : first+2)
+    behind.classList.add('behind')
+    made.append(front,behind)
+    const below = single ? [put('right',page(way > 0 ? at+1 : at))] : [put('left',page(first)),put('right',page(first+3))]
+    fill(...below,made)
+    leaf = {made, front, behind, way, far:way > 0 ? 0 : 1, below}
+    bend(leaf.far)
+  }
+  function bend(far) {
+    leaf.far = far
+    const up = Math.sin(far*Math.PI)
+    leaf.made.style.transform = `rotateY(${-180*far}deg) skewY(${-3*up}deg)`
+    if (single) leaf.made.style.opacity = Math.min(1,(1-far)*2.5)
+    leaf.front.style.setProperty('--shade',up*.35)
+    leaf.behind.style.setProperty('--shade',up*.2)
+    leaf.below.at(-1).style.setProperty('--shade',(1-far)*up*.5)
+  }
+  function settle(on) {
+    const turning = leaf, from = turning.far, to = on === turning.way > 0 ? 1 : 0, began = performance.now(), lasts = 620*Math.abs(to-from)+60
+    turning.on = on
+    const next = now => {
+      if (leaf !== turning) return
+      const t = Math.min(1,(now-began)/lasts)
+      bend(from+(to-from)*(from === 0 || from === 1 ? t*t*(3-2*t) : 1-(1-t)**2))
+      if (t < 1) return requestAnimationFrame(next)
+      if (on) at += turning.way*step()
+      lay()
+    }
+    requestAnimationFrame(next)
+  }
+  function turn(way) {
+    if (held.childElementCount) return
+    // Whoever is in a hurry does not wait for the last one to come down.
+    if (leaf) { if (leaf.on) at += leaf.way*step(); lay() }
+    if (!can(way)) return
+    if (calm.matches) { at += way*step(); return lay() }
+    lift(way)
+    settle(true)
+  }
+  // Straight to a page, with one turn, however far it is.
+  function go(n) {
+    const to = single ? n : n-n%2
+    if (to === at) return
+    const way = Math.sign(to-at)
+    at = to-way*step()
+    turn(way)
+  }
+  back.addEventListener('click',() => turn(-1))
+  on.addEventListener('click',() => turn(1))
+  // By its corner, with a finger or a mouse.
+  let grip = null
+  bound.addEventListener('pointerdown',event => { if (!event.button && !leaf) grip = {x:event.clientX, y:event.clientY, id:event.pointerId, moved:false} })
+  bound.addEventListener('pointermove',event => {
+    if (!grip || event.pointerId !== grip.id) return
+    const dx = event.clientX-grip.x
+    if (!grip.moved) {
+      if (Math.abs(dx) < 9) return
+      if (Math.abs(event.clientY-grip.y) > Math.abs(dx) || !can(-Math.sign(dx))) { grip = null; return }
+      grip.moved = true
+      bound.setPointerCapture(event.pointerId)
+      if (!calm.matches) lift(-Math.sign(dx))
+    }
+    grip.speed = (event.clientX-(grip.last ?? grip.x))*.5+(grip.speed ?? 0)*.5
+    grip.last = event.clientX
+    if (leaf) { const part = Math.max(0,Math.min(1,-dx*leaf.way/(wide*(single ? .9 : 1.6)))); bend(leaf.way > 0 ? part : 1-part) }
+  })
+  const release = event => {
+    if (!grip || event.pointerId !== grip.id) return
+    const {moved, x, speed = 0} = grip, way = -Math.sign(event.clientX-x)
+    grip = null
+    if (!moved) return
+    // That was not a click on whatever is under it.
+    bound.addEventListener('click',event => { event.stopPropagation(); event.preventDefault() },{capture:true,once:true})
+    setTimeout(() => bound.dispatchEvent(new MouseEvent('click')),0)
+    if (!leaf) { if (Math.abs(event.clientX-x) > 40) turn(way); return }
+    const gone = leaf.way > 0 ? leaf.far : 1-leaf.far
+    settle(event.type === 'pointerup' && (gone > .35 || -speed*leaf.way > 5))
+  }
+  bound.addEventListener('pointerup',release)
+  bound.addEventListener('pointercancel',release)
+
+  /* ---- One of them, held up ---- */
+  let from = null
+  function hold(kind, made) {
+    const card = make('button','print'), size = Math.min(innerWidth-36,(innerHeight-170)*across/down,760)
+    card.type = 'button'
+    card.setAttribute('aria-label',`${pages[kind][0]}, put it back`)
+    card.style.width = `${size}px`
+    card.append(photograph(kind))
+    held.replaceChildren(card,make('span','name',written(pages[kind][0])))
+    from = made
+    made.style.visibility = 'hidden'
+    sheet.classList.add('looking')
+    card.focus({preventScroll:true})
+    move(card,made,false)
+  }
+  function move(card, made, home) {
+    if (calm.matches) return Promise.resolve()
+    const a = made.getBoundingClientRect(), b = card.getBoundingClientRect()
+    const there = {transform:`translate(${a.x+a.width/2-b.x-b.width/2}px,${a.y+a.height/2-b.y-b.height/2}px) scale(${made.offsetWidth/card.offsetWidth}) rotate(var(--from))`}, here = {transform:'rotate(-.8deg)'}
+    card.style.setProperty('--from',getComputedStyle(made.parentElement).getPropertyValue('--turn'))
+    return card.animate(home ? [here,there] : [there,here],{duration:home ? 260 : 380,easing:'cubic-bezier(.3,.7,.2,1)',fill:home ? 'forwards' : 'none'}).finished.catch(() => {})
+  }
+  async function putBack() {
+    const [card] = held.children, made = from
+    if (!card || !made) return
+    from = null
+    sheet.classList.remove('looking')
+    await move(card,made,true)
+    made.style.visibility = ''
+    held.replaceChildren()
+    made.focus({preventScroll:true})
+  }
+  const letGo = () => { held.replaceChildren(); from = null; sheet.classList.remove('looking') }
+  held.addEventListener('click',putBack)
+
   function open() {
-    page.replaceChildren(...kinds.map(kind => {
-      const cell = make('li'), look = make('button')
-      look.type = 'button'
-      look.className = found[kind] ? 'paper' : 'paper missing'
-      look.append(picture(kind),make('b',pages[kind][0]))
-      look.addEventListener('click',() => show(kind))
-      cell.append(look)
-      return cell
-    }))
-    score.textContent = `${have()} of ${kinds.length}`
-    show(null)
-    button.classList.remove('counting')
+    measure()
+    if (!single) at -= at%2
+    lay()
+    button.classList.remove('taking')
     if (!sheet.open) sheet.showModal()
-    sheet.scrollTop = 0
   }
-  // One of them by itself, with what is known about it. Touch it again to go back.
-  function show(kind) {
-    page.hidden = score.hidden = !!kind
-    one.hidden = !kind
-    if (!kind) return
-    const card = make('div')
-    card.className = found[kind] ? 'paper' : 'paper missing'
-    card.append(picture(kind),make('b',pages[kind][0]))
-    one.replaceChildren(card,make('p',found[kind] ? '' : where[kind]))
-  }
-  one.addEventListener('click',() => show(null))
   button.addEventListener('click',() => { open(); button.blur() })
   sheet.addEventListener('click',event => { if (event.target === sheet || event.target.closest('.close')) sheet.close() })
+  // Escape puts back what is held up before it shuts the book.
+  sheet.addEventListener('cancel',event => { if (held.childElementCount) { event.preventDefault(); putBack() } })
+  sheet.addEventListener('close',letGo)
+  sheet.addEventListener('keydown',event => {
+    const way = {ArrowRight:1,PageDown:1,ArrowLeft:-1,PageUp:-1}[event.key]
+    if (!way) return
+    event.preventDefault()
+    turn(way)
+  })
+  window.addEventListener('resize',() => {
+    if (!sheet.open) return
+    letGo()
+    measure()
+    if (!single) at -= at%2
+    lay()
+  })
+
+  /* ---- A new one ---- */
+  let arriving = null
+  /* A picture has been taken of `kind`, of that piece of the screen. The page it belongs on
+     comes in from the side, it is put in its place and named, and the book is shut again. */
+  function receive(kind, image, piece, {x, z}) {
+    found[kind] = {print:image.toDataURL('image/png'), x:+x.toFixed(1), z:+z.toFixed(1)}
+    shots[kind] = image
+    keep('fieldbook',found)
+    arriving?.()
+    if (sheet.open) return
+    measure()
+    at = pageOf(kind)
+    const size = Math.round(Math.min(330,innerWidth*.68,(innerHeight-120)/(tall/wide))), sheetOf = page(at)
+    const holder = make('div','arriving'), slot = sheetOf.querySelector(`[data-kind=${kind}]`), card = slot.querySelector('.print')
+    // Out of the way of whoever it is a picture of.
+    const middle = {x:piece.x+piece.wide/2, y:piece.y+piece.tall/2}, side = !single && middle.x > innerWidth*.55 ? -1 : 1
+    holder.style.cssText = `--wide:${size}px;--tall:${Math.round(size*tall/wide)}px;${side < 0 ? 'right:auto;left:18px;' : ''}${single ? middle.y > innerHeight/2 ? 'top:76px' : 'top:auto;bottom:76px' : ''}`
+    slot.classList.add('new')
+    holder.setAttribute('aria-hidden','true')
+    holder.append(sheetOf)
+    document.body.append(holder)
+    const box = holder.getBoundingClientRect(), to = button.getBoundingClientRect(), place = card.getBoundingClientRect()
+    let over = false
+    const end = () => { if (over) return; over = true; arriving = null; holder.remove(); button.classList.remove('taking') }
+    arriving = end
+    // The canvas is only borrowed. The next look at this page paints it anew.
+    painted.delete(at)
+    const lasts = 4600, away = `translate(${to.x+to.width/2-box.x-box.width/2}px,${to.y+to.height/2-box.y-box.height/2}px) rotate(8deg) scale(.06)`
+    if (calm.matches) return holder.animate([{opacity:0},{opacity:1,offset:.06},{opacity:1,offset:.94},{opacity:0}],{duration:lasts,fill:'forwards'}).finished.catch(() => {}).then(end)
+    holder.classList.add('writing')
+    holder.animate([{transform:`translate(${110*side}%,6%) rotate(${9*side}deg)`,easing:'cubic-bezier(.2,.8,.3,1)'},{transform:'rotate(1.5deg)',offset:.14},{transform:'rotate(1.5deg)',offset:.89,easing:'cubic-bezier(.6,0,.5,1)'},{transform:away,opacity:.9}],{duration:lasts,fill:'both'}).finished.catch(() => {}).then(end)
+    // It is held up first, and comes up out of the pale the way they do.
+    const outside = `translate(${middle.x-place.x-place.width/2}px,${middle.y-place.y-place.height/2}px)`, up = single ? 1.3 : 1.7, aside = single ? 0 : -16*side
+    card.animate([{transform:`${outside} scale(${piece.wide/place.width})`,opacity:0,easing:'cubic-bezier(.2,.8,.3,1)'},{opacity:1,offset:.12},{transform:`translate(${aside}%,0) scale(${up}) rotate(-3deg)`,offset:.3,easing:'ease-in-out'},{transform:`translate(${aside}%,0) scale(${up}) rotate(-2.2deg)`,offset:.72,easing:'cubic-bezier(.5,0,.3,1)'},{transform:'rotate(var(--turn))',opacity:1}],{duration:2300,fill:'backwards'})
+    card.firstElementChild.animate([{filter:'brightness(1.5) saturate(.15) contrast(.45)',opacity:.15},{filter:'brightness(1.12) saturate(.6) contrast(.8)',opacity:.8,offset:.5},{filter:'none',opacity:1}],{duration:1150,delay:180,fill:'backwards',easing:'ease-out'})
+    setTimeout(() => { if (!over) button.classList.add('taking') },lasts-120)
+    setTimeout(() => button.classList.remove('taking'),lasts+350)
+  }
 
   return {
-    button,
     get open() { return sheet.open },
-    /* Nobody has been spotted yet. */
-    get empty() { return !have() },
+    /* Nobody has been photographed yet. */
+    get empty() { return !Object.keys(found).length },
     has:kind => kind in found,
-    add(kind, print) {
-      found[kind] = {print:''}
-      // Turned into something that can be kept later on, so that nothing waits for it.
-      print.toBlob( blob => {
-        const reader = new FileReader()
-        reader.onload = () => { found[kind].print = reader.result; keep('prints',found) }
-        reader.readAsDataURL(blob)
-      },'image/jpeg',.86)
-    },
-    /* Says how far along that is, for a moment. */
-    count() {
-      tally.textContent = `${have()} of ${kinds.length}`
-      button.classList.add('counting')
-      clearTimeout(fading)
-      fading = setTimeout(() => button.classList.remove('counting'),2200)
-    }
+    receive
   }
 }
