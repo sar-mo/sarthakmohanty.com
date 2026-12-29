@@ -5,14 +5,15 @@ import './notes.css'
 const entries = {
   swing:'Rope swing · A push on the way out sends it higher.',
   oak:'Oak · Give the branches a shake and watch the leaves fall.',
+  flies:'Fireflies · Tap the grass to lead them. Catch five together on camera.',
   wind:'Wildflowers · A gust travels all the way across the meadow.',
   wish:'Dandelions · In a minute there’ll be seeds here again.',
   stone:'Pebbles · Even a carefully built tower can tumble.',
   leaf:'Leaf boat · Tap the water beside it to help it along.'
 }
-const moments = {sun:'Rain in sunshine', storm:'Downpour', bow:'Rainbow'}
+const moments = {sun:'Rain in sunshine', storm:'Downpour', bow:'Rainbow', fliesTogether:'Five fireflies together'}
 
-export function fieldNotes({canvas, camera, flowers, clocks, gusts, plank, oak, stones, life, weather, light, bow, boat}) {
+export function fieldNotes({canvas, camera, glowing, flowers, clocks, gusts, plank, oak, stones, life, weather, light, bow, boat}) {
   const get = id => document.getElementById(id)
   const places = get('places'), find = get('find'), book = get('book'), found = get('found')
   const seen = new Set()
@@ -61,6 +62,7 @@ export function fieldNotes({canvas, camera, flowers, clocks, gusts, plank, oak, 
     photo.hidden = false
     if (weather.rain.value > .2 && weather.cover.value < .24 && light.night < .3) collect('sun')
     if (weather.pouring && weather.rain.value > .7) collect('storm')
+    if (glowing.together(camera)) collect('fliesTogether')
     point.copy(bow.foot).project(camera)
     if (bow.strength > .35 && Math.abs(point.x) < 1 && Math.abs(point.y) < 1) collect('bow')
     open()
@@ -97,6 +99,10 @@ export function fieldNotes({canvas, camera, flowers, clocks, gusts, plank, oak, 
     stones.disturb(stone.position,.5,1,.4,3)
     collect('stone')
   })
+  const lamps = label('Call fireflies',() => {
+    glowing.gather(flower)
+    collect('flies')
+  })
   const breeze = label('Stir the wind',() => {
     flower.nudge(6,-2)
     gusts.blow()
@@ -122,7 +128,18 @@ export function fieldNotes({canvas, camera, flowers, clocks, gusts, plank, oak, 
   }
   let next = 0
   const loose = s => !s.held && s.velocity.lengthSq() < .1 && place(pebble,s.position)
+  function flowersInView(tag) {
+    if (flower && flower.health > .6 && place(tag,flower.top(point))) return
+    flower = null
+    for (let i = 0; i < 12; i++) {
+      // Skip across clumps so the first dozen cover more than one corner.
+      const f = flowers[Math.floor(next*flowers.length)]
+      next = (next+.618034)%1
+      if (f.health > .6 && place(tag,f.top(point))) { flower = f; break }
+    }
+  }
   return {push, shake, launch, wish,
+    lead(at) { if (glowing.following) glowing.gather(at) },
     touch(x,y) {
       if (places.hidden) return false
       for (const tag of shown) if (Math.hypot(x-tag.x,y-tag.y) < 22) {
@@ -135,17 +152,14 @@ export function fieldNotes({canvas, camera, flowers, clocks, gusts, plank, oak, 
       if (snap) picture()
       if (places.hidden || book.open) return
       shown.length = 0
-      place(swing,plank.seat)
-      place(tree,branch)
-      if (clocks.ready) place(seeds,patch)
-      place(leaf,boat()?.phase === 'none' && stream)
-      if (!stone || !loose(stone)) stone = stones.stones.find(loose)
-      if (!gusts.blowing && shown.length < 3 && (!flower || flower.health < .6 || !place(breeze,flower.top(point)))) {
-        flower = null
-        for (let i = 0; i < 12; i++) {
-          const f = flowers[next++ % flowers.length]
-          if (f.health > .6 && place(breeze,f.top(point))) { flower = f; break }
-        }
+      if (!glowing.following) {
+        if (glowing.awake) flowersInView(lamps)
+        place(swing,plank.seat)
+        place(tree,branch)
+        if (clocks.ready) place(seeds,patch)
+        place(leaf,boat()?.phase === 'none' && stream)
+        if (!stone || !loose(stone)) stone = stones.stones.find(loose)
+        if (!glowing.awake && !gusts.blowing && shown.length < 3) flowersInView(breeze)
       }
       for (const tag of tags) {
         const hide = !shown.includes(tag)

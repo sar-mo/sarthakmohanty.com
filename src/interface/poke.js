@@ -46,6 +46,7 @@ export function poking({notes, camera, burn, flowers, flock, life, oak, plank, p
       puddles.splash(at.x,at.z,5)
       listen.dab(at)
     } else {
+      notes.lead(at)
       burn.breathe(at.x,at.z)
       // Everything that was hanging on to a drop lets go of it.
       if (wetness.value > .25) drips.burst(at,Math.round(9*wetness.value))

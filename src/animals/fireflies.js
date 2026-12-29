@@ -66,6 +66,11 @@ export function fireflies(scene, sky, flock, coarse) {
   scene.add(points)
   const near = sky.flies.value
   const end = new THREE.Vector3()
+  const call = new THREE.Vector3()
+  const awake = () => sky.night.value > .65 && sky.rain.value < .14
+  let left = 0
+  const distance = fly => fly.position.distanceToSquared(call)
+  const visitors = []
 
   // One breath every eight seconds or so: up gently, held, and down slowly.
   const breath = (time,seed,rate) => {
@@ -75,6 +80,30 @@ export function fireflies(scene, sky, flock, coarse) {
 
   return {
     scale,
+    get awake() { return awake() },
+    get following() { return left > 0 },
+    // Only the little ones come. The ones he knows go on with their dance.
+    gather(at) {
+      if (!awake()) return
+      call.copy(at)
+      if (!left) {
+        visitors.length = 0
+        visitors.push(...strays)
+        visitors.sort((a,b) => distance(a)-distance(b))
+        visitors.length = 7
+      }
+      left = 9
+    },
+    together(camera) {
+      if (!left) return false
+      let count = 0
+      for (const fly of visitors) {
+        if (distance(fly) > 6 || fly.glow < .3) continue
+        end.copy(fly.position).project(camera)
+        if (Math.abs(end.x) < .98 && Math.abs(end.y) < .98) count++
+      }
+      return count >= 5
+    },
     /* Send nearby strays scattering. */
     startle(from, direction, length) {
       for (const fly of strays) {
@@ -82,7 +111,10 @@ export function fireflies(scene, sky, flock, coarse) {
         const dx = fly.position.x-from.x-direction.x*along
         const dz = fly.position.z-from.z-direction.z*along
         const gap = Math.max(.2,Math.hypot(dx,dz))
-        if (gap < 5) fly.push.set(dx/gap,.6,dz/gap).multiplyScalar(6*(1-gap/5))
+        if (gap < 5) {
+          fly.push.set(dx/gap,.6,dz/gap).multiplyScalar(6*(1-gap/5))
+          if (left && visitors.includes(fly)) left = 0
+        }
       }
     },
     update(dt, time, focus, wind) {
@@ -91,6 +123,7 @@ export function fireflies(scene, sky, flock, coarse) {
       points.visible = shown > .01
       for (const slot of near) slot.w = 0
       for (const hero of heroes) hero.group.visible = points.visible
+      if (left) left = awake() && Math.abs(call.x-focus.x) < 14 && Math.abs(call.z-focus.z) < 14 ? Math.max(0,left-dt) : 0
       if (!points.visible) return
       let i = 0
       const dot = (x,y,z,glow,width,tone,core) => {
@@ -108,12 +141,26 @@ export function fireflies(scene, sky, flock, coarse) {
           if (fly[axis]-focus[axis] > 15) fly[axis] -= 30
           else if (fly[axis]-focus[axis] < -15) fly[axis] += 30
         }
+        // Circle the last tap. Move the centre of each wander too, so that when
+        // the spell breaks they can drift on from wherever they are.
+        const seat = left ? visitors.indexOf(fly) : -1
+        const drawn = seat < 0 ? 0 : smooth(left,0,2)
+        if (drawn) {
+          const angle = time*1.35+seat*2*Math.PI/visitors.length+.2*Math.sin(time+fly.seed)
+          const radius = 1.3+.35*Math.sin(time*fly.rate*2+fly.seed)
+          const dx = call.x+radius*Math.cos(angle)-fly.position.x
+          const dz = call.z+radius*Math.sin(angle)-fly.position.z
+          const step = drawn*dt*Math.min(3,5*fly.rate/Math.max(.1,Math.hypot(dx,dz)))
+          fly.x += dx*step
+          fly.z += dz*step
+        }
         const x = fly.x+Math.sin(time*.23*fly.rate+fly.seed)*1.4+.2*Math.sin(time*.9+fly.seed*3)
         const z = fly.z+Math.cos(time*.19*fly.rate+fly.seed*2)*1.4+.2*Math.cos(time*.8+fly.seed)
         const edge = Math.max(Math.abs(x-focus.x),Math.abs(z-focus.z))
         fly.position.set(x,height(x,z)+fly.y+.25*Math.sin(time*.6+fly.seed*5)+Math.max(0,fly.push.y)*.3,z)
-        fly.glow = (.12+.88*breath(time,fly.seed,fly.rate))*shown*(1-smooth(edge,12,14.8))*.7
-        dot(x,fly.position.y,z,fly.glow,.36,fly.tone,1.5)
+        const pulse = drawn ? drawn*(.65+.25*Math.sin(time*4+fly.seed)) : 0
+        fly.glow = ((.12+.88*breath(time,fly.seed,fly.rate))*.7+pulse)*shown*(1-smooth(edge,12,14.8))
+        dot(x,fly.position.y,z,fly.glow,.36+.16*drawn,fly.tone,1.5)
       }
 
       for (const hero of heroes) {

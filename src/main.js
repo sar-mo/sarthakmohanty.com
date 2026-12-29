@@ -137,7 +137,7 @@ const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
-const notes = fieldNotes({canvas:renderer.domElement, camera, flowers, clocks, gusts, plank, oak, stones, life, weather, light, bow, boat:() => wild?.kinds.boat})
+const notes = fieldNotes({canvas:renderer.domElement, camera, glowing, flowers, clocks, gusts, plank, oak, stones, life, weather, light, bow, boat:() => wild?.kinds.boat})
 const touched = poking({notes, camera, burn, flowers, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, touched})
 const {cursor, glance, direction} = controls
@@ -181,7 +181,7 @@ const arrival = loadRobot().then(made => {
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
+  if (import.meta.env.DEV) window.robot = {glowing, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()

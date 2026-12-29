@@ -32,3 +32,11 @@ Based on codex/interactions at 1086938. The only new work after that commit is t
 - src/interface/notes.js owns the prompts, collection and shutter. No new 3D draws, dependencies or continuous image capture. Projection only runs with hints open. The book leaves the simulation running.
 - Verified all six actions across camera positions, a mouse click while driving without firing, touch on a label and on the stream, saved notes after reload and Escape. Checked a real rendered phone-size photo and sunshower mark. Forced a downpour and rainbow to test their marks with rendering skipped. Build and source checks passed. See Actions for the full suite on this revision.
 - Still worth checking on a physical phone: moving labels under a thumb, notch clearance, sustained frame rate, JPEG download and whether Find things earns its screen space. To omit the whole experiment use codex/interactions. No publishing approval.
+
+## codex/fireflies — Codex night experiment
+
+Based on codex/field-notes at 51da16e. Use that branch to leave this out. Still unpublished. No edits to main or rain-polish.
+
+- Try ?hour=21&seed=7 or switch to night. Open Find things and choose Call fireflies on a flower. Other hints step aside. Tap dry grass to guide the same seven strays to a new spot. On desktop, let go of driving first so clicks reach the ground. Use the camera when five are circling together. Each new tap gives them nine more seconds. Daylight, substantial rain, a nearby shot or walking far away breaks the gathering.
+- Reuses existing fireflies, lights and point geometry. The prompt now samples flowers across different clumps. No extra draw calls or dependencies. The photo mark counts bright visitors near the call in the camera frame, without checking occlusion or overlap.
+- Checked mouse and simulated touch in Chromium, the rendered phone layout at 390×844, photo credit, off-camera rejection, timeout, scattering, rain and daylight. Build and source checks passed. Check Actions on this branch. Still needs real phone testing and a decision on whether the hint layer should stay. No approval to publish.
