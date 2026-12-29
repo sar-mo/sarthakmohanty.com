@@ -62,6 +62,11 @@ const web = (() => {
     face(shade,heel,toes[i],toe)
     face(shade,heel,toe,toes[i])
   })
+  // Three raised toes, with the thinner web dipping between them.
+  for (const i of [0,2,4]) {
+    const [x,,z] = toes[i]
+    face('#ed913d',heel,[x-.004,.002,z],[x+.004,.002,z])
+  }
   return done()
 })()
 
@@ -160,17 +165,11 @@ export function makeBird(zoo, young) {
         const ankle = .008*kind.foot
         leg.y += ankle
         leg.sub(hip)
-        // On a ledge the web loses its purchase before the leg stretches.
-        // Slide it under the hip first, lifting it only over a drop.
-        if (young && leg.lengthSq() > kind.tall**2) {
-          leg.y = clamp(leg.y,-kind.tall,kind.tall)
-          const reach = Math.sqrt(Math.max(0,kind.tall**2-leg.y**2))
-          const k = reach/(Math.hypot(leg.x,leg.z) || 1)
-          leg.x *= k; leg.z *= k
-          at.copy(root.position).add(hip).add(leg)
-          at.y -= ankle
-        }
-        foot.position.copy(at).sub(root.position)
+        // A dangling foot can only reach so far down a ledge. Keep the
+        // footprint in world space, even while the weight shifts above it.
+        if (young && leg.y < -kind.tall*1.15) leg.y = -kind.tall*1.15
+        foot.position.copy(hip).add(leg)
+        foot.position.y -= ankle
         foot.rotation.set(tilt,way,0)
         const long = leg.length()
         bone.position.copy(hip)
@@ -477,14 +476,15 @@ export function ducks(world) {
         continue
       }
       const hxw = leg.side*hx*1.15, ox = at.x+cos*hxw+sin*hz, oz = at.z-sin*hxw+cos*hz
+      if (b.wasWet || b.airborne) leg.at.y = ground(b,leg.at.x,leg.at.z)
       if (leg.t < 1) {
         leg.t = Math.min(1,leg.t+dt/leg.dur)
-        const t = leg.t, s = t*t*(3-2*t), ahead = b.v*(1-t)*leg.dur+(b.v > .04 ? long*.5 : 0)
-        leg.at.x = lerp(leg.fx,ox+sin*ahead,s); leg.at.z = lerp(leg.fz,oz+cos*ahead,s)
-        leg.at.y = lerp(leg.fy,ground(b,leg.at.x,leg.at.z),s)+Math.sin(t*Math.PI)*(young ? .016 : .036)
-        leg.yaw = leg.fyaw+wrap(b.yaw-leg.side*.12-leg.fyaw)*s
-        leg.tilt = Math.sin(t*Math.PI*1.2)*.8*(1-t)
-        up = leg.side
+        const t = leg.t, s = t*t*(3-2*t), lift = Math.sin(t*Math.PI)
+        leg.at.x = lerp(leg.fx,leg.tx,s); leg.at.z = lerp(leg.fz,leg.tz,s)
+        leg.at.y = lerp(leg.fy,leg.ty,s)+lift*(young ? .023 : .05)
+        leg.yaw = leg.fyaw+leg.turn*s
+        leg.tilt = lift*(.34-.6*t)
+        up = leg.side*lift
         if (t === 1) {
           leg.tilt = 0
           const {x,z} = leg.at
@@ -493,14 +493,19 @@ export function ducks(world) {
         }
         continue
       }
-      const rx = leg.at.x-ox, rz = leg.at.z-oz, off = Math.hypot(rx,rz), other = b.legs[1-i]
-      const due = b.v > .04 ? -(rx*sin+rz*cos) > long*.5 || off > long*.8 : off > long*.2 || Math.abs(wrap(leg.yaw-b.yaw)) > .5
-      if (due && (other.t >= 1 || b.v > .7 && other.t > .55)) {
+      const rx = leg.at.x-ox, rz = leg.at.z-oz, off = rx*rx+rz*rz, other = b.legs[1-i]
+      const due = b.v > .04 ? -(rx*sin+rz*cos) > long*.5 || off > long*long*.64 : off > long*long*.04 || Math.abs(wrap(leg.yaw-b.yaw)) > .5
+      if (due && other.t >= 1) {
         leg.t = 0; leg.fx = leg.at.x; leg.fz = leg.at.z; leg.fy = leg.at.y; leg.fyaw = leg.yaw
         leg.dur = b.v > .04 ? clamp(long/(2*b.v)*.85,.06,young ? .13 : .24) : young ? .11 : .2
-        up = leg.side
-      } else leg.at.y = ground(b,leg.at.x,leg.at.z)
+        // Pick a landing once. The body may turn away while the web is up.
+        const ahead = b.v > .04 ? b.v*leg.dur+long*.46 : 0
+        leg.tx = ox+sin*ahead; leg.tz = oz+cos*ahead
+        leg.ty = ground(b,leg.tx,leg.tz)
+        leg.turn = wrap(b.yaw+leg.side*.12-leg.fyaw)
+      }
     }
+    b.airborne = b.hop > 0 || young && b.mode === 'slip' && !!b.on
     b.wasWet = wet
     // Her weight goes over the foot that is down.
     b.tilt += ((wet ? 0 : up*Math.min(1,.4+b.v*2))-b.tilt)*ease(young ? 20 : 11,dt)
@@ -522,11 +527,12 @@ export function ducks(world) {
     // Feathers lift in a gust, and everyone sits lower.
     if (b.gust > .15) { w.puff += .07*b.gust*(1+Math.sin(clock*31+b.seed)); w.roll += .05*Math.sin(clock*17+b.seed); w.fan += .3*b.gust; w.crane *= .85 }
     if (b === mother && b.chill > .2) w.puff += .05
-    w.roll -= b.tilt*(b.young ? .16 : .13)
+    w.roll += b.tilt*(b.young ? .19 : .16)
+    w.rise += Math.abs(b.tilt)*b.kind.tall*.06
     const k = ease(w.quick,dt)
     for (const name of fields) p[name] += (w[name]-p[name])*k
     p.beat = w.beat
-    p.twist = b.tilt*.13+(wet > .5 ? .035*Math.sin(b.paddle)*Math.min(1,b.v*3) : 0)
+    p.twist = -b.tilt*.13+(wet > .5 ? .035*Math.sin(b.paddle)*Math.min(1,b.v*3) : 0)
     if (b.bend) { p.roll += b.bend; b.bend *= Math.exp(-5*dt) }
     b.show(b.yaw)
   }
@@ -1215,7 +1221,7 @@ export function ducks(world) {
     b.at.y += Math.sin(b.up*Math.PI)*.09
     b.yaw += wrap(mother.yaw-b.yaw)*ease(6,dt)
     b.v = b.speed = 0; b.slope = mother.pose.pitch; b.lean = mother.pose.roll; b.afloat = 0; b.gust = mother.gust
-    for (const leg of b.legs) { leg.at.set(leg.side*.02,-.035,0).applyEuler(b.body.rotation).add(b.at); leg.yaw = b.yaw; leg.tilt = 0 }
+    for (const leg of b.legs) { leg.t = 1; leg.at.set(leg.side*.02,-.035,0).applyEuler(b.body.rotation).add(b.at); leg.yaw = b.yaw; leg.tilt = 0 }
   }
 
   // Nobody stands on anybody.
@@ -1237,7 +1243,7 @@ export function ducks(world) {
     b.at.set(home.x+(b.young ? between(-.6,.6) : 0),0,home.z+(b.young ? between(-.5,.5) : 0))
     b.at.y = support(b,b.at.x,b.at.z,b.kind.tall)
     b.gust = 0
-    for (const leg of b.legs) leg.at.copy(b.at)
+    for (const leg of b.legs) leg.at.set(b.at.x,ground(b,b.at.x,b.at.z),b.at.z)
     life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,visited,reply,
       get game() { return game() && (!b.young || b.mode === 'near') },
       get free() { return this.game && !this.asleep && (b.young || !['travelling','resting','sleeping'].includes(mother.doing)) },

@@ -75,7 +75,7 @@ function shapes(coat) {
     ...[-1,1].map(s => eye(s,.0395,.0235,.0215,.0088)),
     skin([[.044,.011,.013,.010],[.094,.005,0,0]],4,coat.beak)
   ])
-  const jaw = skin([[0,0,.010,.006],[.04,.004,0,0]],3,coat.beak)
+  const jaw = skin([[0,0,.010,.006],[.04,.003,0,0]],3,coat.beak)
   // Two halves with a notch between, pale at the outer edges.
   const tail = blades([-1,1].flatMap(s => [
     [coat.tail,[0,.004,.01],[s*.017,.002,.01],[s*.026,0,-.125],[s*.015,.003,-.127],[s*.004,.004,-.112]],
@@ -142,7 +142,7 @@ export function finch(zoo, sex) {
   tail.position.set(0,.014,-.095)
   neck.position.set(0,.046,.104)
   const head = zoo.part(shape.head), jaw = zoo.part(shape.jaw)
-  jaw.position.set(0,-.001,.046)
+  jaw.position.set(0,.0005,.046)
   neck.add(head,jaw)
   body.add(trunk,shut,tail,neck)
   const held = {twig:zoo.part(twig), grass:zoo.part(blade)}
@@ -186,7 +186,7 @@ export function finch(zoo, sex) {
       shut.scale.set(full,full,1)
       // The head keeps level whatever the body does.
       neck.quaternion.copy(level.setFromAxisAngle(X,now.pitch)).multiply(glance.setFromEuler(way.set(now.nod,now.turn,now.tilt)))
-      jaw.rotation.x = .12+.5*now.beak
+      jaw.rotation.x = -.11+.62*now.beak
       tail.rotation.x = now.tail
       tail.scale.x = 1+now.fan*2.2
       const spread = bird.open > .06

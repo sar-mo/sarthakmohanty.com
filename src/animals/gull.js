@@ -29,8 +29,8 @@ function shapes() {
     return [skin(ribs,paint),skin(mirrored(ribs),paint)]
   }
   const arm = vane([rib(0,.07,-.115,.022),rib(.13,.1,-.122,.024,.004),rib(.27,.105,-.1,.018)],() => null)
-  const hand = vane([rib(0,.088,-.115,.018),rib(.12,.08,-.115,.014),rib(.25,.044,-.106,.011)],() => null)
-  const tip = vane([rib(0,.07,-.07,.011),rib(.07,.052,-.075,.01),rib(.17,.008,-.088,.008),rib(.205,-.014,-.094,.007),rib(.25,-.05,-.102,.006),rib(.275,-.08,-.1,.003)],
+  const hand = vane([rib(-.012,.088,-.115,.018),rib(.12,.08,-.115,.014),rib(.25,.044,-.106,.011)],() => null)
+  const tip = vane([rib(-.012,.07,-.07,.011),rib(.07,.052,-.075,.01),rib(.17,.008,-.088,.008),rib(.205,-.014,-.094,.007),rib(.25,-.05,-.102,.006),rib(.275,-.08,-.1,.003)],
     (i, j, below) => i === 0 ? (j === 0 ? black : below ? shaded : grey) : i === 2 && !below && j < 2 ? white : i === 4 ? white : black)
   // The wing put away: a smooth shell along the side that the rest slides under.
   const cover = vane([
@@ -62,9 +62,10 @@ export function gull(zoo, size = 1) {
     const upper = zoo.part(s.arm[i]), outer = zoo.part(s.hand[i]), cover = zoo.part(s.cover[i])
     arm.add(upper,hand)
     hand.add(outer,tip)
-    tip.add(zoo.part(s.tip[i]))
+    const end = zoo.part(s.tip[i])
+    tip.add(end)
     torso.add(arm,cover)
-    return {side,arm,hand,tip,upper,outer,cover}
+    return {side,arm,hand,tip,end,upper,outer,cover}
   })
   const legs = [1,-1].map(side => {
     const upper = zoo.part(s.tibia), lower = zoo.part(s.tarsus), web = zoo.part(s.web)
@@ -80,18 +81,18 @@ export function gull(zoo, size = 1) {
        wrist. sweep: how far back the hand is swept. twist: leading edge down. */
     spread(fold, lift, bend, sweep, twist = 0, lean = 0) {
       const f = fold*fold*(3-2*fold), open = 1-f
-      for (const {side,arm,hand,tip,upper,outer,cover} of wings) {
+      for (const {side,arm,hand,tip,end,upper,outer,cover} of wings) {
         const put = f > .82
-        upper.visible = outer.visible = !put
+        upper.visible = outer.visible = end.visible = !put
         cover.visible = f > .55
         cover.scale.setScalar(lerp(.72,1,THREE.MathUtils.smoothstep(f,.55,.95)))
         const short = lerp(1,.16,f)
         arm.position.set(side*lerp(.07,.03,f),lerp(.05,.045,f),lerp(.075,.045,f))
         arm.rotation.set(twist*open,-side*.05*open,side*(lift*open+lean*side*open))
         upper.scale.x = short
-        hand.position.set(side*.27*short,0,lerp(.012,.02,f))
+        hand.position.set(side*.255*short,0,lerp(.012,.02,f))
         hand.rotation.set(lerp(twist*.4,1.02,f),side*lerp(sweep,1.6,f),side*lerp(bend,.05,f))
-        tip.position.set(side*.25,0,-.028)
+        tip.position.set(side*.24,0,-.028)
         tip.rotation.set(0,side*lerp(sweep*.6+.03,.03,f),side*lerp(bend*.7,-.02,f))
       }
       // One lies over the other where they cross above the tail.

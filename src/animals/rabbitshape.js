@@ -72,7 +72,9 @@ export function anatomy(which = 0) {
   head.tri(v(-.015,-.006,.108),v(.015,-.006,.108),v(0,-.024,.117),v(0,-.02,.05),fur.blush)
   for (const s of [1,-1]) {
     const at = v(s*.069,.02,.036), ring = k => Array.from({length:8},(_,i) => { const a = i*PI/4; return v(at.x+s*(.003-.004*Math.abs(Math.sin(a))),at.y+.03*k*Math.sin(a),at.z+.026*k*Math.cos(a)) })
+    // Sink the outer lid into the cheek where it falls away toward the nose.
     const rim = ring(1), lid = ring(1.22), top = v(at.x+s*.0135,at.y,at.z), inner = v(0,.01,.03)
+    for (const p of lid) p.x -= s*(.006+.65*Math.max(0,p.z-at.z)+.54*Math.max(0,p.y-at.y))
     rim.forEach((p,i) => {
       const n = (i+1)%8
       head.tri(p,rim[n],top,inner,fur.eye)

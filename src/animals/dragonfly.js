@@ -19,6 +19,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
   const goal = new THREE.Vector3(), push = new THREE.Vector3(), way = new THREE.Quaternion(), euler = new THREE.Euler(0,0,0,'YXZ')
   const all = [pond.x,6.3].map((x, n) => {
     const own = perches.filter(({at}) => Math.abs(at.x-x) < 4)
+    if (!own.length) return null
     const root = new THREE.Group(), head = zoo.part(parts.head)
     head.position.set(...parts.neck)
     root.add(zoo.part(parts.body),head)
@@ -33,8 +34,8 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     for (const {joint,clear} of wings) gauze.hang(root,joint,clear,n ? '#ffe9c4' : '#d9f0f4')
     const fly = {root, head, wings, own, at:root.position, velocity:new THREE.Vector3(), aim:new THREE.Vector3(), state:'perch', perch:null, timer:between(3,8), darts:0, yaw:between(-3,3), turn:0, low:0, flutter:0, dip:false, seed:n*4+1}
     rest(fly)
-    if (fly.perch) fly.at.copy(fly.perch.at)
-    fly.state = 'perch'
+    if (fly.perch) { fly.at.copy(fly.perch.at); fly.state = 'perch' }
+    else { fly.at.copy(own[0].at); fly.aim.copy(fly.at); fly.aim.y += .3 }
     life.add({kind:'dragonfly', at:root.position, size:.45, get doing() { return fly.state },
       get shown() { return root.visible && fly.low < .5 },
       // Up off the reed and round to face him, and it stays there in the air for a moment.
@@ -47,7 +48,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
         fly.aim.y = surface(fly.aim.x,fly.aim.z)+between(1,1.6)
       }})
     return fly
-  })
+  }).filter(Boolean)
   function poor() { return life.weather.rain.value > .08 || life.now.night > .5 }
   function up(fly) { if (fly.perch) life.leave(fly.perch,fly); fly.perch = null }
   /* Back to a reed, the nearest that nobody is on. */
