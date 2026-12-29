@@ -126,7 +126,8 @@ export function songbirds(world) {
   // A place on the edge of the nest, on the side that stands out against the grass below.
   const rimmed = () => {
     const side = front+1.9+between(-.3,.3)
-    return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at:out => out.copy(home.at).add(sway.set(Math.sin(side)*.45,home.rim-.015,Math.cos(side)*.45))}
+    // Further out once there is somebody in there to bump into.
+    return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at(out) { const far = young.hatched ? .53 : .45; return out.copy(home.at).add(sway.set(Math.sin(side)*far,home.rim-.015,Math.cos(side)*far)) }}
   }
   // Bulrush heads. A stalk dips when someone settles.
   for (const [i,one] of (world.banks?.perches ?? []).entries()) places.push({key:one.kind+i, kind:one.kind, sit:one.sit, at:out => out.copy(one.at)})

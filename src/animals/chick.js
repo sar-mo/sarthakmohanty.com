@@ -12,8 +12,8 @@ const {clamp, lerp, smoothstep} = THREE.MathUtils
 const between = (a, b) => a+Math.random()*(b-a)
 const chance = p => Math.random() < p
 const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
-// Not half as long as its parents when it gets out, and a little more than half before long.
-const size = 1.7
+// Not half as long as its parents when it gets out, and about half before long.
+const size = 1.9
 const front = .32
 
 // Half an egg, standing on end, torn off in points round the middle.
@@ -146,19 +146,19 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   const sitter = () => parents().some(b => !b.flying && b.place?.key === 'nest')
   function* passing() {
     for (;;) {
-      if (sitter()) {
-        // Tucked up against her.
-        ask({squash:.35, fluff:.1, nod:.05, blink:life.now.night > .5 || life.weather.rain.value > .3 ? 1 : 0})
-        yield* rest(between(.6,1.6)); if (chance(.4)) goal.turn = between(-.7,.7)
-        yield* rest(between(.3,1))
-        continue
-      }
       const who = parent()
       if (who && eager > 0) {
         face = toward(who.at)
         ask({beak:1, nod:-.42, open:.5, rise:.006})
         say('beg',.7)
         yield* rest(.5,(k,t) => { goal.turn = .12*Math.sin(t*24); goal.open = .4+.25*Math.sin(t*46) })
+        continue
+      }
+      if (sitter()) {
+        // Tucked up against her.
+        ask({squash:.35, fluff:.1, nod:.05, blink:life.now.night > .5 || life.weather.rain.value > .3 ? 1 : 0})
+        yield* rest(between(.6,1.6)); if (chance(.4)) goal.turn = between(-.7,.7)
+        yield* rest(between(.3,1))
         continue
       }
       if (life.now.night > .55 || life.weather.rain.value > .3) { ask({squash:.55, nod:.4, fluff:.12, blink:1}); yield* rest(1.2); continue }
@@ -354,7 +354,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       if (phase === 'out') for (const foot of it.feet) foot.visible = true
       yaw += wrap(face-yaw)*(1-Math.exp(-11*dt))
       root.rotation.y = yaw
-      root.scale.setScalar(size*(1+.16*grown))
+      root.scale.setScalar(size*(1+.07*grown))
       it.body.rotation.set(now.pitch,0,now.roll)
       const fat = 1+.22*now.squash+now.fluff+.016*Math.sin(time*5)-.2*(1-shed)
       it.body.scale.set(fat,1-.34*now.squash,fat)
