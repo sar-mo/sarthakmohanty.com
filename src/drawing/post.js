@@ -140,10 +140,10 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${dimpleShader}
     ${bowShader}
     // Damp sand only shows what stands right on it; open water shows it all.
-    vec3 mirror(vec3 p, vec2 slope, float far) {
+    vec3 mirror(vec3 p, vec2 at, vec2 slope, float far) {
       // Barely moving water, ruffled when a gust goes over it.
-      float ruffle = .012+.09*gustAt(p.xz);
-      vec3 normal = normalize(vec3(sin(p.x*9.+clock*1.3+sin(p.z*7.))*ruffle,1.,cos(p.z*11.-clock*1.1)*ruffle)-vec3(slope.x,0.,slope.y)*.75);
+      float ruffle = .012+.09*gustAt(at);
+      vec3 normal = normalize(vec3(sin(at.x*9.+clock*1.3+sin(at.y*7.))*ruffle,1.,cos(at.y*11.-clock*1.1)*ruffle)-vec3(slope.x,0.,slope.y)*.75);
       vec3 ray = reflect(-view,normal);
       vec3 sky = mix(haze,ambient*mix(vec3(.95,1.25,1.6),vec3(1.6),night),.6)*mix(.75,1.,cloudLight(p));
       sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
@@ -174,16 +174,27 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       if (wet > .02) {
         vec3 p = worldAt(at,d);
         // The sea has a sky of its own on it. Toward the mouth the stream hands over to that.
-        if (bankAt(p.xz) < .1) wet *= 1.-.85*saltAt(p.xz,clock);
+        bool runs = bankAt(p.xz) < .1;
+        // Foam is not a mirror. It is the only thing out there that hides the bed altogether.
+        if (runs) wet *= (1.-.85*saltAt(p.xz,clock))*(1.-smoothstep(.96,.99,wet));
         vec2 slope = slopeAt(p.xz);
-        if (bankAt(p.xz) < .1) slope += currentAt(p.xz);
+        // What it shows is broken up by the same strokes as it is painted in. A puddle has
+        // broad ones, and they lie still.
+        vec3 stroke = runs ? strokeAt(p.xz,vec2(.52,.085),clock*.6) : strokeAt(p.xz,vec2(.8,.12),0.);
+        vec2 lie = wet > .36 ? mix(p.xz,stroke.xy,runs ? .85 : 1.) : p.xz;
+        if (runs) slope += currentAt(lie);
         vec3 dimples = dimplesAt(p.xz,clock,rain*smoothstep(.36,.6,wet));
         slope += dimples.xy*.75;
-        color = mix(color,mirror(p,slope,bankAt(p.xz) < .1 ? 6.4 : wet < .36 ? 1.9 : 5.4),wet*.62);
+        // And it is seen in dabs, or every blade on the bank would leave a speck of its own.
+        vec3 from = p;
+        if (wet > .36) from.xz = strokeAt(p.xz,vec2(.19,.07),runs ? clock*1.64 : 0.).xy;
+        vec3 shown = mirror(from,lie,slope,runs ? 6.4 : wet < .36 ? 1.9 : 5.4);
+        color = mix(color,runs ? shown*vec3(.8,.98,.95) : shown,wet*.62);
         // Waves are shaded like any surface: brighter toward the light.
         float facing = -dot(slope,normalize(toSun.xz));
         color *= 1.+wet*clamp(facing*1.5,-.36,.6);
         color += wet*sunColor*pow(max(0.,facing),3.)*.5;
+        if (wet > .36) color *= 1.+(stroke.z-.5)*(runs ? .2 : .1);
         color += dimples.z*(ambient*.42+direct*.2*cloudLight(p));
       }
       // Fog lies in the low places before the sun has got to it. Whatever stands

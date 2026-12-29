@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { coastShader, floodShader, grove, height, hillShader, poolShader, tide } from './terrain.js'
 import { skyShader } from './sky.js'
 
-const box = {x:38, z:44}, high = 9, pace = 27, fall = high/pace, spray = .22
+const box = {x:38, z:44}, high = 9, pace = 27, fall = high/pace, spray = .3
 const f = n => n.toFixed(3)
 
 /*
@@ -94,49 +94,64 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
       if (!falling(false)) return;
       // A few are nearer and heavier, most are only a glint going by.
       float near = fract(luck.x*13.+luck.z*5.), heavy = smoothstep(.78,1.,near);
-      float length_ = mix(.5,1.05,near)*(.6+.8*rain)+.5*heavy;
+      float length_ = mix(.42,.8,near)*(.6+.8*rain)+.4*heavy;
       float up = (${f(fall)}-gone)*${f(pace)};
       vec3 way = normalize(vec3(-lean.x,1.,-lean.y));
       vec3 p = land+way*(up+position.y*min(length_,${f(high)}-up));
       vec4 seen = viewMatrix*vec4(p,1.);
       vec2 on = normalize((viewMatrix*vec4(way,0.)).xy);
-      seen.xy += vec2(on.y,-on.x)*position.x*mix(.012,.024,heavy);
+      seen.xy += vec2(on.y,-on.x)*position.x*mix(.014,.025,heavy);
       gl_Position = projectionMatrix*seen;
       along = position.y;
-      tint = vec4(glow(p),mix(.22,.42,near)+.16*heavy);
+      tint = vec4(glow(p)*mix(.86,1.12,near),mix(.28,.56,near)+.16*heavy);
     }`,`
     varying vec4 tint;
     varying float along;
     void main() {
-      gl_FragColor = vec4(tint.rgb,tint.a*(1.-along*.75));
+      // A bright head and a paler tail, and nothing in between: it is one dab of paint.
+      gl_FragColor = vec4(tint.rgb*(along < .3 ? 1.12 : .94),tint.a*(along < .3 ? 1. : along < .72 ? .62 : .3));
       #include <colorspace_fragment>
     }`)
-  const splashes = make([-1,-.25,0, 1,-.25,0, -1,1,0, 1,1,0],`
+  const splashes = make([-1,-.5,0, 1,-.5,0, -1,1,0, 1,1,0],`
     varying vec4 tint;
     varying vec3 at;
+    varying float pool;
     void main() {
       ${nowhere}
       if (!falling(true)) return;
       float age = (gone-${f(fall)})/${f(spray)};
       if (age > 1.) return;
-      float size = (.13+.1*luck.y)*(onto == 1. ? 1.25 : onto == 2. ? .7 : 1.);
+      float size = (.12+.15*luck.y)*(onto == 1. ? 1.05 : onto == 2. ? .75 : 1.);
+      pool = fract(luck.y*7.)+(onto == 1. ? 1. : 0.);
       vec4 seen = viewMatrix*vec4(land+vec3(0.,.03,0.),1.);
       seen.xy += position.xy*size;
       seen.z += .12;
       gl_Position = projectionMatrix*seen;
       at = vec3(position.xy,age);
-      tint = vec4(glow(land)*1.08,onto == 0. ? .5 : .75);
+      tint = vec4(glow(land)*1.08,onto == 0. ? .62 : .8);
     }`,`
     varying vec4 tint;
     varying vec3 at;
+    varying float pool;
     void main() {
-      // Two specks thrown out to the sides and one going straight up, and a dab where it hit.
-      float t = at.z, side = abs(at.x);
-      vec2 out_ = vec2(side-(.18+.72*t),at.y-(2.6*t-2.7*t*t)), up = vec2(side,at.y-(3.1*t-3.2*t*t));
-      float a = max(step(max(abs(out_.x),abs(out_.y)),.13),step(max(abs(up.x),abs(up.y)),.11)*step(t,.8));
-      a = max(a,step(length(vec2(at.x,at.y*2.2)),.34*(1.-t*1.6)));
-      if (a < .5) discard;
-      gl_FragColor = vec4(tint.rgb,tint.a*(1.-t*t));
+      float t = at.z, side = abs(at.x), a;
+      if (pool > 1.) {
+        // A crown opens on the water, and one drop jumps back out of the middle of it.
+        float r = length(vec2(at.x,at.y*2.1)), wide = .22+.72*t;
+        a = step(abs(r-wide),.17*(1.-.65*t))*step(t,.92)*(at.y > 0. ? .5 : .85);
+        // From some of them, that is. It leaves the water and goes back in.
+        if (pool > 1.55) a = max(a,step(length(vec2(at.x,(at.y-3.4*t*(1.-t))*.7)),.15));
+      } else {
+        // Three specks thrown up off the ground, no two the same way or as far.
+        a = 0.;
+        for (int i = 0; i < 3; i++) {
+          float own = fract(pool*(7.3+float(i)*3.1)+float(i)*.37), up = 2.+1.5*own;
+          vec2 off = at.xy-vec2((float(i)-1.)*(.12+(.35+.5*own)*t)+.2*(own-.5),up*t*(1.-t));
+          a = max(a,step(max(abs(off.x),abs(off.y)),.1+.07*own-.05*t)*step(t,.7+.3*own));
+        }
+      }
+      if (a < .4) discard;
+      gl_FragColor = vec4(tint.rgb,tint.a*a*(t < .7 ? 1. : .55));
       #include <colorspace_fragment>
     }`)
   const slant = new THREE.Vector2()
@@ -168,8 +183,9 @@ export const dimpleShader = `
       float beat = t*(i == 0 ? .95 : 1.35)+speck(home)*9., turn = floor(beat), age = fract(beat);
       if (speck(home+turn*1.7) > hard*1.15) continue;
       vec2 off = fract(q)-.5-(vec2(speck(home+turn),speck(home+turn+5.))-.5)*.36;
-      float d = length(off), r = .04+.3*age, ring = (d-r)/.034, on = exp(-ring*ring)*(1.-age)*(1.-age);
-      sum += vec3(off/max(d,.01)*ring*on*1.3,on);
+      float d = length(off), r = .04+.3*age, ring = (d-r)/.05, on = (1.-smoothstep(.55,1.1,abs(ring)))*(1.-age);
+      // Lit on the far side, and dark on the near one.
+      sum += vec3(off/max(d,.01)*ring*on*1.5,on*(off.y < 0. ? 1.1 : .35));
     }
     return sum;
   }
