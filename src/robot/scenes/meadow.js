@@ -16,7 +16,7 @@ export function meadow({before, between, blink, body, clocks, dab, during, ease,
     return pools.filter(pool => pool.rx > 1).map(pool => {
       const reach = 1/Math.hypot(toward.x/pool.rx,toward.z/pool.rz)
       const center = new THREE.Vector3(pool.x,0,pool.z)
-      const stand = center.clone().addScaledVector(toward,-reach-1.12)
+      const stand = center.clone().addScaledVector(toward,-reach-.74)
       const water = center.clone().addScaledVector(toward,-reach*.3)
       water.y = height(water.x,water.z)
       return {stand,toward,water}

@@ -223,8 +223,8 @@ export function daylight(scene, coarse) {
       uniforms.shadowMap.value = sun.shadow.map?.depthTexture ?? null
       uniforms.shadowReady.value = sun.shadow.map ? 1 : 0
     },
-    /* Point the eye's light. */
-    shine(origin, direction, strength) {
+    /* Point the eye's light. Seen from `close` by, what is right in front of it must not go white. */
+    shine(origin, direction, strength, close) {
       const {lampAt,lampTo,lamp} = uniforms
       lampAt.value.copy(origin)
       lampTo.value.copy(direction)
@@ -233,7 +233,8 @@ export function daylight(scene, coarse) {
       lamp.value = uniforms.night.value*strength
       beam.position.copy(origin)
       beam.target.position.copy(origin).add(lampTo.value)
-      beam.intensity = 26*lamp.value
+      beam.decay = close ? .35 : 1.1
+      beam.intensity = (close ? 7 : 26)*lamp.value
     }
   }
 }

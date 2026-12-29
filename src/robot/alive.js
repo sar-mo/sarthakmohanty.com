@@ -396,6 +396,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     lantern:1,
     /* How far his eye is open. */
     lid:1,
+    /* Bent over the water, looking at himself. */
+    get peering() { return !controlled && current?.name === 'mirror' && !!intent.gaze && intent.face !== null },
     get asleep() { return now.dreaming && !controlled && current?.name === 'nap' },
     /* Whoever it is with, so that both can be kept in the picture. */
     get beside() { return !controlled && current?.name === 'company' && now.watched && inSight(now.watched) ? now.watched.at : null },

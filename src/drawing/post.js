@@ -171,24 +171,15 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       vec3 normal = normalize(vec3(stir.x*ruffle*4.,1.,stir.y*ruffle*4.)-vec3(slope.x,0.,slope.y)*.75);
       vec3 ray = reflect(-back,normal);
       // From above, every line of sight is as steep as the next, and a pond would show one spot
-      // of the sky. So it is seen from a place after all, a long way back.
-      vec3 to = ray;
-      if (!inside) {
-        vec2 off = p.xz-centre.xz;
-        // And a little to the side where the day begins and ends, where the colours are.
-        to.xz += off*.26/(1.+length(off)*.09)+normalize(toSun.xz)*max(dusk,dawn)*.5;
-        to.y *= .7;
-      }
-      vec3 sky = heavensAt(normalize(vec3(to.x,abs(to.y)+.02,to.z)),sunColor,haze,clock);
-      if (!inside) {
-        sky = mix(sky,haze,.18)*mix(.8,1.,cloudLight(p));
-        // The stars up there are finer than a pixel. These are not, and there are few of them.
-        if (night > .4) {
-          vec2 q = (p.xz-centre.xz*.8)*2.6+normal.xz*2., cell = floor(q);
-          float luck = starDice(vec3(cell,1.)), off = length(fract(q)-.3-.4*vec2(starDice(vec3(cell,2.)),starDice(vec3(cell,3.))));
-          sky += vec3(.7,.82,1.)*step(.86,luck)*(1.-smoothstep(.05,.1,off))*(.5+.5*sin(clock*(.8+luck)+luck*90.))*night*(1.-cover);
-        }
-        sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
+      // of the sky. So the clouds lie on it as on a map.
+      vec3 sky = inside ? glimpseAt(normalize(vec3(ray.x,abs(ray.y)+.02,ray.z)),sunColor,haze,clock)
+        : mix(overheadAt(p.xz+normal.xz*3.,sunColor),haze,.12)*mix(.85,1.,cloudLight(p));
+      if (!inside) sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
+      // The stars up there are finer than a pixel. These are not, and there are few of them.
+      if (night > .4) {
+        vec2 q = inside ? ray.xz/(ray.y+.35)*13. : (p.xz-centre.xz*.8)*2.6+normal.xz*2., cell = floor(q);
+        float luck = starDice(vec3(cell,1.)), off = length(fract(q)-.3-.4*vec2(starDice(vec3(cell,2.)),starDice(vec3(cell,3.))));
+        sky += vec3(.7,.82,1.)*step(.86,luck)*(1.-smoothstep(.05,.1,off))*(.5+.5*sin(clock*(.8+luck)+luck*90.))*night*(1.-cover);
       }
       // Fireflies are only points of light, so find them along the ray directly.
       for (int i = 0; i < 8 && night > .05; i++) {
@@ -271,6 +262,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         // Looked at from the side it is all sky, and from straight above one sees the bottom.
         float across = 1.-clamp(dot(toEye(p),normalize(vec3(-slope.x,1.,-slope.y))),0.,1.);
         float much = max(.36+.6*pow(across,1.25),.72*shown.a);
+        // His lamp lights up the mud. At night there is more to see on the water than in it.
+        much = mix(much,max(much,.8),night);
         color = mix(color,runs ? shown.rgb*vec3(.8,.98,.95) : shown.rgb,wet*much);
         // Waves are shaded like any surface: brighter toward the light.
         float facing = -dot(slope,normalize(toSun.xz));

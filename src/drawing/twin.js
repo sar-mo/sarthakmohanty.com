@@ -4,7 +4,7 @@ import { depthAt, surface } from '../world/terrain.js'
 // Which layers he is on, and what stands about near water.
 const his = 1, theirs = 2
 // How far the water leans toward whoever looks into it, in radians.
-const lean = .3
+const lean = .42
 
 /*
  * What is upside down in the water. The last pass finds reflections in what is already in
@@ -59,19 +59,25 @@ export function twin(renderer, scene) {
     e[2] = clip.x; e[6] = clip.y; e[10] = clip.z+1; e[14] = clip.w
     inside.projectionMatrixInverse.copy(inside.projectionMatrix).invert()
   }
-  /* How high the water stands that is nearest to a spot, and how much there is to see in
-     it. Both go over from one water to the next bit by bit. */
+  /* How high the water stands that is nearest to a spot, how much there is to see in it, and
+     whether it is in the picture at all. Both go over from one water to the next bit by bit. */
   const rings = [[0,1],[.9,8],[2,12],[3.6,16],[5.6,20],[8,24]]
-  function standing(x, z) {
-    let sum = 0, all = 0, near = 0
+  function standing(x, z, view) {
+    let sum = 0, all = 0, near = 0, seen = false
     for (const [far,count] of rings) for (let i = 0; i < count; i++) {
       const a = (i+far)/count*2*Math.PI, px = x+Math.sin(a)*far, pz = z+Math.cos(a)*far
-      const share = Math.min(1,depthAt(px,pz)*20)/(count*(.2+far*far))
-      sum += surface(px,pz)*share
+      const deep = depthAt(px,pz)
+      if (deep <= 0) continue
+      const share = Math.min(1,deep*20)/(count*(.2+far*far)), high = surface(px,pz)
+      if (!seen) {
+        corner.set(px,high,pz,1).applyMatrix4(view)
+        seen = corner.w > -.5 && Math.abs(corner.x) < corner.w+1.5 && Math.abs(corner.y) < corner.w+1.5
+      }
+      sum += high*share
       all += share
       near = Math.max(near,Math.min(1,share*count*(.2+far*far))*(1-far/9))
     }
-    return all ? {high:sum/all,much:Math.min(1,near*2.5)} : null
+    return all ? {high:sum/all,much:Math.min(1,near*2.5),seen} : null
   }
   /* What is worth seeing twice: anything solid that is near enough. */
   function choose() {
@@ -100,7 +106,7 @@ export function twin(renderer, scene) {
       for (const thing of [robot,...legs]) thing.traverse(part => part.layers.enable(his))
       scene.traverse(thing => { if (thing.isLight) { thing.layers.enable(his); thing.layers.enable(theirs) } })
     },
-    resize(width, height) { full.setSize(width,height); around.setSize(width,height) },
+    resize(width, height) { full.setSize(width,height); around.setSize(Math.ceil(width/2),Math.ceil(height/2)) },
     /* For whoever looks down at him from over there. */
     from(eye) {
       shown.ownLevel.value = -99
@@ -130,11 +136,12 @@ export function twin(renderer, scene) {
       if (!him) return
       eyeAt.setFromMatrixPosition(eye.matrixWorld)
       eye.getWorldDirection(ahead)
-      const l = Math.hypot(ahead.x,ahead.z) || 1, x = ahead.x/l, z = ahead.z/l
-      const found = standing(eyeAt.x+x*1.1,eyeAt.z+z*1.1)
+      const l = Math.hypot(ahead.x,ahead.z) || .001, x = ahead.x/l, z = ahead.z/l
+      const found = standing(eyeAt.x+x*1.1,eyeAt.z+z*1.1,basis.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
       if (!found) { level = null; return }
       // From one water to the next, the picture must not jump.
       level = level === null ? found.high : level+(found.high-level)*.12
+      if (!found.seen) return
       shown.ownLevel.value = level
       shown.ownHere.value = found.much
       shown.ownMap.value = full.texture
@@ -144,6 +151,9 @@ export function twin(renderer, scene) {
       draw(inside,around,theirs)
       // Still water shows one's own face straight below, where nobody looks. For him alone it
       // leans toward him a little, hinged where his feet are, so that they stay together.
+      const low = Math.atan2(-ahead.y,l)+eye.fov*Math.PI/360
+      renderer.setRenderTarget(full)
+      if (low < 1.05-lean) return renderer.clear()
       normal.set(-x*Math.sin(lean),Math.cos(lean),-z*Math.sin(lean))
       // And whoever looks at his own eye finds it looking back, however he holds his head.
       // It is a little nearer his shoulders than it would be, or he would be all neck.

@@ -347,9 +347,9 @@ function frame(now) {
   if (eyes.on && head) {
     // He screws up his eye a little to take aim.
     eyes.camera.zoom = 1+.07*fire.charge
-    // To see himself in the water he has to look well down into it.
-    const tip = mind.activity === 'mirror' && robot.pacing < .6 ? -.28 : 0
-    eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, tip})
+    // To see all of himself in the water he has to look well down into it.
+    const down = mind.peering ? -1.12 : null
+    eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, down})
   }
   nearing.look(eyes.on && head ? eyes.camera : null)
   fire.update(dt,head,firing && driven,eyes.on ? eyes.camera : null)
@@ -363,7 +363,7 @@ function frame(now) {
     head.localToWorld(lens.set(0,.39,-.86))
     ahead.set(0,0,-1).transformDirection(head.matrixWorld)
     // Whoever looks along it has the brightest of it right in front of him.
-    light.shine(lens,ahead,mind.lantern*(eyes.on ? .45 : 1))
+    light.shine(lens,ahead,mind.lantern*(eyes.on ? .45 : 1),eyes.on)
     oak.update(dt,time,player,head,gusts,walk.feet)
     zzz.update(dt,head,mind.asleep,camera,light.night)
   }

@@ -163,7 +163,7 @@ export const heavensShader = `
       vec4 lump = textureLod(bellyMap,q,lod);
       float luck = textureLod(cloudMap,q*.25+.2,0.).r;
       float line = max(.5,.5+(luck-.2-.36*here.x)*2.4);
-      line = mix(line,.74-.82*here.y-.5*smoothstep(.75,1.,here.y)+(luck-.5)*1.5,gloomy);
+      line = mix(line,.74-.82*here.y-.5*smoothstep(.75,1.,here.y)+(luck-.5)*1.5-.45*smoothstep(.5,.8,here.y)*smoothstep(.35,.7,up),gloomy);
       // In a sunshower it opens where the sun is.
       line += rays.x*exp((near-1.)*9.)*.9;
       // Further down the fair-weather ones are seen from the side instead, so here they shrink away.
@@ -213,6 +213,22 @@ export const heavensShader = `
     brief = false;
     return seen_;
   }
+  // For the puddles seen from above, where the sky itself never shows. spot is a place on
+  // the ground. The same colors and the same clouds from below, but not where they really are.
+  vec3 overheadAt(vec2 spot, vec3 sunlight) {
+    vec4 here = mix(skies[0],skies[1],.5);
+    vec3 lit = dome[4], shade = dome[5], sky = mix(dome[1],dome[0],.55), low_ = rimAt(orb.xyz);
+    float late = max(dusk,dawn)*(1.-night), dull = dot(shade,vec3(.3,.5,.2)), grey = smoothstep(.05,.5,here.y);
+    sky = mix(sky,low_,late*.55);
+    vec2 q = spot*.12+cloudDrift*vec2(-1.6,-.8);
+    vec4 lump = textureLod(bellyMap,q,1.5);
+    float luck = textureLod(cloudMap,q*.25+.2,0.).r;
+    sky = mix(sky,mix(lit,vec3(dull),.72)*.9,here.z*.93);
+    float in_ = lump.r-mix(.5+(luck-.45-.2*here.x)*1.6,.3-.6*here.y+(luck-.5),grey), on = smoothstep(0.,.05,in_);
+    float tone = step3(clamp(dot(lump.gb*2.-1.,toSun.xz)*.4+.85-.65*smoothstep(0.,.42,in_),0.,1.));
+    vec3 color = mix(mix(shade,lit,tone),mix(vec3(dull)*.55,vec3(dull)*1.05,tone),grey);
+    return mix(sky,color,on*(1.-.7*here.z));
+  }
   // What is far enough off takes on the color of the sky behind it, on whichever side that is.
   vec3 hazed(vec3 color, vec3 ray, float far, vec3 low, vec3 sunlight) {
     return color+(rimAt(ray)-low)*smoothstep(14.,118.,far)+shaftsAt(ray,sunlight)*smoothstep(5.,70.,far);
@@ -250,7 +266,7 @@ function cloudAt({x,y,z}, sky, sheets, time) {
   const gloomy = smoothstep(heavy,.05,.5), reach = Math.max(smoothstep(y,.4,.75),gloomy)
   const qx = x/(y+.1)*.24-drift.x*1.6, qz = z/(y+.1)*.24-drift.y*.8
   const luck = lookUp(cloudMap.value.image,qx*.25+.2,qz*.25+.2)
-  const line = lerp(Math.max(.5,.5+(luck-.2-.36*heaped)*2.4),.74-.82*heavy-.5*smoothstep(heavy,.75,1)+(luck-.5)*1.5,gloomy)+rays.value.x*.9+(1-reach)*.6
+  const line = lerp(Math.max(.5,.5+(luck-.2-.36*heaped)*2.4),.74-.82*heavy-.5*smoothstep(heavy,.75,1)+(luck-.5)*1.5-.45*smoothstep(heavy,.5,.8)*smoothstep(y,.35,.7),gloomy)+rays.value.x*.9+(1-reach)*.6
   return smoothstep(lookUp(sheets.bellies,qx,qz)-line,0,.06)
 }
 
