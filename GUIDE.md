@@ -34,7 +34,7 @@ A good scene has a cause anybody can see, and an ending. Something happens every
 
 Some things matter more than whatever else he had in mind: the egg, the chick, the ducklings, the rainbow. Those are in `engrossed` in `alive.js`, and only a fire gets him away from them. For the camera to come closer to something besides him, a scene sets `intent.frame`.
 
-A visitor can take over at any moment, so nobody else's story may hang on a scene. The chick, the duck and the rainbow each know for themselves what comes next. The scene only sets it off and watches, and if he is driven away, they finish without him.
+A visitor can take over at any moment, so nobody else's story may hang on a scene. The chick and the duck each know for themselves what comes next. The scene only sets it off and watches, and if he is driven away, they finish without him.
 
 ## Spotting
 
@@ -59,7 +59,7 @@ Touching an animal takes its picture and puts it in the book: `interface/spottin
 - `prints.js` is what his feet leave in mud, and `drips.js` is what the oak lets go of. Toadstools swell, worms come up, and birds come down for both.
 - About a quarter of the showers by day are sunshowers, and in most of the others the clouds part once.
 - Things that only happen because it rained: the snails come out (`animals/snails.js`), and so do the worms.
-- `rainbow.js` comes after most sunshowers and some of the rest. It is only there from a distance.
+- `rainbow.js` comes after most sunshowers and some of the rest, once the rain is over and the sun is out. It is not a thing in the meadow: `post.js` draws it at a fixed angle from whoever is looking, over what is far off, so nobody ever gets nearer to it.
 - A shower stays under a minute, and it is bright. No thunder.
 
 ## Style

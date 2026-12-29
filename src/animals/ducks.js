@@ -378,8 +378,8 @@ export function ducks(world) {
     b.spin += (clamp(err*7,-turnRate,turnRate)-b.spin)*ease(young ? 16 : 10,dt)
     b.yaw = wrap(b.yaw+b.spin*dt)
     b.v += (v-b.v)*ease(wet ? 2.4 : 8,dt)
-    b.paddle += dt*(wet ? 3+b.v*(young ? 22 : 13)+Math.abs(b.spin)*2 : 0)
-    const go = b.v*(wet ? 1+.13*Math.sin(b.paddle*2) : 1)*dt, sin = Math.sin(b.yaw), cos = Math.cos(b.yaw)
+    b.paddle += dt*(wet ? 3+Math.min(24,b.v*(young ? 22 : 13))+Math.abs(b.spin)*2 : 0)
+    const go = b.v*(wet ? 1+.13/(1+2*b.v)*Math.sin(b.paddle*2) : 1)*dt, sin = Math.sin(b.yaw), cos = Math.cos(b.yaw)
     at.x += sin*go; at.z += cos*go
     if (wet && !b.speed) { at.x -= .03*hurry*dt; at.z -= .03*hurry*dt*(run(at.x+.1)-run(at.x))*10 }
     const gust = wind?.at(at) ?? 0
@@ -763,13 +763,17 @@ export function ducks(world) {
       x = robot.at.x+Math.sin(a)*behind; z = robot.at.z+Math.cos(a)*behind; gap = Math.max(0,d-behind)
     } else {
       if (b.s < trod-230 || flat(heel(b.s,spot),at) > 1.6) { let best = 99; for (let s = Math.max(0,trod-230); s < limit; s += 2) { const d = flat(heel(s,spot),at)-(s-trod)*.012; if (d < best) { best = d; b.s = s } } }
-      while (b.s < limit && flat(heel(b.s,spot),at) < .2) b.s++
+      // They look a little way ahead, further the faster they go, and never turn back for a
+      // footprint they have run past.
+      const ahead = .24+.1*b.v
+      while (b.s < limit && (flat(heel(b.s,spot),at) < ahead || flat(heel(b.s+1,spot),at) < flat(heel(b.s,spot),at))) b.s++
       heel(b.s,spot)
       const sway = .05*Math.sin(clock*2.2+b.seed)
       x = spot.x+sway*Math.cos(b.yaw); z = spot.z-sway*Math.sin(b.yaw)
       gap = Math.max(0,limit-b.s)*.08+flat(spot,at)
     }
-    const speed = gap < .14 ? 0 : clamp(gap*1.5+(robot.pace ?? 0)*.75,.25,troop.staged ? 2.5 : 3)
+    // Once they have stopped it takes a little more to set them off again.
+    const speed = gap < (b.speed ? .14 : .3) ? 0 : clamp(gap*1.5+(robot.pace ?? 0)*.75,.25,troop.staged ? 2.5 : 3)
     b.rush = speed > 1.3 && b.afloat < .5 ? 1 : 0
     if (speed) { if (b.act !== 'idle') act(b,'idle',9); return go(b,x,z,speed) }
     // He has stopped. What now?
@@ -1246,7 +1250,8 @@ export function ducks(world) {
     update(dt) {
       // Out of sight they live on in bigger steps.
       since += dt
-      const off = flat(mother.at,robot.at)
+      // Some of them may be a long way from her, and right behind him.
+      const off = Math.min(flat(mother.at,robot.at),...brood.map(b => flat(b.at,robot.at)))
       shown = off < 18
       if (!shown && since < .09) return
       dt = Math.min(since,.1); since = 0

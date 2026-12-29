@@ -26,7 +26,7 @@ const makers = {
   garden:{make:garden},
   hibiscus:{make:hibiscus, uses:['fireweed']},
   fireweed:{make:fireweed, uses:['hibiscus']},
-  songbirds:{make:songbirds, uses:['banks','plants','garden']},
+  songbirds:{make:songbirds, uses:['banks','garden']},
   ducks:{make:ducks},
   seaside:{make:seaside},
   rabbits:{make:rabbits, uses:['garden']},

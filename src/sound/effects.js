@@ -542,10 +542,9 @@ export function effects(ctx, out) {
     },
 
     /* Someone very small: `peep` and `beg`, a `tap` from inside a shell, the `crack` of it, and a `flap`.
-       A camera's `shutter`.
-       Or next to nothing: the `shimmer` of a rainbow moving off, and of it coming to `settle`. */
+       A camera's `shutter`. */
     tiny(what = 'peep', force = 1, pan = 0) {
-      const share = {peep:-31, beg:-33, tap:-23, crack:-25, flap:-22, shimmer:-33, settle:-33, shutter:-25}[what] ?? -31
+      const share = {peep:-31, beg:-33, tap:-23, crack:-25, flap:-22, shutter:-25}[what] ?? -31
       const one = sound('tiny',{pan,level:decibels(share+5*(clamp(force,0,1.3)-1))})
       if (!one) return
       const at = one.start
@@ -558,14 +557,6 @@ export function effects(ctx, out) {
           note.frequency.exponentialRampToValueAtTime(base*.95,from+.1)
           one.through(one.play(note,from,from+.4),level(from,.012,.5,.028))
         }
-      } else if (what === 'shimmer' || what === 'settle') {
-        // Up when it goes, and down when it comes.
-        const notes = [1175,1397,1568,1760,2093,2349]
-        if (what === 'settle') notes.reverse()
-        notes.forEach((pitch,i) => {
-          const from = at+i*(what === 'settle' ? .15 : .075)
-          one.through(one.play(tone('sine',pitch),from,from+1.6),level(from,.02,.34,what === 'settle' ? .34 : .2))
-        })
       } else if (what === 'shutter') {
         // Open, and shut again.
         for (const [from,pitch] of [[at,2600],[at+.062,1900]]) one.through(hiss(one,white,from,from+.1),filter('bandpass',pitch*between(.96,1.04),1.6),level(from,.001,.8,.009))

@@ -108,7 +108,7 @@ const stones = pebbles(scene,obstacles)
 obstacles.push(plank.core,...buried.obstacles,...large)
 for (const {center,radius} of buried.obstacles) lumps.push({x:center.x,z:center.z,r:radius-.8})
 await breath()
-const player = new THREE.Vector3(0,0,4)
+const player = new THREE.Vector3(0,0,4), across = new THREE.Vector3()
 focus.copy(player).setY(height(player.x,player.z) + .82)
 const flock = butterflies(scene,flowers,obstacles,new THREE.Vector3(0,0,4))
 const glowing = fireflies(scene,light.uniforms,flock.flock,coarse)
@@ -128,7 +128,8 @@ oak.adrift = adrift.take
 sea.around(buried.wet)
 const mud = prints(scene,light.uniforms,sparks)
 const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
-const bow = rainbow(scene,camera,light.uniforms,weather,obstacles)
+const bow = rainbow(light.uniforms,weather)
+post.bow = bow.light
 const blow = gusty({gusts,flowers,sparks,focus})
 
 // The visitor, and the robot they came to see. He has a head and a mind once he
@@ -272,7 +273,7 @@ function frame(now) {
   // The world, and what he does to it.
   gusts.update(dt,focus)
   weather.update(dt)
-  bow.update(dt,player,robot.pacing,(at,what) => listen.tiny(what,at,1))
+  bow.update(dt,across.setFromMatrixColumn(camera.matrixWorld,0))
   if (body) rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
   rain.update(dt,time,focus)
   lawn.update(time)
@@ -288,12 +289,13 @@ function frame(now) {
   edge.update(dt,time,player,robot.pressing)
   blaze.rain = weather.rain.value
   blaze.update(dt,time,feet())
+  wetness.wade(Math.max(puddles.waded,sea.waded))
   wetness.update(dt,player,head)
   dripping.update(dt)
   marks.tread(dt,feet(),body)
   mud.update(dt,feet(),walk?.yaw ?? 0)
   puddles.update(dt,time,robot.pacing)
-  brook.update(dt,focus)
+  brook.update(dt,focus,sea,puddles)
   moon.update(dt)
   sea.update(dt,player,walk?.yaw ?? 0)
   buried.update(dt,time)

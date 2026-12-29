@@ -50,7 +50,7 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
         Weather:[{dry:() => weather.stop(), ...Object.fromEntries(['drizzle','sunshower','shower','downpour'].map(kind => [kind,() => weather.begin(kind)]))},
           () => ['gathering','raining'].includes(weather.phase) ? weather.kind : 'dry'],
         Wind:[{calm:() => gusts.calm(), gust:() => gusts.blow()}, () => gusts.blowing ? 'gust' : 'calm'],
-        Rainbow:[{none:() => bow.end(), out:() => bow.begin(player)}, () => ['none','fading'].includes(bow.phase) ? 'none' : 'out'],
+        Rainbow:[{none:() => bow.end(), out:() => bow.begin()}, () => ['none','fading'].includes(bow.phase) ? 'none' : 'out'],
         'Edge of the world':[{hidden() { edge.shown = false }, shown() { edge.shown = true }}, () => edge.shown ? 'shown' : 'hidden'],
         'Left alone, he':[{roams() { still = false }, 'stays put'() { still = true }}, () => still ? 'stays put' : 'roams']
       },

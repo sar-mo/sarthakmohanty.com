@@ -4,6 +4,7 @@ import { coastShader, hillShader, poolShader } from '../world/terrain.js'
 import { waterShader } from '../world/water.js'
 import { currentShader } from '../world/stream.js'
 import { dimpleShader } from '../world/rain.js'
+import { bowShader } from '../world/rainbow.js'
 
 const screen = `
   varying vec2 at;
@@ -126,7 +127,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       gl_FragColor = sum;
     }`)
 
-  const compose = pass({...shared,glow:{value:glows[0].texture},waves:{value:null}},`
+  const compose = pass({...shared,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector3()}},`
     ${common}
     ${sane}
     uniform sampler2D glow;
@@ -137,6 +138,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${waterShader}
     ${currentShader}
     ${dimpleShader}
+    ${bowShader}
     // Damp sand only shows what stands right on it; open water shows it all.
     vec3 mirror(vec3 p, vec2 slope, float far) {
       // Barely moving water, ruffled when a gust goes over it.
@@ -171,6 +173,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       float wet = 1.-clamp(here.a,0.,1.);
       if (wet > .02) {
         vec3 p = worldAt(at,d);
+        // The sea has a sky of its own on it. Toward the mouth the stream hands over to that.
+        if (bankAt(p.xz) < .1) wet *= 1.-.85*saltAt(p.xz,clock);
         vec2 slope = slopeAt(p.xz);
         if (bankAt(p.xz) < .1) slope += currentAt(p.xz);
         vec3 dimples = dimplesAt(p.xz,clock,rain*smoothstep(.36,.6,wet));
@@ -200,6 +204,10 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         vec3 p = worldAt(at,d);
         float drift = textureLod(cloudMap,p.xz*.035-vec2(clock*.05,-clock*.018),0.).r;
         color = mix(color,haze*.96,rain*mix(.35,1.,cover)*(.02+.14*smoothstep(3.,14.,length(p.xz-centre.xz)))*(.55+.9*drift));
+      }
+      if (bow.z > .002) {
+        float drift = textureLod(cloudMap,at*vec2(.5,.3)+vec2(clock*.004,0.),0.).r;
+        color = bowOver(color,at,texel.y/texel.x,(d-focus)*120.,smoothstep(.35,.62,drift),ambient*.55+direct*.5);
       }
       vec4 light = texture2D(glow,at);
       color += light.rgb*mix(.55,1.1,night);
@@ -281,6 +289,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     simplify(amount) { shared.simple.value = amount },
     frame, materials:[gather,compose,lens,soften], last:enlarge,
     set waves(value) { compose.uniforms.waves.value = value },
+    set bow(value) { compose.uniforms.bow = value },
     steady:true,
     /* The picture has a spare pixel on every side to slide into. */
     get size() { return `${frame.width}×${frame.height}` },
@@ -314,6 +323,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       const seen = eye ?? camera, simple = shared.simple.value
       // Shafts and blur are worked out for looking down from afar.
       if (eye) shared.simple.value = 1
+      // And the rainbow is where it is for us, not for him.
+      const {bow} = compose.uniforms, {z:strength} = bow.value
+      if (eye) bow.value.z = 0
       shared.toScreen.value.multiplyMatrices(seen.projectionMatrix,seen.matrixWorldInverse)
       shared.toWorld.value.copy(shared.toScreen.value).invert()
       seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
@@ -338,6 +350,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       run(enlarge,null)
       renderer.shadowMap.autoUpdate = shadows
       shared.simple.value = simple
+      bow.value.z = strength
     }
   }
 }

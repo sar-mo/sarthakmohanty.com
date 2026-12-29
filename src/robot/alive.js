@@ -200,7 +200,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       for (const name of ['nap','chase','stack','romp','twin','mirror']) things[name] = false
     }
     // It will not be there for long.
-    if (bow?.ready) things.rainbow = {at:bow.foot, want:9*wants('rainbow',0,300), far:16}
+    if (bow?.ready) things.rainbow = {at:player, want:9*wants('rainbow',0,300)}
     let sum = 0
     for (const [name,thing] of Object.entries(things)) {
       if (!thing) continue

@@ -12,7 +12,7 @@ const beat = 60
 const inside = (x,z,reach = 1.06) => wetness(x,z) < reach && !stepped(x,z)
 // The puddles, then stretches of the stream: the pond, the ford, and between.
 const sheet = (x,rx,rz) => ({x,z:run(x),rx,rz,stream:true,cell:.07})
-const waters = [...pools.map(pool => ({...pool,cell:.045})),{...pond,stream:true,cell:.07},sheet(-.2,3.3,2.1),sheet(-6.2,2.9,2.1),sheet(6.6,3.4,2.1)]
+const waters = [...pools.map(pool => ({...pool,cell:.045})),{...pond,stream:true,cell:.07},sheet(-.2,3.3,2.1),sheet(-6.2,2.9,2.1),sheet(6.6,3.4,2.1),sheet(-17.4,3.64,2.4)]
 
 /*
  * Each puddle, and each stretch of the stream, is a small sheet of simulated water. Things push it, and the
@@ -122,7 +122,9 @@ export function water(sky, sparks, stones) {
       }
       for (let i = 0; i < 6*force; i++) { const a = i*1.1; push(x+Math.cos(a)*.6,z+Math.sin(a)*.6,.16,1.6*force) }
     },
-    wade(positions) { feet = positions.map(position => ({position,at:position.clone(),wet:true,quick:0,drips:0})) },
+    wade(positions) { feet = positions.map(position => ({position,at:position.clone(),wet:true,quick:0,drips:0,still:Math.random()})) },
+    /* How deep his legs are in it, at the deepest. */
+    get waded() { return feet.reduce((most,foot) => Math.max(most,foot.wet ? foot.deep : 0),0) },
 
     /* A shot overhead: the puddle is torn open and thrown into the air. */
     shock(from, direction, length) {
@@ -197,11 +199,16 @@ export function water(sky, sparks, stones) {
           const much = Math.min(3,moving)*dt*9, ax = dx/moving*.13, az = dz/moving*.13
           push(x+ax,z+az,.11,-much)
           push(x-ax,z-az,.12,much)
+        } else if (wet && (foot.still -= dt) < 0) {
+          // Nobody stands quite still, and water tells on them.
+          foot.still = .7+Math.random()*1.6
+          push(x,z,.1,.35+.35*Math.random())
         } else if (!wet && foot.wet) {
           push(at.x,at.z,.13,-1.3)
-          foot.drips = .5
+          foot.drips = .6+9*Math.min(.25,foot.deep)
         }
-        if (foot.drips > 0 && !wet && (foot.drips -= dt) > 0 && Math.random() < dt*26*foot.drips) splash.drip(x,sole+.05,z,1)
+        foot.deep = deep
+        if (foot.drips > 0 && !wet && (foot.drips -= dt) > 0 && Math.random() < dt*20*Math.min(1,foot.drips)) splash.drip(x,sole+.05,z,1)
         foot.quick = Math.max(moving,(foot.quick || 0)*.8)
         foot.wet = wet
         at.copy(position)

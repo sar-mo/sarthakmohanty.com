@@ -7,13 +7,13 @@ import { blades, skin } from './finch.js'
  * hatch it goes on by itself, whether anyone stays to watch or not, and from
  * wherever it has got to it always finds its own way back.
  */
-const {clamp, smoothstep} = THREE.MathUtils
+const {clamp, lerp, smoothstep} = THREE.MathUtils
 const between = (a, b) => a+Math.random()*(b-a)
 const chance = p => Math.random() < p
 const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
-const size = 3.1
+const size = 3.4
 const front = .32
-const down = '#ffd765', pale = '#fff2bd', rust = '#f09a4a', yolk = '#ff9a2e', gape = '#ff5f55'
+const down = '#ffd765', pale = '#fff2bd', gold = '#f0a92c', yolk = '#ff9a2e', gape = '#ff5f55'
 // It lives in the shade, and has to be seen there.
 const glow = geometry => { const {array} = geometry.attributes.color; for (let i = 0; i < array.length; i++) array[i] *= 1.5; return geometry }
 
@@ -48,24 +48,25 @@ function half(sign) {
 function model(zoo) {
   const root = new THREE.Group(), body = new THREE.Group(), neck = new THREE.Group()
   root.rotation.order = body.rotation.order = neck.rotation.order = 'YXZ'
-  const trunk = zoo.part(glow(skin([[-.07,.052,0,0],[-.056,.05,.028,.024],[-.02,.044,.054,.05],[.022,.044,.053,.05],[.05,.052,.028,.028],[.06,.056,0,0]],7,
-    (x,y,z) => y < .035 || z > .03 ? pale : down)))
-  const head = zoo.part(glow(skin([[-.046,.03,0,0],[-.034,.032,.032,.032],[0,.034,.047,.044],[.03,.03,.036,.033],[.043,.026,0,0]],7,
-    (x,y,z) => y > .064 ? rust : z > .018 && y < .028 ? pale : down)))
+  const trunk = zoo.part(glow(skin([[-.066,.05,0,0],[-.052,.048,.034,.03],[-.014,.044,.06,.052],[.024,.044,.058,.052],[.05,.05,.03,.03],[.06,.054,0,0]],8,
+    (x,y,z) => z > .02 && y < .06 ? pale : down)))
+  // Most of it is head.
+  const head = zoo.part(glow(skin([[-.058,.036,0,0],[-.044,.037,.038,.038],[-.006,.04,.062,.056],[.03,.038,.053,.049],[.05,.034,.024,.026],[.054,.032,0,0]],9,down)))
   // Its eyes are too big for it, and so is its mouth.
   const eyes = zoo.part(blades([-1,1].flatMap(s => [
-    ['#241c22',[s*.0475,.046,.004],[s*.043,.050,.022],[s*.040,.034,.030],[s*.0475,.028,.014]],
-    ['#ffffff',[s*.0485,.045,.009],[s*.0462,.046,.017],[s*.0475,.038,.013]]
+    ['#1e1820',[s*.0625,.054,.004],[s*.055,.06,.032],[s*.047,.05,.046],[s*.048,.028,.046],[s*.058,.022,.028],[s*.0635,.034,.006]],
+    ['#ffffff',[s*.0615,.056,.018],[s*.0555,.057,.034],[s*.0575,.045,.03]],
+    ['#ff9f7a',[s*.0585,.02,.02],[s*.05,.02,.041],[s*.049,.008,.036],[s*.056,.008,.018]]
   ])))
-  const tuft = zoo.part(blades([[-.5,.05,-.01],[.1,.062,.0],[.7,.046,-.014]].map(([lean,tall,back]) =>
-    [rust,[-.009,.07,back],[.009,.07,back+.006],[lean*.03,.07+tall*.75,back-.02]])))
-  const bill = side => skin([[0,0,.021,.007],[.022,side*.001,.014,.006],[.042,-side*.004,0,0]],4,yolk)
+  const tuft = zoo.part(blades([[-.6,.04,-.01],[.1,.052,.0],[.8,.036,-.014]].map(([lean,tall,back]) =>
+    [gold,[-.01,.088,back],[.01,.088,back+.006],[lean*.03,.088+tall*.75,back-.02]])))
+  const bill = side => skin([[0,0,.022,.01],[.02,side*.001,.016,.008],[.04,-side*.004,0,0]],4,yolk)
   const upper = zoo.part(bill(1)), lower = zoo.part(bill(-1)), throat = zoo.part(skin([[0,0,0,0],[.002,0,.017,.013],[.016,0,.008,.005],[.02,0,0,0]],5,gape))
-  for (const part of [upper,lower,throat]) part.position.set(0,.026,.036)
-  const wing = blades([[rust,[0,.012,.02],[.012,-.022,.012],[.006,-.03,-.022],[0,.006,-.026]],[pale,[.006,-.03,-.022],[.012,-.022,.012],[.01,-.04,-.006]]])
+  for (const part of [upper,lower,throat]) part.position.set(0,.026,.047)
+  const wing = blades([[gold,[0,.012,.02],[.012,-.022,.012],[.006,-.03,-.022],[0,.006,-.026]],[down,[.006,-.03,-.022],[.012,-.022,.012],[.01,-.04,-.006]]])
   const wings = [-1,1].map(side => {
     const part = zoo.part(wing)
-    part.position.set(side*.047,.062,.006)
+    part.position.set(side*.055,.062,.002)
     part.scale.x = side
     part.rotation.order = 'YXZ'
     body.add(part)
@@ -98,7 +99,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   const now = {...calm}, goal = {...calm}
   const at = root.position, eye = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), spot = new THREE.Vector3(), tint = new THREE.Color()
   const lid = {on:false, age:0, at:new THREE.Vector3(), speed:new THREE.Vector3(), spin:new THREE.Vector3()}
-  let yaw = front, face = front, phase = 'egg', doing = null, time = 0, grown = 0, aboard = null, scared = 0, out = 0, eager = 0, hop = 0, fall = 0, bob = 0
+  let yaw = front, face = front, phase = 'egg', doing = null, time = 0, grown = 0, aboard = null, scared = 0, out = 0, eager = 0, hop = 0, fall = 0
   const ask = changes => Object.assign(goal,calm,changes)
   const toward = point => Math.atan2(point.x-at.x,point.z-at.z)
   const say = (what, force = 1) => voice?.tiny(what,at,force)
@@ -220,31 +221,29 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     *tilt(way) { ask({tilt:.6*way, turn:-.1*way}); if (hatted) unhat(way); yield* rest(1.1) },
     *peep() { say('peep',1); ask({beak:.9, nod:-.2, rise:.02}); yield* rest(.16); ask({}); yield* rest(.12); say('peep',1); ask({beak:.9, nod:-.2, rise:.02}); yield* rest(.16); ask({}); yield* rest(.5) },
     *bounce() { fall = 1.5; ask({open:.8}); yield* rest(.32); ask({squash:.2}); yield* rest(.12) },
-    // Higher than it meant to, and over backwards.
+    // Higher than it meant to, and down on its behind with its feet in the air.
     *tumble() {
       fall = 2.2
-      ask({open:1})
-      yield* rest(.26)
-      ask({pitch:-1.9, open:.9, squash:.1, beak:.4})
+      ask({open:1, beak:.4})
+      yield* rest(.3)
       say('peep',.8)
-      yield* rest(.34)
-      home.press(1.1)
-      sunk = .28
-      yield* rest(1.15,(k,t) => { goal.open = .5+.4*Math.sin(t*30) })
-      ask({squash:.2})
-      sunk = 0
+      sat = true
+      yield* rest(.9,(k,t) => { goal.pitch = -.95+.14*Math.sin(t*15)*(1-k); goal.roll = .2*Math.sin(t*8)*(1-k); goal.open = .5+.45*Math.sin(t*34); goal.squash = .15 })
+      ask({pitch:-.8, blink:1})
+      yield* rest(.3)
+      sat = false
       face = front+.5
-      yield* rest(.16)
       home.press(.4)
       ask({rise:.03, open:.9, beak:.8, nod:-.2})
       say('peep',1.1)
       yield* rest(.35)
-      ask({open:.2, tilt:.3})
-      yield* rest(.8)
+      // It shakes itself out, and nothing happened.
+      yield* rest(.5,(k,t) => { ask({fluff:.16, tilt:.35*Math.sin(t*36)*(1-k)}) })
+      ask({open:.1, tilt:.25})
+      yield* rest(.7)
     },
     // Up on the edge. It is further than it looked from inside.
     *launch(land) {
-      sunk = 0
       face = toward(robot.at)
       const edge = spot.set(Math.sin(face)*.41,home.rim-home.bed,Math.cos(face)*.41).clone()
       ask({open:.4})
@@ -287,7 +286,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     }
   }
   const offset = new THREE.Vector3()
-  let sunk = 0, flying = false, still = false, leaving = false
+  let sat = false, flying = false, still = false, leaving = false
   function land() { aboard = null; leaving = false; flying = false; offset.set(0,0,0); phase = 'out'; home.press(.7); face = toward(robot.at); ask({squash:.4}); fall = -.4 }
   function* flutter(goalAt, seconds, rise) {
     from.copy(at)
@@ -298,6 +297,9 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       goalAt(to)
       at.lerpVectors(from,to,smoothstep(k,0,1)*.35+k*.65)
       at.y += rise*4*k*(1-k)*(1-.25*k)+.02*Math.sin(t*38)
+      // Over the edge of the nest, and not through it.
+      const out = Math.hypot(at.x-home.at.x,at.z-home.at.z)
+      at.y = Math.max(at.y,home.at.y+lerp(home.bed,home.rim+.05,smoothstep(out,.12,.3)*(1-smoothstep(out,.5,.8)))-9*smoothstep(out,.8,.81))
       ask({open:.75+.35*Math.sin(t*62), pitch:-.35+.3*k, beak:.35, roll:.22*Math.sin(t*19)})
     })
     goalAt(to)
@@ -310,14 +312,14 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     if (phase === 'out' && force > .12 && !['hatch','trick'].includes(kind)) scared = 1
   }})
   let kind = ''
-  const run = (name, generator) => { leaving = false; sunk = 0; kind = name; doing = generator; doing.next() }
+  const run = (name, generator) => { leaving = false; sat = false; kind = name; doing = generator; doing.next() }
   const api = {
     at, eye,
     get phase() { return phase },
     get hatched() { return ['out','aboard'].includes(phase) },
     get aboard() { return Boolean(aboard) },
     // Not on its back at the bottom.
-    get up() { return sunk === 0 },
+    get up() { return !sat },
     get idle() { return phase === 'out' && !['hatch','trick'].includes(kind) },
     /* Someone has come to look, or the time has come. */
     hatch() { if (phase !== 'egg') return false; run('hatch',hatching()); return true },
@@ -355,11 +357,10 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
         bed(at).add(offset)
         if (hatchling) at.y += rising
         else rising += (0-rising)*(1-Math.exp(-7*dt)), at.y += rising
-        bob += (sunk-bob)*(1-Math.exp(-16*dt))
-        at.y -= bob
         if (sitter()) { at.x += Math.sin(front)*.16; at.z += Math.cos(front)*.16; at.y -= .03 }
       }
-      at.y += hop+now.rise
+      // Tipped over it rests on its back, not in the straw.
+      at.y += hop+now.rise+size*(.055*Math.abs(Math.sin(now.pitch))+.02*Math.abs(Math.sin(now.roll)))
       if (phase === 'out') for (const foot of it.feet) foot.visible = true
       yaw += wrap(face-yaw)*(1-Math.exp(-11*dt))
       root.rotation.y = yaw
@@ -369,7 +370,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       it.body.scale.set(fat,1-.42*now.squash,fat)
       it.neck.rotation.set(now.nod,now.turn,now.tilt)
       it.eyes.scale.set(1,1-.9*now.blink,1)
-      it.eyes.position.y = .036*.9*now.blink
+      it.eyes.position.y = .034*.9*now.blink
       it.upper.rotation.x = -.62*now.beak
       it.lower.rotation.x = .55*now.beak
       it.throat.visible = now.beak > .12
@@ -380,8 +381,8 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       it.neck.localToWorld(eye.set(0,.034,.02))
       // The rest of the shell stays where it was, until they tidy it away.
       if (hatted) {
-        if (top.parent !== it.neck) { it.neck.add(top); top.scale.setScalar(1.12) }
-        top.position.set(.004,.044,-.002)
+        if (top.parent !== it.neck) { it.neck.add(top); top.scale.setScalar(1.18) }
+        top.position.set(.004,.062,-.006)
         top.rotation.set(-.08,.4,-.16)
         // Nobody can wear a hat for ever.
         if (out > 7) unhat(1)

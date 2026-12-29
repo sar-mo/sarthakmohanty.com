@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { coastShader, floodShader, grove, height, hillShader, poolShader, tide } from './terrain.js'
 import { skyShader } from './sky.js'
 
-const box = {x:38, z:44}, high = 9, pace = 12.5, fall = high/pace, spray = .24
+const box = {x:38, z:44}, high = 9, pace = 27, fall = high/pace, spray = .22
 const f = n => n.toFixed(3)
 
 /*
@@ -11,7 +11,7 @@ const f = n => n.toFixed(3)
  * water, the crown of the oak or the robot's back. Where one lands is where it splashes.
  */
 export function rainfall(scene, sky, clock, gusts, pads, coarse) {
-  const amount = coarse ? 1300 : 2600
+  const amount = coarse ? 2200 : 4600
   const luck = Float32Array.from({length:amount*4},(_,i) => { const s = Math.sin(i*12.9898+4)*43758.5453; return s-Math.floor(s) })
   // The few that come down when it is hardly raining should not all be neighbours.
   for (let i = 0; i < amount; i++) luck[i*4+3] = (i+.5)/amount
@@ -36,7 +36,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
     vec3 land; float gone, onto;
     bool falling(bool landed) {
       if (luck.w > pow(rain,.85)) return false;
-      float period = ${f(fall+spray)}+.35*luck.y, t = clock/period+luck.z*7., turn = floor(t);
+      float period = ${f(fall+spray)}+.2*luck.y, t = clock/period+luck.z*7., turn = floor(t);
       gone = fract(t)*period;
       // It is either on its way or it has landed, and the other mesh draws the other one.
       if (landed != (gone > ${f(fall)})) return false;
@@ -94,16 +94,16 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
       if (!falling(false)) return;
       // A few are nearer and heavier, most are only a glint going by.
       float near = fract(luck.x*13.+luck.z*5.), heavy = smoothstep(.78,1.,near);
-      float length_ = mix(.34,.72,near)*(.65+.5*rain)+.35*heavy;
+      float length_ = mix(.5,1.05,near)*(.6+.8*rain)+.5*heavy;
       float up = (${f(fall)}-gone)*${f(pace)};
       vec3 way = normalize(vec3(-lean.x,1.,-lean.y));
       vec3 p = land+way*(up+position.y*min(length_,${f(high)}-up));
       vec4 seen = viewMatrix*vec4(p,1.);
       vec2 on = normalize((viewMatrix*vec4(way,0.)).xy);
-      seen.xy += vec2(on.y,-on.x)*position.x*mix(.014,.026,heavy);
+      seen.xy += vec2(on.y,-on.x)*position.x*mix(.012,.024,heavy);
       gl_Position = projectionMatrix*seen;
       along = position.y;
-      tint = vec4(glow(p),mix(.26,.5,near)+.16*heavy);
+      tint = vec4(glow(p),mix(.22,.42,near)+.16*heavy);
     }`,`
     varying vec4 tint;
     varying float along;

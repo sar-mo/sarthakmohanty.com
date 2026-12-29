@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { coastShader, flood, floodShader, height, offshore, seaward, shoreline, tide, waterline } from './terrain.js'
+import { bank, coastShader, flood, floodShader, height, levelAt, offshore, seaward, shoreline, streamShader, tide, waterline } from './terrain.js'
 import { breaker, breaking, shoreShader, wash as washed, water as standing } from './shore.js'
 import { ocean, oceanShader } from './ocean.js'
 import { surge, surgeShader } from './surge.js'
@@ -243,7 +243,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
     vertexShader:`
       #include <fog_pars_vertex>
-      attribute float bed;
+      attribute float bed, fresh;
       uniform float seaTime;
       varying vec2 spot;
       varying vec3 at;
@@ -261,9 +261,10 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec3 wave = wavesAt(s,p,seaTime);
         vec3 surge = surgeAt(p);
         float film = .025+.055*smoothstep(0.,1.2,washAt(p.y,seaTime)+surge.y+s);
-        float y = max(${tide}+flood+wave.x+swell.x*.62+surge.x*smoothstep(0.,.8,s),bed+film);
+        // Over the stream it runs on top of what is there already.
+        float y = max(${tide}+flood+wave.x+swell.x*.62+surge.x*smoothstep(0.,.8,s),max(bed,fresh)+film);
         spot = p;
-        deep = y-bed;
+        deep = y-mix(max(bed,fresh),bed,smoothstep(.2,2.4,s));
         // Crests lean the way they are going.
         float lean = max(0.,wave.x);
         p.x += lean*(.3+.75*lean*(1.-smoothstep(3.,7.,s))*smoothstep(1.2,3.,s))*smoothstep(0.,1.2,s);
@@ -285,6 +286,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       ${surgeShader}
       ${dimpleShader}
       ${oceanShader}
+      ${streamShader}
       const vec3 view = vec3(.2723,.5083,.8170);
       // How the small ripples lie: the same sea again, a fraction of the size,
       // twice over and drifting apart so that it never sits still.
@@ -370,6 +372,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
         float out1 = max(0.,s+1.6*sin(spot.y*.21+1.)+1.1*sin(spot.y*.5+spot.x*.23));
         vec3 body = mix(vec3(.16,.52,.4),vec3(.02,.27,.26),1.-exp(-out1/5.));
         body = mix(body,vec3(.008,.13,.19),1.-exp(-out1*out1/700.));
+        // What the stream brings down trails out into it, browner, in drifts, until it is lost.
+        float plume = s < 7. && abs(spot.y-17.) < 7. ? (1.-smoothstep(-.4,2.6,bankAt(vec2(max(spot.x,-20.),spot.y))+.5*sin(spot.x*.8+seaTime*.13)+.35*sin(spot.y*1.9-spot.x*1.3)))*(1.-smoothstep(.2,6.5,s+.8*sin(spot.y*1.1+seaTime*.17))) : 0.;
+        body = mix(body,vec3(.17,.4,.29),plume*.6);
         float lift = at.y-(${tide.toFixed(2)})-flood;
         body *= (.95+.4*clamp(lift,-.3,.4))*(.91+.18*luck);
         // The side facing the beach stands in its own shade, and the long back
@@ -468,11 +473,12 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const meshes = []
   const split = across.findIndex(s => s > 18)
   for (const span of [across.slice(0,split+1),across.slice(split)]) for (let from = -44; from < 44; from += length) {
-    const position = [], bed = [], index = [], rows = Math.round(length/step)
+    const position = [], bed = [], fresh = [], index = [], rows = Math.round(length/step)
     for (let j = 0; j <= rows; j++) for (let i = 0; i < span.length; i++) {
       const z = from+length*j/rows, x = shoreline(z)-span[i]
       position.push(x,0,z)
       bed.push(height(x,z))
+      fresh.push(bank(x,z) < .1 ? levelAt(x,z) : -9)
       if (j < rows && i < span.length-1) {
         const a = j*span.length+i, b = a+span.length
         index.push(a,a+1,b,b,a+1,b+1)
@@ -481,6 +487,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
     geometry.setAttribute('bed',new THREE.Float32BufferAttribute(bed,1))
+    geometry.setAttribute('fresh',new THREE.Float32BufferAttribute(fresh,1))
     geometry.setIndex(index)
     geometry.computeBoundingSphere()
     geometry.boundingSphere.center.y = tide
@@ -506,7 +513,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const splash = splashing(sparks,shade)
   const landed = sparks.landed
   sparks.landed = (x,z) => { landed?.(x,z); if (water(x,z,time) > .01) shore.push(x,z,.09,.5) }
-  let feet = [], count = null, reached = 1
+  let feet = [], waded = 0, count = null, reached = 1
   const falls = []
   const boils = []
 
@@ -529,6 +536,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     push:shore.push, web:shore.web, drops, flow:surge.flow,
     /* Rocks and such, which stay where they are. */
     around(things) { surge.rocks(things); things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
+    get waded() { return waded },
     wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true,pace:0,dx:0,dz:0})) },
 
     /* A shot out over the water: it tears a line of spray along the surface. */
@@ -588,6 +596,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       }
 
       splash.update(dt,shore.push)
+      waded = 0
       feet.forEach((foot,i) => {
         const {position,at} = foot
         const s = offshore(position.x,position.z), stand = shore.stands[i]
@@ -610,6 +619,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
           if (over > .03) splash.drip(position.x,position.y-.12,position.z,3)
         }
         foot.wet = over > .012 && up < over
+        if (foot.wet) waded = Math.max(waded,over)
         if (!down) { foot.pace = Math.max(pace,foot.pace*.8); if (pace > .5) { foot.dx = (position.x-at.x)/dt; foot.dz = (position.z-at.z)/dt } }
         foot.down = down
         at.copy(position)

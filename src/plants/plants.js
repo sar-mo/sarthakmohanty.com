@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { burrows, cropped, within } from './plot.js'
 import { height, level, run, sand, shoreline } from '../world/terrain.js'
-import { post } from './meadow.js'
 import { mix, planter, sprig } from './sprig.js'
 
 const round = (a, r) => [Math.cos(a)*r,Math.sin(a)*r]
@@ -113,33 +112,6 @@ function fern(span) {
   return s.done(.4)
 }
 
-/*
- * A round shrub: solid lobes, each lit on top and dark beneath, with broad
- * leaves breaking their outline. Mostly shape, and only then leaves.
- */
-function shrub(span, {from, to, old, flower}) {
-  const s = sprig(), lobes = []
-  for (let i = 0; i < 8; i++) {
-    const [x,z] = round(i*2.4+span(-.2,.2),i < 1 ? 0 : i < 4 ? .4 : .66)
-    lobes.push([x,i < 1 ? .86 : i < 4 ? span(.62,.76) : span(.3,.4),z,i < 1 ? .44 : span(.38,.46)])
-  }
-  const dark = mix(from,'#18230f',.4)
-  for (const [x,y,z,r] of lobes) {
-    s.thin = 0
-    s.turned([x,y-r*.8,z],[[0,r*.5],[r*.5,r*.96],[r*1.05,r*.86],[r*1.45,r*.5],[r*1.62,0]],7,[dark,from,mix(from,to,.34),mix(from,to,.55),mix(from,to,.62)],{turn:x*7})
-    s.thin = .8
-    for (let k = 0; k < 17; k++) {
-      const up = 1-1.2*(k+.5)/17, flat = Math.sqrt(1-up*up), [c,d] = round(k*2.4+x*9,flat)
-      // Nobody ever sees the back of the bottom.
-      if (d < -.35 && up < .5) continue
-      const p = [x+c*r*.86,y+up*r*.72,z+d*r*.86], light = Math.min(1,.42+.45*up+.2*y+span(-.08,.08))
-      s.leaf(p,[c*.17,.13*up+.02,d*.17],.17,mix(from,to,light*.7),k === 6 ? old : mix(from,to,light+.1),{n:[c*.6,up*.7+.4,d*.6+.1]})
-      if (flower && k%5 === 1 && d > -.3) s.puff([p[0]+c*.1,p[1]+.08,p[2]+d*.1],.085,flower,'#d99a86',{flat:.6,turn:k})
-    }
-  }
-  return s.done(.12)
-}
-
 /* Marram: long rolled blades, stiff at the foot, all combed over by the wind
    off the sea, the outer ones dead and pale; and last summer's ears. */
 function marram(span, ears = 1) {
@@ -181,9 +153,8 @@ export function plants(world) {
   const daisies = [daisy(span),daisy(span),daisy(span,2),daisy(span)]
   const parsleys = many(3,() => parsley(span)), gone = [parsley(span,true)]
   const ferns = many(2,() => fern(span)), marrams = [marram(span,1),marram(span,2),marram(span,0)]
-  const hawthorn = shrub(span,{from:'#2f5228',to:'#93b254',old:'#cfa94e'}), rose = shrub(span,{from:'#33573a',to:'#94b46a',old:'#c08d52',flower:'#f6d3c6'})
   // Some of each drift move on their own, so they can be landed on and sniffed.
-  const heads = [], perches = [], shelter = [], obstacles = []
+  const heads = []
   const live = (name, shapes, x, z, count, long, wide, how) => drift(name,shapes,x,z,count,long,wide,{...how,tip:true}).forEach(({stalk}) => stalk && heads.push(stalk))
 
   // Daisies: three drifts, and nothing between them.
@@ -231,21 +202,7 @@ export function plants(world) {
   drift('fern',ferns,17.7,2.2,3,.4,.5,{...shaded,size:[1.3,1.6]})
   drift('fern',ferns,25,1.2,2,.4,.4,{...shaded,size:[1.2,1.5]})
 
-  // Shrubs: a pair by the garden, one of them in flower, and one on its own to
-  // the west. Solid enough to walk round.
-  function bush(shape, x, z, size, squat) {
-    set('shrub',[shape],x,z,{size:[size,size],tall:[squat,squat],spin:0,tilt:0})
-    const y = height(x,z)
-    perches.push({kind:'shrub',at:new THREE.Vector3(x,y+1.2*size*squat,z),free:true,sit() {}})
-    shelter.push({x,z:z+.2,reach:.6*size})
-    obstacles.push(post(new THREE.Vector3(x,y,z),.75*size+.62))
-  }
-  for (const [shape,x,z,size,squat] of [[hawthorn,12.1,4.3,1.12,1],[rose,11.2,5.5,.8,.92],[hawthorn,-10.6,-6.3,1.05,.85],[rose,22.9,-.55,.95,.8]]) bush(shape,x,z,size,squat)
-
-  // Out toward the edge, a few places worth the walk: bushes in a loose ring round
-  // the eastern hollow, one alone on the north rise, a hedge's worth in the south.
-  for (const [shape,x,z,size,squat] of [[rose,24.2,-10.4,.95,.85],[hawthorn,29,-9.4,1.15,.95],[hawthorn,19,-22.8,1.2,1],[rose,-6.4,-25.6,.85,.85],
-    [hawthorn,31.6,16.2,1.1,.9],[hawthorn,10.8,29,1.15,1],[rose,13.2,29.8,.85,.85]]) bush(shape,x,z,size,squat)
+  // Out toward the edge, a few places worth the walk.
   drift('parsley',parsleys,18,-20.6,6,1.8,.8,tall)
   drift('parsley',parsleys,24.6,8.6,6,1.8,.8,{...tall,turn:.4})
   drift('parsley',parsleys,-7.4,25.2,5,1.4,.7,tall)
@@ -269,7 +226,7 @@ export function plants(world) {
   flowers?.push(...heads)
   flock?.welcome(heads)
   return {
-    kinds, heads, perches, shelter, obstacles,
+    kinds, heads,
     update() {}
   }
 }

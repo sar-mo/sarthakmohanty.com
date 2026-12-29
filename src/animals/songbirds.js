@@ -123,8 +123,8 @@ export function songbirds(world) {
     const side = front+1.9+between(-.3,.3)
     return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at:out => out.copy(home.at).add(sway.set(Math.sin(side)*.45,home.rim-.015,Math.cos(side)*.45))}
   }
-  // Bulrush heads and the tops of bushes. A stalk dips when someone settles.
-  for (const [i,one] of [...world.banks?.perches ?? [],...world.plants?.perches ?? []].entries()) places.push({key:one.kind+i, kind:one.kind, sit:one.sit, at:out => out.copy(one.at)})
+  // Bulrush heads. A stalk dips when someone settles.
+  for (const [i,one] of (world.banks?.perches ?? []).entries()) places.push({key:one.kind+i, kind:one.kind, sit:one.sit, at:out => out.copy(one.at)})
   places.push({key:'swing', kind:'swing', at:out => out.copy(plank.seat).setY(plank.seat.y+.045)})
   const crown = {key:'robot', kind:'robot', at:out => { const head = robot.head; if (!head) return out.copy(robot.at); head.updateWorldMatrix(true,false); return out.set(.24,.925,.12).applyMatrix4(head.matrixWorld) }}
   for (const [i,at] of (world.garden?.perches ?? []).slice(0,posts.length).entries()) places.push({key:'post'+i, kind:'post', at:out => out.copy(at)})

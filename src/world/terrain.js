@@ -83,7 +83,7 @@ export function level(x) {
   return high+(tide+.08*(x+19.6)-.04-high)*smooth(-13.5,-16.5,x)
 }
 // The same, for a spot off to one side.
-const levelAt = (x, z) => level(falls.some(f => Math.abs(x-f.x) < 2.6) ? along(x,z) : x)
+export const levelAt = (x, z) => level(falls.some(f => Math.abs(x-f.x) < 2.6) ? along(x,z) : x)
 // How far a spot is outside the water's edge. Negative is in the stream.
 export function bank(x, z) {
   return Math.abs(z-run(x))/Math.hypot(1,heading(x))-breadth(x)
@@ -110,6 +110,10 @@ export const streamShader = `
     return mix(high,${tide.toFixed(2)}+.08*(x+19.6)-.04,1.-smoothstep(-16.5,-13.5,x));
   }
   float streamDepth(float x) { return .24+.4*bell(x,-11.,2.4)+.24*bell(x,26.,.9)-.15*(1.-smoothstep(-17.,-14.,x)); }
+  // How much of the water here is the sea's, from 0 to 1. Where they mix it goes in drifts.
+  float saltAt(vec2 p, float t) {
+    return p.x > -12. ? 0. : 1.-smoothstep(-18.6,-13.2,p.x+.5*sin(p.y*1.7+p.x*.9+t*.21)+.3*sin(p.y*3.1-p.x*1.6-t*.33));
+  }
   // Which way it runs here, as a slope of z over x.
   float streamTurn(float x) {
     float t = clamp((x-${turn.from.toFixed(2)})/${(turn.to-turn.from).toFixed(2)},0.,1.);

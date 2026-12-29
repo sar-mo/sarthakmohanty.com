@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { bank, breadth, coastShader, falls, floodShader, heading, level, run, steps, streamShader } from './terrain.js'
+import { bank, breadth, coastShader, falls, floodShader, heading, level, run, steps, streamShader, waterline } from './terrain.js'
 import { off, wake, wakes } from './streambed.js'
 import { skyShader } from './sky.js'
 
@@ -16,13 +16,29 @@ export const currentShader = `
   }
 `
 
+// A wave that comes in at the mouth does not stop there. It goes on up the stream as a low
+// swell with a ragged front, slower and flatter all the way, and dies out in the pond.
+const boreShader = `
+  uniform vec2 bores[3];
+  // How high it stands here, and how near its front this is.
+  vec2 boreAt(vec2 way) {
+    vec2 sum = vec2(0.);
+    for (int i = 0; i < 3; i++) {
+      float d = bores[i].x-way.x-.16*way.y*way.y+.1*sin(way.y*3.1+bores[i].x);
+      sum.x += bores[i].y*(d > 0. ? exp(-d*1.1) : exp(-d*d*30.));
+      sum.y = max(sum.y,bores[i].y*(d > 0. ? exp(-d*5.) : exp(-d*d*90.)));
+    }
+    return sum;
+  }
+`
+
 /* The surface of the stream: clear enough to see the pebbles, murkier in the pond, white
    where it drops, and spread thin where it runs out over the sand. */
 export function stream(scene, sky, clock, stones, sparks) {
   const position = [], course = [], index = [], rows = 9
   let count = 0
   const steep = x => falls.some(({x:at}) => x > at-.12 && x < at+.3)
-  for (let x = -22.6; x < 52; x += steep(x+.06) ? .05 : .34, count++) {
+  for (let x = -28; x < 52; x += steep(x+.06) ? .05 : .34, count++) {
     const half = breadth(x)+.35, turn = heading(x), l = Math.hypot(1,turn)
     for (let j = 0; j < rows; j++) {
       const side = (j/(rows-1)*2-1)*half
@@ -38,8 +54,9 @@ export function stream(scene, sky, clock, stones, sparks) {
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
   geometry.setAttribute('course',new THREE.Float32BufferAttribute(course,2))
   geometry.setIndex(index)
+  const bores = Array.from({length:3}, () => new THREE.Vector2(-99,0))
   const material = new THREE.ShaderMaterial({
-    uniforms:{...sky,clock,wakeMap:{value:wakes([...stones,...steps])},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)}, fog:true, transparent:true,
+    uniforms:{...sky,clock,bores:{value:bores},wakeMap:{value:wakes([...stones,...steps])},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)}, fog:true, transparent:true,
     // How solid the water looks is also how much of the sky it shows.
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
@@ -48,10 +65,11 @@ export function stream(scene, sky, clock, stones, sparks) {
       attribute vec2 course;
       varying vec3 field;
       varying vec2 way;
+      ${boreShader}
       void main() {
-        field = position;
         way = course;
-        vec4 mvPosition = modelViewMatrix*vec4(position,1.);
+        field = position+vec3(0.,.1*boreAt(way).x,0.);
+        vec4 mvPosition = modelViewMatrix*vec4(field,1.);
         gl_Position = projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
@@ -66,28 +84,29 @@ export function stream(scene, sky, clock, stones, sparks) {
       ${floodShader}
       ${streamShader}
       ${currentShader}
+      ${boreShader}
       const vec2 falls[${falls.length}] = vec2[](${falls.map(f => `vec2(${f.x.toFixed(2)},${f.drop.toFixed(2)})`).join(',')});
       void main() {
         vec2 p = field.xz;
         float e = bankAt(p), fold = foldAt(p);
         // Below the last grass it has nothing to hold it in. It fans out and thins, and
         // breaks into threads that wander over the sand, until the sea takes them.
-        float fan = 1.-smoothstep(-18.6,-15.2,p.x), out_ = fan > 0. ? smoothstep(-2.4,.3,seaward(p)) : 0., wide = breadthAt(p.x);
+        float fan = 1.-smoothstep(-18.6,-15.2,p.x), out_ = fan > 0. ? smoothstep(.5,2.6,seaward(p)) : 0., wide = breadthAt(p.x);
         float pond = bell(p.x,-11.,2.6);
         float deep = 1.-smoothstep(-.95,.03,e);
         float solid = mix(.2+.36*deep,.3+.52*deep,max(pond,.8*brim))*(1.-smoothstep(-.07,.05,e+.12*(fold-.5)));
         if (fan > 0.) {
           float braid = textureLod(cloudMap,vec2(p.x*.05+clock*.004,way.y/wide*.23+.31),0.).r*.65+fold*.35;
           solid *= mix(1.,.2+.8*smoothstep(.4,.6,braid+.22*(1.-smoothstep(0.,1.,length(vec2(e+wide,0.))))),fan);
-          solid *= (1.-.45*fan)*(1.-out_);
+          solid *= (1.-.3*fan)*(1.-out_);
         }
         vec3 color = mix(vec3(.2,.19,.1),vec3(.035,.1,.085),deep*mix(.75,1.,pond));
-        // Over sand it takes the colour of the sand, and then the green of the shallows.
-        color = mix(color,mix(vec3(.3,.25,.15),vec3(.15,.36,.27),out_),fan*.85);
         // After rain it carries some of the field away with it.
         color = mix(color,vec3(.17,.13,.075),.55*brim*(.6+.5*fold));
         float lit = shadowAt(field)*mix(.4,1.,cloudLight(field));
         color *= ambient*.9+direct*lit*.6;
+        // From here down more and more of it is sea: the same green, in the same light.
+        color = mix(color,vec3(.16,.46,.35)*(ambient+direct*lit)*1.2,saltAt(p,clock));
         // It breaks white where it is squeezed, and round whatever stands in it.
         float quick = (1.-smoothstep(.68,.92,wide))*(.45+.45*brim);
         float white = quick*smoothstep(.58,.74,fold)*(1.-smoothstep(-.25,.02,e));
@@ -105,6 +124,9 @@ export function stream(scene, sky, clock, stones, sparks) {
           white = max(white,edge*churn*smoothstep(.62-.42*churn*(.6+falls[i].y),.86-.3*churn,boil+.1));
           solid = max(solid,down*edge*.8);
         }
+        vec2 bore = boreAt(way);
+        color *= 1.+.4*(bore.x-1.7*bore.y);
+        white = max(white,bore.y*smoothstep(.36,.62,fold+.3*bore.y)*(1.-smoothstep(-.12,.03,e))*.9);
         white = min(white,.9);
         color = mix(color,vec3(.82,.88,.84)*(ambient+direct*lit*.6),white);
         color += vec3(1.,.4,.12)*fireLight(field)*.12+vec3(1.,.62,.34)*lampLight(field)*.25;
@@ -120,8 +142,30 @@ export function stream(scene, sky, clock, stones, sparks) {
   // Drops jump from the foot of the big ones while somebody is near enough to see them.
   const big = falls.filter(({x}) => x > 0), middle = big[1]
   const pale = new THREE.Color()
-  let due = 0
-  return {update(dt, focus) {
+  let due = 0, before = 0, risen = false, next = 0
+  const mouth = -17.6, runs = bores.map(() => ({age:99,force:0}))
+  // Each wave that gets far enough up the sand sends one in.
+  function swell(dt, sea, ripples) {
+    const z = run(mouth), edge = sea.wash(z), quick = (edge-before)/dt
+    before = edge
+    if (edge > .8 && quick > .5 && !risen) {
+      risen = true
+      bores[next].set(waterline(z)+edge-.3,0)
+      runs[next] = {age:0,force:Math.min(1,.35+quick*.28)}
+      next = (next+1)%3
+    } else if (quick < 0) risen = false
+    bores.forEach((bore,i) => {
+      const {age,force} = runs[i]
+      if (age > 6) { bore.y = 0; return }
+      runs[i].age += dt
+      bore.x += dt*(.55+1.5*Math.exp(-age*.45))
+      bore.y = force*Math.min(1,age*4)*Math.exp(-age*.42)*(1-THREE.MathUtils.smoothstep(age,4.5,6))
+      const wide = breadth(bore.x)*.8
+      if (bore.y > .05) for (let n = 0; n < 3; n++) { const at = off(bore.x+.1*Math.random(),(n-1+Math.random()*.6-.3)*wide); ripples.push(at.x,at.z,.2,-22*bore.y*dt) }
+    })
+  }
+  return {update(dt, focus, sea, ripples) {
+    if (focus.x < -4 && dt > 0) swell(dt,sea,ripples)
     if (Math.abs(focus.x-middle.x) > 12 || Math.abs(focus.z-run(middle.x)) > 12) return
     for (due += dt*46; due > 1; due--) {
       const {x,drop} = big[Math.floor(Math.random()*big.length)], way = x-.05-.18*Math.random(), at = off(way,(Math.random()*2-1)*breadth(x)*.85)

@@ -4,6 +4,8 @@ import { height } from '../world/terrain.js'
 /* How wet he is. It has nothing to do with how wet the ground is: he can stand under
    a tree, or jump in a puddle on a fine day, and he can shake it all off. */
 export const drench = {value:0}
+/* And his legs by themselves, from wading: how far up, and it dries from the top down. */
+export const waded = {value:0}
 
 export function soaking({weather, sparks, tree, sky, random = Math.random}) {
   const between = (a, b) => a+random()*(b-a), spot = new THREE.Vector3(), tone = new THREE.Color()
@@ -15,7 +17,10 @@ export function soaking({weather, sparks, tree, sky, random = Math.random}) {
     douse(amount) { drench.value = Math.min(1,drench.value+amount) },
     /* Like a wet dog: how hard he is at it, from 0 to 1. Said again every frame. */
     shake(force) { throwing = force },
+    /* Standing in this much of it, in metres. */
+    wade(deep) { if (deep > .02) waded.value = Math.max(waded.value,Math.min(1,.45+deep*1.6)) },
     update(dt, player, head) {
+      waded.value = Math.max(0,waded.value-dt/45)
       const rain = weather.rain.value
       const out = rain > .01 && !tree.roof(player.x,player.z)
       drench.value = Math.max(0,Math.min(1,drench.value+(out ? rain*dt/16 : -dt/95)-throwing*dt*.55))
