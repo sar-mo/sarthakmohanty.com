@@ -330,31 +330,40 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   // A bed is far longer than it is wide, so its round bounds would let in many
   // that are out of the picture. Compare its real shape with the frame instead.
   const right = new THREE.Vector3(), up = new THREE.Vector3(), ahead = new THREE.Vector3(), from = new THREE.Vector3()
+  // All beds run the same way. Project their common footprint just once
+  // on each axis, then allow for the height and lean of each bed.
+  const horizontal = {axis:right}, vertical = {axis:up}
+  function frame(edge, min, max, zoom, lean) {
+    const {axis} = edge
+    const w = Math.abs(axis.x*across.x+axis.z*across.z)
+    const l = Math.abs(axis.x*away.x+axis.z*away.z)
+    edge.room = (wide/2+.25)*w+(long/2+.25)*l
+    edge.slope = Math.abs(axis.y)
+    edge.below = lean*(w+l)-2.4*Math.min(0,axis.y)
+    edge.above = lean*(w+l)+2.4*Math.max(0,axis.y)
+    edge.low = min/zoom+from.dot(axis)
+    edge.high = max/zoom+from.dot(axis)
+  }
+  function sees(edge, {center,rise,size}) {
+    const at = center.dot(edge.axis), half = edge.room+rise*edge.slope
+    return at+half+size*edge.above > edge.low && at-half-size*edge.below < edge.high
+  }
   scene.onBeforeRender = (renderer, _, camera) => {
     // The pass for his reflection alone has no grass.
     if (!camera.layers.isEnabled(0) && !camera.layers.isEnabled(2)) return
-    camera.matrixWorld.extractBasis(right,up,ahead)
     from.setFromMatrixPosition(camera.matrixWorld)
-    // Blades lean out of their bed, and further in a gust or a blast.
-    const {gust,blastAge} = uniforms
-    const lean = 1.8+1.7*gust.value.w+2.2*Math.exp(-2.6*blastAge.value)
-    const framed = (axis, low, high, {center,rise,size}) => {
-      const at = center.dot(axis)-from.dot(axis), spill = .25+size*lean
-      const room = (wide/2+spill)*Math.abs(axis.x*across.x+axis.z*across.z)+(long/2+spill)*Math.abs(axis.x*away.x+axis.z*away.z)+rise*Math.abs(axis.y)
-      // They stand up from the ground, never below it.
-      const tall = size*2.4*axis.y
-      return at+room+Math.max(0,tall) > low/camera.zoom && at-room+Math.min(0,tall) < high/camera.zoom
-    }
     if (!camera.isPerspectiveCamera) {
-      const leaving = uniforms.sparse.value
+      camera.matrixWorld.extractBasis(right,up,ahead)
+      const {gust,blastAge} = uniforms
+      const lean = 1.8+1.7*gust.value.w+2.2*Math.exp(-2.6*blastAge.value)
+      frame(horizontal,camera.left,camera.right,camera.zoom,lean)
+      frame(vertical,camera.bottom,camera.top,camera.zoom,lean)
+      for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || sees(horizontal,field) && sees(vertical,field)
+      if (!uniforms.sparse.value) return
       uniforms.sparse.value = 0
-      for (const field of fields) {
-        field.mesh.visible = !field.mesh.frustumCulled
-          || framed(right,camera.left,camera.right,field) && framed(up,camera.bottom,camera.top,field)
-        if (leaving) {
-          field.thicket.visible = false
-          field.geometry.instanceCount = count(field.full,1)
-        }
+      for (const {geometry,thicket,full} of fields) {
+        thicket.visible = false
+        geometry.instanceCount = count(full,1)
       }
       return
     }
