@@ -120,7 +120,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
           float t = nearest+((float(i)+jitter)/6.-.5)*4.;
           if (t > 0.) beam += lampLight(p+back*t);
         }
-        bright += vec3(1.,.5,.2)*beam*.055;
+        // Against the open sky there is nothing for it to hang in front of.
+        bright += vec3(1.,.5,.2)*beam*(texture2D(depth,at).r > .9999 ? .008 : .055);
       }
       gl_FragColor = vec4(bright,shaft);
     }`)
