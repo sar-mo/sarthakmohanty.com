@@ -258,6 +258,19 @@ async function populate() {
   wild = made
 }
 
+// His feet are behind whoever looks out of him. What he pushes along in front of him is not:
+// clocks and leaves go up before he is over them, and flowers lean out of his face.
+const wake = new THREE.Vector3()
+function stir(dt) {
+  const {going, pacing} = robot, {x, z} = eyes.camera.position
+  for (const flower of flowers) {
+    const dx = flower.x-x, dz = flower.z-z, d = Math.hypot(dx,dz) || 1
+    if (d < .75) flower.nudge(dx/d*(1-d/.75)*60*dt,dz/d*(1-d/.75)*60*dt)
+  }
+  wake.set(x,0,z).addScaledVector(going,1.6/pacing)
+  clocks.puff(wake,.6,going.x*.4,going.z*.4)
+}
+
 let time = 0, last = performance.now()
 let driven = false, dark = null, hummed = false, shown = 0
 const lens = new THREE.Vector3(), ahead = new THREE.Vector3()
@@ -304,8 +317,7 @@ function frame(now) {
   stones.update(dt)
   if (gusts.blowing && stones.placed() > 3 && gusts.at(stones.pile) > .8 && Math.random() < dt*.5) stones.topple()
   clocks.update(dt,time,feet(),robot.going,gusts)
-  // His feet are behind whoever looks out of him. What he pushes along in front of him is not.
-  if (eyes.on && robot.pacing > 1.4) clocks.puff(ahead.copy(eyes.camera.position).addScaledVector(robot.going,1.6/robot.pacing),.6,robot.going.x*.4,robot.going.z*.4)
+  if (eyes.on && robot.pacing > 1.4) stir(dt)
   plank.update(dt,time,body?.update() ?? [],gusts)
   if (plank.knock > .5) mind.shove(plank.from,plank.knock)
   edge.update(dt,time,player,robot.pressing)
@@ -366,8 +378,8 @@ function frame(now) {
     head.localToWorld(lens.set(0,.39,-.86))
     ahead.set(0,0,-1).transformDirection(head.matrixWorld)
     // Whoever looks along it has the brightest of it right in front of him.
-    light.shine(lens,ahead,mind.lantern*(eyes.on ? .45 : 1),eyes.on)
-    oak.update(dt,time,player,head,gusts,walk.feet)
+    light.shine(lens,ahead,mind.lantern*(eyes.on ? .45 : 1))
+    oak.update(dt,time,player,head,gusts,eyes.on ? [...walk.feet,wake] : walk.feet)
     zzz.update(dt,head,mind.asleep,camera,light.night)
   }
   glowing.update(dt,time,focus,gusts)
