@@ -68,7 +68,7 @@ export function stream(scene, sky, clock, stones, sparks) {
   geometry.setIndex(index)
   const bores = Array.from({length:3}, () => new THREE.Vector2(-99,0))
   const material = new THREE.ShaderMaterial({
-    uniforms:{...sky,clock,bores:{value:bores},wakeMap:{value:wakes([...stones,...steps])},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)}, fog:true, transparent:true,
+    uniforms:{...sky,...foam.uniforms,clock,bores:{value:bores},wakeMap:{value:wakes([...stones,...steps])},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)}, fog:true, transparent:true,
     // How solid the water looks is also how much of the sky it shows.
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
@@ -187,7 +187,7 @@ export function stream(scene, sky, clock, stones, sparks) {
       if (bore.y > .05) for (let n = 0; n < 3; n++) { const at = off(bore.x+.1*Math.random(),(n-1+Math.random()*.6-.3)*wide); ripples.push(at.x,at.z,.2,-22*bore.y*dt) }
     })
   }
-  return {update(dt, focus, sea, ripples) {
+  return {uniforms:material.uniforms, update(dt, focus, sea, ripples) {
     if (focus.x < -4 && dt > 0) swell(dt,sea,ripples)
     if (Math.abs(focus.x-middle.x) > 12 || Math.abs(focus.z-run(middle.x)) > 12) return
     for (due += dt*46; due > 1; due--) {

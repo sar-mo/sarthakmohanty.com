@@ -43,6 +43,7 @@ import { drips } from './world/drips.js'
 import { embers } from './world/embers.js'
 import { flames } from './world/flames.js'
 import { flotsam } from './world/flotsam.js'
+import { foam } from './world/foam.js'
 import { ground } from './world/ground.js'
 import { gusty } from './world/gusty.js'
 import { tides } from './world/moon.js'
@@ -134,7 +135,8 @@ blaze.roof = oak.roof
 const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
 const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
-sea.around(buried.wet,buried.afloat)
+sea.around(buried.wet)
+foam.meet({renderer,scene,sky:light.uniforms,clock:burn.uniforms.clock,sea,shore,brook,sparks,coarse})
 const mud = prints(scene,light.uniforms,sparks)
 const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
 const bow = rainbow(light.uniforms,weather,view,life)
@@ -201,7 +203,7 @@ const arrival = loadRobot().then(made => {
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
+  if (import.meta.env.DEV) window.robot = {foam, spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
@@ -391,7 +393,13 @@ function frame(now) {
     setTimeout(listen.prepare,100)
   }
   // How much of the coast the camera takes in, looking down it at a slant.
-  if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
+  if (sea.always || player.x < -4) {
+    const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1
+    shore.render(renderer,dt,focus.z,reach)
+    foam.render(renderer,dt,focus,reach)
+  }
+  foam.brook(renderer,dt,focus,eyes.on ? 16 : camera.right/Math.min(1,glance.zoom)+3)
+  if (eyes.on && head) eyes.update(dt,time,head,controls.lift)
   spots.update(dt)
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, water:eyes.on ? eyes.water : null})
   eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, doused:wetness.doused, light:1-.6*light.night})

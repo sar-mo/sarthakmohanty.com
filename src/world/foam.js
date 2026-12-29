@@ -1,9 +1,5 @@
 import * as THREE from 'three'
-import { blocks } from './foams/blocks.js'
-import { net } from './foams/net.js'
-import { paper } from './foams/paper.js'
-import { strokes } from './foams/strokes.js'
-import { woodcut } from './foams/woodcut.js'
+import { lace } from './foams/lace.js'
 
 /*
  * White water, wherever it is: on the sea, on the sand, or down the steps of the stream.
@@ -73,20 +69,47 @@ const current = `
   vec2 foamOnSand(vec2 p, float amount) { vec2 raft = suds(p,amount*.7,.35,vec2(.6,.8)); return vec2(raft.x*.6*smoothstep(.1,.4,amount),raft.y); }
 `
 
-export const foams = {current:{shader:current}, paper, net, blocks, strokes, woodcut}
+export const foams = {
+  current:{shader:current},
+  // These live on the water and are carried by it. See `foams/`.
+  lace:{...lace,shader:current.split('vec3 foamOnSea')[0]+lace.shader+current.slice(current.indexOf('// Each cord')).split('vec2 foamOnSand')[0]}
+}
 
+// What the living ones keep, for whoever draws the sea, the sand and the stream.
+const uniforms = {foamMap:{value:null}, brookFoam:{value:null}}
 const worn = new Set()
-let chosen = 'current'
+let chosen = 'current', world = null, living = null
 const lay = () => { THREE.ShaderChunk.foam = common+foams[chosen].shader }
 lay()
 export const foam = {
   names:Object.keys(foams),
+  uniforms,
   get choice() { return chosen },
   set choice(name) {
     if (name === chosen || !foams[name]) return
+    // Not every graphics card can keep numbers in a picture.
+    if (foams[name].makes && !(world && ['float','half_float'].some(kind => world.renderer.extensions.has(`EXT_color_buffer_${kind}`)))) return
+    living?.clear()
     chosen = name
+    living = foams[name].makes?.(world) ?? null
+    uniforms.foamMap.value = living?.map ?? null
+    uniforms.brookFoam.value = living?.runs ?? null
     lay()
     for (const material of worn) { material.defines.FOAM = foam.names.indexOf(name); material.needsUpdate = true }
+  },
+  /* Everything a living foam may want to know about. */
+  meet(all) { world = all },
+  /* One moment more, along the stretch of the coast that is in view. */
+  render(renderer, dt, focus, reach) {
+    if (!living) return
+    living.render(renderer,dt,focus,reach)
+    uniforms.foamMap.value = living.map
+  },
+  /* The same for the stream. */
+  brook(renderer, dt, focus, reach) {
+    if (!living?.brook) return
+    living.brook(renderer,dt,focus,reach)
+    uniforms.brookFoam.value = living.runs
   },
   /* For a material with `#include <foam>` in it, so that it changes along with the choice. */
   wears(material) {
