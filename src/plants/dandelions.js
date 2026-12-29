@@ -151,7 +151,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         lit = lightOn(p);
         state = vec4(flower,puff,gone,trait.x);
         gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
-        gl_PointSize = scale*here*max(.075,max(flower*(.2+.05*trait.x),trait.y*2.1*puff));
+        gl_PointSize = scale*here*max(.075,max(flower*(.2+.05*trait.x),trait.y*2.1*puff))/(isOrthographic ? 1. : gl_Position.w);
       }`,
     fragmentShader:`
       varying vec3 lit;
@@ -243,7 +243,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         vec3 light = mix(lightOn(p),ambient*.72+direct*.5,.6)*1.05+direct*.2+night*vec3(.05,.07,.12);
         tint = vec4(vec3(1.,.985,.94)*light,shown*.88);
         gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
-        gl_PointSize = scale*(.17+.07*fract(own*7.7))*mix(.55,1.,smoothstep(0.,.5,age));
+        gl_PointSize = scale*(.17+.07*fract(own*7.7))*mix(.55,1.,smoothstep(0.,.5,age))/(isOrthographic ? 1. : gl_Position.w);
       }`,
     fragmentShader:`
       varying vec4 tint;

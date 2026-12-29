@@ -14,6 +14,8 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   const pivot = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3()
   const course = Math.atan2(offset.x,offset.z)
   let clicking = false, aiming = false, aimed = 0
+  // Where a finger has turned his eyes: which way, and how far up.
+  let bearing = 0, tipped = 0
   // The point floats a little in front of the robot, toward the viewer, so looking
   // at it also shows its face.
   const cursor = {point:new THREE.Vector3(), distance:Infinity, still:Infinity, travel:0, present:false}
@@ -37,6 +39,11 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   const glance = lens(canvas,{coarse, asleep:() => door.open || busy()})
   const thumb = thumbs(canvas,{
     push(x,y) { touch.set(x,y) },
+    looks:() => eyes.on,
+    look(x,y) {
+      bearing -= x*.006
+      tipped = THREE.MathUtils.clamp(tipped-y*.005,-1,1)
+    },
     tap(x,y) { if (!door.open && !eyes.on && !spotted(x,y)) touched(x,y) },
     pinch(times) { if (!door.open) glance.by(times) }
   })
@@ -81,15 +88,15 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     get firing() { return clicking || !!thumb.aim && !door.open },
     /* Whether a finger has asked for him, by resting on somewhere. A mouse button alone
        does not. */
-    get calling() { return !!thumb.aim && !door.open },
-    /* How far up or down the visitor would like to look, from -1 to 1. A finger has to be
-       pointing. Without one it goes back to the middle. */
+    get calling() { return !!(thumb.aim || thumb.looking) && !door.open },
+    /* How far up or down the visitor would like to look, from -1 to 1. A finger drags it
+       there, and it stays. */
     get lift() {
-      const finger = thumb.aim
-      return finger ? 1-finger.y/innerHeight*2 : document.body.classList.contains('thumbs') ? 0 : pointer.y
+      return document.body.classList.contains('thumbs') ? tipped : pointer.y
     },
     /* Which way to go, over the ground. Nowhere, until the visitor has come in. */
     read() {
+      if (!thumb.looking) bearing = eyes.facing
       direction.set(held('d','right')-held('a','left'),0,held('s','down')-held('w','up'))
       direction.x += touch.x
       direction.z += touch.y
@@ -123,7 +130,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
       aimed += dt
       const watching = aiming && (aimed < 1.6 || firing || fire.charge > 0)
       // Through his own eyes, he keeps turning towards the pointer, faster the further out it is.
-      const angle = watching && eyes.on ? eyes.facing-pointer.x*Math.abs(pointer.x)*.16 : watching ? Math.hypot(x,z) > .24 ? Math.atan2(-x,-z) + course : null
+      const angle = thumb.looking ? bearing : watching && eyes.on ? eyes.facing-pointer.x*Math.abs(pointer.x)*.16 : watching ? Math.hypot(x,z) > .24 ? Math.atan2(-x,-z) + course : null
         : drive.length() > .8 ? Math.atan2(-drive.x,-drive.z) : null
       mind.aim(dt,angle,watching ? 30 : 9)
     }

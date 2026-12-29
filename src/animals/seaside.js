@@ -86,10 +86,10 @@ export function seaside(world) {
     beach,
     update(dt) {
       // From up in the meadow none of it can be seen, and it need not hurry.
-      const far = robot.at.x > 0
+      const {far:sight} = world.life.now, far = robot.at.x > 0 && !sight
       late += dt
       if (far && late < .1) return
-      const step = Math.min(.1,late), seen = one => !far && Math.abs(one.at.z-robot.at.z) < 24
+      const step = Math.min(.1,late), seen = one => !far && Math.abs(one.at.z-robot.at.z) < Math.max(24,sight)
       late = 0
       for (const gull of beach.gulls) gull.update(step,seen(gull))
       for (const crab of beach.crabs) crab.update(step,seen(crab))

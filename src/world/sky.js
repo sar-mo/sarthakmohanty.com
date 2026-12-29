@@ -88,6 +88,8 @@ export function daylight(scene, coarse) {
   const from = new THREE.Vector3()
   const side = new THREE.Vector3()
   const rise = new THREE.Vector3()
+  const middle = new THREE.Vector3()
+  let reach = 16
   const asked = Number(new URLSearchParams(location.search).get('hour') ?? NaN)
 
   function clockHour() {
@@ -129,7 +131,8 @@ export function daylight(scene, coarse) {
       // Follow the clock again whenever it already agrees.
       if (this.dark !== (wanted === 'night')) forced = wanted
     },
-    update(dt, time, focus) {
+    /* `facing` is which way somebody down there is looking, or null. */
+    update(dt, time, focus, facing = null) {
       const next = weights()
       const ease = day === null || pinned !== null ? 1 : 1-Math.exp(-1.6*dt)
       day = mix(day ?? 0,next.day,ease)
@@ -172,11 +175,20 @@ export function daylight(scene, coarse) {
       // Follow in whole shadow pixels, so edges don't crawl or jump.
       side.set(from.z,0,-from.x).normalize()
       rise.crossVectors(from,side)
-      const grain = 32/sun.shadow.mapSize.x*32
-      sun.target.position.copy(from).multiplyScalar(focus.dot(from))
-        .addScaledVector(side,Math.round(focus.dot(side)/grain)*grain)
-        .addScaledVector(rise,Math.round(focus.dot(rise)/grain)*grain)
-      sun.position.copy(sun.target.position).addScaledVector(from,30)
+      // From down there one sees further, and nothing of what is behind.
+      const wide = facing === null ? 16 : 26
+      if (wide !== reach) {
+        reach = wide
+        Object.assign(sun.shadow.camera,{left:-wide,right:wide,top:wide,bottom:-wide,far:wide > 16 ? 100 : 60})
+        sun.shadow.camera.updateProjectionMatrix()
+      }
+      middle.copy(focus)
+      if (facing !== null) { middle.x -= Math.sin(facing)*15; middle.z -= Math.cos(facing)*15 }
+      const grain = 2*reach/sun.shadow.mapSize.x*32
+      sun.target.position.copy(from).multiplyScalar(middle.dot(from))
+        .addScaledVector(side,Math.round(middle.dot(side)/grain)*grain)
+        .addScaledVector(rise,Math.round(middle.dot(rise)/grain)*grain)
+      sun.position.copy(sun.target.position).addScaledVector(from,reach > 16 ? 50 : 30)
       uniforms.shadowMap.value = sun.shadow.map?.depthTexture ?? null
       uniforms.shadowReady.value = sun.shadow.map ? 1 : 0
     },

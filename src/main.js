@@ -91,7 +91,7 @@ const trail = trails()
 const weather = showers(light.uniforms,gusts)
 const life = living(weather)
 const drains = runoff()
-const laid = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
+const {laid, far:distance} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
 await breath()
 const {rocks, large, standing, flowers, blooms, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing, lumps} = rockCollision(rocks)
@@ -272,7 +272,7 @@ function frame(now) {
     cursor.travel = 0
     if (!driven && !fire.locked) robot.roam(dt,mind)
   }
-  robot.update(dt,time,{driven, steering:steering && !fire.locked, direction, running:controls.running, water:sea.water(player.x,player.z), mind})
+  robot.update(dt,time,{driven, steering:steering && !fire.locked, direction, running:controls.running, water:sea.water(player.x,player.z), mind, facing:eyes.on ? eyes.facing : null})
   robot.walk(dt,walk,mind?.pose)
 
   // The world, and what he does to it.
@@ -316,10 +316,11 @@ function frame(now) {
   // Where it is all seen from.
   const glanced = glance.update(dt)
   watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.drive, friend:driven ? null : mind?.beside, frame:driven ? null : mind?.frame, framing:door.update(dt), fire, close:mind?.close ?? 1, glance:glanced})
-  sparks.scale.value = glowing.scale.value = drops.scale.value = watcher.grain*glanced
+  sparks.scale.value = glowing.scale.value = drops.scale.value = eyes.on ? eyes.grain(watcher) : watcher.grain*glanced
   // From further back there is sea in the picture sooner.
   adrift.always = sea.always = eyes.on || watcher.wide/glanced > 1.05
-  light.update(dt,time,focus)
+  distance.visible = sea.far = eyes.on
+  light.update(dt,time,focus,eyes.on ? eyes.facing : null)
   if (light.night > .5 !== dark) { document.body.classList.toggle('night',dark = light.night > .5); nameToggle() }
   camera.updateMatrixWorld()
 
@@ -339,7 +340,8 @@ function frame(now) {
   if (head) {
     head.localToWorld(lens.set(0,.39,-.86))
     ahead.set(0,0,-1).transformDirection(head.matrixWorld)
-    light.shine(lens,ahead,mind.lantern)
+    // Whoever looks along it has the brightest of it right in front of him.
+    light.shine(lens,ahead,mind.lantern*(eyes.on ? .45 : 1))
     oak.update(dt,time,player,head,gusts,walk.feet)
     zzz.update(dt,head,mind.asleep,camera,light.night)
   }
@@ -352,7 +354,7 @@ function frame(now) {
     setTimeout(listen.prepare,100)
   }
   // How much of the coast the camera takes in, looking down it at a slant.
-  if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,(camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
+  if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
   if (eyes.on && head) eyes.update(dt,time,head,controls.lift)
   spots.update(dt)
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, water:eyes.on ? eyes.water : null})

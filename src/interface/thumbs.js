@@ -11,10 +11,10 @@ const patience = 260
 const reach = 31
 const full = 17
 
-export function thumbs(surface, {push, pinch, tap}) {
+export function thumbs(surface, {push, pinch, tap, look, looks}) {
   const stick = document.querySelector('#stick'), knob = stick.firstElementChild, ring = document.querySelector('#aim')
   // Every finger that is down, where it is, and what it is up to: 'walk', 'aim',
-  // 'pinch', or nothing yet.
+  // 'look', 'pinch', or nothing yet.
   const fingers = new Map()
   const doing = what => [...fingers.values()].filter(finger => finger.doing === what)
   let apart = 0
@@ -27,7 +27,7 @@ export function thumbs(surface, {push, pinch, tap}) {
     finger.doing = what
     if (what === 'walk') stick.classList.add('held')
     if (what === 'aim') { follow(finger); ring.classList.add('held') }
-    if (what === 'walk' || what === 'aim') document.body.classList.add('thumbs')
+    if (['walk','aim','look'].includes(what)) document.body.classList.add('thumbs')
   }
   const follow = ({x,y}) => { ring.style.translate = `${x}px ${y}px` }
 
@@ -49,7 +49,7 @@ export function thumbs(surface, {push, pinch, tap}) {
   surface.addEventListener('pointermove', event => {
     const finger = fingers.get(event.pointerId)
     if (!finger) return
-    const {from} = finger
+    const {from} = finger, dx = event.clientX-finger.x, dy = event.clientY-finger.y
     finger.x = event.clientX
     finger.y = event.clientY
     if (finger.doing === 'pinch') {
@@ -58,12 +58,15 @@ export function thumbs(surface, {push, pinch, tap}) {
       return
     }
     if (finger.doing === 'aim') return follow(finger)
+    if (finger.doing === 'look') return look(dx,dy)
     let x = finger.x-from.x, y = finger.y-from.y
     const far = Math.hypot(x,y)
     if (finger.doing !== 'walk') {
       if (far < slack || finger.doing) return
       // One of them walks. With that taken, the other can only be pointing.
       const taken = doing('walk').length
+      // Through his eyes the right hand turns his head, as people expect.
+      if (looks() && (taken || from.x > innerWidth/2)) return mean(finger,'look')
       if (taken && doing('aim').length) return
       mean(finger,taken ? 'aim' : 'walk')
       if (taken) return
@@ -99,6 +102,7 @@ export function thumbs(surface, {push, pinch, tap}) {
   return {
     /* The finger that is aiming, if there is one. */
     get aim() { return doing('aim')[0] },
+    get looking() { return doing('look').length > 0 },
     /* Shows the shot building round that finger, and lets a ring go when it leaves. */
     charge(amount, fired) {
       if (fired && !shot && this.aim) ring.classList.add('shot')

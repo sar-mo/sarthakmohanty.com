@@ -46,7 +46,7 @@ export function streaks(scene, sky, view, random = Math.random) {
         body = x > 0. && x < 1. ? pow(max(0.,sin(3.14159*pow(x,.62))),.8) : 0.;
         body *= smoothstep(0.,.1,stroke.x)*(1.-smoothstep(.86,1.,stroke.x));
         across = stroke.y;
-        vec3 side = cross(way,view);
+        vec3 side = cross(way,isOrthographic ? view : cameraPosition-position);
         side /= max(length(side),.001);
         gl_Position = projectionMatrix*viewMatrix*vec4(position+side*stroke.y*stroke.z*(.25+.75*body),1.);
       }`,

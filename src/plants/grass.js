@@ -51,13 +51,13 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   const uniforms = {
     ...burn.uniforms, ...sky, ...parted,
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-    density:{value:1}, time:{value:0}, trailMap:{value:trail.map}, wearMap:{value:trail.wear}
+    density:{value:1}, sparse:{value:0}, time:{value:0}, trailMap:{value:trail.map}, wearMap:{value:trail.wear}
   }
   const material = new THREE.ShaderMaterial({
     uniforms, fog:true, side:THREE.DoubleSide, ...field,
     vertexShader:`
       #include <fog_pars_vertex>
-      uniform float time, density;
+      uniform float time, density, sparse;
       attribute float rank;
       attribute vec4 stem, spot, trait;
       centroid varying vec3 tint;
@@ -74,8 +74,10 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         float luck = fract(stem.z+spot.x*3.7+spot.z*5.3);
         // A few stalks stand above the rest and carry seed.
         float seedling = step(.977,luck)*step(.3,trait.y);
+        // Far off, over the ground, they stand in front of each other, and half would do.
+        float most = sparse > 0. ? min(density,mix(1.,sparse,smoothstep(9.,34.,distance(root.xz,cameraPosition.xz)))) : density;
         // Tufts past the density limit shrink away rather than vanish.
-        float size = spot.w*(.8+.4*luck)*(1.+.75*seedling)*(1.-smoothstep(density,density+.15,rank));
+        float size = spot.w*(.8+.4*luck)*(1.+.75*seedling)*(1.-smoothstep(most,most+.15,rank));
         // Short and sparse where animals keep passing.
         size *= 1.-smoothstep(.25,.95,wornAt(root.xz)+.3*(luck-.5))*.85;
         size *= partedAt(root.xz,partedWide.x);
@@ -175,7 +177,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     for (const rock of rocks) if ((rock.x-x)**2+(rock.z-z)**2 < rock.r2) return true
     return false
   }
-  let count = 0
+  let tufts = 0
   for (let gx = -half; gx < half; gx += step) for (let gz = -half; gz < half; gz += step) {
     const x = Math.min(half-.01,gx+random()*step*1.1)
     const z = Math.min(half-.01,gz+random()*step*1.1)
@@ -217,9 +219,11 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     plot.low = Math.min(plot.low,y)
     plot.high = Math.max(plot.high,y)
     plot.size = Math.max(plot.size,size)
-    count++
+    tufts++
   }
   const fields = []
+  // How many of a bed's tufts are worth drawing at all.
+  const count = (full, share) => Math.ceil(full*Math.min(1,Math.min(uniforms.density.value,share)+.15))
   plots.forEach(plot => {
     // Shuffled, so drawing only some of them thins the field evenly.
     for (let a = plot.spot.length/4-1; a > 0; a--) {
@@ -264,15 +268,22 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     }
     // While everything is being shown to the graphics card, or he is looking out
     // over it himself, leave nothing out here.
-    for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || camera.isPerspectiveCamera
+    const within = camera.isPerspectiveCamera, sparse = within ? .25 : 0
+    for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || within
       || inside(right,camera.left,camera.right,field) && inside(up,camera.bottom,camera.top,field)
+    if (!within && !uniforms.sparse.value) return
+    uniforms.sparse.value = sparse
+    for (const {geometry,full,center} of fields) {
+      const near = Math.hypot(center.x-from.x,center.z-from.z)-long/2-wide/2
+      geometry.instanceCount = count(full,within ? THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(near,9,34)) : 1)
+    }
   }
   return {
-    tufts:count,
+    tufts,
     thin(share) {
       if (share === uniforms.density.value) return
       uniforms.density.value = share
-      for (const {geometry,full} of fields) geometry.instanceCount = Math.ceil(full*Math.min(1,share+.15))
+      for (const {geometry,full} of fields) geometry.instanceCount = count(full,1)
     },
     update(time) {
       uniforms.time.value = time

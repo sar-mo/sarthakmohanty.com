@@ -272,7 +272,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       ${dimpleShader}
       ${oceanShader}
       ${streamShader}
-      const vec3 view = vec3(.2723,.5083,.8170);
+      vec3 view = vec3(.2723,.5083,.8170);
       // How the small ripples lie: the same sea again, a fraction of the size,
       // twice over and drifting apart so that it never sits still.
       vec2 rippleAt(vec2 p) {
@@ -319,6 +319,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       }
       void main() {
         float s = seaward(spot);
+        if (!isOrthographic) view = normalize(cameraPosition-at);
         float edge = washAt(spot.y,seaTime)+surgeAt(spot).y;
         if (s+edge < 0.) discard;
         float open = chopAt(s);
@@ -449,9 +450,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const across = [-9]
   while (across.at(-1) < 44) across.push(across.at(-1)+Math.min(1.1,(coarse ? .15 : .1)+Math.max(0,across.at(-1)-4)*.035))
   const step = coarse ? .42 : .3, length = 11
-  const meshes = []
-  const split = across.findIndex(s => s > 18)
-  for (const span of [across.slice(0,split+1),across.slice(split)]) for (let from = -44; from < 44; from += length) {
+  const meshes = [], outer = []
+  function lay(span, from, length, step, list) {
     const position = [], bed = [], fresh = [], index = [], rows = Math.round(length/step)
     for (let j = 0; j <= rows; j++) for (let i = 0; i < span.length; i++) {
       const z = from+length*j/rows, x = shoreline(z)-span[i]
@@ -474,8 +474,17 @@ export function sea(scene, sky, shore, sparks, coarse) {
     const mesh = new THREE.Mesh(geometry,material)
     mesh.renderOrder = 1
     scene.add(mesh)
-    meshes.push(mesh)
+    list.push(mesh)
   }
+  const split = across.findIndex(s => s > 18)
+  for (const span of [across.slice(0,split+1),across.slice(split)]) for (let from = -44; from < 44; from += length) lay(span,from,length,step,meshes)
+  // The rest of it, as far as the haze, for whoever looks out from the shore.
+  const open = [across.at(-1),49,56,65,77,92,112]
+  for (const from of [-122,44]) {
+    lay(across.filter((_,i) => i%3 === 0 || i === across.length-1),from < 0 ? -70 : from,26,1,outer)
+    lay([-9,-6,-3,0,3,6,10,15,21,28,36,...open],from < 0 ? from : 70,52,4,outer)
+  }
+  lay(open,-96,192,4,outer)
 
   const pale = new THREE.Color()
   const shade = (light = 1) => pale.copy(sky.direct.value).multiplyScalar(.34).add(sky.ambient.value).multiplyScalar(light).clone()
@@ -500,6 +509,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
     uniforms,
     // Running even when nobody is close enough to the water to see it.
     always:false,
+    /* Whether anybody can see all the way out. */
+    far:false,
     get time() { return time },
     /* How far up the last wave got, which is how far the sand is still wet. */
     get reached() { return reached },
@@ -539,6 +550,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     update(dt, player, yaw) {
       const near = this.always || player.x < -4
       for (const mesh of meshes) mesh.visible = near
+      for (const mesh of outer) mesh.visible = this.far
       if (!near) return
       time += dt
       shore.uniforms.seaTime.value = time

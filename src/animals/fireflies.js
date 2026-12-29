@@ -48,7 +48,7 @@ export function fireflies(scene, sky, flock, coarse) {
   const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
     uniforms:{scale}, ...glowing,
     vertexShader:`attribute vec4 look; uniform float scale; varying vec4 kind;
-      void main(){ kind=look; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=max(1.5,look.y*scale); }`,
+      void main(){ kind=look; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=max(1.5,look.y*scale/(isOrthographic ? 1. : gl_Position.w)); }`,
     fragmentShader:`varying vec4 kind;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;

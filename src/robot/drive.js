@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { fleck, wallAt } from '../world/barrier.js'
+import { wrap } from './range.js'
 
 /*
  * Where he is and how he gets about: at a visitor's command, or by himself. He
@@ -95,7 +96,9 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
       heading = mind.heading
     },
     /* Weight: quick off the mark, a short slide to a stop, curves for corners. */
-    update(dt, time, {driven, steering, direction, running, water, mind}) {
+    /* `facing` is where he is looking, if somebody looks along. His body comes round to it, or
+       they would be looking at his back. */
+    update(dt, time, {driven, steering, direction, running, water, mind, facing = null}) {
       stun = Math.max(0,stun-dt)
       if (driven) {
         // Gets up first if it was lying down.
@@ -114,7 +117,8 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
         } else drive.set(0,0,0)
         const outward = (direction.x*player.x+direction.z*player.z)/Math.max(1,Math.hypot(player.x,player.z))
         lean(steering && pressed > 0 ? outward*7 : 0,dt,time)
-        if (steering) heading = Math.atan2(-direction.x,-direction.z)
+        if (facing !== null) heading += wrap(facing-heading)*(1-Math.exp(-6*dt))
+        else if (steering) heading = Math.atan2(-direction.x,-direction.z)
       } else {
         // Take over from whatever it was doing, at the speed it was doing it.
         mind ? drive.copy(mind.velocity) : drive.set(0,0,0)

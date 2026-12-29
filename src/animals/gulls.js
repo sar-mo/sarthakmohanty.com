@@ -199,7 +199,7 @@ export function gulls(world, beach) {
       me.doing = 'leave'
       cruise = 4.5
       const a = into+between(-.7,.7)
-      for (let t = 0; t < 40 && (t < 2 || inView(at,2.5) || at.x > -24); t += dt) {
+      for (let t = 0; t < 40 && (t < 2 || inView(at,2.5) || at.x > (life.now.far ? -70 : -24)); t += dt) {
         aimYaw = a+.25*Math.sin(clock*.3); aimY = 1.6
         fly()
         yield
@@ -214,6 +214,7 @@ export function gulls(world, beach) {
       // In from the sea, from somewhere out of the picture.
       at.set(-31,between(.4,1.4),along(8))
       for (let i = 0; i < 12 && inView(at,1.6); i++) at.x -= 1.5
+      if (life.now.far) at.x = -70
       yaw = Math.PI/2+between(-.3,.3); speed = 4; roll = vy = pitch = 0
       me.here = me.flying = true
       figure.wet = false

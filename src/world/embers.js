@@ -23,7 +23,7 @@ export function embers(scene) {
     // Droplets cross water without painting holes in the reflection mask.
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
     vertexShader:`attribute vec4 shade; attribute float width; uniform float scale; varying vec4 tint; varying float soft, turn;
-      void main(){ turn=fract(width*7.); tint=shade; soft=step(5.,width*scale); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=width*scale; }`,
+      void main(){ turn=fract(width*7.); tint=shade; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=width*scale/(isOrthographic ? 1. : gl_Position.w); soft=step(5.,gl_PointSize); }`,
     fragmentShader:`varying vec4 tint; varying float soft, turn;
       void main(){ gl_FragColor=vec4(tint.rgb,1.);
         // Anything big enough to look square, smoke mostly, is a round puff.
@@ -82,6 +82,8 @@ export function embers(scene) {
         float pace = length(way), stretch = 1.+min(1.5,pace*.42);
         way = pace > .01 ? way/pace : vec2(0.,1.);
         at.xy += (vec2(way.y,-way.x)*position.x/sqrt(stretch)+way*position.y*.55*stretch)*bead.w*1.25;
+        // Right in front of an eye one of them would be the whole picture.
+        if (!isOrthographic) at.xy = mix((viewMatrix*vec4(bead.xyz,1.)).xy,at.xy,smoothstep(.4,1.6,-at.z));
         // The leading end catches the light.
         tint = vec4(dye.rgb*(position.y > .5 ? 1.2 : position.y < -.5 ? .72 : .95),dye.a);
         gl_Position = projectionMatrix*at;

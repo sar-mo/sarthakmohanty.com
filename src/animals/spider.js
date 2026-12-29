@@ -930,7 +930,7 @@ export function spider(world) {
   let near = true, thought = 0
   function draw(dt, time) {
     clock.value = time
-    if (sparks) grain.value = 1/sparks.scale.value
+    if (sparks) grain.value = (life.now.far ? Math.max(.5,robot.at.distanceTo(middle)) : 1)/sparks.scale.value
     const f = from.array, t = to.array, w = trait.array
     put(tail,spin.x,spin.y,spin.z)
     A[drawn] = Math.max(0,trailing)

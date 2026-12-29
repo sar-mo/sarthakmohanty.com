@@ -100,7 +100,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
       vec3 p = land+way*(up+position.y*min(length_,${f(high)}-up));
       vec4 seen = viewMatrix*vec4(p,1.);
       vec2 on = normalize((viewMatrix*vec4(way,0.)).xy);
-      seen.xy += vec2(on.y,-on.x)*position.x*mix(.014,.025,heavy);
+      seen.xy += vec2(on.y,-on.x)*position.x*mix(.014,.025,heavy)*(isOrthographic ? 1. : clamp(-seen.z*.22,.12,1.));
       gl_Position = projectionMatrix*seen;
       along = position.y;
       tint = vec4(glow(p)*mix(.86,1.12,near),mix(.28,.56,near)+.16*heavy);

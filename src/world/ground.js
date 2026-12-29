@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { beyond } from './beyond.js'
 import { height, offshore, poolShader, streamShader, vergeShader, shadeShader, coastShader, cairn } from './terrain.js'
 import { burnShader, burnt } from './burn.js'
 import { trailShader } from './trail.js'
@@ -204,6 +205,13 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       // The final pass reads this to know where to put reflections.
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet*under;')
   }
+  // Only for whoever looks out of his eyes.
+  const far = new THREE.Mesh(beyond(56),soil)
+  far.rotation.x = -Math.PI/2
+  far.updateMatrixWorld()
+  far.matrixAutoUpdate = far.visible = false
+  far.receiveShadow = true
+  scene.add(far)
   const tiles = lie()
   const lay = () => {
     const {value, done} = tiles.next()
@@ -221,7 +229,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
   // The first strip gives the graphics card its shader to build. The rest are
   // laid while it does, one at a time, so the page never stops for them.
   lay()
-  return new Promise(done => {
+  const laid = new Promise(done => {
     const next = () => {
       let over = lay()
       // Behind another tab each wait would be a whole second.
@@ -230,6 +238,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
     }
     setTimeout(next)
   })
+  return {laid, far}
 }
 
 /* One surface, cut into tiles so that only the ones in view are drawn. Yields

@@ -1252,7 +1252,7 @@ export function ducks(world) {
       since += dt
       // Some of them may be a long way from her, and right behind him.
       const off = Math.min(flat(mother.at,robot.at),...brood.map(b => flat(b.at,robot.at)))
-      shown = off < 18
+      shown = off < Math.max(18,life.now.far)
       if (!shown && since < .09) return
       dt = Math.min(since,.1); since = 0
       clock += dt

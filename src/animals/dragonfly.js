@@ -130,7 +130,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     update(dt, time) {
       for (const fly of all) {
         const {root} = fly
-        root.visible = flat(robot.at,fly.at) < 17
+        root.visible = flat(robot.at,fly.at) < Math.max(17,life.now.far)
         if (!root.visible) continue
         if (fly.state === 'perch') perched(fly,dt,time)
         else flying(fly,dt,time)

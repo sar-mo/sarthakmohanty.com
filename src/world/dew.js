@@ -55,7 +55,7 @@ export function dew(scene, sky, trail, coarse) {
         vec4 seen = viewMatrix*vec4(at,1.);
         seen.z += .25;
         gl_Position = projectionMatrix*seen;
-        gl_PointSize = max(3.,(.036+.07*luck.y*luck.y*luck.y*luck.y)*scale*2.);
+        gl_PointSize = max(3.,(.036+.07*luck.y*luck.y*luck.y*luck.y)*scale*2./(isOrthographic ? 1. : gl_Position.w));
       }`,
     fragmentShader:`
       varying vec4 shine;
