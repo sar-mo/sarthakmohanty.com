@@ -31,6 +31,9 @@ Each of those three can be dropped by itself: remove its line in `wildlife.js` a
 ## Checked
 
 - `pnpm check`, and all 12 tests.
+- Nine simulated lives of 5 or 6 minutes with weather and scenes forced on them, five of them with the new scenes: no errors, and nothing stuck. Before the new scenes, six more of 25 minutes.
+- Left alone after a shower, he finds the hat, the boat and the snail by himself. Not every time.
+- The hat ends as it should: by a gust, and when he is driven away in it.
 - Touch, with simulated fingers at phone size: tap, drag, second finger, resting finger, pinch, and a cancelled touch. Nothing stuck and no errors.
 - The rainbow's ending: he already walks out from behind the oak before he gives up.
 
@@ -38,9 +41,9 @@ Each of those three can be dropped by itself: remove its line in `wildlife.js` a
 
 - A real phone, or the iPhone simulator. Everything here was drawn in software, without a graphics card.
 - The sounds, by ear. Nothing about them was changed.
-- The gust taking the hat off, and the boat's start by itself after a real shower.
 
 ## Known, and left
 
-- A snail may cross a puddle, and he can walk through one if he is not looking.
-- The boat's farewell wave is partly behind the reeds.
+- A snail may crawl through a puddle, and he can walk through one if he is not looking.
+- At night the dock leaves are rather dark.
+- Cutting the flowers into squares, so that those out of view are not drawn, saved about 2% on a phone and nothing on a desk, for 15 more draw calls. Left out. It is worth another look only with a real phone to measure on.

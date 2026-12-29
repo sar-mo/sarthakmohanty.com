@@ -74,6 +74,7 @@ export function boat({zoo, life, puddles, sea, robot, wind}) {
     current(at.x,at.z,false,going)
     phase = 'afloat'
     age = spin = whirl = turned = up = rising = snags = slippery = bay = idle = over = eddy.pull = eddy.lasts = 0
+    reached = 99
     held = null
     ripples.length = 0
     root.rotation.set(0,Math.atan2(going.x,going.z)+between(-.6,.6),0)
