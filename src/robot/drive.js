@@ -26,7 +26,7 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
   let against = null, touched = -9
   // What his head has run into, and how fast he goes for whoever is looking along.
   let butted = null
-  const tip = new THREE.Vector3(), away = new THREE.Vector3(), side = new THREE.Vector3()
+  const tip = new THREE.Vector3(), away = new THREE.Vector3(), side = new THREE.Vector3(), here = new THREE.Vector3()
   let stun = 0, pressing = 0, ripple = 0, struckAt = -9
 
   // It has a speed and a course, and the keys change both. Corners are curves
@@ -69,8 +69,9 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
   }
   /* His head is as solid as the rest of him, and a long way out in front. What it meets pushes all
      of him back, so next to a tree he steps aside as he turns. Returns what it was. */
-  function butt(facing) {
+  function butt(facing, dt) {
     let met = null, beyond = 0
+    here.copy(player)
     for (let pass = 0; pass < 6; pass++) {
       tip.set(player.x-Math.sin(facing)*nose,0,player.z-Math.cos(facing)*nose)
       const out = Math.hypot(tip.x,tip.z), past = out-wallAt(tip.x,tip.z)+.5
@@ -80,6 +81,10 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
       if (gap > -.001 && past < .001) break
       move(player,away.set(0,0,0),0)
     }
+    // Out of a tight corner in a step or two, and never all at once.
+    here.subVectors(player,here)
+    const far = here.length(), most = 5*dt
+    if (far > most) player.addScaledVector(here,most/far-1)
     butted = met
     return beyond
   }
@@ -156,7 +161,7 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
         if (speed > .03) {
           sample.copy(player)
           pressed = move(player,way.copy(drive).divideScalar(speed),speed*dt)
-          if (inside) pressed = Math.max(pressed,butt(facing))
+          if (inside) pressed = Math.max(pressed,butt(facing,dt))
           // Whatever it ran into takes that part of its speed.
           sample.subVectors(player,sample).divideScalar(dt)
           const left = sample.length()
@@ -164,7 +169,7 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
           if (left < speed*.96) drive.lerp(sample.setY(0),1-Math.exp(-20*dt))
         } else {
           drive.set(0,0,0)
-          if (inside) butt(facing)
+          if (inside) butt(facing,dt)
         }
         const outward = (direction.x*player.x+direction.z*player.z)/Math.max(1,Math.hypot(player.x,player.z))
         lean(steering && pressed > 0 ? outward*7 : 0,dt,time)

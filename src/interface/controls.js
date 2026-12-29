@@ -74,17 +74,16 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
         if (!eyes.on && !document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       }
       // The first click through his eyes takes the mouse, and Escape gives it back.
-      if (eyes.on && !gripped() && !refused) {
-        pointer.set(0,0)
-        aiming = false
-        return canvas.requestPointerLock()?.catch?.(() => { refused = true })
+      if (eyes.on && !gripped()) {
+        canvas.requestPointerLock()?.catch?.(() => {})
+        if (!refused) return
       }
       clicking = true
-      if (!gripped()) canvas.setPointerCapture(event.pointerId)
+      if (!eyes.on) canvas.setPointerCapture(event.pointerId)
     }
   })
   document.addEventListener('pointerlockerror',() => { refused = true })
-  document.addEventListener('pointerlockchange',() => { if (!gripped()) clicking = false })
+  document.addEventListener('pointerlockchange',() => { clicking = aiming = refused = false })
   window.addEventListener('pointerup',event => { if (event.pointerType !== 'touch') clicking = false })
   canvas.addEventListener('lostpointercapture',event => { if (event.pointerType !== 'touch') clicking = false })
   canvas.addEventListener('contextmenu',event => { if (coarse) event.preventDefault() })
@@ -135,7 +134,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     get firing() { return clicking || !!thumb.aim && !door.open },
     /* Whether a finger has asked for him, by resting on somewhere. A mouse button alone
        does not. */
-    get calling() { return !!(thumb.aim || thumb.looking || eyes.on && (looked < .1 || turning)) && !door.open },
+    get calling() { return !!(thumb.aim || thumb.looking || eyes.on && (looked < .1 || turning || clicking)) && !door.open },
     /* Which way to go, over the ground. Nowhere, until the visitor has come in. */
     read(dt) {
       if (eyes.on) glide(dt)
