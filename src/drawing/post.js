@@ -159,6 +159,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     uniform sampler2D ownMap, aroundMap;
     uniform mat4 ownScreen;
     uniform float ownLevel, ownHere;
+    uniform vec4 ownPart;
     uniform vec3 glare;
     // Damp sand only shows what stands right on it; open water shows it all. The last number
     // is how much of what is seen there is himself, which is always worth seeing.
@@ -193,12 +194,13 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         if (ownHere < .004) return vec4(sky,0.);
         // Water that stands higher or lower than the one the picture was made for.
         vec4 q = toScreen*vec4(p.x,2.*ownLevel-p.y,p.z,1.);
-        vec2 there = q.xy/q.w*.5+.5, push = vec2(dot(normal.xz,sideways.xz),dot(normal.xz,normalize(upward.xz-view.xz)))*.11;
+        vec2 there = ownPart.xy+(q.xy/q.w*.5+.5)*ownPart.zw, push = vec2(dot(normal.xz,sideways.xz),dot(normal.xz,normalize(upward.xz-view.xz)))*.11;
         there = vec2(1.-there.x-push.x,there.y+push.y);
         vec4 stands = texture2D(aroundMap,clamp(there,vec2(0.),vec2(1.)));
         // Ground says in its alpha how wet it is. It is there all the same.
         vec3 shown = mix(sky,sky*(1.-min(1.,stands.a*1.6))+min(stands.rgb,vec3(4.)),ownHere);
-        there = vec2(1.-at.x-push.x,at.y+push.y);
+        there = ownPart.xy+at*ownPart.zw;
+        there = vec2(1.-there.x-push.x,there.y+push.y);
         vec4 him = texture2D(ownMap,clamp(there,vec2(0.),vec2(1.)))*(1.-smoothstep(.2,.4,abs(p.y-ownLevel)));
         him.a = clamp(him.a,0.,1.);
         // His glow has no edge, and lies over what is there already.

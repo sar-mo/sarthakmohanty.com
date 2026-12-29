@@ -41,7 +41,7 @@ export function portraits({renderer, scene, post, scales, night}) {
     camera.updateMatrixWorld()
     const swapped = [[shared.image,frame.texture],[shared.depth,frame.depthTexture],[compose.uniforms.glow,glows[0].texture],
       // The shafts are worked out for the whole of the page.
-      [shared.simple,1],...scales.map(scale => [scale,scale.value*finer]),...threads.map(thread => [thread,thread.value/finer])].map(([slot,value]) => {
+      [shared.simple,1],[post.own.shown.ownPart,new THREE.Vector4(x/innerWidth,1-(y+tall)/innerHeight,wide/innerWidth,tall/innerHeight)],...scales.map(scale => [scale,scale.value*finer]),...threads.map(thread => [thread,thread.value/finer])].map(([slot,value]) => {
       const was = slot.value
       slot.value = value
       return () => { slot.value = was }

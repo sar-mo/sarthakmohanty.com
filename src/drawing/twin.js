@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { depthAt, surface } from '../world/terrain.js'
+import { depthAt, seaward, surface } from '../world/terrain.js'
 
 // Which layers he is on, and what stands about near water.
 const his = 1, theirs = 2
@@ -21,8 +21,9 @@ export function twin(renderer, scene) {
   const right = new THREE.Vector3(), back = new THREE.Vector3(), normal = new THREE.Vector3(), foot = new THREE.Vector3()
   const basis = new THREE.Matrix4(), turn = new THREE.Quaternion(), was = new THREE.Quaternion(), seat = new THREE.Vector3()
   const plane = new THREE.Plane(), clip = new THREE.Vector4(), corner = new THREE.Vector4()
-  // `ownHere` says how much there is of the pictures taken through the same frame as the view.
-  const shown = {ownMap:{value:small.texture}, ownScreen:{value:new THREE.Matrix4()}, ownLevel:{value:-99}, ownHere:{value:0}, aroundMap:{value:around.texture}}
+  // `ownHere` says how much there is of the pictures taken through the same frame as the view,
+  // and `ownPart` which piece of that frame is being drawn: a photograph is not all of it.
+  const shown = {ownMap:{value:small.texture}, ownScreen:{value:new THREE.Matrix4()}, ownLevel:{value:-99}, ownHere:{value:0}, aroundMap:{value:around.texture}, ownPart:{value:new THREE.Vector4(0,0,1,1)}}
   let him = null, face = null, neck = null, glow = null, level = null, things = null
 
   function draw(camera, into, layer) {
@@ -67,7 +68,8 @@ export function twin(renderer, scene) {
     for (const [far,count] of rings) for (let i = 0; i < count; i++) {
       const a = (i+far)/count*2*Math.PI, px = x+Math.sin(a)*far, pz = z+Math.cos(a)*far
       const deep = depthAt(px,pz)
-      if (deep <= 0) continue
+      // The sea is too rough for this, and has its own way.
+      if (deep <= 0 || seaward(px,pz) > 0) continue
       const share = Math.min(1,deep*20)/(count*(.2+far*far)), high = surface(px,pz)
       if (!seen) {
         corner.set(px,high,pz,1).applyMatrix4(view)
