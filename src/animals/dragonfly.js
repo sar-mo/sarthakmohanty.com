@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { depthAt, pond, surface } from '../world/terrain.js'
+import { depthAt, height, pond, surface } from '../world/terrain.js'
 import { dragonflyShapes } from './tinyshapes.js'
 
 const {clamp, lerp} = THREE.MathUtils
@@ -65,7 +65,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     const home = fly.own[0].at
     if (flat(robot.at,home) < 5 && Math.random() < .3) {
       const a = Math.atan2(fly.at.x-robot.at.x,fly.at.z-robot.at.z)
-      fly.aim.set(robot.at.x+Math.sin(a)*1.7,robot.at.y+between(.9,1.4),robot.at.z+Math.cos(a)*1.7)
+      fly.aim.set(robot.at.x+Math.sin(a)*1.7,height(robot.at.x,robot.at.z)+between(.9,1.4),robot.at.z+Math.cos(a)*1.7)
       return
     }
     for (let i = 0; i < 12; i++) {

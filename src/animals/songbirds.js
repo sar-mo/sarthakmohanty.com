@@ -1016,11 +1016,20 @@ export function songbirds(world) {
     b.nerve = Math.max(0,b.nerve-every/22)
     // It gets used to a robot that means no harm.
     if (d < 5 && pace < 1 && !b.nerve) { trust = Math.min(1,trust+every*.0009); if (chance(.01)) keep('trust',+trust.toFixed(3)) }
-    const height = at.y-robot.at.y, comfort = (.85+(nearing.on ? .7 : 0)+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(height > 2.2 ? .35 : 1)/Math.sqrt(b.bold)
+    const above = at.y-height(robot.at.x,robot.at.z), comfort = (.85+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(above > 2.2 ? .35 : 1)/Math.sqrt(b.bold)
     const riding = b.place?.key === 'robot'
     if (b.flying) return
     if (riding ? pace > .12 || robot.driven || still < 1 : d < comfort) { b.threat = robot.at; flush(b); return }
-    if (d < comfort*1.7 && pace > .2) b.alert = Math.max(b.alert,.6)
+    if (d < comfort*1.7 && pace > .2) {
+      b.alert = Math.max(b.alert,.6)
+      // It has seen him, and makes room before it comes to flying: a few hops out of his way.
+      if (b.place?.kind === 'ground' && pace < 2.9 && b.hop < 0 && !b.worm && clock > (b.aside ?? 0) && ['wait','peck','hop'].includes(b.step?.act)) {
+        b.aside = clock+1.6
+        const a = Math.atan2(at.x-robot.at.x,at.z-robot.at.z)
+        const way = [.9,-.9].map(t => ({act:'hop',x:at.x+Math.sin(a+t)*.8,z:at.z+Math.cos(a+t)*.8,max:4})).filter(({x,z}) => bare(x,z)).sort((p,q) => Math.abs(wrap(Math.atan2(p.x-at.x,p.z-at.z)-b.yaw))-Math.abs(wrap(Math.atan2(q.x-at.x,q.z-at.z)-b.yaw)))[0]
+        if (way) { b.alert = Math.min(b.alert,.8); b.steps.unshift(way); leaveOff(b) }
+      }
+    }
     if (oak.shift(4.4,sway).length() > .5 && b.place?.high) { b.threat = {x:oak.base.x,z:oak.base.z}; flush(b); return }
     if (b.step?.act !== 'fly' && courted(b)) attend(b)
     // Room for others on the ground.

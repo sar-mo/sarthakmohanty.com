@@ -596,6 +596,8 @@ export function ducks(world) {
     preen:() => mother.grubby*.9,
     roam:() => mother.restless*(1-life.now.night)*(1-mother.chill*.5),
     visit:() => tame > .5 && still > 12 && robot.at.x > -16 && robot.at.x < 4.5 && Math.abs(bank(robot.at.x,robot.at.z)) < 2.4 ? .35+.5*mother.restless : 0,
+    // Somebody stands quietly by the pond. She will not come up to him yet, but past him she might.
+    past:() => tame <= .5 && still > 5 && !land() && clock-(mother.passed ?? -99) > 60 && robot.at.x > -15.5 && robot.at.x < -7 && Math.abs(bank(robot.at.x,robot.at.z)) < 3 && flat(mother.at,robot.at) < 9 ? 1.6 : 0,
     drink:() => life.now.dawn > .3 && life.now.hour < 10 && clock-(mother.drunk ?? -999) > 240 ? 2 : 0,
     // Something better a little further along, and she forgets for a moment that she has five.
     drift:() => clock-(mother.drifted ?? -65) > (flat(mother.at,robot.at) < 8 ? 45 : 95) && life.now.night < .3 && life.weather.rain.value < .1 && brood.every(b => b.mode === 'near') ? 4 : 0,
@@ -616,6 +618,13 @@ export function ducks(world) {
       mother.doing = 'travelling'
       mother.gap = pick(gaps)
       plan(goTo(to,.5),...forage(1))
+    },
+    past() {
+      mother.doing = 'travelling'
+      mother.passed = clock
+      const {x,z} = robot.at, on = mother.at.x < x ? 1 : -1, side = z > run(x) ? -.35 : .35
+      const by = dx => { const to = clamp(x+dx*on,-13,-8.8); return {x:to,z:lane(to,side)} }
+      plan(goTo(by(-.6),.45),doIt('idle',.8,1.5),goTo(by(2.2),.4),...forage(1))
     },
     drift() {
       mother.doing = 'feeding'
@@ -857,7 +866,7 @@ export function ducks(world) {
     const pace = robot.pace ?? 0
     // The faster he comes the sooner they go, tame or not.
     const bolt = 1.5+.4*Math.min(pace,6.5)
-    const keepOff = (lerp(3,.95,tame)+pace*(1-.45*tame))*(heedless ? .55 : 1)
+    const keepOff = (lerp(3,.95,tame)+pace*(1-.45*tame))*(heedless ? .55 : clock-(mother.passed ?? -99) < 25 ? .75 : 1)
     if (mother.mood === 'calm' && near < keepOff) {
       danger.x = robot.at.x; danger.z = robot.at.z
       if (pace > 1.5 && near < bolt) flee()

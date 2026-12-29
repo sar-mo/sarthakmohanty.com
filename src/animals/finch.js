@@ -61,6 +61,8 @@ export function eye(s, x, y, z, r, {turn = .3, dark = '#17131a', rim} = {}) {
 export const joined = shapes => shaded(...['position','color'].map(name => shapes.flatMap(shape => [...shape.attributes[name].array])))
 
 function shapes(coat) {
+  // The line between one feather and the next.
+  const vane = `#${new THREE.Color(coat.wing).lerp(new THREE.Color(coat.edge),.45).getHexString()}`
   const under = {[coat.wing]:coat.under, [coat.back]:coat.under, [coat.tail]:coat.under}
   const body = skin([[-.118,.012,0,0],[-.105,.012,.02,.017],[-.06,.004,.045,.043],[.0,-.002,.059,.06],[.055,.004,.057,.06],[.098,.024,.04,.044],[.122,.04,.022,.026],[.13,.042,0,0]],8,(x,y,z) => {
     if (y > .03+.1*Math.max(0,z)) return z < -.05 ? coat.rump : z > .085 ? coat.cap : coat.back
@@ -93,13 +95,13 @@ function shapes(coat) {
     [coat.back,[0,0,.034],[.095,.004,.052],[.098,.002,.016],[0,0,.004]],
     [coat.bar,[0,.001,.006],[.098,.003,.018],[.099,.002,-.004],[0,.0,-.012]],
     [coat.wing,[0,0,-.010],[.099,.002,-.004],[.102,-.002,-.055],[.084,-.003,-.05],[.07,-.003,-.058],[.05,-.003,-.05],[.035,-.004,-.057],[.0,-.004,-.052]],
-    ...[.035,.07].map(x => [coat.edge,[x+.006,.0005,-.012],[x+.002,-.0022,-.054],[x-.002,-.0022,-.054]])
+    ...[.035,.07].map(x => [vane,[x+.006,.0005,-.012],[x+.002,-.0022,-.054],[x-.002,-.0022,-.054]])
   ],under)
   const hand = blades([
     // The long feathers stand apart at the tip.
     [coat.wing,[0,0,.052],[.075,0,.036],[.152,0,-.02],[.137,0,-.026],[.143,0,-.042],[.119,0,-.041],[.117,0,-.057],[.091,0,-.051],[.082,0,-.066],[.056,0,-.055],[.044,0,-.064],[.02,0,-.054],[0,0,-.057]],
     [coat.bar,[0,.0015,.016],[.052,.0015,.008],[.050,.0015,-.008],[0,.0015,-.006]],
-    ...[[.137,-.036],[.112,-.051],[.079,-.06],[.042,-.058]].map(([x,z]) => [coat.edge,[x*.35,.0012,-.012],[x+.002,.0012,z],[x-.002,.0012,z-.001]])
+    ...[[.137,-.036],[.112,-.051],[.079,-.06],[.042,-.058]].map(([x,z]) => [vane,[x*.35,.0012,-.012],[x+.002,.0012,z],[x-.002,.0012,z-.001]])
   ],under)
   return {body,head,jaw,tail,shut,arm,hand}
 }
