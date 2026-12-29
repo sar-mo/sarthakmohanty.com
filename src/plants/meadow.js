@@ -43,7 +43,8 @@ export function meadow(scene, sky) {
     inside.brings(scene,mesh)
   }
   const copied = new THREE.Matrix4(), dyed = new THREE.Color(), looked = new THREE.Vector2(1e9,0)
-  let among = [], copiedVersion = -1
+  // Where a stem or bloom appears in the close view, or -1 if it does not.
+  const nearby = whole.map(mesh => new Int16Array(mesh.instanceMatrix.count).fill(-1))
   // A bent stem should not send the whole field back to the graphics card.
   // Keep one span per buffer, including any changes still waiting off screen.
   function changed(attribute, first, count = 1) {
@@ -56,26 +57,29 @@ export function meadow(scene, sky) {
     } else attribute.addUpdateRange(start,length)
     attribute.needsUpdate = true
   }
+  function copy(which, slot, n) {
+    whole[which].getMatrixAt(slot,copied); fine[which].setMatrixAt(n,copied)
+    whole[which].getColorAt(slot,dyed); fine[which].setColorAt(n,dyed)
+  }
   function closeups() {
     const eye = near.lensAt.value
     if (!nearing.on) {
       if (looked.x < 1e8) { looked.x = 1e9; for (const mesh of fine) mesh.visible = false }
       return
     }
-    // Wind moves them in the shader. Only a new patch or a changed stem
-    // needs another copy of the stems and their petals.
-    if (Math.hypot(eye.x-looked.x,eye.z-looked.y) > .3) {
-      looked.set(eye.x,eye.z)
-      among = flowers.filter(flower => flower.slots && (flower.x-eye.x)**2+(flower.z-eye.z)**2 < 5.9**2)
-    } else if (copiedVersion === stems.instanceMatrix.version) return
-    copiedVersion = stems.instanceMatrix.version
+    if (Math.hypot(eye.x-looked.x,eye.z-looked.y) <= .3) return
+    looked.set(eye.x,eye.z)
+    for (const slots of nearby) slots.fill(-1)
     for (const mesh of fine) mesh.count = 0
-    for (const {slots} of among) for (const [which,slot] of slots) {
-      const mesh = fine[which], n = mesh.count
-      if (n >= mesh.instanceMatrix.count) continue
-      whole[which].getMatrixAt(slot,copied); mesh.setMatrixAt(n,copied)
-      whole[which].getColorAt(slot,dyed); mesh.setColorAt(n,dyed)
-      mesh.count++
+    for (const flower of flowers) {
+      if (!flower.slots || (flower.x-eye.x)**2+(flower.z-eye.z)**2 >= 5.9**2) continue
+      for (const [which,slot] of flower.slots) {
+        const mesh = fine[which], n = mesh.count
+        if (n >= mesh.instanceMatrix.count || slot >= nearby[which].length) continue
+        nearby[which][slot] = n
+        copy(which,slot,n)
+        mesh.count++
+      }
     }
     for (const mesh of fine) {
       mesh.visible = mesh.count > 0
@@ -233,6 +237,15 @@ export function meadow(scene, sky) {
         changed(stems.instanceColor,index)
         changed(petals.instanceMatrix,slot)
         changed(petals.instanceColor,slot)
+        // Wind is in the shader. Only a bent or burnt flower changes here.
+        if (nearing.on) for (const [which,id] of bloomer.slots) {
+          const n = nearby[which][id]
+          if (n === undefined || n < 0) continue
+          const mesh = fine[which]
+          copy(which,id,n)
+          changed(mesh.instanceMatrix,n)
+          changed(mesh.instanceColor,n)
+        }
       }
     }
     return bloomer
