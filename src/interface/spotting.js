@@ -12,7 +12,7 @@ import { book as binding, pages } from './book.js'
 const restless = ['butterfly','dragonfly','bee','firefly','bird','gull','ladybird']
 const patience = {first:6, next:11, lasts:2.4}
 // How much of it has to be in sight.
-const enough = .5
+const enough = .4
 
 export function spotting({eye, canvas, life, butterflies, glowing, wild, portraits, calm, away, click}) {
   const finder = document.querySelector('#finder'), {sight} = portraits
