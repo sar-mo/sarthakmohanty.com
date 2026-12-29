@@ -162,6 +162,7 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
           sample.copy(player)
           pressed = move(player,way.copy(drive).divideScalar(speed),speed*dt)
           if (inside) pressed = Math.max(pressed,butt(facing,dt))
+          if (steering) butted?.shove?.(direction,dt)
           // Whatever it ran into takes that part of its speed.
           sample.subVectors(player,sample).divideScalar(dt)
           const left = sample.length()

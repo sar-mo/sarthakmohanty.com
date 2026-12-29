@@ -86,15 +86,15 @@ export function lids(renderer, post, random = Math.random) {
     // Seldom right in the middle, where he is looking.
     let x, y
     do { x = between(-1,1); y = between(-.9,1) } while (Math.hypot(x,y*1.2) < .34)
-    Object.assign(drop,{x, y, r:0, full:size, age:0, life:between(3,7), run:0, wait:between(.6,5)})
+    Object.assign(drop,{x, y, r:0, full:size, age:0, life:between(3,7), run:0, off:0, wait:between(.6,5)})
   }
 
   return {
     /* How far they are closed, from 0 to 1, and how light it is out there. */
     close(amount, light = 1) { shut.value = amount; glow.value = light },
-    /* Water in his face: this many drops at once. */
-    splash(count) { for (let i = 0; i < count; i++) land(between(.5,1.1)) },
-    /* `rain` is how hard it comes at the glass, `shaking` how hard he shakes it off. */
+    /* Water in his face: this many drops at once, and how big. */
+    splash(count, size = 1) { for (let i = 0; i < count; i++) land(between(.5,1.1)*size) },
+    /* `rain` is how hard it comes at the glass, and `shaking` whether he is throwing it off. */
     update(dt, rain, shaking) {
       due += rain*dt*3.2
       for (; due > 1; due--) land(between(.4,1)*(.75+.25*rain))
@@ -102,7 +102,15 @@ export function lids(renderer, post, random = Math.random) {
       drops.forEach((drop,i) => {
         if (drop.life > 0) {
           drop.age += dt
-          drop.life -= dt*(1+shaking*14)
+          drop.life -= dt
+          // One after the other they lose their hold, and are gone over the nearer side.
+          if (shaking && !drop.off && random() < dt*9) drop.off = Math.sign(drop.x || 1)*between(1.6,3.2)
+          if (drop.off) {
+            drop.off *= 1+5*dt
+            drop.x += drop.off*dt
+            drop.y += Math.abs(drop.off)*.16*dt
+            if (Math.abs(drop.x) > 1.15) drop.life = 0
+          }
           // The heavy ones let go after a while, catch, and go on.
           drop.wait -= dt
           if (drop.wait < 0 && drop.full > .62) { drop.wait = between(.25,1.3); drop.goal = between(.12,.55) }

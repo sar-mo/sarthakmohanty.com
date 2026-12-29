@@ -115,7 +115,12 @@ export function swing(scene, tree) {
     /* Room for the plank to move, for anyone who can choose where to walk. */
     obstacle:post(rest.clone().setY(0),1.15),
     /* Nobody fits between the ropes. */
-    core:Object.assign(post(rest.clone().setY(0),.82),{berth:.1}),
+    core:Object.assign(post(rest.clone().setY(0),.82),{berth:.1,
+      // Leaned on with a forehead, for as long as it is within reach of it.
+      shove(to, dt) {
+        const pace = api.speed.x*to.x+api.speed.z*to.z
+        if (api.along(to) < .16 && pace < 2.2) for (const {velocity} of ends) velocity.addScaledVector(to,(2.2-pace)*(1-Math.exp(-9*dt)))
+      }}),
     /* How hard it hit someone's body this frame, and which way it bounced. */
     knock:0, from:new THREE.Vector3(),
     /* How far out it is along a direction, and how fast it is going that way. */

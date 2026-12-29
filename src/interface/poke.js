@@ -1,18 +1,22 @@
 import * as THREE from 'three'
 import { height, surface } from '../world/terrain.js'
 
+// From inside only what is close by feels it.
+const reach = 11
+
 /*
  * What a visitor's touch does, wherever it lands. It is nothing to do with the robot,
  * and he carries on. But the grass shivers, water rings, clocks come apart, and whoever
  * was sitting there finds somewhere else to sit.
  */
-export function poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips, wetness}) {
+export function poking({eye, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips, wetness}) {
   const from = new THREE.Vector3(), way = new THREE.Vector3(), at = new THREE.Vector3(), across = new THREE.Vector3()
   const near = (thing, reach) => Math.hypot(thing.x-at.x,thing.z-at.z) < reach
-  // Down along the line of sight until there is ground, or water, in the way.
-  function land(x, y) {
+  // Down along the line of sight until there is ground, or water, in the way. How far that is.
+  function land(x, y, camera) {
     from.set(x/innerWidth*2-1,1-y/innerHeight*2,-1).unproject(camera)
-    camera.getWorldDirection(way)
+    if (camera.isPerspectiveCamera) way.subVectors(from,camera.position).normalize()
+    else camera.getWorldDirection(way)
     let last = 0
     for (let far = 0; far < 80; far += .3) {
       at.copy(from).addScaledVector(way,far)
@@ -23,23 +27,29 @@ export function poking({camera, burn, flowers, clocks, flock, life, oak, plank, 
         if (at.y > surface(at.x,at.z)) last = middle
         else far_ = middle
       }
-      return true
+      return last
     }
-    return false
+    return Infinity
   }
   // How far the line of sight passes from something.
   const past = point => across.subVectors(point,from).addScaledVector(way,-across.dot(way)).length()
 
+  /* Whether there was anything there to feel it. */
   return (x, y) => {
-    if (!land(x,y)) return
-    for (const fly of flock.flock) if (past(fly.position) < .7 && !fly.seat) flock.shoo(fly,at)
-    if (past(plank.seat) < .7) return plank.nudge(.7)
-    if (past(oak.crown) < 2.1 && at.z < oak.base.z+1.5) {
+    const camera = eye(), inside = camera.isPerspectiveCamera, far = land(x,y,camera)
+    if (!inside && far === Infinity) return false
+    // Through his eyes most things are in front of something, and some of them behind him.
+    const before = inside ? point => { const along = across.subVectors(point,from).dot(way); return along > 0 && along < Math.min(reach,far+1) } : () => true
+    let met = false
+    for (const fly of flock.flock) if (before(fly.position) && past(fly.position) < (inside ? .4 : .7) && !fly.seat) { flock.shoo(fly,inside ? from : at); met = true }
+    if (before(plank.seat) && past(plank.seat) < (inside ? .5 : .7)) { plank.nudge(.7); return true }
+    if (before(oak.crown) && past(oak.crown) < 2.1 && (inside || at.z < oak.base.z+1.5)) {
       // Up in the leaves, and a few come down.
       oak.bump(way.x*.4,way.z*.4,.16)
       life.startle(oak.base,2.5,null,.3)
-      return
+      return true
     }
+    if (inside && far > reach) return met
     const wet = at.y > height(at.x,at.z)+.02
     if (wet || puddles.holds(at.x,at.z)) {
       sparks.landed(at.x,at.z)
@@ -59,5 +69,6 @@ export function poking({camera, burn, flowers, clocks, flock, life, oak, plank, 
       flower.nudge(dx/d*(1.7-d)*1.6,dz/d*(1.7-d)*1.6)
     }
     life.startle(at,1.7,null,.55)
+    return true
   }
 }

@@ -153,10 +153,10 @@ post.glare = fire.glare
 const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer,post),calm)
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y,finger) => spots.touch(x,y,focus,finger), touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
-const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
-const portrait = portraits({renderer, scene, post, scales:[sparks.scale,glowing.scale,drops.scale], night:light.uniforms.night})
-const spots = spotting({eye:() => eyes.on ? eyes.camera : camera, canvas:renderer.domElement, life, butterflies:flock, glowing, wild:() => wild, portraits:portrait, calm,
-  away:() => door.open, click:at => listen.tiny('shutter',at,1)})
+const touched = poking({eye:() => eyes.on ? eyes.camera : camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
+const portrait = portraits({renderer, scene, post, sky:light.uniforms, scales:[sparks.scale,glowing.scale,drops.scale], solid:[...rocks,...oak.trunk,...buried.targets,...blooms,oak.leaves], him:() => him ? [him,...walk.parts] : []})
+const spots = spotting({camera, view, canvas:renderer.domElement, life, butterflies:flock, glowing, solid:[...rocks,...oak.trunk,...buried.targets], him:() => him, wild:() => wild, portraits:portrait, calm,
+  away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,
@@ -303,6 +303,8 @@ function frame(now) {
   stones.update(dt)
   if (gusts.blowing && stones.placed() > 3 && gusts.at(stones.pile) > .8 && Math.random() < dt*.5) stones.topple()
   clocks.update(dt,time,feet(),robot.going,gusts)
+  // His feet are behind whoever looks out of him. What he pushes along in front of him is not.
+  if (eyes.on && robot.pacing > 1.4) clocks.puff(ahead.copy(eyes.camera.position).addScaledVector(robot.going,1.6/robot.pacing),.6,robot.going.x*.4,robot.going.z*.4)
   plank.update(dt,time,body?.update() ?? [],gusts)
   if (plank.knock > .5) mind.shove(plank.from,plank.knock)
   edge.update(dt,time,player,robot.pressing)
@@ -345,11 +347,11 @@ function frame(now) {
     wire.update(dt)
   }
   if (eyes.on && head) {
-    // He screws up his eye a little to take aim.
-    eyes.camera.zoom = 1+.07*fire.charge
-    // To see all of himself in the water he has to look well down into it.
-    const down = mind.peering ? -1.12 : null
-    eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, down})
+    // To see himself in the water he has to look well down into it.
+    const tip = mind.activity === 'mirror' && robot.pacing < .6 ? -.28 : 0
+    // And his nose only comes up to the rim of the nest.
+    const crane = ['hatch','chick'].includes(mind.activity) && robot.pacing < .6 ? .45 : 0
+    eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, tip, crane, shaking:wetness.shaking})
   }
   nearing.look(eyes.on && head ? eyes.camera : null)
   fire.update(dt,head,firing && driven,eyes.on ? eyes.camera : null)
@@ -378,8 +380,8 @@ function frame(now) {
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
   spots.update(dt)
-  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
-  eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, light:1-.6*light.night})
+  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, water:eyes.on ? eyes.water : null})
+  eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, doused:wetness.doused, light:1-.6*light.night})
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready(eyeAt)
   panel.end()

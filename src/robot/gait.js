@@ -131,7 +131,7 @@ export function gait(scene, model, footing) {
     const long = pose.long ? 1.5 : 1
     const swing = THREE.MathUtils.lerp(THREE.MathUtils.lerp(.14, .085, rush), .19 - .05 * rush, calm) * (.4 + .6 * long)
     const lead = THREE.MathUtils.lerp(.065, swing * .5, calm) * long
-    const radius = THREE.MathUtils.lerp(Math.max(.24, speed * lead * 1.9), .24 + .06 * rush, calm)
+    const radius = THREE.MathUtils.lerp(Math.max(pose.long ? .15 : .24, speed * lead * 1.9), .24 + .06 * rush, calm)
     for (const leg of legs) {
       leg.target.copy(leg.rest).applyAxisAngle(up, heading).add(position)
       footing?.(leg.target, position)

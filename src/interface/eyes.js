@@ -13,19 +13,32 @@ const {smoothstep} = THREE.MathUtils
 export function eyes(scene, above, glass, calm) {
   const camera = new THREE.PerspectiveCamera(70,1,.08,150)
   const fog = {near:0, far:0}
-  const ahead = new THREE.Vector3(), turned = new THREE.Euler(0,0,0,'YXZ'), neck = new THREE.Vector3(), to = new THREE.Vector3(), loose = new THREE.Vector3()
+  const ahead = new THREE.Vector3(), turned = new THREE.Euler(0,0,0,'YXZ'), neck = new THREE.Vector3(), to = new THREE.Vector3(), loose = new THREE.Vector3(), facingBy = new THREE.Quaternion()
   let on = false, facing = 0, wide = 70, rise = null
-  // Where the visitor has turned to, and how far that is off when he hands his head over.
-  const look = {yaw:0, pitch:-.1}, carry = {yaw:0, pitch:0}
-  let led = false, own = 0, bent = 0, low = 0, drawn = 0, fast = 0, was = 0, surge = 0
+  // Where the visitor has turned to. And while he looks about by himself, where the picture has
+  // got to: a bird's quick turns of the head are nothing to look out of, so it comes after him.
+  const look = {yaw:0, pitch:-.1}, view = {yaw:0, pitch:0, roll:0, x:0, y:0}
+  let led = false, own = 0, bent = 0, drawn = 0, fast = 0, was = 0, surge = 0
+  // Where a click has sent his look, and for how much longer he peers at something far off.
+  let sent = null, peering = 0, peered = 0
+  // How much further up his neck goes to see into something.
+  let craned = 0
   // A step, or a bump: down, forward and a nod, each on a soft spring.
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
   const steps = [], blink = {age:9, next:6}
-  let shut = 0, closing = 0, wish = null, before = null
+  let shaken = false, shut = 0, closing = 0, wish = null, before = null
   // The ground around him, without its small bumps.
   const floor = ({x,z}) => (height(x-.8,z)+height(x+.8,z)+height(x,z-.8)+height(x,z+.8))/4
   const easing = (rate, dt) => 1-Math.exp(-rate*dt)
+
+  // Never faster than a person would, and gently at both ends.
+  function follow(yaw, pitch, dt) {
+    view.y = clamp(view.y+(wrap(yaw-view.yaw)*25-view.y*10)*dt,-2.3,2.3)
+    view.x = clamp(view.x+((pitch-view.pitch)*25-view.x*10)*dt,-1.5,1.5)
+    view.yaw = wrap(view.yaw+view.y*dt)
+    view.pitch += view.x*dt
+  }
 
   // A foot that comes down is felt, softly, and every other pair a little to the other side.
   function tread(feet, pace, {x,z}) {
@@ -69,7 +82,8 @@ export function eyes(scene, above, glass, calm) {
       on = value
       rise = null
       led = false
-      carry.yaw = carry.pitch = drawn = 0
+      sent = null
+      peering = peered = craned = drawn = 0
       above.shown = on
       glass.clear()
       if (on) { fog.near = scene.fog.near; fog.far = scene.fog.far }
@@ -83,8 +97,28 @@ export function eyes(scene, above, glass, calm) {
     /* Which way and how far up the visitor wants to look, for his head to follow. */
     look,
     turn(x, y) {
+      if (x || y) sent = null
       look.yaw = wrap(look.yaw+x)
       look.pitch = clamp(look.pitch+y,-1.22,1)
+    },
+    /* A click on this spot of the page: his look goes there by itself, unless something else turns
+       it. If it is `far` he screws up his eye to see what it is. */
+    toward(x, y, far) {
+      to.set(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(camera).sub(camera.position)
+      sent = {yaw:Math.atan2(-to.x,-to.z), pitch:clamp(Math.atan2(to.y,Math.hypot(to.x,to.z)),-1.1,.9), age:0}
+      if (calm.matches) return
+      if (far) peering = 1.5
+      else nod.velocity -= .22
+    },
+    /* Whether it is still on its way there. */
+    get sent() { return !!sent },
+    /* How high the water stands that he is looking into, or null if there is none near. */
+    get water() {
+      for (let far = .3; far < 4; far += .3) {
+        const x = camera.position.x-Math.sin(facing)*far, z = camera.position.z-Math.cos(facing)*far
+        if (depthAt(x,z) > .01) return surface(x,z)
+      }
+      return null
     },
     /* How wide he sees, in degrees from top to bottom. */
     get wide() { return wide },
@@ -101,30 +135,42 @@ export function eyes(scene, above, glass, calm) {
       if (force > .7) blink.age = 0
     },
     /* `at` is where he stands, `driven` whether the visitor turns his head, and `room` how
-       much space there is round a spot. `down` is where a scene has him look, if it matters. */
-    update(dt, time, {head, at, driven, feet, pace, going, room, down = null}) {
+       much space there is round a spot. `tip` is how much further up a scene has him look, `crane`
+       how much further his neck goes, and `shaking` whether he is at it like a wet dog. */
+    update(dt, time, {head, at, driven, feet, pace, going, room, tip = 0, crane = 0, shaking = false}) {
       const body = head.parent
-      bent += ((down === null ? 0 : 1)-bent)*easing(4,dt)
-      if (down !== null) low = down
+      if (sent && driven) {
+        sent.age += dt
+        const some = easing(8*Math.min(1,sent.age/.14),dt), left = wrap(sent.yaw-look.yaw)
+        look.yaw = wrap(look.yaw+left*some)
+        look.pitch += (sent.pitch-look.pitch)*some
+        if (Math.hypot(left,sent.pitch-look.pitch) < .004) sent = null
+      }
+      bent += (tip-bent)*easing(4,dt)
       if (!known) unseen(head)
       head.updateWorldMatrix(true,false)
       head.localToWorld(neck.set(0,0,0))
       head.localToWorld(camera.position.copy(lens))
       turned.setFromRotationMatrix(head.matrixWorld,'YXZ')
-      // By himself he holds his head up for whoever is above him. In here that is a little high.
-      const yaw = driven ? look.yaw : turned.y, pitch = driven ? look.pitch : turned.x*(1-.7*bent)-.12*(1-bent)+(low+.17)*bent
-      if (rise !== null && led !== driven) {
-        carry.yaw = wrap(before.yaw-yaw)
-        carry.pitch = before.pitch-pitch
-      }
+      const fresh = rise === null
+      if (fresh || led !== driven) Object.assign(view,fresh ? {yaw:turned.y, pitch:turned.x} : before,{x:0, y:0})
       led = driven
-      carry.yaw *= Math.exp(-6*dt)
-      carry.pitch *= Math.exp(-6*dt)
+      let yaw = look.yaw, pitch = look.pitch
+      if (!driven) {
+        // By himself he holds his head up for whoever is above him. In here that is a little high.
+        follow(turned.y,turned.x-.17+bent,dt)
+        // A good shake would be sickening. A little of it will do, and the drops show the rest.
+        yaw = view.yaw+(shaking && !calm.matches ? .1*wrap(turned.y-view.yaw) : 0)
+        pitch = view.pitch
+        to.subVectors(camera.position,neck).applyQuaternion(head.getWorldQuaternion(facingBy).invert())
+        camera.position.copy(neck).add(to.applyQuaternion(facingBy.setFromEuler(turned.set(pitch+.17-bent,yaw,turned.z))))
+      }
+      view.roll += (turned.z-view.roll)*easing(driven ? 60 : 6,dt)
+      craned += (crane-craned)*easing(2.5,dt)
       own += ((driven ? 1 : 0)-own)*easing(3,dt)
 
       // His steps are felt, but they do not shake the picture.
       const ground = floor(body.position), now = neck.y-ground
-      const fresh = rise === null
       rise = fresh ? now : rise+(now-rise)*easing(16-9*own,dt)
       camera.position.y += ground+rise-neck.y
       // Nor does all of his swinging about over his feet, while somebody else is steering.
@@ -144,7 +190,12 @@ export function eyes(scene, above, glass, calm) {
       for (const one of [sway,push.x,push.z]) one.step(dt,0)
       camera.position.x += Math.cos(yaw)*sway.value+clamp(push.x.value,-.3,.3)
       camera.position.z += -Math.sin(yaw)*sway.value+clamp(push.z.value,-.3,.3)
-      camera.position.y += dip.value
+      camera.position.y += dip.value+craned
+      // Bent right over he cranes his neck, or there would be nothing to see but his own shins.
+      const over = own*smoothstep(-pitch,.3,1.05)
+      camera.position.x += Math.sin(yaw)*.5*over
+      camera.position.z += Math.cos(yaw)*.5*over
+      camera.position.y += .55*over
 
       // Whatever he does with his head, it is never inside anything: his neck gives way.
       let back = 0
@@ -159,28 +210,32 @@ export function eyes(scene, above, glass, calm) {
       const {x,y,z} = camera.position
       camera.position.y = Math.max(y,surface(x,z)+.14+.2*own)
 
-      facing = wrap(yaw+carry.yaw)
-      const up = pitch+carry.pitch
-      if (!driven) { look.yaw = facing; look.pitch = up }
+      facing = wrap(yaw)
+      if (!driven) { look.yaw = facing; look.pitch = pitch }
       const spun = Math.abs(wrap(facing-(before?.yaw ?? facing)))/dt
-      before = {yaw:facing, pitch:up}
+      before = {yaw:facing, pitch}
       // He tips his head into every turn, which from in here tips the whole world.
-      turned.set(up+nod.value,facing,calm.matches ? 0 : turned.z*(.35-.2*own)-sway.value*.4)
+      turned.set(pitch+nod.value,facing,calm.matches ? 0 : view.roll*(.35-.2*own)-sway.value*.4)
       camera.quaternion.setFromEuler(turned)
 
       fast += ((calm.matches ? 0 : smoothstep(pace,4.4,6.6))-fast)*easing(3,dt)
       camera.aspect = innerWidth/innerHeight
-      // Held upright, a phone would be a slit to look through.
-      camera.fov = Math.max(wide,Math.atan(.42/camera.aspect)*360/Math.PI)+3.5*fast
+      peering = Math.max(0,peering-dt)
+      peered += ((peering > 0 ? 1 : 0)-peered)*easing(peering > 0 ? 5 : 2.5,dt)
+      // Held upright, a phone would be a slit to look through, with no room in it for two feet.
+      camera.fov = (Math.max(wide,Math.atan(.42/camera.aspect)*360/Math.PI)+3.5*fast+(camera.aspect < 1 ? 12*over : 0))*(1-.14*peered)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       above.update(dt,time)
       api.spun = spun
+      // A visitor who throws his head about gets them off as well.
+      shaken = shaking || spun > 9
     },
     /* How fast the view is turning. */
     spun:0,
-    /* Lids and drops, last of all. `lid` is how far his own are open, `rain` what comes at him. */
-    over(dt, {time, lid = 1, driven, rain, light}) {
+    /* Lids and drops, last of all. `lid` is how far his own are open, `rain` what comes at him,
+       and `doused` how much came down on him all at once. */
+    over(dt, {time, lid = 1, driven, rain, doused, light}) {
       if (wish !== null) {
         closing = Math.min(1,closing+dt/.17)
         if (closing === 1) { api.on = wish; wish = null }
@@ -194,7 +249,8 @@ export function eyes(scene, above, glass, calm) {
         goal = Math.max(Math.max(0,1-lid)**1.6,blink.age < .15 ? .66 : 0)
         // Asleep there is a slit left, and it goes with his breath.
         goal = Math.min(goal,.9+.035*Math.sin(time*1.4))
-        glass.update(dt,rain*(.55+.45*smoothstep(look.pitch,-.7,.4)),!driven && api.spun > 5 ? 1 : 0)
+        if (doused) glass.splash(Math.ceil(doused*14),1.5)
+        glass.update(dt,rain*(.55+.45*smoothstep(look.pitch,-.7,.4)),shaken ? 1 : 0)
       }
       // A blink is over before they are all the way down. Sleep is not.
       shut += (goal-shut)*easing(goal > shut ? 11 : 15,dt)

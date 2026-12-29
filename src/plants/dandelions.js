@@ -244,6 +244,8 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         tint = vec4(vec3(1.,.985,.94)*light,shown*.88);
         gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
         gl_PointSize = scale*(.17+.07*fract(own*7.7))*mix(.55,1.,smoothstep(0.,.5,age))/(isOrthographic ? 1. : gl_Position.w);
+        // From among them they are small things, and none of them is a fog in front of his eye.
+        if (!isOrthographic) { gl_PointSize *= .75; tint.a *= smoothstep(.4,1.,gl_Position.w); }
       }`,
     fragmentShader:`
       varying vec4 tint;

@@ -70,6 +70,7 @@ nav{transition:opacity .25s,visibility .25s}.thumbs.driven nav{opacity:0;visibil
 #album:hover,#album:focus-visible{transform:translateY(-3px)}#album svg{width:21px;height:21px}
 #album.taking{animation:taken .45s cubic-bezier(.3,1.6,.5,1)}@keyframes taken{40%{transform:scale(1.18) rotate(-6deg)}}
 /* The four corners of a viewfinder. */
+#dot{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff9e8;box-shadow:0 0 0 1px #282d2059;opacity:0;pointer-events:none;transition:opacity .4s}#dot.on{opacity:.75}
 #finder{--c:#fffdf5;position:fixed;left:0;top:0;opacity:0;pointer-events:none;scale:1.5;transition:opacity .35s,scale .7s cubic-bezier(.2,.8,.3,1);filter:drop-shadow(0 0 2px #282d2099);background:linear-gradient(var(--c) 0 0) 0 0/16px 3px,linear-gradient(var(--c) 0 0) 0 0/3px 16px,linear-gradient(var(--c) 0 0) 100% 0/16px 3px,linear-gradient(var(--c) 0 0) 100% 0/3px 16px,linear-gradient(var(--c) 0 0) 0 100%/16px 3px,linear-gradient(var(--c) 0 0) 0 100%/3px 16px,linear-gradient(var(--c) 0 0) 100% 100%/16px 3px,linear-gradient(var(--c) 0 0) 100% 100%/3px 16px;background-repeat:no-repeat}
 #finder.on{opacity:.95;scale:1}#finder i{position:absolute;inset:3px;background:#fffdf5;opacity:0}
 /* The field book. Pages are `--wide` by `--tall`, and what is on them goes by that. */
@@ -175,6 +176,7 @@ nav{z-index:2}
 </nav>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="aim" aria-hidden="true"><i></i><i></i></div>
+<div id="dot" aria-hidden="true"></div>
 <div id="finder" aria-hidden="true"><i></i></div>
 <dialog id="book" tabindex="-1" aria-label="Field book"><div class="bound"></div><button class="back" type="button" aria-label="Page back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button class="on" type="button" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button><button class="close" type="button" aria-label="Close the book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button><p class="told" aria-live="polite"></p><div class="held"></div></dialog>
 <footer><span class="rest"><kbd>W A S D</kbd> / arrows to take over</span><span class="drive">Mouse to aim · Hold to fire</span><span class="touch">Tap to interact<br>Drag to walk<i> · </i>Hold to fire</span></footer><div id="error" role="alert"></div><script type="module" src="/src/main.js"></script></html>

@@ -15,10 +15,19 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   const course = Math.atan2(offset.x,offset.z)
   let clicking = false, aiming = false, aimed = 0
   // Looking out of his eyes: how fast the keys or the stick turn him, what is left of a swipe,
-  // and whether this browser will let him have the mouse.
-  let turning = 0, refused = false, looked = 9
-  const swipe = {x:0, y:0}
+  // and where the button went down and how long ago. Short is a touch, and long is the laser.
+  let turning = 0, looked = 9, press = null, taken = 9
+  const swipe = {x:0, y:0}, short = .2
   const gripped = () => document.pointerLockElement === canvas
+  const dot = document.querySelector('#dot')
+  // Whoever is there has his picture taken. Anything else is touched, and from inside he looks at it.
+  function tap(x, y, finger) {
+    if (door.open || spotted(x,y,finger)) return
+    const met = touched(x,y)
+    if (!eyes.on) return
+    eyes.toward(x,y,!met)
+    looked = 0
+  }
   // The point floats a little in front of the robot, toward the viewer, so looking
   // at it also shows its face.
   const cursor = {point:new THREE.Vector3(), distance:Infinity, still:Infinity, travel:0, present:false}
@@ -51,7 +60,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
       swipe.x = x
       swipe.y = y
     },
-    tap(x,y) { if (!door.open && !spotted(x,y,true) && !eyes.on) touched(x,y) },
+    tap(x,y) { tap(x,y,true) },
     pinch(times) { if (!door.open) glance.by(times) }
   })
   canvas.addEventListener('pointermove', event => {
@@ -73,18 +82,20 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
         if (spotted(event.clientX,event.clientY)) return
         if (!eyes.on && !document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       }
+      if (eyes.on) press = gripped() ? {x:innerWidth/2, y:innerHeight/2, age:0} : {x:event.clientX, y:event.clientY, age:0}
       // The first click through his eyes takes the mouse, and Escape gives it back.
-      if (eyes.on && !gripped()) {
-        canvas.requestPointerLock()?.catch?.(() => {})
-        if (!refused) return
-      }
+      if (eyes.on && !gripped()) canvas.requestPointerLock()?.catch?.(() => {})
       clicking = true
       if (!eyes.on) canvas.setPointerCapture(event.pointerId)
     }
   })
-  document.addEventListener('pointerlockerror',() => { refused = true })
-  document.addEventListener('pointerlockchange',() => { clicking = aiming = refused = false })
-  window.addEventListener('pointerup',event => { if (eyes.on && event.pointerType !== 'touch') clicking = false })
+  document.addEventListener('pointerlockchange',() => { clicking = aiming = false; taken = 0 })
+  window.addEventListener('pointerup',event => {
+    if (!eyes.on || event.pointerType === 'touch') return
+    if (press?.age < short) tap(press.x,press.y)
+    press = null
+    clicking = false
+  })
   canvas.addEventListener('lostpointercapture',event => { if (event.pointerType !== 'touch') clicking = false })
   canvas.addEventListener('contextmenu',event => { if (coarse) event.preventDefault() })
   window.addEventListener('keydown', event => {
@@ -101,19 +112,21 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     keys.add(key)
   })
   window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()))
-  window.addEventListener('blur', () => { keys.clear(); clicking = false; thumb.release() })
+  window.addEventListener('blur', () => { keys.clear(); clicking = false; press = null; thumb.release() })
   const held = (...names) => Number(names.some(key => keys.has(key)))
 
   // Everything but the mouse itself that turns his head while somebody looks out of it.
   function glide(dt) {
-    looked += dt
+    looked = eyes.sent ? 0 : looked+dt
     aimed += dt
+    taken += dt
+    if (press) press.age += dt
     const finger = thumb.aim, ease = 1-Math.exp(-9*dt)
     if (finger) { pointer.set(finger.x/innerWidth*2-1,1-finger.y/innerHeight*2); aiming = true; aimed = 0 }
     // The arrows turn, and so does the stick, a little, for whoever has only one thumb free.
     let goal = 2.1*(held('arrowleft')-held('arrowright'))-(thumb.looking ? 0 : 1.15*touch.x*Math.abs(touch.x)), up = 0
     // Before the mouse has been taken he turns towards it, faster the further out it is.
-    if (aiming && !gripped() && document.body.classList.contains('driven') && (aimed < 1.6 || clicking)) {
+    if (aiming && !gripped() && !eyes.sent && document.body.classList.contains('driven') && (aimed < 1.6 || clicking)) {
       const far = Math.max(0,Math.abs(pointer.x)-.12)/.88
       goal -= Math.sign(pointer.x)*far*far*3.4
       up = (pointer.y*(pointer.y > 0 ? .8 : 1.05)-.1-eyes.look.pitch)*ease*.6
@@ -131,7 +144,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   return {
     cursor, glance, thumb, direction,
     get running() { return keys.has('shift') },
-    get firing() { return clicking || !!thumb.aim && !door.open },
+    get firing() { return clicking && !(eyes.on && press?.age < short) || !!thumb.aim && !door.open },
     /* Whether a finger has asked for him, by resting on somewhere. A mouse button alone
        does not. */
     get calling() { return !!(thumb.aim || thumb.looking || eyes.on && (looked < .1 || turning || clicking)) && !door.open },
@@ -139,6 +152,8 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     read(dt) {
       if (eyes.on) glide(dt)
       else if (gripped()) document.exitPointerLock()
+      // A point to go by, just after he has been given the mouse and then only over somebody.
+      dot.classList.toggle('on',eyes.on && gripped() && (taken < 1.6 || canvas.style.cursor === 'pointer'))
       // From inside the arrows to the sides turn him instead.
       const aside = eyes.on ? [] : ['arrowright','arrowleft']
       direction.set(held('d',aside[0])-held('a',aside[1]),0,held('s','arrowdown')-held('w','arrowup'))
