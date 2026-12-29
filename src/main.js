@@ -145,9 +145,7 @@ const controls = controlling({canvas:renderer.domElement, watcher, coarse, door,
 const {cursor, glance, direction} = controls
 const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const spots = spotting({camera, view, canvas:renderer.domElement, life, butterflies:flock, glowing, solid:[...rocks,...oak.trunk,...buried.targets], him:() => him, calm,
-  away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1), finished() { owed = true }})
-// Whoever has found them all gets a rainbow, as soon as there can be one.
-let owed = false
+  away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,
@@ -351,7 +349,6 @@ function frame(now) {
   if (eyes.on && head) eyes.update(head)
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, sharp:spots.ready})
   spots.update(dt)
-  if (owed && bow.begin(player)) owed = false
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready()
   panel.end()

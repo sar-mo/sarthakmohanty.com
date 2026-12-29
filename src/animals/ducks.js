@@ -593,6 +593,8 @@ export function ducks(world) {
     roam:() => mother.restless*(1-life.now.night)*(1-mother.chill*.5),
     visit:() => tame > .5 && still > 12 && robot.at.x > -16 && robot.at.x < 4.5 && Math.abs(bank(robot.at.x,robot.at.z)) < 2.4 ? .35+.5*mother.restless : 0,
     drink:() => life.now.dawn > .3 && life.now.hour < 10 && clock-(mother.drunk ?? -999) > 240 ? 2 : 0,
+    // Something better a little further along, and she forgets for a moment that she has five.
+    drift:() => clock-(mother.drifted ?? -65) > (flat(mother.at,robot.at) < 8 ? 45 : 95) && life.now.night < .3 && life.weather.rain.value < .1 && brood.every(b => b.mode === 'near') ? 4 : 0,
     sleep:() => life.now.night > .55 ? 3 : 0
   }
   const plans = {
@@ -610,6 +612,14 @@ export function ducks(world) {
       mother.doing = 'travelling'
       mother.gap = pick(gaps)
       plan(goTo(to,.5),...forage(1))
+    },
+    drift() {
+      mother.doing = 'feeding'
+      mother.drifted = clock
+      mother.waitIn = clock+24
+      const x = mother.at.x > -11.8 ? between(-16.2,-15.4) : between(-8.4,-7.6)
+      for (const b of brood) { b.mode = 'stray'; b.thing = distraction(b); b.wait = between(15,22); b.rush = 0; act(b,'idle',9) }
+      plan(goTo({x,z:lane(x,between(-.5,.2))},.5),...forage(3))
     },
     // Close by whoever has kept quiet for long enough.
     visit() {
@@ -693,23 +703,28 @@ export function ducks(world) {
   function copy(name, left, chance) { for (const b of brood) if (b.mode === 'near' && Math.random() < chance) { b.mimic = name; b.mimicFor = left; b.wait = between(.2,1.6) } }
 
   // ---- somebody else's mother ----
-  // Now and then they decide that he is the one to follow. It runs by itself from there:
-  // she always finds out, and always comes for them, whatever he does meanwhile.
-  // A visitor who walks him up to them and lets him stand gets the same.
-  const troop = {on:false, invited:false, courted:0, last:-99, handled:-99, phase:'', t:0, until:0, lost:0, middle:new THREE.Vector3()}
+  // Whoever has been left behind, and finds him right there, takes him for the one to follow.
+  // It never happens under her eyes, and nobody crosses the meadow for it. It runs by itself
+  // from there: she always finds out, and always comes for them, whatever he does meanwhile.
+  const troop = {on:false, staged:false, list:[], beside:0, last:-99, phase:'', t:0, until:0, lost:0, middle:new THREE.Vector3()}
   const heels = new Float32Array(2*240)
   let trod = 0
   const heel = (s, out) => { const k = Math.max(0,Math.min(trod-1,Math.max(trod-240,Math.floor(s))))%240; out.x = heels[k*2]; out.z = heels[k*2+1]; return out }
-  const willing = () => !troop.on && game() && life.now.night < .5 && brood.every(b => b.mode === 'near')
-  function adopt(invited = false) {
-    // She may have been on the point of leaving. Not any more.
-    if (troop.on || mother.mood !== 'calm' || mother.act === 'sleep' || life.now.night > .5 || !brood.every(b => ['near','line','come'].includes(b.mode))) return false
-    Object.assign(troop,{on:true,invited,last:clock,courted:0,phase:'follow',t:0,until:invited ? 38 : 26,lost:0,round:null})
+  const left = () => troop.on || mother.mood !== 'calm' || life.now.night > .5 ? [] : brood.filter(b => ['near','line','stray','realise','come'].includes(b.mode) && flat(b.at,mother.at) > 2.2)
+  // `staged` is when he plays along.
+  function adopt(staged) {
+    const alone = left().sort((a,b) => flat(a.at,robot.at)-flat(b.at,robot.at)), list = alone.filter(b => flat(b.at,robot.at) < (staged ? 3.6 : 3))
+    if (!list.length) return false
+    // Where one goes, the ones beside it go too.
+    for (const one of list) for (const b of alone) if (!list.includes(b) && flat(b.at,one.at) < 2.2) list.push(b)
+    Object.assign(troop,{on:true,staged,list,last:clock,beside:0,phase:'follow',t:0,until:staged ? 18 : 11,lost:0,round:null})
     trod = 0
-    ;[...brood].sort((a,b) => flat(a.at,robot.at)-flat(b.at,robot.at)).forEach((b,i) => {
-      Object.assign(b,{mode:'adopt',rank:i,s:0,mimic:null,on:null,rush:0,hush:.35+i*.28})
+    list.forEach((b,i) => {
+      Object.assign(b,{mode:'adopt',rank:i,s:0,mimic:null,on:null,thing:null,rush:0,hush:.35+i*.28})
       stop(b); act(b,'alarm',2); watch(b,robot.at,2)
     })
+    // Wherever she was going, she gets there before she looks round.
+    mother.bound = mother.step && !mother.step.act ? {x:mother.step.x,z:mother.step.z} : null
     mother.queue = []; mother.step = null; mother.brooding = mother.away = false
     mood('blind')
     return true
@@ -717,16 +732,17 @@ export function ducks(world) {
   function parade(dt) {
     troop.t += dt
     troop.middle.set(0,0,0)
-    for (const b of brood) troop.middle.addScaledVector(b.at,1/brood.length)
+    for (const b of troop.list) troop.middle.addScaledVector(b.at,1/troop.list.length)
     if (troop.phase !== 'follow') return
     // Evenly spaced, however fast he goes.
     if (trod) heel(trod-1,spot); else { spot.x = robot.at.x; spot.z = robot.at.z }
     const gone = Math.hypot(spot.x-robot.at.x,spot.z-robot.at.z), {x,z} = spot
     for (let i = trod ? 1 : 0; i <= gone/.08; i++) { const k = trod%240, t = gone ? i*.08/gone : 0; heels[k*2] = x+(robot.at.x-x)*t; heels[k*2+1] = z+(robot.at.z-z)*t; trod++ }
     // Nobody with legs that short keeps up with a gallop.
-    const far = flat(brood.find(b => !b.rank).at,robot.at)
-    // They try a good deal harder for somebody who came to fetch them.
-    if (troop.invited) { troop.lost = far > 13 ? troop.lost+dt : 0; if (troop.lost > 4) troop.until = 0; return }
+    const far = flat(troop.list[0].at,robot.at)
+    // She notices sooner the further off they are.
+    if (flat(troop.middle,mother.at) > (troop.staged ? 12 : 8)) troop.until = Math.min(troop.until,troop.t)
+    if (!troop.staged) { troop.lost = far > 8 ? troop.lost+dt : 0; if (troop.lost > 2.5) troop.until = 0; return }
     troop.lost = robot.pace > 3.4 || far > 5.5 ? troop.lost+dt : 0
     if (troop.lost > 1.4 || robot.driven || robot.mind?.activity !== 'parade') troop.until = Math.min(troop.until,troop.t+(troop.lost > 1.4 ? 0 : 3))
   }
@@ -753,7 +769,7 @@ export function ducks(world) {
       x = spot.x+sway*Math.cos(b.yaw); z = spot.z-sway*Math.sin(b.yaw)
       gap = Math.max(0,limit-b.s)*.08+flat(spot,at)
     }
-    const speed = gap < .14 ? 0 : clamp(gap*1.5+(robot.pace ?? 0)*.75,.25,troop.invited ? 4.4 : 2.5)
+    const speed = gap < .14 ? 0 : clamp(gap*1.5+(robot.pace ?? 0)*.75,.25,troop.staged ? 2.5 : 3)
     b.rush = speed > 1.3 && b.afloat < .5 ? 1 : 0
     if (speed) { if (b.act !== 'idle') act(b,'idle',9); return go(b,x,z,speed) }
     // He has stopped. What now?
@@ -817,22 +833,23 @@ export function ducks(world) {
   const calling = () => brood.forEach(b => { if (b.mode !== 'ride') { b.mode = 'come'; b.wait = b.hush = between(0,b === late ? 1.8 : .6); b.on = null } })
 
   function sense() {
-    if (robot.driven) troop.handled = clock
     if (troop.on) return
-    const {at} = mother
-    // Visitors come at a run, and she takes them all off first. It is afterwards, when he is
-    // still standing there, that the small ones wonder.
-    if (clock-troop.handled < 25 && clock-troop.last > 75 && (robot.pace ?? 0) < .6 && flat(at,robot.at) < 7.5 && life.now.night < .5 && ['calm','alarm','lead'].includes(mother.mood)) {
-      if ((troop.courted += .2) > .9) { mood('calm'); if (adopt(true)) return }
-    } else troop.courted = 0
+    // She cannot see to the ones she has left behind. They only wonder at him, if he is close
+    // and in no hurry, and then somebody has to be the first to go along.
+    const alone = left()
+    if (clock-troop.last > 45 && (robot.pace ?? 0) < 2.2 && alone.some(b => flat(b.at,robot.at) < 3)) {
+      if ((troop.beside += .2) > .9 && robot.mind?.activity !== 'parade' && adopt(false)) return
+    } else troop.beside = 0
+    // With her mind on something else she only minds what comes near herself.
+    const heedless = clock-(mother.drifted ?? -99) < 25
     let min = 99
     closest = null
-    for (const b of family) { const d = flat(b.at,robot.at); if (d < min) { min = d; closest = b } }
+    for (const b of family) { const d = alone.includes(b) || heedless && flat(b.at,mother.at) > .9 ? 99 : flat(b.at,robot.at); if (d < min) { min = d; closest = b } }
     near = min
     const pace = robot.pace ?? 0
     // The faster he comes the sooner they go, tame or not.
     const bolt = 1.5+.4*Math.min(pace,6.5)
-    const keepOff = lerp(3,.95,tame)+pace*(1-.45*tame)
+    const keepOff = (lerp(3,.95,tame)+pace*(1-.45*tame))*(heedless ? .55 : 1)
     if (mother.mood === 'calm' && near < keepOff) {
       danger.x = robot.at.x; danger.z = robot.at.z
       if (pace > 1.5 && near < bolt) flee()
@@ -939,6 +956,7 @@ export function ducks(world) {
         return
       // Head down, tail up, and none the wiser.
       case 'blind':
+        if (mother.bound && flat(mother.bound,at) > .3 && t < 14) { const to = route(mother,mother.bound.x,mother.bound.z); act(mother,'idle',.1); go(mother,to.x,to.z,.5); return }
         stop(mother,sideOn())
         if (mother.left < 0 || !['upend','dabble','peck'].includes(mother.act)) act(mother,land() ? 'peck' : mother.act === 'upend' ? 'dabble' : 'upend',between(1.6,2.6))
         if (troop.t > troop.until) { mood('miss'); act(mother,'alarm',2) }
@@ -954,7 +972,7 @@ export function ducks(world) {
         const to = robot.pace < .6 && flat(robot.at,troop.middle) < 4 ? robot.at : troop.middle, d = flat(to,at)
         go(mother,to.x,to.z,clamp(d*1.3,.6,2.1))
         if (mother.afloat > .5 && Math.random() < dt*20) spray(mother,2,.8,1.2)
-        if (d < 1.45 || t > 9) { mother.rush = 0; mood('scold'); act(mother,'hiss',9) }
+        if (d < 1.45 || t > 14) { mother.rush = 0; mood('scold'); act(mother,'hiss',9) }
         return
       }
       case 'scold':
@@ -1073,6 +1091,8 @@ export function ducks(world) {
         else if (bank(x,z) < .9) go(b,x,z,.3)
         else stop(b)
         b.wait -= dt
+        // There is always something else.
+        if (arrived && b.wait > 3 && Math.random() < dt*.3) { b.thing = distraction(b); act(b,'idle',9) }
         if (mother.pause > 0) b.wait = Math.min(b.wait,1.4)
         // Where did everybody go?
         if (b.wait < 0) { b.mode = 'realise'; b.wait = between(.45,.75); act(b,'alarm',2); stop(b) }
@@ -1212,8 +1232,10 @@ export function ducks(world) {
     family:{mother,late,brood,get tame() { return tame }},
     /* The game of following him. */
     troop:{
-      get on() { return troop.on }, get ready() { return willing() }, get middle() { return troop.middle }, get mood() { return mother.mood },
-      begin:() => adopt(), wait:visited,
+      get on() { return troop.on }, get ready() { const alone = left(); return alone.length > 2 && alone.some(b => flat(b.at,robot.at) < 6) }, get left() { return left() }, get tail() { return troop.list.at(-1) }, get middle() { return troop.middle }, get mood() { return mother.mood },
+      begin:() => adopt(true),
+      /* They are busy, and she goes on ahead. */
+      wait() { for (const b of left()) b.wait = Math.max(b.wait,1.5) },
       /* She looks up. */
       call() { troop.until = Math.min(troop.until,troop.t) },
       /* Round him, on whichever side they are. */

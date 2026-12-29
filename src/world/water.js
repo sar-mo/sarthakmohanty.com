@@ -189,7 +189,7 @@ export function water(sky, sparks, stones) {
         const deep = inside(x,z,1) ? depthAt(x,z) : 0, top = surface(x,z), wet = deep > .004 && sole < top+.012
         if (wet && !foot.wet) {
           // In it goes, as hard as he is going.
-          const force = pressed(Math.max(pace,foot.quick*.4),deep)
+          const force = pressed(Math.max(pace,foot.quick*.12),deep)
           push(x,z,.14+.06*force,(1.6+3.6*force)*(.85+.3*Math.random()))
           splash.at(x,top+.02,z,{force,depth:deep,dx,dz})
         } else if (wet && moving > .35) {

@@ -601,7 +601,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         if (over > .012 && up < over) {
           // In it: the leg shoulders water aside, and a step makes a splash.
           if (down && !foot.down) {
-            const force = pressed(foot.pace*.55,over)
+            const force = pressed(foot.pace*.25,over)
             shore.push(position.x,position.z,.11+.3*Math.min(.45,over),(1.2+3*force)*between(.75,1.25))
             splash.at(position.x,position.y-up-.185+over+.02,position.z,{force,depth:over,dx:foot.dx,dz:foot.dz})
           } else if (pace > .5) shore.push(position.x,position.z,.15,Math.min(3.4,pace*.8)*dt*16)

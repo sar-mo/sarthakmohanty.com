@@ -16,12 +16,15 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
     if (now.clock-keptAt < 3) return kept
     keptAt = now.clock
     kept = null
-    const {at} = ducks().family.mother, up = [8.4,5.7,3.6,1.6,-.4].map(along), spot = new THREE.Vector3()
+    const alone = ducks().troop.left, at = new THREE.Vector3()
+    if (!alone.length) return null
+    for (const b of alone) at.addScaledVector(b.at,1/alone.length)
+    const up = [8.4,5.7,3.6,1.6,-.4].map(along), spot = new THREE.Vector3()
     const clear = (a,b) => { for (let t = 0; t <= 1; t += .5/Math.max(.5,flat(a,b))) if (!free(spot.lerpVectors(a,b,t),.2) || bank(spot.x,spot.z) < .4) return false; return true }
     if (!up.every((p,i) => !i || clear(up[i-1],p))) return null
     let least = Infinity
     for (let i = 0; i < 160; i++) {
-      const a = random()*2*Math.PI, r = 2.8+random()*2.2, start = new THREE.Vector3(at.x+Math.sin(a)*r,0,at.z+Math.cos(a)*r)
+      const a = random()*2*Math.PI, r = 1.8+random()*1.9, start = new THREE.Vector3(at.x+Math.sin(a)*r,0,at.z+Math.cos(a)*r)
       const half = new THREE.Vector3().lerpVectors(start,up[0],.5).add(spot.set(random()-.5,0,random()-.5).multiplyScalar(3))
       const cost = flat(start,half)+flat(half,up[0])+.4*flat(start,player)+(visible(start) ? 0 : 3)
       if (cost < least && wet(half.x,half.z) > .8 && clear(start,start) && clear(start,half) && clear(half,up[0])) { least = cost; kept = [start,half,...up] }
@@ -35,15 +38,17 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
       *parade() {
         const list = ducks() && course()
         if (!list) return
-        const {troop} = ducks()
-        const {mother, late} = ducks().family
+        const {troop, family:{mother}} = ducks()
+        const first = troop.left[0]
+        if (!first) return
         keptAt = -9
-        intent.gaze = mother.at
+        intent.gaze = first.at
         intent.eye = 1.3
-        // Before she has noticed him, they have.
-        const near = () => flat(player,mother.at) < 7.6
+        // Their mother is off somewhere with her head under water.
+        const near = () => troop.left.some(b => flat(player,b.at) < 2.2)
         yield* during(travel(list[0],3,.15,near),() => troop.wait())
-        if (!near() || !troop.begin()) return
+        if (!troop.begin()) return
+        const late = troop.tail
         intent.height = -.2
         yield* travel(list[0],1.3,.1)
         const frame = intent.frame = {at:new THREE.Vector3(), close:1.9, share:.5}
@@ -51,7 +56,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         const them = troop.middle.clone()
         // Both him and all of them, however long the line gets.
         const watch = dt => { frame.at.lerp(troop.middle,1-Math.exp(-3*dt)).setY(troop.middle.y+.3); them.copy(troop.middle).y += 1.75 }
-        frame.at.copy(mother.at)
+        frame.at.copy(troop.middle)
         const act = run => during(run,watch)
         intent.gaze = late.at
         intent.face = Math.atan2(player.x-late.at.x,player.z-late.at.z)

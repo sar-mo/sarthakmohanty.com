@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { flood, height, surface, tide } from './terrain.js'
 import { glowing } from '../drawing/stencil.js'
 import { above } from './burn.js'
+import { spatter } from './spatter.js'
 
 const limit = 1000
 
@@ -95,6 +96,7 @@ export function embers(scene) {
   points.renderOrder = 3
   scene.add(points)
 
+  const marks = spatter(scene)
   const motes = []
   const fires = []
   const between = (a,b) => a+Math.random()*(b-a)
@@ -156,6 +158,7 @@ export function embers(scene) {
         for (; fire.grey > 1; fire.grey--) somewhere((x,y,z) => smoke(x,y,z))
         if (fire.age > 5) fires.splice(i,1)
       }
+      marks.update(dt)
       let count = 0
       let flying = 0, falling = 0
       for (let i = motes.length-1; i >= 0; i--) {
@@ -163,7 +166,13 @@ export function embers(scene) {
         mote.age += dt
         const t = mote.age/mote.life
         const hit = mote.falls && mote.vy < 0 && mote.y < surface(mote.x,mote.z)+.02
-        if (hit) this.landed?.(mote.x,mote.z)
+        if (hit) {
+          this.landed?.(mote.x,mote.z)
+          const {x,z,size,tone} = mote, top = surface(x,z)
+          marks.land(x,top,z,size,top > height(x,z)+.015,tone)
+          // A fat one breaks up, and the bits jump once more.
+          if (size > .045 && motes.length < limit-2) for (let n = 0; n < 2; n++) add({x,y:top+.03,z,vx:mote.vx*.3+between(-.4,.4),vy:between(.5,1),vz:mote.vz*.3+between(-.4,.4),life:.7,size:size*.42,phase:0,smoke:false,tone,falls:true})
+        }
         if (t >= 1 || hit) { motes.splice(i,1); continue }
         const drag = Math.exp(-(mote.smoke ? .7 : mote.tone ? .35 : 2.4)*dt)
         if (mote.falls) mote.vy -= 10*dt
@@ -179,7 +188,7 @@ export function embers(scene) {
         if (mote.falls) {
           bead.setXYZW(falling,mote.x,mote.y,mote.z,mote.size*(1-.35*t))
           course.setXYZ(falling,mote.vx,mote.vy,mote.vz)
-          dye.setXYZW(falling++,mote.tone.r,mote.tone.g,mote.tone.b,.86*(1-t**4))
+          dye.setXYZW(falling++,mote.tone.r,mote.tone.g,mote.tone.b,.86*(1-t**8))
           continue
         }
         if (mote.smoke) {

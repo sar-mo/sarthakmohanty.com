@@ -175,8 +175,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         else if (young.idle) things.chick = {at:nest.at, want:1.2*wants('chick',0,190)*THREE.MathUtils.smoothstep(since('hatch'),50,90), far:9}
       }
       const troop = now.wild.ducks?.troop
-      // Early on, for few people stay long, and after that only once in a while.
-      if (troop?.ready && now.clock > 22 && (last.parade === undefined || since('parade') > 480) && (last.rainbow === undefined || since('rainbow') > 120) && march.course()) things.parade = {at:now.wild.ducks.family.mother.at, want:last.parade === undefined ? 7 : 1.6, far:15}
+      // Only when they have been left by themselves, and he is close by as it is.
+      if (troop?.ready && (last.parade === undefined || since('parade') > 300) && (last.rainbow === undefined || since('rainbow') > 120) && march.course()) things.parade = {at:troop.left[0].at, want:5, far:7}
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
@@ -229,7 +229,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     rests = 0
     // A little way off, with a butterfly about: that is how it finds it.
     const away = flat(thing.at,player)
-    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
+    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin','parade'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
       flies.find(fly => flat(fly.position,player) < 5.8 && flat(fly.position,player) > .9)
     if (guide && random() < .85) {
       start('follow',guide,guided(name,thing))

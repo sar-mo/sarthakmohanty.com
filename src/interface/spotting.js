@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { book as binding, caption, pages } from './book.js'
+import { book as binding, pages } from './book.js'
 
 /*
  * Touch an animal and it has its picture taken, and goes in the book. There is no mode
@@ -9,7 +9,7 @@ import { book as binding, caption, pages } from './book.js'
 const flying = ['butterfly','firefly','bird','gull']
 const patience = {first:6, next:11, lasts:2.4}
 
-export function spotting({camera, view, canvas, life, butterflies, glowing, solid, him, calm, away, click, finished}) {
+export function spotting({camera, view, canvas, life, butterflies, glowing, solid, him, calm, away, click}) {
   const finder = document.querySelector('#finder')
   const point = new THREE.Vector3(), ray = new THREE.Raycaster()
   const crop = document.createElement('canvas')
@@ -29,14 +29,13 @@ export function spotting({camera, view, canvas, life, butterflies, glowing, soli
     all = life.all.filter(animal => pages[animal.kind]).map(animal => ({
       kind:animal.kind, at:animal.at, size:animal.size,
       get hidden() { return 'shown' in animal ? !animal.shown : animal.hidden || animal.here === false },
-      get doing() { return Number(animal.asleep) > .5 ? 'asleep' : animal.doing },
       // It does something back, or at least looks up.
       touched(from) { if (!animal.reply?.()) animal.startled?.(from,.13,'hello') }
     }))
     all.push(...insects)
     return all
   }
-  const book = binding({finished})
+  const book = binding()
 
   // Where it is on the page, and how large, or nothing if it is not in the picture.
   const spot = {x:0, y:0, size:0}
@@ -62,6 +61,7 @@ export function spotting({camera, view, canvas, life, butterflies, glowing, soli
   function under(x, y) {
     const near = []
     for (const animal of everybody()) {
+      if (book.has(animal.kind)) continue
       const at = locate(animal)
       if (!at) continue
       const far = Math.hypot(at.x-x,at.y-y)
@@ -93,27 +93,26 @@ export function spotting({camera, view, canvas, life, butterflies, glowing, soli
       pen.globalCompositeOperation = 'source-over'
     }
     const print = crop.toDataURL('image/jpeg',.88)
-    const {kind,doing} = animal, news = book.add(kind,doing,print), said = caption(kind,doing)
+    book.add(animal.kind,print)
     hint.animal = null
     click(animal.at)
     animal.touched(from)
     frame({x:x+wide/2,y:y+wide/2},wide)
     finder.animate([{opacity:1,scale:1.12},{opacity:1,scale:1,offset:.25},{opacity:0,scale:1}],520)
-    post(print,`${pages[kind][0]}${news === 'star' ? ' ★' : ''}`,said,x,y,wide,() => {
-      book.count(news)
-      if (news && !calm.matches) book.button.animate([{scale:1},{scale:1.22},{scale:.95},{scale:1}],420)
+    post(print,pages[animal.kind][0],x,y,wide,() => {
+      book.count()
+      if (!calm.matches) book.button.animate([{scale:1},{scale:1.22},{scale:.95},{scale:1}],420)
     })
   }
   // The print is held up for long enough to read what is written under it, and then goes
   // into the book by itself.
-  function post(print, name, note, x, y, wide, landed) {
-    const card = document.createElement('div'), title = document.createElement('b'), line = document.createElement('span'), image = new Image()
-    const across = Math.max(148,wide), tall = across+(note ? 46 : 30)
+  function post(print, name, x, y, wide, landed) {
+    const card = document.createElement('div'), title = document.createElement('b'), image = new Image()
+    const across = Math.max(148,wide), tall = across+30
     image.src = print
     image.alt = ''
     title.textContent = name
-    line.textContent = note
-    card.append(image,title,line)
+    card.append(image,title)
     card.className = 'print'
     const left = Math.max(10,Math.min(innerWidth-across-10,x+wide/2-across/2)), top = Math.max(10,Math.min(innerHeight-tall-10,y+wide/2-across/2))
     card.style.cssText = `left:${left}px;top:${top}px;width:${across}px;height:${tall}px`

@@ -40,15 +40,16 @@ A visitor can take over at any moment, so nobody else's story may hang on a scen
 
 Touching an animal takes its picture and puts it in the book: `interface/spotting.js` finds who is there, `interface/book.js` keeps count. It never pulls him out of what he is doing.
 
-- One of a kind is enough. To put another kind in the book, add it to `pages` in `book.js`, with a flat shape for before it is found, and to `about`, with where to look and what it is worth catching it at. That one is a star. Captions come from its `doing`.
+- One of a kind is enough. To put another kind in the book, add it to `pages` in `book.js`, with a flat shape for before it is found, and to `where`, with where to look. A kind that is in the book cannot be photographed again: touching it is only touching it.
 - Give it `shown` if it is not always there to be seen. It answers with `reply()`, or by being a little startled.
-- Finding all of them brings out a rainbow. Nothing says how it works. A viewfinder settles on somebody now and then until the first picture, and that is all.
+- Nothing says how it works. A viewfinder settles on somebody now and then until the first picture, and that is all.
 
 ## Water
 
 - `terrain.js` says where water stands and how deep: `surface`, `depthAt`. `streambed.js` lays the pebbles and the rocks of the steps in the stream, which are `falls` in `terrain.js`.
-- `water.js` moves the puddles and the stream, and `sea.js` the shore. Waves are quick over deep water and slow over shallow. `splash.js` is what a foot throws up, for both.
+- `water.js` moves the puddles and the stream, and `sea.js` the shore. Waves are quick over deep water and slow over shallow. `splash.js` is what a foot throws up, for both, and `spatter.js` is where the drops come down.
 - Ducks go down the step above the pond. Going up, their mother flutters over it and the small ones walk round, so the far bank there has to stay clear.
+- The ducklings only follow him when their mother has left them behind and he is right beside them. She comes back for them.
 
 ## Weather
 

@@ -2,8 +2,8 @@ import { keep, recall } from '../keep.js'
 
 /*
  * The book of everybody who has been spotted: a print of each kind, or the shape of
- * one that has not been found yet, and where to look for it. One of a kind is enough.
- * Most of them also have something that is worth catching them at, and that is a star.
+ * one that has not been found yet, and where to look for it. One of a kind is enough:
+ * whoever is in the book is left in peace.
  */
 // How each is called. Drawn as flat shapes, like everything else here.
 export const pages = {
@@ -22,35 +22,27 @@ export const pages = {
   chick:['Chick','M24 6l7 6 5 11 0 9-5 7-7 3-7-3-5-7 0-9 5-11z']
 }
 
-// Where to find one, and what to catch it at: how that is called, and what it is doing then.
-const about = {
-  rabbit:['By the burrows, east of the oak','washing its face',['wash']],
-  bird:['Around the big oak','having a bath',['bathe']],
-  butterfly:['Wherever there are flowers'],
-  duck:['On the pond','fast asleep',['asleep']],
-  duckling:['Never far from their mother','following the robot',['adopt']],
-  gull:['Down by the sea','fast asleep',['asleep']],
-  crab:['On the sand, if you stand still','showing off its claw',['wave','duel']],
-  snail:['On the stones, and more of them after rain','climbing',['climbing']],
-  worm:['Comes up when it rains'],
-  firefly:['After dark'],
-  spider:['In its web, by the old garden','spinning',['spin']],
-  chick:['There is an egg in the oak']
+// Where to find one.
+const where = {
+  rabbit:'By the burrows, east of the oak',
+  bird:'Around the big oak',
+  butterfly:'Wherever there are flowers',
+  duck:'On the pond',
+  duckling:'Never far from their mother',
+  gull:'Down by the sea',
+  crab:'On the sand, if you stand still',
+  snail:'On the stones, and more of them after rain',
+  worm:'Comes up when it rains',
+  firefly:'After dark',
+  spider:'In its web, by the old garden',
+  chick:'There is an egg in the oak'
 }
-// What the rest of them may be up to. What is not here is not worth a word.
-const words = {
-  asleep:'asleep', graze:'grazing', grazing:'grazing', chew:'having a bite', eat:'having a bite', feed:'having a bite', feeding:'having a bite', forage:'looking for lunch', crop:'having a bite',
-  listen:'all ears', rest:'resting', resting:'resting', stretch:'stretching', dig:'digging', peek:'peeking out', bolt:'running for it', sing:'singing', call:'calling', drink:'having a drink',
-  preen:'preening', preening:'preening', brood:'on the nest', weave:'building a nest', flying:'in the air', soar:'in the air', away:'in the air', paddle:'paddling', line:'in line', ride:'getting a lift',
-  tuck:'under a wing', near:'with its mother', travelling:'on her way', shut:'not at home', puddle:'at the puddle', held:'in trouble', carried:'in trouble', hunt:'hunting', hub:'waiting', out:'out for a walk'
-}
-export const caption = (kind, doing) => about[kind][2]?.includes(doing) ? about[kind][1] : words[doing] ?? ''
 
-export function book({finished}) {
+export function book() {
   const button = document.querySelector('#album'), sheet = document.querySelector('#book'), page = sheet.querySelector('ul'), one = sheet.querySelector('figure'), score = sheet.querySelector('p'), tally = button.querySelector('i')
   const found = recall('spotted',{}), kinds = Object.keys(pages)
   let fading
-  const have = () => kinds.filter(kind => found[kind]).length, stars = () => kinds.filter(kind => found[kind]?.star).length
+  const have = () => kinds.filter(kind => found[kind]).length
   const make = (name, text = '') => Object.assign(document.createElement(name),{textContent:text})
 
   function picture(kind) {
@@ -64,12 +56,11 @@ export function book({finished}) {
       const cell = make('li'), look = make('button')
       look.type = 'button'
       look.append(picture(kind),make('b',pages[kind][0]))
-      if (found[kind]?.star) look.append(make('i','★'))
       look.addEventListener('click',() => show(kind))
       cell.append(look)
       return cell
     }))
-    score.textContent = `${have()} of ${kinds.length}${stars() ? `, and ${stars()} ★` : ''}`
+    score.textContent = `${have()} of ${kinds.length}`
     show(null)
     button.classList.remove('counting')
     if (!sheet.open) sheet.showModal()
@@ -80,9 +71,7 @@ export function book({finished}) {
     page.hidden = score.hidden = !!kind
     one.hidden = !kind
     if (!kind) return
-    const [where,wish] = about[kind], entry = found[kind]
-    one.replaceChildren(picture(kind),make('b',pages[kind][0]+(entry?.star ? ' ★' : '')),
-      make('span',!entry ? where : entry.star || !wish ? entry.note ?? '' : `Can you catch one ${wish}?`))
+    one.replaceChildren(picture(kind),make('b',pages[kind][0]),make('span',found[kind] ? '' : where[kind]))
   }
   one.addEventListener('click',() => show(null))
   button.addEventListener('click',() => { open(); button.blur() })
@@ -93,19 +82,14 @@ export function book({finished}) {
     get open() { return sheet.open },
     /* Nobody has been spotted yet. */
     get empty() { return !have() },
-    /* The newest print is the one that is kept, unless there was a star on the last.
-       Says whether there is anything new about this one: 'kind', 'star' or nothing. */
-    add(kind, doing, print) {
-      const old = found[kind], star = !!about[kind][2]?.includes(doing)
-      if (old?.star && !star) return ''
-      found[kind] = {print,note:caption(kind,doing),star}
+    has:kind => kind in found,
+    add(kind, print) {
+      found[kind] = {print}
       keep('spotted',found)
-      if (!old && have() === kinds.length) finished()
-      return !old ? 'kind' : star && !old.star ? 'star' : ''
     },
     /* Says how far along that is, for a moment. */
-    count(news) {
-      tally.textContent = news === 'star' ? `${stars()} ★` : `${have()} of ${kinds.length}`
+    count() {
+      tally.textContent = `${have()} of ${kinds.length}`
       button.classList.add('counting')
       clearTimeout(fading)
       fading = setTimeout(() => button.classList.remove('counting'),2200)

@@ -15,16 +15,16 @@ export function splashing(sparks, shade) {
     /* `depth` in metres, `force` from 0 to 1, and which way and how fast it came. */
     at(x, y, z, {force, depth, dx = 0, dz = 0}) {
       const shallow = 1-smoothstep(depth,.04,.24), tongues = 2+Math.floor(Math.random()*5), turn = between(0,6.3), wild = between(.75,1.3)
-      const count = Math.round((8+58*force*force)*lerp(1,.75,shallow)*wild), pace = Math.hypot(dx,dz) || 1, lean = Math.min(1.6,pace*.28)
+      const count = Math.round((3+62*force*force)*lerp(1,.75,shallow)*wild), pace = Math.hypot(dx,dz) || 1, lean = Math.min(1.6,pace*.28)*Math.min(1,force*1.5)
       for (let i = 0; i < count; i++) {
         const a = Math.random()*6.283, tongue = .5+.5*Math.cos(a*tongues+turn), k = Math.sqrt(Math.random())
-        const out = lerp(.55+.75*force,.8+1.9*force,shallow)*(.4+.6*k)*(.45+.75*tongue)*wild
-        const up = lerp(1.1+2.7*force,.7+1.2*force,shallow)*(.35+.65*k)*(.4+.75*tongue)*between(.85,1.2)
-        const rim = .1+.09*force, size = lerp(.045+.075*Math.random()**2,.03+.045*Math.random()**2,shallow)*(.8+.5*force)*(1.15-.5*k)
+        const out = lerp(.3+force,.4+2.2*force,shallow)*(.4+.6*k)*(.45+.75*tongue)*wild
+        const up = lerp(.6+3.2*force,.4+1.5*force,shallow)*(.35+.65*k)*(.4+.75*tongue)*between(.85,1.2)
+        const rim = .1+.09*force, size = lerp(.045+.075*Math.random()**2,.03+.045*Math.random()**2,shallow)*(.6+.75*force)*(1.15-.5*k)
         sparks.droplet(x+Math.cos(a)*rim,y,z+Math.sin(a)*rim,Math.cos(a)*out+dx/pace*lean*between(.3,1.1),up,Math.sin(a)*out+dz/pace*lean*between(.3,1.1),shade(between(.95,1.6)),1.3,size)
       }
       if (force > .55) for (let i = 0; i < 2; i++) sparks.steam(x+between(-.2,.2),y+between(.05,.25),z+between(-.2,.2),shade(1.15),between(.1,.2))
-      if (depth > .13 && force > .4) jets.push({x:x+dx/pace*.08,y,z:z+dz/pace*.08,wait:between(.1,.17),force:force*wild})
+      if (depth > .13 && force > .5) jets.push({x:x+dx/pace*.08,y,z:z+dz/pace*.08,wait:between(.1,.17),force:force*wild})
     },
     /* A foot coming out again, and what runs off it. */
     drip(x, y, z, much) {
@@ -46,4 +46,4 @@ export function splashing(sparks, shade) {
   }
 }
 // How hard a foot goes in at a walk, or at a run. In a film of water there is little to throw.
-export const pressed = (pace, depth) => clamp(.24+pace*.13,0,1)*(.55+.45*smoothstep(depth,.02,.16))
+export const pressed = (pace, depth) => clamp(.08+pace*.12,0,1)*(.55+.45*smoothstep(depth,.02,.16))
