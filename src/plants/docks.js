@@ -146,7 +146,7 @@ export function docks(world) {
       },
       update(dt, time) {
         age += dt
-        const rain = life.weather.rain.value, squall = wind?.at(mesh.position) ?? 0
+        const rain = life.weather.rain.value, squall = wind?.at(state === 'worn' ? robot.at : mesh.position) ?? 0
         let ask = 0, hang = -.15
         if (state === 'gone' || state === 'growing') {
           // Nobody sees where it went. The next one waits for rain, and then does not wait long.
