@@ -3,6 +3,7 @@ import { coastShader, falls, flood, floodShader, run, streamShader } from '../te
 import { shoreShader } from '../shore.js'
 import { surge, surgeShader } from '../surge.js'
 import { wake } from '../streambed.js'
+import { spray } from './spray.js'
 
 /*
  * A strip of the beach on which foam lives. Every frame it is worked out from what it was a
@@ -41,6 +42,10 @@ const water = `
   vec2 flow;
   // How hard the water is beaten white here.
   float beaten;
+  // A number that runs across the threads the foam lies in.
+  float grain() { return s; }
+  // Every swell brings its own.
+  const float swells = 1.;
   void ask(vec2 at) {
     s = mix(${strip.from.toFixed(2)},${strip.to.toFixed(2)},at.x);
     z = (at.y*2.-1.)*${strip.along.toFixed(1)};
@@ -62,16 +67,17 @@ const water = `
 
     // Going over, and for a moment after. Some stretches of it more than others.
     float patchy = .5+.5*sin(z*1.3+wave.z*9.+.8*sin(z*.53))*sin(z*.71-wave.z*5.);
-    beaten = (1.-smoothstep(1.7,3.3,s))*smoothstep(-.2,.5,s)*smoothstep(.22,.6,wave.z)*smoothstep(0.,.12,wave.y)*exp(-wave.y*1.5)*mix(.6,1.,patchy);
-    beaten = max(beaten,smoothstep(.2,.36,wave.x)*(1.-smoothstep(2.2,3.6,s))*smoothstep(-.3,.6,s)*.8);
+    beaten = (1.-smoothstep(1.7,3.3,s))*smoothstep(-.2,.5,s)*smoothstep(.1,.45,wave.z)*smoothstep(0.,.12,wave.y)*exp(-wave.y*1.5)*mix(.6,1.,patchy);
+    beaten = max(beaten,smoothstep(.16,.32,wave.x-.05*patchy)*(1.-smoothstep(2.2,3.6,s))*smoothstep(-.3,.6,s)*.8);
     // A wave from a shot, where it is steep enough to break.
     beaten = max(beaten,smoothstep(.8,1.5,length(surgeSlope(place)))*smoothstep(.1,.25,lifted)*mix(.4,.8,patchy));
     beaten = max(beaten,covered && rushing > .15 ? exp(-over*4.5)*mix(.5,1.,patchy)*smoothstep(.15,.6,rushing) : 0.);
-    // Whatever stands in the water froths it up as it goes by.
+    // Whatever stands in the water froths it up as it goes by, a bit here and a bit there.
+    float dabs = smoothstep(.34,.62,soft(vec2(s,z)*4.+vec2(seaTime*.5,-seaTime*.4)));
     if (covered) for (int i = 0; i < ${most}; i++) {
       if (stands[i].w <= 0.) continue;
       float ring = max(0.,length(vec2(s-flood*11.-stands[i].x,z-stands[i].y))-stands[i].z);
-      beaten = max(beaten,exp(-ring*ring*90.)*stands[i].w*(.35+.5*smoothstep(.05,.3,wave.x)+.3*min(1.,abs(rushing))));
+      beaten = max(beaten,exp(-ring*ring*70.)*stands[i].w*dabs*(.35+.5*smoothstep(.05,.3,wave.x)+.3*min(1.,abs(rushing))));
     }
   }
 `
@@ -85,6 +91,8 @@ const running = `
   ${streamShader}
   const vec2 falls[${falls.length}] = vec2[](${falls.map(f => `vec2(${f.x.toFixed(2)},${f.drop.toFixed(2)})`).join(',')});
   float s, z, over, rushing, now_, beaten;
+  float grain() { return z*.95; }
+  const float swells = 0.;
   bool covered;
   vec2 flow;
   void ask(vec2 at) {
@@ -162,7 +170,7 @@ export function tank(wide, tall, fragmentShader, uniforms) {
 }
 
 /* The strip itself, and the stream. `life` is the shader that says what becomes of each spot. */
-export function tide({sea, shore, brook, clock, sky, coarse}, life, cell = coarse ? .06 : .042) {
+export function tide({sea, shore, brook, clock, sky, sparks, coarse}, life, cell = coarse ? .06 : .042) {
   const shader = (water, wide, tall, span, cell, fine) => `
     layout(location = 0) out vec4 now;
     in vec2 at;
@@ -171,6 +179,8 @@ export function tide({sea, shore, brook, clock, sky, coarse}, life, cell = coars
     const float grid = ${cell.toFixed(4)}, fine = ${fine.toFixed(2)};
     ${common}
     ${water}
+    // Foam pulled wide apart is soon gone: so many seconds older for each it is pulled.
+    float worse(float dt) { return dt*(1.+2.6*clamp(dFdx(flow.x)/(span.x*cell.x),0.,3.)); }
     ${life}
   `
   const wide = Math.round((strip.to-strip.from)/cell), tall = Math.round(strip.along*2/cell)
@@ -184,7 +194,7 @@ export function tide({sea, shore, brook, clock, sky, coarse}, life, cell = coars
   const runs = {clock, wakeMap, bores, cloudMap:sky.cloudMap, brim:sky.brim, was:{value:null}, dt:{value:0}, pop:{value:0}}
   const bed = tank(long,across,shader(running,long,across,[course.to-course.from,course.wide*2],small,.5),runs)
 
-  const before = new Float32Array(rows).fill(NaN), half = THREE.DataUtils.toHalfFloat
+  const throws = spray({sparks,sky}), before = new Float32Array(rows).fill(NaN), half = THREE.DataUtils.toHalfFloat
   // Bubbles go a few at a time, so many times a second however fast it is drawn.
   const popping = (uniform, time) => {
     const next = Math.floor(time*5)
@@ -209,6 +219,7 @@ export function tide({sea, shore, brook, clock, sky, coarse}, life, cell = coars
       edges.needsUpdate = true
       uniforms.dt.value = dt
       popping(uniforms.pop,sea.time)
+      throws(dt,middle-reach,middle+reach,sea.time)
       const y = Math.floor(from/cell)
       pool.step(renderer,0,y,wide,Math.max(1,Math.min(tall,Math.ceil(to/cell))-y))
     },
@@ -229,5 +240,12 @@ export function tide({sea, shore, brook, clock, sky, coarse}, life, cell = coars
 export const tideShader = `
   uniform sampler2D foamMap, brookFoam;
   vec2 onTide(float s, float z) { return vec2((s-(${strip.from.toFixed(2)}))/${(strip.to-strip.from).toFixed(2)},z/${(strip.along*2).toFixed(1)}+.5); }
+  // Where the water ends it holds itself up in a bead, here and there.
+  bool beaded(float s, float edge, float z) { return s < .4 && edge > .12 && s+edge < .075*soft(vec2(z*2.6,3.))*smoothstep(.2,.45,soft(vec2(z*.9,11.))); }
+  // Tumbling down the front of a wave it has the light behind it.
+  float tumbling(float tone, vec3 wave) { return wave.y > 2.2 && wave.x > .13 ? max(.1,tone-.36) : tone; }
+  // What lies on the sand. While water is over it the sea draws it.
+  float bared(vec2 q) { return step(.5,texture2D(foamMap,q).w); }
+  const vec2 tideMetre = vec2(${(1/(strip.to-strip.from)).toFixed(6)},${(1/strip.along/2).toFixed(6)}), courseMetre = vec2(${(1/(course.to-course.from)).toFixed(6)},${(1/course.wide/2).toFixed(6)});
   vec2 onCourse(vec2 way) { return vec2((way.x-(${course.from.toFixed(1)}))/${(course.to-course.from).toFixed(1)},way.y/${(course.wide*2).toFixed(2)}+.5); }
 `

@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import { lace } from './foams/lace.js'
+import { rafts } from './foams/rafts.js'
+import { threads } from './foams/threads.js'
+import { layers } from './foams/layers.js'
 
 /*
  * White water, wherever it is: on the sea, on the sand, or down the steps of the stream.
@@ -61,18 +64,25 @@ const current = `
   }
   // It is a small stream, and so are its clumps.
   vec3 foamOnBrook(vec2 way, float amount, float time, vec2 sunny) { return vec3(suds(vec2(way.x+time*.4,way.y)*2.1,amount,.8,sunny),0.); }
+`
+const cords = `
   // Each cord is a run of short strokes, going faster the further it has dropped.
   vec2 foamOverStep(vec2 way, float past, float held, float drop, float time) {
     float cord = floor(way.y/.075+drop*31.), luck = dice(vec2(cord,3.)), go = past*3.2+time*(1.5+.6*luck)+luck*7., bit = dice(vec2(cord,floor(go)));
     return held*(.55+drop) > .2+.5*bit*luck ? vec2(1.,.15+.85*bit) : vec2(0.);
   }
+`
+const onSand = `
   vec2 foamOnSand(vec2 p, float amount) { vec2 raft = suds(p,amount*.7,.35,vec2(.6,.8)); return vec2(raft.x*.6*smoothstep(.1,.4,amount),raft.y); }
 `
 
 export const foams = {
-  current:{shader:current},
+  current:{shader:current+cords+onSand},
   // These live on the water and are carried by it. See `foams/`.
-  lace:{...lace,shader:current.split('vec3 foamOnSea')[0]+lace.shader+current.slice(current.indexOf('// Each cord')).split('vec2 foamOnSand')[0]}
+  lace:{...lace,shader:lace.shader+cords},
+  rafts:{...rafts,shader:rafts.shader+cords},
+  threads:{...threads,shader:threads.shader+cords},
+  layers:{...layers,shader:layers.shader+cords}
 }
 
 // What the living ones keep, for whoever draws the sea, the sand and the stream.
@@ -103,13 +113,13 @@ export const foam = {
   render(renderer, dt, focus, reach) {
     if (!living) return
     living.render(renderer,dt,focus,reach)
-    uniforms.foamMap.value = living.map
+    uniforms.foamMap.value = living.map ?? null
   },
   /* The same for the stream. */
   brook(renderer, dt, focus, reach) {
     if (!living?.brook) return
     living.brook(renderer,dt,focus,reach)
-    uniforms.brookFoam.value = living.runs
+    uniforms.brookFoam.value = living.runs ?? null
   },
   /* For a material with `#include <foam>` in it, so that it changes along with the choice. */
   wears(material) {

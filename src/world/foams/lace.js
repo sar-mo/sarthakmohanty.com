@@ -1,4 +1,4 @@
-import { course, strip, tide, tideShader } from './tide.js'
+import { tide, tideShader } from './tide.js'
 
 /*
  * Foam as a skin that tears. It is there or not there, with a pull along its edges like
@@ -6,13 +6,13 @@ import { course, strip, tide, tideShader } from './tide.js'
  * holes widen and run into each other until only threads are left, and those snap and
  * draw themselves up into drops.
  */
-const life = `
+export const life = `
   // x: the skin. y: its age. z: how it is heaped.
   void main() {
     ask(at);
     vec2 from = at-flow*dt/span, p = vec2(s,z)/fine;
     vec4 here = texture(was,from);
-    float skin = here.x, age = here.y+dt*(covered ? 1. : 1.5)/sqrt(fine);
+    float skin = here.x, age = here.y+worse(dt)*(covered ? 1. : 1.5)/sqrt(fine);
     float beside = texture(was,from+vec2(cell.x,0.)).x+texture(was,from-vec2(cell.x,0.)).x+texture(was,from+vec2(0.,cell.y)).x+texture(was,from-vec2(0.,cell.y)).x;
     // Where a lot of it lies together it tears, and what is left alone holds on. So a sheet
     // opens into a net, the net into threads, and the threads into drops.
@@ -38,7 +38,7 @@ const life = `
     skin = mix(skin,1.,born*(1.-exp(-dt*16.)));
     age *= 1.-born*(1.-exp(-dt*9.));
     float heap = mix(here.z,ragged,born*(1.-exp(-dt*6.)));
-    now = vec4(clamp(skin,0.,1.),min(age,60.),heap,1.);
+    now = vec4(clamp(skin,0.,1.),min(age,60.),heap,covered ? 0. : 1.);
   }
 `
 
@@ -59,14 +59,15 @@ export const lace = {
   vec3 foamOnSea(vec2 p, float s, float edge, float amount, vec3 wave, float time, vec2 sunny) {
     vec2 q = onTide(s,p.y);
     if (q.x > .995) return vec3(0.);
-    vec3 raft = skinAt(foamMap,q,vec2(-sunny.x,sunny.y)*vec2(${(1/(strip.to-strip.from)).toFixed(6)},${(1/strip.along/2).toFixed(6)}),.07);
+    vec3 raft = skinAt(foamMap,q,vec2(-sunny.x,sunny.y)*tideMetre,.07);
+    raft.y = tumbling(raft.y,wave);
     // The water's own edge, where it holds itself up in a bead.
-    if (s < .4 && edge > .12 && s+edge < .01+.05*soft(vec2(p.y*2.6,3.))) raft = vec3(1.,1.,0.);
+    if (beaded(s,edge,p.y)) raft = vec3(1.,1.,0.);
     return raft;
   }
-  vec2 foamOnSand(vec2 p, float amount) { return skinAt(foamMap,onTide(seaward(p),p.y),vec2(-.6,.8)*vec2(${(1/(strip.to-strip.from)).toFixed(6)},${(1/strip.along/2).toFixed(6)}),.07).xy*vec2(.8,1.); }
+  vec2 foamOnSand(vec2 p, float amount) { vec2 q = onTide(seaward(p),p.y); return bared(q)*skinAt(foamMap,q,vec2(-.6,.8)*tideMetre,.07).xy*vec2(.8,1.); }
   vec3 foamOnBrook(vec2 way, float amount, float time, vec2 sunny) {
-    return skinAt(brookFoam,onCourse(way),sunny*vec2(${(1/(course.to-course.from)).toFixed(6)},${(1/course.wide/2).toFixed(6)}),.045);
+    return skinAt(brookFoam,onCourse(way),sunny*courseMetre,.045);
   }
   `,
   makes:world => tide(world,life)
