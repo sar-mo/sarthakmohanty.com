@@ -10,13 +10,11 @@ export const waded = {value:0}
 export function soaking({weather, sparks, tree, sky, random = Math.random}) {
   const between = (a, b) => a+random()*(b-a), spot = new THREE.Vector3(), tone = new THREE.Color()
   const pale = () => tone.copy(sky.direct.value).multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(between(.95,1.35)).clone()
-  let due = 0, spray = 0, throwing = 0, shaking = false, poured = 0, doused = 0
+  let due = 0, spray = 0, throwing = 0, shaking = false
   return {
     get value() { return drench.value },
     /* A bucketful, from above or below. */
-    douse(amount) { drench.value = Math.min(1,drench.value+amount); poured += amount },
-    /* How much of that was just now. */
-    get doused() { return doused },
+    douse(amount) { drench.value = Math.min(1,drench.value+amount) },
     /* Like a wet dog: how hard he is at it, from 0 to 1. Said again every frame. */
     shake(force) { throwing = force },
     get shaking() { return shaking },
@@ -27,8 +25,6 @@ export function soaking({weather, sparks, tree, sky, random = Math.random}) {
       const rain = weather.rain.value
       const out = rain > .01 && !tree.roof(player.x,player.z)
       drench.value = Math.max(0,Math.min(1,drench.value+(out ? rain*dt/16 : -dt/95)-throwing*dt*.55))
-      doused = poured
-      poured = 0
       if (!head) return
       if (throwing > 0) {
         spray += dt*150*throwing*Math.min(1,drench.value*1.6)

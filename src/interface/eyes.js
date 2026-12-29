@@ -10,7 +10,7 @@ import { spring } from '../robot/spring.js'
 const lens = new THREE.Vector3(0,.39,-.9)
 const {smoothstep} = THREE.MathUtils
 
-export function eyes(scene, above, glass, calm) {
+export function eyes(scene, above, shutters, calm) {
   const camera = new THREE.PerspectiveCamera(70,1,.08,150)
   const fog = {near:0, far:0}
   const ahead = new THREE.Vector3(), turned = new THREE.Euler(0,0,0,'YXZ'), neck = new THREE.Vector3(), to = new THREE.Vector3(), loose = new THREE.Vector3(), facingBy = new THREE.Quaternion()
@@ -29,7 +29,7 @@ export function eyes(scene, above, glass, calm) {
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
   const steps = [], blink = {age:9, next:6}
-  let shaken = false, shut = 0, closing = 0, wish = null, before = null, held = 0
+  let shut = 0, closing = 0, wish = null, before = null, held = 0
   // The ground around him, without its small bumps.
   const floor = ({x,z}) => (height(x-.8,z)+height(x+.8,z)+height(x,z-.8)+height(x,z+.8))/4
   const easing = (rate, dt) => 1-Math.exp(-rate*dt)
@@ -63,8 +63,6 @@ export function eyes(scene, above, glass, calm) {
     const weight = .35+.65*smoothstep(pace,.5,5)
     dip.velocity -= .4*weight
     sway.velocity += .12*weight*landed
-    // Going through water at a trot, some of it gets up here.
-    if (pace > 2.2 && surface(x,z)-height(x,z) > .1 && Math.random() < .2) glass.splash(1)
   }
 
   // His own head is never in the picture, wherever the view has had to draw back to. It still
@@ -96,7 +94,6 @@ export function eyes(scene, above, glass, calm) {
       sent = null
       peering = peered = craned = drawn = 0
       above.shown = on
-      glass.clear()
       if (on) clear()
       else Object.assign(scene.fog,fog)
     },
@@ -250,14 +247,11 @@ export function eyes(scene, above, glass, calm) {
       camera.updateMatrixWorld()
       above.update(dt,time)
       api.spun = spun
-      // A visitor who throws his head about gets them off as well.
-      shaken = shaking || spun > 9
     },
     /* How fast the view is turning. */
     spun:0,
-    /* Lids and drops, last of all. `lid` is how far his own are open, `rain` what comes at him,
-       and `doused` how much came down on him all at once. */
-    over(dt, {time, lid = 1, driven, rain, doused, light}) {
+    /* His lids, last of all. `lid` is how far his own are open. */
+    over(dt, {time, lid = 1, driven, light}) {
       if (wish !== null) {
         closing = Math.min(1,closing+dt/.17)
         if (closing === 1 && !(wish && held === null)) { api.on = wish; wish = null; held = 4 }
@@ -273,14 +267,12 @@ export function eyes(scene, above, glass, calm) {
         goal = Math.max(Math.max(0,1-lid)**1.6,blink.age < .15 ? .66 : 0)
         // Asleep there is a slit left, and it goes with his breath.
         goal = Math.min(goal,.9+.035*Math.sin(time*1.4))
-        if (doused) glass.splash(Math.ceil(doused*14),1.5)
-        glass.update(dt,rain*(.55+.45*smoothstep(look.pitch,-.7,.4)),shaken ? 1 : 0)
       }
       // A blink is over before they are all the way down. Sleep is not.
       shut += (goal-shut)*easing(goal > shut ? 11 : 15,dt)
       const turn = closing*closing*(3-2*closing)
-      glass.close(Math.max(on ? shut : 0,turn),light)
-      glass.render()
+      shutters.close(Math.max(on ? shut : 0,turn),light)
+      shutters.render()
     }
   }
   return api

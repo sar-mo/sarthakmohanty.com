@@ -404,7 +404,7 @@ function frame(now) {
   foam.brook(renderer,dt,focus,eyes.on ? 16 : camera.right/Math.min(1,glance.zoom)+3)
   spots.update(dt)
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
-  eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, doused:wetness.doused, light:1-.6*light.night})
+  eyes.over(dt,{time, lid:mind?.lid, driven, light:1-.6*light.night})
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready(eyeAt)
   panel.end()
