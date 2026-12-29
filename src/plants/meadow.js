@@ -215,7 +215,7 @@ export function meadow(scene, sky) {
     transform.updateMatrix()
     pieces.push(painted(pick(r > .2 ? chipped : chips,x,z),transform.matrix,new THREE.Color(color),r > .3 ? .8 : 0))
     boulders.push({x,z,r})
-    if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8+.62))
+    if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8+.62,height(x,z)+r))
   }
   // Stones lie in company where the stream bends, one or two big ones and then
   // smaller, some with their feet in the water. Between them the bank is clear.
@@ -240,7 +240,7 @@ export function meadow(scene, sky) {
     if (list === small) bed.push(painted(pebble,transform.matrix,new THREE.Color(color),0))
     else pieces.push(painted(pick(chipped,x,z),transform.matrix,new THREE.Color(color),r > .3 ? .7 : 0))
     standing.push({x,z,r,top:y+r*flat*.8})
-    if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8+.62))
+    if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8+.62,height(x,z)+r))
   }
   for (const {x,z,r,top,turn} of steps) {
     transform.position.set(x,top-.17,z)
@@ -285,7 +285,9 @@ export const boulders = []
 export const hull = .8
 
 /* Something round to walk around. The radius already includes the robot. */
-export const post = (center, radius) => ({center, radius, gap(x, z, normal) {
+/* `crest` is how high up it ends, for a head that could go by above it. Some also
+   say with `berth` how much closer than the body a head may come. */
+export const post = (center, radius, crest) => ({center, radius, crest, gap(x, z, normal) {
   const dx = x-center.x, dz = z-center.z, d = Math.hypot(dx,dz) || .001
   normal?.set(dx/d,0,dz/d)
   return d-radius
@@ -313,10 +315,11 @@ export function rockCollision(rocks) {
     const center = rock.getWorldPosition(new THREE.Vector3())
     const points = rock.geometry.attributes.position
     const loop = []
-    let far = 0
+    let far = 0, crest = -Infinity
     for (let i = 0; i < points.count; i++) {
       vertex.fromBufferAttribute(points,i).applyMatrix4(rock.matrixWorld)
       loop.push([vertex.x,vertex.z])
+      crest = Math.max(crest,vertex.y)
       far = Math.max(far,Math.hypot(vertex.x-center.x,vertex.z-center.z))
     }
     const edges = outline(loop)
@@ -337,9 +340,9 @@ export function rockCollision(rocks) {
       normal?.set(nx,0,nz)
       return near
     }
-    return {center,far,edge}
+    return {center,far,edge,crest}
   })
-  const obstacles = outlines.map(({center,far,edge}) => ({center, radius:far+1.26, gap(x, z, normal) {
+  const obstacles = outlines.map(({center,far,edge,crest}) => ({center, radius:far+1.26, crest, gap(x, z, normal) {
     // Most rocks are nowhere near.
     const rough = Math.hypot(x-center.x,z-center.z)-far-hull
     if (rough > .5) { normal?.set(1,0,0); return rough }

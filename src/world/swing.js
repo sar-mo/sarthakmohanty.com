@@ -115,7 +115,7 @@ export function swing(scene, tree) {
     /* Room for the plank to move, for anyone who can choose where to walk. */
     obstacle:post(rest.clone().setY(0),1.15),
     /* Nobody fits between the ropes. */
-    core:post(rest.clone().setY(0),.82),
+    core:Object.assign(post(rest.clone().setY(0),.82),{berth:.1}),
     /* How hard it hit someone's body this frame, and which way it bounced. */
     knock:0, from:new THREE.Vector3(),
     /* How far out it is along a direction, and how fast it is going that way. */

@@ -38,7 +38,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const body = {
     height:spring(0,2,.5), lean:spring(0,2,.7), neck:spring(0,2.4,.55), shift:spring(0,2,.75), eye:spring(1,3,.7)
   }
-  const pose = {calm:1, fuss:false, height:0, twist:0, tilt:new THREE.Vector3(), shift:new THREE.Vector3(), paw:null}
+  const pose = {calm:1, fuss:false, long:false, height:0, twist:0, tilt:new THREE.Vector3(), shift:new THREE.Vector3(), paw:null}
   const velocity = new THREE.Vector3()
   const desired = new THREE.Vector3()
   const pivot = new THREE.Vector3()
@@ -86,6 +86,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   let hush = 0
   let glance = {yaw:0, pitch:-.08, timer:0}
   let controlled = false
+  // Whoever has the controls is looking out from inside, and nods his head for him.
+  let inside = false
 
   const relax = () => {
     Object.assign(intent,{goal:null, speed:2, reach:.2, gaze:null, yaw:null, pitch:null, face:null,
@@ -392,6 +394,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     get seat() { return !controlled && now.clock < now.hosting ? perch : quiet > 1.2 && (current?.name === 'guest' || now.clock-(last.guest ?? -99) > 45) ? perch : null },
     heading:yaw,
     lantern:1,
+    /* How far his eye is open. */
+    lid:1,
     get asleep() { return now.dreaming && !controlled && current?.name === 'nap' },
     /* Whoever it is with, so that both can be kept in the picture. */
     get beside() { return !controlled && current?.name === 'company' && now.watched && inSight(now.watched) ? now.watched.at : null },
@@ -436,6 +440,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         velocity.set(0,0,0)
         pose.calm = 0
         pose.fuss = false
+        pose.long = inside
         // Driven into the end of the rainbow, he cannot help showing that he likes it.
         if (bow?.entered) { perk(2.2); body.eye.velocity += 22; now.wiggle = .7; say?.('happy') }
       } else {
@@ -489,10 +494,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         const calm = 1 - .55*THREE.MathUtils.smoothstep(velocity.length(),2.2,3.6)
         pose.calm += (calm-pose.calm)*(1-Math.exp(-8*dt))
         pose.fuss = intent.fuss
+        pose.long = false
       }
 
       // The chassis shares part of the head's pitch, so the neck never folds.
-      const nod = controlled ? 0 : clamp(intent.lean - look.pitch.value*.38,-.28,.34)
+      const nod = controlled && !inside ? 0 : clamp(intent.lean - look.pitch.value*.38,-.28,.34)
       const calmly = !controlled && !attention.on && ['scan','pause','greet','guest','settle','nap'].includes(current?.name)
       quiet = calmly && velocity.length() < .05 ? quiet+dt : 0
       // Creep toward whatever the chin is meant to reach.
@@ -513,7 +519,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       body.lean.step(dt,nod)
       body.shift.step(dt,intent.shift+stretch.shift-.12*charge)
       const fold = Math.abs(look.pitch.value+body.lean.value)
-      body.neck.step(dt,intent.neck + (controlled ? 0 : .5*fold + .25*Math.abs(look.roll.value)))
+      body.neck.step(dt,intent.neck + (controlled && !inside ? 0 : .5*fold + .25*Math.abs(look.roll.value)))
       hush += ((intent.still || controlled ? 0 : 1)-hush)*(1-Math.exp(-5*dt))
       now.wiggle = Math.max(0,now.wiggle-dt)
       floorLevel += ((intent.low && !controlled ? -.8 : -.52)-floorLevel)*(1-Math.exp(-5*dt))
@@ -572,18 +578,19 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       body.height.velocity -= 1.6
     },
 
-    /* Direct mouse aim while someone is driving. */
-    aim(dt, target, quick = 36) {
+    /* Direct mouse aim while someone is driving. From inside, `up` is how far up he looks. */
+    aim(dt, target, quick = 36, up = null) {
+      inside = up !== null
       look.yaw.velocity = look.pitch.velocity = look.roll.velocity = 0
       const from = look.yaw.value
       if (target !== null) look.yaw.value += wrap(target-look.yaw.value)*(1-Math.exp(-quick*dt))
       const settle = Math.exp(-22*dt)
-      look.pitch.value *= settle
+      look.pitch.value = inside ? up+(look.pitch.value-up)*settle : look.pitch.value*settle
       // Tips into a turn.
       const swing = clamp(wrap(look.yaw.value-from)/dt*.035,-.16,.16)
       look.roll.value += (swing-look.roll.value)*(1-Math.exp(-10*dt))
       fixation.yaw = look.yaw.value
-      fixation.pitch = 0
+      fixation.pitch = up ?? 0
     },
 
     /* Pose the head and its parts once the chassis has moved. */
@@ -611,7 +618,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       droop += ((controlled ? 1 : intent.squint ? .42 : intent.lid)-droop)*(1-Math.exp(-(intent.lid < 1 ? 4 : 14)*dt))
       const lid = droop*(eyelid.age < .17 ? 1 - .92*Math.sin(Math.PI*eyelid.age/.17) : 1)
       const bright = Math.max(.4,body.eye.step(dt,controlled ? 1.15+1.5*glare : intent.eye))
-      eye.scale.y = lid
+      eye.scale.y = this.lid = lid
       const dark = sky?.night.value ?? 0
       eye.material.emissiveIntensity = lamp.emissive*bright*(1+.5*dark)
       this.lantern = lid*bright

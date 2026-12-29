@@ -14,14 +14,18 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   const pivot = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3()
   const course = Math.atan2(offset.x,offset.z)
   let clicking = false, aiming = false, aimed = 0
-  // Where a finger has turned his eyes: which way, and how far up.
-  let bearing = 0, tipped = 0
+  // Looking out of his eyes: how fast the keys or the stick turn him, what is left of a swipe,
+  // and whether this browser will let him have the mouse.
+  let turning = 0, refused = false, looked = 9
+  const swipe = {x:0, y:0}
+  const gripped = () => document.pointerLockElement === canvas
   // The point floats a little in front of the robot, toward the viewer, so looking
   // at it also shows its face.
   const cursor = {point:new THREE.Vector3(), distance:Infinity, still:Infinity, travel:0, present:false}
   const cursorPixel = new THREE.Vector2()
 
   function sight(event) {
+    if (gripped()) return
     if (cursor.present) {
       cursor.travel += Math.hypot(event.clientX-cursorPixel.x,event.clientY-cursorPixel.y) * 2 * camera.top / innerHeight
     }
@@ -30,6 +34,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     cursor.still = 0
   }
   function track(event) {
+    if (gripped()) return
     pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2)
     aiming = event.pointerType !== 'touch'
     aimed = 0
@@ -41,13 +46,22 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     push(x,y) { touch.set(x,y) },
     looks:() => eyes.on,
     look(x,y) {
-      bearing -= x*.006
-      tipped = THREE.MathUtils.clamp(tipped-y*.005,-1,1)
+      looked = 0
+      eyes.turn(-x*.0055,-y*.0045)
+      swipe.x = x
+      swipe.y = y
     },
     tap(x,y) { if (!door.open && !spotted(x,y,true) && !eyes.on) touched(x,y) },
     pinch(times) { if (!door.open) glance.by(times) }
   })
-  canvas.addEventListener('pointermove', event => { if (event.pointerType !== 'touch') track(event) })
+  canvas.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch') return
+    track(event)
+    // Some browsers now and then report a jump that nobody made.
+    if (!gripped() || Math.hypot(event.movementX,event.movementY) > 260) return
+    looked = 0
+    eyes.turn(-event.movementX*.0021,-event.movementY*.0019)
+  })
   // A click or a tap is nothing to do with the robot. It carries on. What is under it
   // may mind.
   canvas.addEventListener('pointerdown', event => {
@@ -59,10 +73,19 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
         if (spotted(event.clientX,event.clientY)) return
         if (!eyes.on && !document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       }
+      // The first click through his eyes takes the mouse, and Escape gives it back.
+      if (eyes.on && !gripped() && !refused) {
+        pointer.set(0,0)
+        aiming = false
+        return canvas.requestPointerLock()?.catch?.(() => { refused = true })
+      }
       clicking = true
-      canvas.setPointerCapture(event.pointerId)
+      if (!gripped()) canvas.setPointerCapture(event.pointerId)
     }
   })
+  document.addEventListener('pointerlockerror',() => { refused = true })
+  document.addEventListener('pointerlockchange',() => { if (!gripped()) clicking = false })
+  window.addEventListener('pointerup',event => { if (event.pointerType !== 'touch') clicking = false })
   canvas.addEventListener('lostpointercapture',event => { if (event.pointerType !== 'touch') clicking = false })
   canvas.addEventListener('contextmenu',event => { if (coarse) event.preventDefault() })
   window.addEventListener('keydown', event => {
@@ -80,7 +103,31 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   })
   window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()))
   window.addEventListener('blur', () => { keys.clear(); clicking = false; thumb.release() })
-  const held = (key, arrow) => Number(keys.has(key) || keys.has('arrow'+arrow))
+  const held = (...names) => Number(names.some(key => keys.has(key)))
+
+  // Everything but the mouse itself that turns his head while somebody looks out of it.
+  function glide(dt) {
+    looked += dt
+    aimed += dt
+    const finger = thumb.aim, ease = 1-Math.exp(-9*dt)
+    if (finger) { pointer.set(finger.x/innerWidth*2-1,1-finger.y/innerHeight*2); aiming = true; aimed = 0 }
+    // The arrows turn, and so does the stick, a little, for whoever has only one thumb free.
+    let goal = 2.1*(held('arrowleft')-held('arrowright'))-(thumb.looking ? 0 : 1.15*touch.x*Math.abs(touch.x)), up = 0
+    // Before the mouse has been taken he turns towards it, faster the further out it is.
+    if (aiming && !gripped() && document.body.classList.contains('driven') && (aimed < 1.6 || clicking)) {
+      const far = Math.max(0,Math.abs(pointer.x)-.12)/.88
+      goal -= Math.sign(pointer.x)*far*far*3.4
+      up = (pointer.y*(pointer.y > 0 ? .8 : 1.05)-.1-eyes.look.pitch)*ease*.6
+    }
+    turning += (goal-turning)*ease
+    if (Math.abs(turning) < .002) turning = 0
+    // A swipe runs on for a moment after the finger has gone.
+    const left = Math.exp(-9*dt)
+    swipe.x *= left
+    swipe.y *= left
+    if (thumb.looking) eyes.turn(turning*dt,up)
+    else eyes.turn(turning*dt-swipe.x*.0055*.5,up-swipe.y*.0045*.5)
+  }
 
   return {
     cursor, glance, thumb, direction,
@@ -88,19 +135,17 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     get firing() { return clicking || !!thumb.aim && !door.open },
     /* Whether a finger has asked for him, by resting on somewhere. A mouse button alone
        does not. */
-    get calling() { return !!(thumb.aim || thumb.looking) && !door.open },
-    /* How far up or down the visitor would like to look, from -1 to 1. A finger drags it
-       there, and it stays. */
-    get lift() {
-      return document.body.classList.contains('thumbs') ? tipped : pointer.y
-    },
+    get calling() { return !!(thumb.aim || thumb.looking || eyes.on && (looked < .1 || turning)) && !door.open },
     /* Which way to go, over the ground. Nowhere, until the visitor has come in. */
-    read() {
-      if (!thumb.looking) bearing = eyes.facing
-      direction.set(held('d','right')-held('a','left'),0,held('s','down')-held('w','up'))
+    read(dt) {
+      if (eyes.on) glide(dt)
+      else if (gripped()) document.exitPointerLock()
+      // From inside the arrows to the sides turn him instead.
+      const aside = eyes.on ? [] : ['arrowright','arrowleft']
+      direction.set(held('d',aside[0])-held('a',aside[1]),0,held('s','arrowdown')-held('w','arrowup'))
       direction.x += touch.x
       direction.z += touch.y
-      direction.applyAxisAngle(camera.up,eyes.on ? eyes.facing : course).clampLength(0,1)
+      direction.applyAxisAngle(camera.up,eyes.on ? eyes.look.yaw : course).clampLength(0,1)
       if (door.open) direction.set(0,0,0)
       return direction.lengthSq() > .001
     },
@@ -120,6 +165,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     },
     /* Turns the head: after the mouse while that is in use, else the way it goes. */
     aim(dt, {head, mind, drive, fire, firing}) {
+      if (eyes.on) return mind.aim(dt,eyes.look.yaw,45,THREE.MathUtils.clamp(eyes.look.pitch,-.5,.45))
       head.getWorldPosition(pivot).project(camera)
       const finger = thumb.aim
       if (finger) { pointer.set(finger.x/innerWidth*2-1,1-finger.y/innerHeight*2); aiming = true; aimed = 0 }
@@ -129,8 +175,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
       const z = (pivot.y - pointer.y) * camera.top * offset.length() / offset.y
       aimed += dt
       const watching = aiming && (aimed < 1.6 || firing || fire.charge > 0)
-      // Through his own eyes, he keeps turning towards the pointer, faster the further out it is.
-      const angle = thumb.looking ? bearing : watching && eyes.on ? eyes.facing-pointer.x*Math.abs(pointer.x)*.16 : watching ? Math.hypot(x,z) > .24 ? Math.atan2(-x,-z) + course : null
+      const angle = watching ? Math.hypot(x,z) > .24 ? Math.atan2(-x,-z) + course : null
         : drive.length() > .8 ? Math.atan2(-drive.x,-drive.z) : null
       mind.aim(dt,angle,watching ? 30 : 9)
     }

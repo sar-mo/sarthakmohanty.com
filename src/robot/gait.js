@@ -10,7 +10,7 @@ const upperLength = .42
 const lowerLength = 1.25
 
 // Neutral pose for direct control. The idle behavior supplies its own.
-const neutral = {calm:0, fuss:false, height:0, twist:0, tilt:new THREE.Vector3(), shift:new THREE.Vector3()}
+const neutral = {calm:0, fuss:false, long:false, height:0, twist:0, tilt:new THREE.Vector3(), shift:new THREE.Vector3()}
 
 export function gait(scene, model, footing) {
   const metal = color => new THREE.MeshStandardMaterial({ color, roughness: .72, ...solid })
@@ -127,8 +127,10 @@ export function gait(scene, model, footing) {
     const rush = Math.min(1, speed / 6.5)
     // A steady trot: opposite feet move together, and each pair is down before
     // the other lifts. A foot lands as far ahead as it leaves behind.
-    const swing = THREE.MathUtils.lerp(THREE.MathUtils.lerp(.14, .085, rush), .19 - .05 * rush, calm)
-    const lead = THREE.MathUtils.lerp(.065, swing * .5, calm)
+    // From inside he takes longer strides, or it would be a patter and no walk.
+    const long = pose.long ? 1.5 : 1
+    const swing = THREE.MathUtils.lerp(THREE.MathUtils.lerp(.14, .085, rush), .19 - .05 * rush, calm) * (.4 + .6 * long)
+    const lead = THREE.MathUtils.lerp(.065, swing * .5, calm) * long
     const radius = THREE.MathUtils.lerp(Math.max(.24, speed * lead * 1.9), .24 + .06 * rush, calm)
     for (const leg of legs) {
       leg.target.copy(leg.rest).applyAxisAngle(up, heading).add(position)

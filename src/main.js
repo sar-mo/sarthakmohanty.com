@@ -11,6 +11,7 @@ import { shadowType } from './drawing/shadows.js'
 import { watcher as watching } from './interface/camera.js'
 import { poking } from './interface/poke.js'
 import { eyes as looking } from './interface/eyes.js'
+import { lids } from './interface/lids.js'
 import { spotting } from './interface/spotting.js'
 import { controls as controlling } from './interface/controls.js'
 import { intro } from './interface/intro.js'
@@ -143,8 +144,8 @@ const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
-const eyes = looking(scene,heavens(scene,light.uniforms,light.sun))
-const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y,finger) => spots.touch(x,y,focus,finger), touched:(x,y) => touched(x,y)})
+const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer,post),calm)
+const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
 const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const portrait = portraits({renderer, scene, post, scales:[sparks.scale,glowing.scale,drops.scale], night:light.uniforms.night})
@@ -153,8 +154,9 @@ const spots = spotting({eye:() => eyes.on ? eyes.camera : camera, canvas:rendere
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,
-  onEdge(point) { mind.bonk(point); listen.say('startled',player,4) },
+  onEdge(point) { mind.bonk(point); eyes.knock(direction.x,direction.z,1); listen.say('startled',player,4) },
   onCollide(thing, force) {
+    eyes.knock(direction.x,direction.z,force)
     if (thing === oak.obstacle) oak.bump(direction.x,direction.z,.45+.75*force)
     else if (thing === wild?.kinds.garden?.scarecrow?.obstacle) {
       // Light, and only tied on: round he goes, away from the shoulder.
@@ -192,7 +194,7 @@ const arrival = loadRobot().then(made => {
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
+  if (import.meta.env.DEV) window.robot = {drive:robot, room:robot.room, spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
@@ -242,7 +244,7 @@ async function populate() {
   })
   const solid = Object.values(made.kinds).flatMap(kind => kind.obstacles ?? [])
   // He can brush through the outer leaves of the hibiscus, but not the middle.
-  if (made.kinds.hibiscus?.at) solid.push(roundPost(made.kinds.hibiscus.at,1.45))
+  if (made.kinds.hibiscus?.at) solid.push(Object.assign(roundPost(made.kinds.hibiscus.at,1.45),{berth:.05}))
   solid.push(...made.kinds.garden?.rails ?? [])
   obstacles.push(...solid)
   mind.meet(made.world,solid)
@@ -262,8 +264,8 @@ function frame(now) {
   time += dt
 
   // Who is in charge, and where that takes him.
-  const steering = controls.read(), firing = controls.firing
-  const taken = robot.taken(dt,steering || controls.calling,firing) || panel.still
+  const steering = controls.read(dt), firing = controls.firing
+  const taken = robot.taken(dt,steering || controls.calling,firing,eyes.on) || panel.still
   if (taken !== driven) document.body.classList.toggle('driven',driven = taken)
   if (mind) {
     if (!driven) controls.locate(dt,head)
@@ -355,9 +357,10 @@ function frame(now) {
   }
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
-  if (eyes.on && head) eyes.update(dt,time,head,controls.lift)
+  if (eyes.on && head) eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room})
   spots.update(dt)
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, water:eyes.on ? eyes.water : null})
+  eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, light:1-.6*light.night})
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready()
   panel.end()
