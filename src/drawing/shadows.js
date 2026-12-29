@@ -35,4 +35,8 @@ if (byHand) {
   chunks.shadowmap_pars_fragment = compare+chunks.shadowmap_pars_fragment.replace(hard,'shadow = litAt(shadowMap,shadowCoord.xy,shadowCoord.z);')
 }
 
+// Most of the time his lamp and the light of the laser are out. Nor do they reach far. Three works
+// out what they do to every pixel all the same, and that comes to nothing: so it need not.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('\t\tRE_Direct( directLight,','\t\tif ( directLight.visible ) RE_Direct( directLight,')
+
 export const shadowType = byHand ? THREE.BasicShadowMap : THREE.PCFShadowMap
