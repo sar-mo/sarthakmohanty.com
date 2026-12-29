@@ -224,7 +224,7 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
     // Never put out one that has taken hold just to make room.
     for (let i = 0; i < limit && pool[next%limit].burning && pool[next%limit].holds; i++) next++
     const flame = pool[next++%limit]
-    Object.assign(flame,{x, y:height(x,z), z, size, wait, holds, lasts:holds ? between(13,16) : between(1.1,2.4)+size*between(1,4.5), age:0, out:0, burning:true, due:0, seed:random(), beaten:false, under:false})
+    Object.assign(flame,{x, y:height(x,z), z, size, wait, holds, lasts:holds ? between(9,11) : between(1.1,2.4)+size*between(1,4.5), age:0, out:0, burning:true, due:0, seed:random(), beaten:false, under:false})
     return true
   }
 

@@ -205,7 +205,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
 
         tint = mix(tint,vec3(.03,.022,.024)*(ambient+direct*lit),min(1.,char*1.25));
         // New shoots come in paler before they match the rest.
-        float fresh = caught*smoothstep(${regrow.start-.5},${regrow.start+2}.,age)*(1.-smoothstep(${regrow.end-1.5},${regrow.end+4}.,age));
+        float fresh = caught*smoothstep(${(regrow.start-.4).toFixed(1)},${(regrow.start+1.5).toFixed(1)},age)*(1.-smoothstep(${(regrow.end-1.1).toFixed(1)},${(regrow.end+3).toFixed(1)},age));
         tint = mix(tint,vec3(.36,.6,.12)*(ambient+direct*lit)*(.4+.8*t),fresh*.6*(1.-char));
         tint += vec3(1.,.26,.03)*caught*step(0.,age)*exp(-age*1.9)*(.35+1.3*t)*(.7+.5*sin(clock*17.+luck*40.));
         // Here and there the end of a stalk goes on glowing.

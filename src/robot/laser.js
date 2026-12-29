@@ -252,16 +252,19 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
 
   // Level, unless there is a hill ahead: then it tips up just far enough to
   // clear it, or it would go in at the bottom while its scorch went over the top.
-  function climb() {
-    direction.y = 0
-    direction.normalize()
+  function rising(dx, dz) {
     let rise = 0
     for (let s = 2.5; s < 40; s += 1) {
-      const x = origin.x+direction.x*s, z = origin.z+direction.z*s
+      const x = origin.x+dx*s, z = origin.z+dz*s
       if (Math.hypot(x,z) > reach(x,z)) break
       rise = Math.max(rise,(ground(x,z)+.75-origin.y)/s)
     }
-    direction.y = Math.min(.32,rise)
+    return Math.min(.32,rise)
+  }
+  function climb() {
+    direction.y = 0
+    direction.normalize()
+    direction.y = rising(direction.x,direction.z)
     direction.normalize()
   }
 
@@ -523,6 +526,8 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
     /* For the last pass: how far the glass is wound up, how hot it is, and the flash. */
     glare,
     get locked() { return remaining > 0 },
+    /* How much a beam from here would tip up, if he turned that way. */
+    rising:yaw => rising(-Math.sin(yaw),-Math.cos(yaw)),
     /* How far along the current charge is, from 0 to 1. */
     get charge() { return remaining ? 0 : Math.min(1,elapsed/chargeTime) },
     get light() { return remaining ? uniforms.width.value : 0 }

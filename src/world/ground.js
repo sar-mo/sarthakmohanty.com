@@ -38,7 +38,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       vec4 soot(vec2 p) {
         vec2 f = burnAt(p);
         float lit = f.y*step(0.,f.x);
-        return vec4(charred(f.x)*f.y, lit*exp(-f.x*1.5), lit*smoothstep(0.,.25,f.x)*(1.-smoothstep(1.8,6.5,f.x)), lit*(1.-smoothstep(5.,28.,f.x)));
+        return vec4(charred(f.x)*f.y, lit*exp(-f.x*1.5), lit*smoothstep(0.,.25,f.x)*(1.-smoothstep(1.8,6.5,f.x)), lit*(1.-smoothstep(4.,21.,f.x)));
       }
       // The map is coarse, so blend its four nearest cells.
       vec4 smoothSoot(vec2 p) {

@@ -5,7 +5,7 @@ const size = 98
 const cells = 836
 export const burnt = {size,cells}
 // Not before the last flame is out and its coals are cold; see flames.js.
-export const regrow = {start:22, end:30}
+export const regrow = {start:16.5, end:22.5}
 
 const smooth = (a,b,x) => { x = Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*(3-2*x) }
 // How burnt something is, by seconds since the fire reached it.
@@ -107,7 +107,7 @@ export const burnShader = `
     return vec2(clock-cell.x, clock < cell.x ? 0. : cell.y);
   }
   float charred(float age) {
-    return smoothstep(0.,.3,age)*(1.-smoothstep(${regrow.start}.,${regrow.end}.,age));
+    return smoothstep(0.,.3,age)*(1.-smoothstep(${regrow.start.toFixed(1)},${regrow.end.toFixed(1)},age));
   }
   float fromBeam(vec2 p, out vec2 away) {
     vec2 ab = blast.zw-blast.xy;

@@ -13,6 +13,8 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   const keys = new Set(), direction = new THREE.Vector3(), touch = new THREE.Vector2(), pointer = new THREE.Vector2()
   const pivot = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3()
   const course = Math.atan2(offset.x,offset.z)
+  // How far the beam would tip up, where he is aiming now.
+  let tip = 0
   let clicking = false, aiming = false, aimed = 0
   // Looking out of his eyes: how fast the keys or the stick turn him, what is left of a swipe,
   // and where the button went down and how long ago. Short is a touch, and long is the laser.
@@ -141,6 +143,20 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     else eyes.turn(turning*dt-swipe.x*.0055*.5,up-swipe.y*.0045*.5)
   }
 
+  /* Which way to turn for the beam to go through a spot that far across the picture. With a hill
+     ahead it tips up, and what goes up also goes up the picture. So he turns a little further
+     down, by as much as that takes away. How far it tips depends on where he turns, and so on. */
+  const steep = Math.hypot(offset.x,offset.z)/offset.y
+  function toward(x, z, fire) {
+    let yaw = 0
+    for (let i = 0; i < 3; i++) {
+      const up = tip*steep, a = x*x+z*z, b = z*up, far = (-b+Math.sqrt(Math.max(0,b*b+a*(1-up*up))))/a
+      yaw = Math.atan2(-x*far,-(z*far+up))+course
+      tip += (fire.rising(yaw)-tip)*.5
+    }
+    return yaw
+  }
+
   return {
     cursor, glance, thumb, direction,
     get running() { return keys.has('shift') },
@@ -185,16 +201,17 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     /* Turns the head: after the mouse while that is in use, else the way it goes. */
     aim(dt, {head, mind, drive, fire, firing}) {
       if (eyes.on) return mind.aim(dt,eyes.look.yaw,45,THREE.MathUtils.clamp(eyes.look.pitch,-.5,.45))
-      head.getWorldPosition(pivot).project(camera)
+      // From the height of his lens, so that the beam goes right through the pointer.
+      head.localToWorld(pivot.set(0,.39,0)).project(camera)
       const finger = thumb.aim
       if (finger) { pointer.set(finger.x/innerWidth*2-1,1-finger.y/innerHeight*2); aiming = true; aimed = 0 }
       else if (document.body.classList.contains('thumbs') && !fire.charge) aiming = false
-      // Resolve the screen direction in a horizontal plane through the neck.
+      // Resolve the screen direction in a horizontal plane through his lens.
       const x = (pointer.x - pivot.x) * camera.right
       const z = (pivot.y - pointer.y) * camera.top * offset.length() / offset.y
       aimed += dt
       const watching = aiming && (aimed < 1.6 || firing || fire.charge > 0)
-      const angle = watching ? Math.hypot(x,z) > .24 ? Math.atan2(-x,-z) + course : null
+      const angle = watching ? Math.hypot(x,z) > .24 ? toward(x,z,fire) : null
         : drive.length() > .8 ? Math.atan2(-drive.x,-drive.z) : null
       mind.aim(dt,angle,watching ? 30 : 9)
     }
