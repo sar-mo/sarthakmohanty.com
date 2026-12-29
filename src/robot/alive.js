@@ -436,6 +436,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         velocity.set(0,0,0)
         pose.calm = 0
         pose.fuss = false
+        // Driven into the end of the rainbow, he cannot help showing that he likes it.
+        if (bow?.entered) { perk(2.2); body.eye.velocity += 22; now.wiggle = .7; say?.('happy') }
       } else {
         // Too ashamed, or too windswept, to be distracted by a cursor.
         const busy = current?.name === 'guilt' || engrossed.includes(current?.name) || current?.name === 'brace' && !attention.called

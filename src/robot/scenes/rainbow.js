@@ -1,13 +1,13 @@
 import * as THREE from 'three'
-import { flat } from '../range.js'
+import { flat, wrap } from '../range.js'
 
 /*
  * He goes to see where the rainbow comes down, and it turns out that one can stand in it.
  * It is all over him. When it goes, he looks for where it went.
  */
-export function rainbowEnd({blink, bow, either, free, intent, now, perk, rest, say, travel, view, viewYaw, player}) {
+export function rainbowEnd({before_, between, blink, bow, either, flock, free, intent, now, perk, rest, say, travel, view, viewYaw, player}) {
   const l = Math.hypot(view.x,view.z), near = {x:view.x/l, z:view.z/l}
-  const top = new THREE.Vector3(), foot = new THREE.Vector3(), before = new THREE.Vector3(), leg = new THREE.Vector3()
+  const top = new THREE.Vector3(), foot = new THREE.Vector3(), before = new THREE.Vector3(), leg = new THREE.Vector3(), toe = new THREE.Vector3()
   return {
     *rainbow() {
       if (!bow?.ready) return
@@ -15,18 +15,26 @@ export function rainbowEnd({blink, bow, either, free, intent, now, perk, rest, s
       foot.copy(bow.ends[1])
       // Up over his head, to wherever along it he follows it with his eyes.
       const follow = part => { const a = part*Math.PI; top.lerpVectors(bow.ends[1],bow.ends[0],(1-Math.cos(a))/2).y = 6*Math.sin(a); intent.gaze = top }
+      // The same from inside it, but only half turned away: his face is worth seeing here.
+      const away = Math.sign(wrap(Math.atan2(foot.x-bow.ends[0].x,foot.z-bow.ends[0].z)-viewYaw))
+      const face = (aside, pitch = .05) => { intent.gaze = null; intent.yaw = viewYaw+away*aside; intent.pitch = pitch }
+      // For a while, or until there is nothing left to stand in.
+      function* spend(seconds, act) {
+        for (let t = 0; t < seconds && bow.there;) { act?.(t/seconds); t += yield }
+      }
       follow(.4)
       intent.eye = 1.6
       perk(1.6)
       yield* rest(1.1)
       say?.('curious')
-      // Over there, to just short of it.
-      before.copy(foot).addScaledVector(near,1.7)
-      if (!free(before,.1)) before.copy(foot).addScaledVector(near,-1.7)
+      // Over there, to just short of it, on the far side if he can: then he looks out through it.
+      before.copy(foot).addScaledVector(near,-1.7)
+      if (!free(before,.1)) before.copy(foot).addScaledVector(near,1.7)
       if (flat(before,player) > .6) yield* travel(before,3.6,.3,() => { intent.gaze = foot; return !standing() },12)
       if (!standing()) return
       intent.face = Math.atan2(player.x-foot.x,player.z-foot.z)
-      for (let t = 0; t < 1.4;) { follow(.5*t/1.4); t += yield }
+      yield* spend(1.4,part => face(.75*part,.5*part))
+      intent.yaw = intent.pitch = null
       intent.gaze = foot
       intent.neck = .14
       intent.lean = .1
@@ -48,21 +56,58 @@ export function rainbowEnd({blink, bow, either, free, intent, now, perk, rest, s
         yield* rest(.95)
       }
       intent.roll = 0
-      intent.gaze = null
-      intent.yaw = viewYaw
-      intent.pitch = .05
+      face(0)
       now.wiggle = 1.1
       yield* rest(1.2)
-      // He sits down in it and has it for as long as it lasts.
-      intent.yaw = null
-      intent.height = -.4
+      // He has it for as long as it lasts: holds a foot into it, looks up along it, sits and
+      // lets it shine on his face, and watches whoever comes flying through.
+      const idle = [
+        function* () {
+          intent.height = 0
+          face(0,-.1)
+          yield* spend(.5)
+          const side = either(1)
+          before_(toe,side)
+          intent.paw = toe
+          intent.gaze = toe
+          intent.roll = -.12*side
+          yield* spend(between(1.8,2.6))
+          intent.paw = null
+          intent.roll = 0
+        },
+        function* () {
+          intent.height = -.3
+          yield* spend(between(2.6,3.6),part => face(.35+.6*part,.2+.34*Math.sin(part*Math.PI)))
+          blink()
+        },
+        function* () {
+          intent.height = -.42
+          face(either(.25),.22)
+          intent.lid = .3
+          intent.roll = either(.08)
+          yield* spend(between(2.6,3.8))
+          intent.lid = 1
+          intent.roll = 0
+          perk(.8)
+        },
+        function* () {
+          const fly = flock.flock.find(fly => flat(fly.position,player) < 3.5 && (fly.position.x-player.x)*near.x+(fly.position.z-player.z)*near.z > -.8)
+          if (!fly) return
+          intent.height = -.2
+          yield* spend(2.4,() => { intent.gaze = fly.position })
+        }
+      ]
       intent.eye = 1.3
-      let t = 0
-      while (standing() && t < 22) { follow(.28+.2*Math.sin(t*.45)); t += yield }
-      if (standing()) return
-      intent.height = 0
-      for (const side of [1,-1]) { intent.gaze = null; intent.yaw = viewYaw+side*.7; yield* rest(.8) }
-      intent.yaw = viewYaw
+      for (let i = 0; bow.there; i++) yield* idle[i%4]()
+      // Gone. Not over there, not behind him, and not on his foot either.
+      Object.assign(intent,{height:0, lid:1, roll:0, paw:null})
+      blink(true)
+      for (const side of [1,-.8]) { face(side); yield* rest(.8) }
+      before_(toe,way)
+      intent.gaze = intent.paw = toe
+      yield* rest(1)
+      intent.paw = null
+      face(0)
       say?.('curious')
       yield* rest(.8)
     }

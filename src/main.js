@@ -130,7 +130,7 @@ oak.adrift = adrift.take
 sea.around(buried.wet)
 const mud = prints(scene,light.uniforms,sparks)
 const dripping = drips({weather,tree:oak,sparks,sky:light.uniforms})
-const bow = rainbow(light.uniforms,weather,view)
+const bow = rainbow(light.uniforms,weather,view,life)
 post.bow = bow
 const blow = gusty({gusts,flowers,sparks,focus})
 
