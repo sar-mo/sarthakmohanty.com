@@ -50,14 +50,16 @@ export const heavensShader = `
     float angle = atan(fan.x,-fan.y), far = length(fan);
     float beam = textureLod(cloudMap,vec2(angle*.42+.1,cloudDrift.x*1.4),0.).r*.7+textureLod(cloudMap,vec2(angle*1.1,.4+cloudDrift.x),0.).r*.3;
     beam = smoothstep(.5,.56,beam)*.65+smoothstep(.58,.62,beam)*.35;
-    return sunlight*beam*rays.x*.2*smoothstep(1.7,.9,abs(angle))*smoothstep(.12,.4,far)*smoothstep(1.35,.6,far);
+    return sunlight*beam*rays.x*.13*(1.-rays.y*.85)*(1.-smoothstep(.9,1.7,abs(angle)))*smoothstep(.12,.4,far)*(1.-smoothstep(.6,1.35,far));
   }
   float step3(float v) { v *= 3.; float whole = floor(v); return (whole+smoothstep(.42,.58,v-whole))/3.; }
   vec3 heavensAt(vec3 ray, vec3 sunlight, vec3 low, float time) {
     float up = max(ray.y,0.), near = max(0.,dot(ray,orb.xyz));
     float rise = ray.y/max(length(ray.xz),.02), round_ = atan(ray.z,ray.x);
-    vec4 here = mix(skies[0],skies[1],smoothstep(-.8,.8,ray.x/max(length(ray.xz),.02)));
+    vec4 here = mix(skies[0],skies[1],smoothstep(-.8,.8,ray.x/max(length(ray.xz),.4)));
     float grey = max(here.y,here.z*.8);
+    float break_ = rays.x*smoothstep(.1,.52,here.w)*smoothstep(-.04,.15,orb.y);
+    float opening = smoothstep(.76,.995,near);
     float late = 1.-smoothstep(.08,.42,orb.y);
     vec3 rim = rimAt(ray);
     vec3 sky = mix(rim,dome[1],smoothstep(0.,.3,up));
@@ -111,9 +113,11 @@ export const heavensShader = `
     vec3 slate = mix(shade,vec3(dull),.4+.3*here.z)*mix(.52,.31,here.y), pewter = mix(mix(lit,vec3(dot(lit,vec3(.33))),.3+.4*here.z),shade,.42)*mix(.95,.74,here.y);
     vec3 veil = mix(lit,vec3(dull),.72)*vec3(.95,1.,1.03);
     // High up, and thin: combed out by the wind.
-    float comb = brief ? 0. : textureLod(bellyMap,mat2(.9,.42,-.42,.9)*flat_*.2+wind*.5+.3,max(0.,-2.9-2.*log2(up+.1))).a;
-    float patch_ = smoothstep(.42,.66,textureLod(cloudMap,flat_*.045+wind*.4+.6,0.).r+.16*here.z);
-    sky = mix(sky,mix(lit,sunlight,.25*late),smoothstep(.1,.75,comb)*patch_*(.5-.36*night)*smoothstep(.12,.4,up)*(1.-here.y)*(1.-here.y)*(1.-here.z));
+    if (!brief && up > .12) {
+      float comb = textureLod(bellyMap,mat2(.9,.42,-.42,.9)*flat_*.2+wind*.5+.3,max(0.,-2.9-2.*log2(up+.1))).a;
+      float patch_ = smoothstep(.42,.66,textureLod(cloudMap,flat_*.045+wind*.4+.6,0.).r+.16*here.z);
+      sky = mix(sky,mix(lit,sunlight,.25*late),smoothstep(.1,.75,comb)*patch_*(.5-.36*night)*smoothstep(.12,.4,up)*(1.-here.y)*(1.-here.y)*(1.-here.z));
+    }
     // An even sheet, in a few wide bands.
     if (here.z > .01) {
       float fold = textureLod(cloudMap,flat_*vec2(.045,.09)+wind,0.).r*.7+textureLod(cloudMap,flat_*vec2(.13,.2)+wind*2.,0.).r*.3;
@@ -122,13 +126,15 @@ export const heavensShader = `
       sky = mix(sky,mix(rim,sheet,smoothstep(.0,.22,up)),here.z*.93*smoothstep(1.02-here.z,1.3-here.z,fold+.45));
     }
     // Where a rain cloud has a gap there is more damp behind it, and not a summer's day.
-    sky = mix(sky,veil*.9,.65*smoothstep(.5,.8,here.y)*(1.-night));
+    float laden = smoothstep(.48,.85,here.y);
+    sky = mix(sky,mix(veil*.9,pewter,.55),laden*.94);
     float sunward = pow(near,7.)*smoothstep(-.1,.05,orb.y), left = 1.;
     vec3 sum = vec3(0.);
     // The banks, from the nearest back. Whatever is behind something need not be looked at.
     vec2 a = vec2(cos(round_),sin(round_));
     vec3 L = vec3(dot(toSun.xz,vec2(-a.y,a.x)),toSun.y,-dot(toSun.xz,a));
-    for (int i = 0; i < ${banks.length} && left > .02; i++) {
+    // A continuous low deck hides the separate heaps above it.
+    for (int i = 0; i < ${banks.length} && left > .02 && laden < 1.; i++) {
       vec4 bank = banks[i];
       if (rise < bank.x*.7 || rise > bank.x+5./bank.y) continue;
       // Each cloud is flat and stands square to the line of sight, so its base is level.
@@ -146,6 +152,9 @@ export const heavensShader = `
       vec4 lump = textureLod(heapMap,(vec2(mod(floor(dice3*8.),4.),floor(dice3*2.))+at)*vec2(.25,.5),bank.z);
       float brim = at.y-${f(base)}-.01*lump.g;
       float in_ = lump.r-.5-.08*(1.-grown), on = smoothstep(0.,.015+.012*bank.z,in_)*smoothstep(0.,.01+.01*bank.z,brim);
+      on *= (1.-laden)*(1.-rays.x*smoothstep(.985,.999,near));
+      // Loose shreds of cloud drift below the level base as it gets wet.
+      on *= mix(1.,smoothstep(.0,.09,brim+.055*(lump.g-.5)),here.w);
       if (on < .01) continue;
       lump.g = .5+(lump.g-.5)*flip;
       vec2 n = lump.gb*2.-1.;
@@ -172,11 +181,12 @@ export const heavensShader = `
       float luck = textureLod(cloudMap,q*.25+.2,0.).r;
       float line = max(.5,.5+(luck-.2-.36*here.x)*2.4);
       line = mix(line,.74-.82*here.y-.5*smoothstep(.75,1.,here.y)+(luck-.5)*1.5-.45*smoothstep(.5,.8,here.y)*smoothstep(.35,.7,up),gloomy);
-      // In a sunshower it opens where the sun is.
-      line += rays.x*exp((near-1.)*9.)*.9;
+      // A patch of blue around the sun, with a rain bank beyond its lip.
+      line += rays.x*exp((near-1.)*18.)*.9-break_*(1.-opening)*.28;
       // Further down the fair-weather ones are seen from the side instead, so here they shrink away.
       line += (1.-reach)*.6;
-      float in_ = lump.r-line, on = smoothstep(0.,.018,in_)*mix(1.,smoothstep(.015,.07,up),gloomy);
+      float in_ = lump.r-line;
+      float on = mix(smoothstep(-.06*laden,.018+.04*laden,in_),1.,laden*.85)*mix(1.,smoothstep(.015,.07,up),gloomy);
       if (on > .01) {
         vec2 n = lump.gb*2.-1.;
         float face = dot(n,toSun.xz)*.5+.5, tone, thick = smoothstep(.0,.42,in_);
@@ -186,11 +196,14 @@ export const heavensShader = `
           // Billows, dark over the whole of the belly and light on the shoulder.
           vec2 hung = -q.yx*.8+(vec2(textureLod(cloudMap,q*.6+.1,2.).r,textureLod(cloudMap,q*.6+.6,2.).r)-.5)*.3;
           vec2 billow = vec2(textureLod(billowMap,hung,lod).r,textureLod(billowMap,hung*1.2+.4,lod).g);
-          float storm = -.12+.24*here.y+.72*billow.x+.2*billow.y+(textureLod(cloudMap,q*.25+.2,2.).r-.5)*.9;
+          float storm = -.13+.27*here.y+.68*billow.x+.32*billow.y+(luck-.5)*.8;
           storm = mix(.5,storm,smoothstep(.0,.12,up))-.2*near*near;
           storm = clamp(storm,0.,.999)*4.;
           storm = (floor(storm)+smoothstep(.15,.85,fract(storm)))/4.;
           color = mix(color,mix(slate,pewter,1.-storm),gloomy);
+          // The thinner edge catches light through the rain.
+          float fringe = break_*(1.-smoothstep(.01,.23,in_))*smoothstep(.32,.92,near);
+          color = mix(color,mix(lit,sunlight,.35),fringe*.85);
         }
         color = mix(color,sunlight*1.5+.12,(1.-smoothstep(.022,.03,in_))*sunward*(1.-smoothstep(.25,.6,here.y))*(1.-here.z));
         color = mix(rim,color,smoothstep(-.02,.2,up));
@@ -200,8 +213,10 @@ export const heavensShader = `
     }
     sky = sum+sky*left;
     // Under the edge of it, far out over the sea, it is light.
-    float slit = up+.05*(textureLod(cloudMap,vec2(round_*.4,.3),1.).r-.5);
-    sky = mix(sky,mix(rim,lit,.4)*mix(1.,1.12,here.y),here.y*smoothstep(.085,.03,slit)*smoothstep(.0,-.75,ray.x)*.75);
+    if (here.y > 0. && up < .11 && ray.x < 0.) {
+      float slit = up+.05*(textureLod(cloudMap,a*.4+.3,1.).r-.5);
+      sky = mix(sky,mix(rim,lit,.4)*mix(1.,1.12,here.y),here.y*(1.-smoothstep(.03,.085,slit))*(1.-smoothstep(-.75,.0,ray.x))*.75);
+    }
     // Hills a long way off, inland. To the west there is only sea.
     float inland = 1.-smoothstep(1.75,2.5,abs(round_));
     if (inland > .01 && up < .12) for (int i = 0; i < 2; i++) {
@@ -210,14 +225,19 @@ export const heavensShader = `
     }
     // Rain that is falling somewhere else hangs from the cloud in slanted strokes.
     if (here.w > .01 && rise < .5 && !brief) {
-      float lean_ = round_+rise*.35;
-      vec2 ring = vec2(cos(lean_),sin(lean_));
-      float where_ = textureLod(cloudMap,ring*.33+cloudDrift*1.1,0.).r, stroke = textureLod(cloudMap,vec2(lean_*2.55,.13),0.).r;
-      float hang = smoothstep(.62-.3*here.w,.72-.3*here.w,where_+.16*(stroke-.5))*(1.-smoothstep(.16,.42,rise+.2*(stroke-.5)));
-      float wet_ = .55+.3*step3(clamp(stroke*2.-.5,0.,1.));
-      sky = mix(sky,mix(slate,rim,.45-.3*here.y),hang*wet_*here.w);
+      // Trace each slanted shaft back upwind to the same moving bank.
+      // Sampling round the ring keeps the rain continuous across west.
+      vec2 ring = a-gust.xy*(.23-rise)*.28;
+      vec2 source = ring*.72+wind*1.6;
+      float bank = textureLod(bellyMap,source,1.).r;
+      float stroke = textureLod(cloudMap,ring*3.2+wind*1.6,0.).r;
+      float fold = textureLod(cloudMap,source*.65,0.).r;
+      float load = bank*.56+fold*.44+here.y*.21;
+      float hang = smoothstep(.48,.75,load+.14*(stroke-.5))*(1.-smoothstep(.16,.35,rise+.12*(fold-.5)));
+      float wet_ = .35+.42*step3(clamp(stroke*1.8-.4,0.,1.));
+      sky = mix(sky,mix(slate,rim,.47-.32*here.y),hang*wet_*here.w*(1.-opening*break_));
     }
-    if (!brief) sky += shaftsAt(ray,sunlight);
+    if (!brief) sky += shaftsAt(ray,sunlight)*(.25+.75*left);
     // It all goes into the haze at the bottom.
     return mix(brink,sky,smoothstep(-.004,.05,ray.y));
   }
@@ -278,27 +298,32 @@ const {smoothstep, lerp} = THREE.MathUtils
  */
 function cloudAt({x,y,z}, sky, sheets, time) {
   const {skies, cloudDrift, cloudMap, rays} = sky, drift = cloudDrift.value, flat = Math.hypot(x,z), rise = y/Math.max(flat,.02)
-  const [heaped,heavy] = ['x','y'].map(axis => lerp(skies.value[0][axis],skies.value[1][axis],smoothstep(x/Math.max(flat,.02),-.8,.8)))
-  for (let k = 0; k < banks.length; k++) {
+  if (y < .004) return 0
+  const west = skies.value[0], east = skies.value[1], side = smoothstep(x/Math.max(flat,.4),-.8,.8)
+  const heaped = lerp(west.x,east.x,side), heavy = lerp(west.y,east.y,side)
+  const laden = smoothstep(heavy,.48,.85), angle = Math.atan2(z,x)
+  let left = 1
+  for (let k = 0; k < banks.length && left > .02 && laden < 1; k++) {
     const [low,times,,soon] = banks[k]
     if (rise < low*.7 || rise > low+5/times) continue
-    const turn = (Math.atan2(z,x)/6.2831853+k*.613+drift.x*(.5-.06*k))*times, home = Math.floor(turn), which = (home%times+times)%times
-    const [one,two,three,four] = [1,2,3,4].map(n => thrown(which,k,n))
+    const turn = (angle/6.2831853+k*.613+drift.x*(.5-.06*k))*times, home = Math.floor(turn), which = (home%times+times)%times
+    const one = thrown(which,k,1), two = thrown(which,k,2), three = thrown(which,k,3), four = thrown(which,k,4)
     const half = Math.PI/times, off = (turn-home-.5)*2*half, wide = Math.tan(half)*2
-    const grown = smoothstep(Math.max(heaped,heavy*.75)*.92+soon-.02-one+.1*Math.sin(time*.021+two*40)+.34*Math.cos((Math.atan2(z,x)-off)*5+k*2.3),0,.3)
+    const grown = smoothstep(Math.max(heaped,heavy*.75)*.92+soon-.02-one+.1*Math.sin(time*.021+two*40)+.34*Math.cos((angle-off)*5+k*2.3),0,.3)
     if (grown < .02) continue
     const big = (.42+.58*two*(2-two))*(.2+.8*grown)
     let u = (Math.tan(off)/wide-(three-.5)*(1-big))/big
     const v = (rise/Math.cos(off)-low*(.74+.52*three))*(.72+.8*four*four+.09*k+.7*smoothstep(heavy,.3,.8))/wide/big+base
     if (Math.abs(u) > .5 || v < base || v > .98) continue
     if (two > .5) u = -u
-    if (lookUp(sheets.heaps,(Math.floor(three*8)%4+u+.5)*.25,(Math.floor(three*2)%2+v)*.5) > .52) return 1
+    if (lookUp(sheets.heaps,(Math.floor(three*8)%4+u+.5)*.25,(Math.floor(three*2)%2+v)*.5) > .52) left *= 1-(1-laden)*(1-rays.value.x)
   }
   const gloomy = smoothstep(heavy,.05,.5), reach = Math.max(smoothstep(y,.4,.75),gloomy)
   const qx = x/(y+.1)*.24-drift.x*1.6, qz = z/(y+.1)*.24-drift.y*.8
   const luck = lookUp(cloudMap.value.image,qx*.25+.2,qz*.25+.2)
   const line = lerp(Math.max(.5,.5+(luck-.2-.36*heaped)*2.4),.74-.82*heavy-.5*smoothstep(heavy,.75,1)+(luck-.5)*1.5-.45*smoothstep(heavy,.5,.8)*smoothstep(y,.35,.7),gloomy)+rays.value.x*.9+(1-reach)*.6
-  return smoothstep(lookUp(sheets.bellies,qx,qz)-line,0,.06)
+  const on = lerp(smoothstep(lookUp(sheets.bellies,qx,qz)-line,-.06*laden,.018+.04*laden),1,laden*.85)
+  return 1-left*(1-on*lerp(1,smoothstep(y,.015,.07),gloomy))
 }
 
 export function heavens(scene, sky, sun) {
@@ -335,7 +360,7 @@ export function heavens(scene, sky, sun) {
   // Only which way whoever is looking is turned matters. Nobody gets any nearer to the sky.
   mesh.onBeforeRender = (_, __, camera) => {
     const {elements:e} = camera.projectionMatrix
-    uniforms.toFar.value.set(1/e[0],0,0,0, 0,1/e[5],0,0, 0,0,0,-1, 0,0,0,1).premultiply(turned.extractRotation(camera.matrixWorld))
+    uniforms.toFar.value.set(1/e[0],0,0,e[8]/e[0], 0,1/e[5],0,e[9]/e[5], 0,0,0,-1, 0,0,0,1).premultiply(turned.extractRotation(camera.matrixWorld))
     mesh.material.uniformsNeedUpdate = true
   }
   return {

@@ -33,13 +33,17 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
     const vec4 pads[${pads.length}] = vec4[](${pads.map(([x,y,z,r]) => `vec4(${f(grove.x+x)},${f(base+y+.25)},${f(grove.z+z)},${f(r*.95)})`).join(',')});
     // Where this drop comes down this time round, how long it has been going, and on what
     // it lands: 0 ground, 1 water, 2 leaves, 3 him.
-    vec3 land; float gone, onto;
+    vec3 land; float gone, onto, duration, speed;
     bool falling(bool landed) {
       if (luck.w > pow(rain,.85)) return false;
-      float period = ${f(fall+spray)}+.2*luck.y, t = clock/period+luck.z*7., turn = floor(t);
+      // From his height there is time to follow one all the way down.
+      // Keep its speed for the whole flight, even as the shower gathers.
+      speed = isOrthographic ? ${f(pace)} : mix(5.6,9.2,fract(luck.x*13.+luck.z*5.));
+      duration = isOrthographic ? ${f(fall)} : 15./speed;
+      float period = duration+${f(spray)}+.2*luck.y, t = clock/period+luck.z*7., turn = floor(t);
       gone = fract(t)*period;
       // It is either on its way or it has landed, and the other mesh draws the other one.
-      if (landed != (gone > ${f(fall)})) return false;
+      if (landed != (gone > duration) || gone > duration+${f(spray)}) return false;
       vec2 throw_ = fract(vec2(luck.x+turn*.7548777,luck.y+turn*.5698403)+fract(luck.z*vec2(17.,31.)));
       vec2 size = vec2(${f(box.x)},${f(box.z)}), corner = middle.xz-size*vec2(.5,.56);
       vec2 p = corner+mod(throw_*size-corner,size);
@@ -95,16 +99,32 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
       // A few are nearer and heavier, most are only a glint going by.
       float near = fract(luck.x*13.+luck.z*5.), heavy = smoothstep(.78,1.,near);
       float length_ = mix(.42,.8,near)*(.6+.8*rain)+.4*heavy;
-      float up = (${f(fall)}-gone)*${f(pace)};
-      vec3 way = normalize(vec3(-lean.x,1.,-lean.y));
-      vec3 p = land+way*(up+position.y*min(length_,${f(high)}-up));
+      float up = (duration-gone)*speed;
+      if (!isOrthographic) length_ = speed*mix(.027,.055,near)*mix(.72,1.,rain);
+      vec3 way = vec3(-lean.x,1.,-lean.y);
+      if (isOrthographic) way = normalize(way);
+      vec3 p = land+way*(up+position.y*min(length_,(isOrthographic ? ${f(high)} : 15.)-up));
       vec4 seen = viewMatrix*vec4(p,1.);
-      vec2 on = normalize((viewMatrix*vec4(way,0.)).xy);
-      // Seen from in among them, each runs out to a point behind.
-      seen.xy += vec2(on.y,-on.x)*position.x*mix(.014,.025,heavy)*(isOrthographic ? 1. : clamp(-seen.z*.2,.1,1.)*(1.-.65*position.y));
+      // Looking up, parallel drops converge. Set the width across each
+      // projected path, even at the edges of a wide view.
+      vec3 v = mat3(viewMatrix)*way;
+      vec2 run = isOrthographic ? v.xy : v.xy*(-seen.z)+seen.xy*v.z;
+      vec2 on = run/max(length(run),.0001);
+      float width = mix(.014,.025,heavy);
+      if (!isOrthographic) {
+        float depth = max(0.,-seen.z);
+        width = clamp(width,.002*depth,.003*depth)*(1.-.42*position.y);
+      }
+      seen.xy += vec2(on.y,-on.x)*position.x*width;
       gl_Position = projectionMatrix*seen;
       along = position.y;
       tint = vec4(glow(p)*mix(.86,1.12,near),mix(.28,.56,near)+.16*heavy);
+      if (!isOrthographic) {
+        // Sun catches the rain head-on. Farther drops disappear into the haze.
+        float glint = max(0.,dot(normalize(p-cameraPosition),toSun));
+        tint.rgb += direct*pow(glint,12.)*(1.-cover)*1.4;
+        tint.a *= mix(1.,.62,smoothstep(6.,16.,-seen.z))*smoothstep(.18,.7,-seen.z)*(1.-smoothstep(11.,15.,up))*(1.-smoothstep(11.,22.,-seen.z));
+      }
     }`,`
     varying vec4 tint;
     varying float along;
@@ -120,8 +140,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
     void main() {
       ${nowhere}
       if (!falling(true)) return;
-      float age = (gone-${f(fall)})/${f(spray)};
-      if (age > 1.) return;
+      float age = (gone-duration)/${f(spray)};
       float size = (.12+.15*luck.y)*(onto == 1. ? 1.05 : onto == 2. ? .75 : 1.);
       pool = fract(luck.y*7.)+(onto == 1. ? 1. : 0.);
       vec4 seen = viewMatrix*vec4(land+vec3(0.,.03,0.),1.);
