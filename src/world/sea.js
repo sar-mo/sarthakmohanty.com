@@ -3,7 +3,7 @@ import { bank, coastShader, flood, floodShader, height, levelAt, offshore, seawa
 import { breaker, breaking, shoreShader, wash as washed, water as standing } from './shore.js'
 import { ocean, oceanShader } from './ocean.js'
 import { surge, surgeShader } from './surge.js'
-import { foamShader } from './foam.js'
+import { foam } from './foam.js'
 import { heavensShader } from './heavens.js'
 import { skyShader } from './sky.js'
 import { above } from './burn.js'

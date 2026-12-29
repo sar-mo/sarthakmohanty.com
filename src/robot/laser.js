@@ -9,7 +9,7 @@ const up = new THREE.Vector3(0,1,0)
 const outward = new THREE.Vector3(0,0,1)
 const smooth = THREE.MathUtils.smoothstep
 
-export function laser(scene, targets = [], {onFire, dust, reach = () => 32, ground = () => -99, top = ground} = {}) {
+export function laser(scene, targets = [], {onFire, dust, reach = () => 32, ground = () => -99, top = ground, calm} = {}) {
   const origin = new THREE.Vector3()
   const direction = new THREE.Vector3()
   const ray = new THREE.Raycaster()
@@ -302,7 +302,10 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       mesh.quaternion.setFromUnitVectors(outward,direction)
       mesh.userData.reached = distance < length
     }
-    onFire?.({origin,direction,length,hit:hit?.point ?? null, barred:barred ? end : null})
+    // What goes up into the sky does nothing to the field beyond where it has left it.
+    let low = length
+    if (open) for (low = 0; low < length && origin.y+direction.y*low < ground(origin.x+direction.x*low,origin.z+direction.z*low)+4;) low += .5
+    onFire?.({origin,direction,length:low,hit:hit?.point ?? null, barred:barred ? end : null})
   }
 
   function explode(point) {
@@ -380,15 +383,16 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
           const radius = 1.45*(1-fall)**1.5
           const spin = angle+fall*2.6
           mote.position.set(Math.cos(spin)*radius,Math.sin(spin)*radius,.55*tilt*radius).applyQuaternion(turn)
+          mote.quaternion.identity()
           mote.scale.setScalar((.016+.04*fall)*smooth(power,0,.2)*(power > .9 ? 0 : 1))
         }
       }
       light.position.copy(eye ? origin : charge.position)
-      light.intensity = 26*power*power
+      light.intensity = (eye ? 13 : 26)*power*power
     }
     // The glass heats up while he holds it, glows when it has gone, and cools.
     glare.x = eye && charge.visible ? power : 0
-    glare.y = eye ? remaining ? 1 : glare.y*Math.exp(-dt*2.6) : 0
+    glare.y = eye ? remaining ? 1 : glare.y*Math.exp(-dt*3.2) : 0
     glare.z = eye && remaining ? Math.exp(-(duration-remaining)*13) : 0
 
     // A faint sight line while charging; the beam itself on release.
@@ -406,7 +410,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       // Slams open, settles, then pinches out to a thread.
       uniforms.width.value = (1+.85*Math.exp(-t*13))*(1-.96*smooth(t,.5,1))*(1+.07*Math.sin(t*90))
       const kick = .24*Math.exp(-t*4.5)*Math.min(1,t*30)
-      if (eye) {
+      if (eye && !calm?.matches) {
         // Thrown back and up by it, and the view with him.
         eye.position.addScaledVector(direction,-kick*.9)
         eye.rotateX(kick*.2)

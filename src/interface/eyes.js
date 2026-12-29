@@ -1,5 +1,7 @@
 import * as THREE from 'three'
-import { height } from '../world/terrain.js'
+import { height, surface } from '../world/terrain.js'
+import { clamp, wrap } from '../robot/range.js'
+import { spring } from '../robot/spring.js'
 
 /*
  * What he sees, from where the beam comes out. Only #debug asks for it. The view sits right
@@ -78,6 +80,12 @@ export function eyes(scene, above, glass, calm) {
     enter(value) { wish = value === on ? null : value },
     /* Which way he looks, over the ground. Walking on means that way. */
     get facing() { return facing },
+    /* Which way and how far up the visitor wants to look, for his head to follow. */
+    look,
+    turn(x, y) {
+      look.yaw = wrap(look.yaw+x)
+      look.pitch = clamp(look.pitch+y,-1.22,1)
+    },
     /* How wide he sees, in degrees from top to bottom. */
     get wide() { return wide },
     set wide(value) { wide = value },

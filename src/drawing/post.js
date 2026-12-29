@@ -142,7 +142,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     }`)
 
   const own = twin(renderer,scene)
-  const compose = pass({...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector3()},bowWay:{value:new THREE.Vector3()},glare:{value:new THREE.Vector3()}},`
+  const compose = pass({...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()},glare:{value:new THREE.Vector3()}},`
     ${common}
     ${sane}
     uniform sampler2D glow;
@@ -155,6 +155,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${dimpleShader}
     ${bowShader}
     ${heavensShader}
+    ${airShader}
     uniform sampler2D ownMap, aroundMap;
     uniform mat4 ownScreen;
     uniform float ownLevel, ownHere;
@@ -262,7 +263,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         vec2 slope = slopeAt(p.xz);
         // The stream shows things in the strokes it is painted in. A puddle lies still, and is smooth.
         vec3 stroke = runs ? strokeAt(p.xz,vec2(.52,.085),clock*.6) : vec3(p.xz,.5);
-        vec2 lie = runs ? mix(p.xz,stroke.xy,.7) : p.xz;
+        vec2 lie = runs ? mix(p.xz,stroke.xy,eyeAt.w > .5 ? .35 : .7) : p.xz;
         if (runs) slope += currentAt(lie);
         vec3 dimples = dimplesAt(p.xz,clock,rain*smoothstep(.36,.6,wet));
         slope += dimples.xy*.75;
@@ -316,10 +317,10 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       // The glass he looks through, when he shoots: it glows from the rim inwards, and cools.
       if (glare.x+glare.y > .004) {
         float ring_ = length(corner*vec2(1.7,1.9)), lick = textureLod(cloudMap,corner*.5+vec2(clock*.05,-clock*.13),0.).r-.5;
-        float hot = max(glare.x*glare.x,glare.y*.8), rim = smoothstep(1.12-.5*hot,1.5-.35*hot,ring_+lick*.5);
+        float hot = max(glare.x*glare.x,glare.y*.6), rim = smoothstep(1.12-.5*hot,1.5-.35*hot,ring_+lick*.5);
         vec3 ember = mix(vec3(.8,.03,.08),vec3(1.5,.42,.05),rim*(.35+.65*max(glare.x,glare.z)));
         color = mix(color,color*vec3(.5,.22,.12)+ember,rim*min(1.,hot*1.3)*.85);
-        color += vec3(1.,.5,.18)*glare.z*(.06+.45*smoothstep(.4,1.4,ring_));
+        color += vec3(1.,.5,.18)*glare.z*(.05+.32*smoothstep(.4,1.4,ring_));
       }
       gl_FragColor = vec4(color+(weave(gl_FragCoord.xy+7.)-.5)*.004,1.);
     }`)
@@ -403,7 +404,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     parts:{shared,gather,soften,compose,run},
     own, frame, materials:[gather,compose,lens,soften], last:enlarge,
     set waves(value) { compose.uniforms.waves.value = value },
-    set bow({light, way}) { compose.uniforms.bow = light; compose.uniforms.bowWay = way },
+    set bow({light, way, at, stands}) { Object.assign(compose.uniforms,{bow:light, bowWay:way, bowAt:at, bowEnds:stands}) },
     set glare(value) { compose.uniforms.glare.value = value },
     steady:true,
     /* The picture has a spare pixel on every side to slide into. */

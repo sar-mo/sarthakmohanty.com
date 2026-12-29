@@ -147,11 +147,11 @@ let him, head, mind, walk, body, wire, wild
 const feet = () => walk?.feet ?? []
 const listen = sound({weather, feet, side:watcher.side, oak, plank, edge, blaze, stones, clocks, puddles, sea})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
-const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height, top:surface,
+const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height, top:surface, calm,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
 post.glare = fire.glare
-const eyes = looking(scene,heavens(scene,light.uniforms,light.sun))
-const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), touched:(x,y) => touched(x,y)})
+const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer,post),calm)
+const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y,finger) => spots.touch(x,y,focus,finger), touched:(x,y) => touched(x,y)})
 const {cursor, glance, direction} = controls
 const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const portrait = portraits({renderer, scene, post, scales:[sparks.scale,glowing.scale,drops.scale], night:light.uniforms.night})
@@ -348,8 +348,10 @@ function frame(now) {
     // He screws up his eye a little to take aim.
     eyes.camera.zoom = 1+.07*fire.charge
     // To see himself in the water he has to look well down into it.
-    eyes.update(dt,time,head,controls.lift-(mind.activity === 'mirror' && robot.pacing < .6 ? .34 : 0))
+    const tip = mind.activity === 'mirror' && robot.pacing < .6 ? -.28 : 0
+    eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, tip})
   }
+  nearing.look(eyes.on && head ? eyes.camera : null)
   fire.update(dt,head,firing && driven,eyes.on ? eyes.camera : null)
   // The hum of it winding up lifts every head for a moment before the shot.
   if (fire.charge > .3 && !hummed && !fire.locked) { hummed = true; life.startle(player,9,'hum',.42) }
@@ -377,6 +379,7 @@ function frame(now) {
   if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
   spots.update(dt)
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
+  eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, light:1-.6*light.night})
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready(eyeAt)
   panel.end()
