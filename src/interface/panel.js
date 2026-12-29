@@ -5,7 +5,7 @@
 const places = {start:[0,4], ford:[.2,13], pond:[-8.2,12.8], beach:[-17.2,3], hibiscus:[-11.8,6.6], garden:[13.4,10.2], burrows:[18.4,4.6], tree:[4.6,2.8], hill:[1,-8]}
 const acts = ['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','comb','ford','company','blossom','twin','drop','stomp','shelter','hatch','chick','parade','rainbow']
 
-export function panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind}) {
+export function panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, arrive, resize, mind}) {
   let panel = null, request = null, still = false
   async function toggled() {
     const wanted = location.hash === '#debug'
@@ -33,7 +33,9 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
       },
       acts,
       places:Object.keys(places),
-      visit(name) { robot.place(...places[name]); robot.release(); mind()?.play('pause') },
+      visit(name) { robot.place(...places[name]); robot.release(); arrive(); mind()?.play('pause') },
+      // Which of them he is at, if any.
+      whereabouts:() => Object.keys(places).find(name => Math.hypot(player.x-places[name][0],player.z-places[name][1]) < 1.6),
       // One line for each kind: how many, and what the nearest one is doing.
       animals() {
         const kinds = {}
@@ -42,20 +44,17 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
       },
       // Hands back the controls first, then asks once it has them.
       act(name) { if (still) return; robot.release(); request = name },
-      tools:{
-        'day / night':() => toggle.click(),
-        gust:() => gusts.blow(),
-        drizzle:() => weather.begin('drizzle'),
-        sunshower:() => weather.begin('sunshower'),
-        shower:() => weather.begin('shower'),
-        downpour:() => weather.begin('downpour'),
-        'stop the rain':() => weather.stop(),
-        rainbow:() => bow.begin(player)
+      // One row each, and in each row exactly one that is so. The last says which.
+      choices:{
+        'Day or night':[{day() { light.hour = 13 }, night() { light.hour = 0 }, 'real time'() { light.hour = null }}, () => !light.held ? 'real time' : light.dark ? 'night' : 'day'],
+        Weather:[{dry:() => weather.stop(), ...Object.fromEntries(['drizzle','sunshower','shower','downpour'].map(kind => [kind,() => weather.begin(kind)]))},
+          () => ['gathering','raining'].includes(weather.phase) ? weather.kind : 'dry'],
+        Wind:[{calm:() => gusts.calm(), gust:() => gusts.blow()}, () => gusts.blowing ? 'gust' : 'calm'],
+        Rainbow:[{none:() => bow.end(), out:() => bow.begin(player)}, () => ['none','fading'].includes(bow.phase) ? 'none' : 'out'],
+        'Edge of the world':[{hidden() { edge.shown = false }, shown() { edge.shown = true }}, () => edge.shown ? 'shown' : 'hidden'],
+        'Left alone, he':[{roams() { still = false }, 'stays put'() { still = true }}, () => still ? 'stays put' : 'roams']
       },
-      switches:{
-        barrier:on => { edge.shown = on },
-        'stay put':on => { still = on }
-      }
+      closed() { edge.shown = still = false }
     })
   }
   window.addEventListener('hashchange',toggled)

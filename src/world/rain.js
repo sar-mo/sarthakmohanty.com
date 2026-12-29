@@ -46,7 +46,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
       float y = hillAt(p), sea = seaward(p);
       onto = 0.;
       if (sea > 0.) { y = max(y,${f(tide)}+flood); onto = 1.; }
-      else if (bankAt(p) < 0.) { y = max(y,streamLevel(p.x)); onto = 1.; }
+      else if (bankAt(p) < 0.) { y = max(y,streamLevelAt(p)); onto = 1.; }
       else if (poolAt(p) < 1.) { y = dipped(p,y); onto = 1.; }
       vec2 off = p-vec2(${f(grove.x)},${f(grove.z)});
       // Some always find a way between the leaves.

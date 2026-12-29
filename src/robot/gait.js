@@ -293,5 +293,13 @@ export function gait(scene, model, footing) {
   }
   // Which way it is standing, read afresh each time.
   Object.defineProperty(update,'yaw',{get:() => yaw})
+  // Somewhere else all at once: he is simply standing there, on all four feet.
+  update.settle = () => {
+    initialized = false
+    paw = null
+    for (const v of [velocity,bodyVelocity,smooth,push]) v.set(0,0,0)
+    yawing = sag = stretch = 0
+    for (const leg of legs) leg.progress = 1
+  }
   return Object.assign(update,{feet:legs.map(leg => leg.ankle.position), knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
 }

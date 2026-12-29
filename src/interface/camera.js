@@ -55,6 +55,8 @@ export function watcher({scene, renderer, calm}) {
     },
     /* Where something is across the screen, for sounds to come from. */
     side(point) { return across.subVectors(point,focus).dot(along(0))/camera.right },
+    /* Is there at once, instead of going there. */
+    settle(player, ground) { focus.copy(player).setY(ground+.82); lead.set(0,0,0); aside.set(0,0,0) },
     /* Something shook the ground, and threw the picture that way. */
     jolt(amount, x, z, y = 0) {
       if (calm.matches) return

@@ -1,18 +1,23 @@
 import * as THREE from 'three'
-import { pools, pond, run, stepped, surface, tread as height, wet as wetness } from './terrain.js'
+import { depthAt, pools, pond, run, stepped, surface, tread as height, wet as wetness } from './terrain.js'
+import { pressed, splashing } from './splash.js'
 import { above } from './burn.js'
 
-const columns = 72
-const rows = 48
-const speed = 1.15
+const columns = 104
+const rows = 68
+// Half of what the world has. Waves this small would be gone before anyone saw them.
+const gravity = 4.6
+// Steps a second. The finest cells under the deepest water would bear half as many.
+const beat = 60
 const inside = (x,z,reach = 1.06) => wetness(x,z) < reach && !stepped(x,z)
 // The puddles, then stretches of the stream: the pond, the ford, and between.
-const sheet = (x,rx,rz) => ({x,z:run(x),rx,rz,stream:true,cell:.1})
-const waters = [...pools.map(pool => ({...pool,cell:.064})),{...pond,stream:true,cell:.1},sheet(-.2,3.3,2.1),sheet(-6.2,2.9,2.1),sheet(6.6,3.4,2.1)]
+const sheet = (x,rx,rz) => ({x,z:run(x),rx,rz,stream:true,cell:.07})
+const waters = [...pools.map(pool => ({...pool,cell:.045})),{...pond,stream:true,cell:.07},sheet(-.2,3.3,2.1),sheet(-6.2,2.9,2.1),sheet(6.6,3.4,2.1)]
 
 /*
  * Each puddle, and each stretch of the stream, is a small sheet of simulated water. Things push it, and the
- * waves spread, cross, and die out in the shallows by themselves.
+ * waves spread, cross, and die out by themselves. They run quick over deep water and
+ * slow over shallow, so toward an edge they bunch up and swing round to face it.
  */
 export function water(sky, sparks, stones) {
   const count = columns*rows
@@ -23,14 +28,20 @@ export function water(sky, sparks, stones) {
   const sheets = waters.map((pool,index) => {
     const {cell} = pool
     // Deep in the middle; the edges soak waves up instead of bouncing them.
-    const keep = new Float32Array(count)
+    const keep = new Float32Array(count), pull = new Float32Array(count)
     for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
       const x = (i+.5-columns/2)*cell, z = (j+.5-rows/2)*cell
-      const q = pool.stream ? Math.max(stepped(x+pool.x,z+pool.z) ? 2 : 0,.96+(wetness(x+pool.x,z+pool.z)-1)*.7,Math.abs(x)/3.6*1.12) : Math.hypot(x/pool.rx,z/pool.rz)
+      const q = pool.stream ? Math.max(stepped(x+pool.x,z+pool.z) ? 2 : 0,.96+(wetness(x+pool.x,z+pool.z)-1)*.7,Math.abs(x)/3.64*1.12) : Math.hypot(x/pool.rx,z/pool.rz)
       const edge = i && j && i < columns-1 && j < rows-1
-      keep[j*columns+i] = edge ? Math.exp(-(1.5+38*THREE.MathUtils.smoothstep(q,.86,1.22))/120) : 0
+      const deep = q < 1.3 ? depthAt(x+pool.x,z+pool.z) : 0
+      pull[j*columns+i] = gravity*Math.max(.012,Math.min(.5,deep))/(cell*cell)/beat
+      // A film of water holds on to its bed, and nothing travels far in it.
+      keep[j*columns+i] = edge ? Math.exp(-(1+7*Math.exp(-deep/.035)+38*THREE.MathUtils.smoothstep(q,.9,1.22))/beat) : 0
     }
-    return {pool,index,keep,level:new Float32Array(count),rise:new Float32Array(count),active:0}
+    // Most of the sheet is dry land. Only what lies between these, row by row, is worth a look.
+    const first = new Uint8Array(rows).fill(columns), last = new Uint8Array(rows)
+    for (let j = 1; j < rows-1; j++) for (let i = 1; i < columns-1; i++) if (keep[j*columns+i] > .8) { first[j] = Math.min(first[j],i); last[j] = i }
+    return {pool,index,keep,pull,first,last,level:new Float32Array(count),rise:new Float32Array(count),active:0}
   })
   const rolling = new Map(stones.map(stone => [stone,{wet:null,at:stone.position.clone()}]))
   const pale = new THREE.Color()
@@ -40,15 +51,19 @@ export function water(sky, sparks, stones) {
   let spare = 0
 
   // Shove the surface down at a point; what leaves the middle rims the edge.
+  // Deep water gives a wide slow swell, and a film of it only a tight little ring.
   function push(x, z, radius, force) {
+    const deep = Math.min(.5,depthAt(x,z))
+    radius = Math.max(.075,radius*(.6+1.7*deep))
+    force *= .4+2.4*Math.min(.3,deep)
     for (const sheet of sheets) {
-      const {pool,rise} = sheet, {cell} = pool
+      const {pool,rise,first,last} = sheet, {cell} = pool
       const cx = (x-pool.x)/cell+columns/2-.5
       const cz = (z-pool.z)/cell+rows/2-.5
       const reach = radius*2.6/cell
       if (cx < -reach || cz < -reach || cx > columns+reach || cz > rows+reach) continue
       for (let j = Math.max(1,Math.ceil(cz-reach)); j < Math.min(rows-1,cz+reach); j++) {
-        for (let i = Math.max(1,Math.ceil(cx-reach)); i < Math.min(columns-1,cx+reach); i++) {
+        for (let i = Math.max(first[j],Math.ceil(cx-reach)); i <= Math.min(last[j],cx+reach); i++) {
           const s = ((i-cx)**2+(j-cz)**2)*cell*cell/(radius*radius)
           rise[j*columns+i] -= force*(1-s)*Math.exp(-s)
         }
@@ -57,16 +72,15 @@ export function water(sky, sparks, stones) {
     }
   }
   function step(sheet) {
-    const {level,rise,keep,pool:{cell}} = sheet
-    const pull = speed*speed/(cell*cell)/120
-    for (let j = 1; j < rows-1; j++) for (let i = 1, k = j*columns+1; i < columns-1; i++, k++) {
+    const {level,rise,keep,pull,first,last} = sheet
+    for (let j = 1; j < rows-1; j++) for (let k = j*columns+first[j], end = j*columns+last[j]; k <= end; k++) {
       const bend = level[k-1]+level[k+1]+level[k-columns]+level[k+columns]-4*level[k]
-      rise[k] = (rise[k]+bend*pull)*keep[k]
+      rise[k] = (rise[k]+bend*pull[k])*keep[k]
     }
-    for (let k = columns; k < count-columns; k++) {
+    for (let j = 1; j < rows-1; j++) for (let k = j*columns+first[j], end = j*columns+last[j]; k <= end; k++) {
       // A touch of smoothing keeps it from ever turning jagged.
       const bend = rise[k-1]+rise[k+1]+rise[k-columns]+rise[k+columns]-4*rise[k]
-      level[k] = (level[k]+(rise[k]+bend*.06)/120)*keep[k]
+      level[k] = (level[k]+(rise[k]+bend*.06)/beat)*keep[k]
     }
   }
 
@@ -79,6 +93,7 @@ export function water(sky, sparks, stones) {
       sparks.droplet(x+Math.cos(angle)*.1,y,z+Math.sin(angle)*.1,Math.cos(angle)*pace,up*(.4+.6*Math.random()),Math.sin(angle)*pace,shade(.85+.3*Math.random()))
     }
   }
+  const splash = splashing(sparks,shade)
   sparks.landed = (x,z) => { if (inside(x,z,1)) push(x,z,.07,.4) }
 
   return {
@@ -107,7 +122,7 @@ export function water(sky, sparks, stones) {
       }
       for (let i = 0; i < 6*force; i++) { const a = i*1.1; push(x+Math.cos(a)*.6,z+Math.sin(a)*.6,.16,1.6*force) }
     },
-    wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true})) },
+    wade(positions) { feet = positions.map(position => ({position,at:position.clone(),wet:true,quick:0,drips:0})) },
 
     /* A shot overhead: the puddle is torn open and thrown into the air. */
     shock(from, direction, length) {
@@ -169,19 +184,29 @@ export function water(sky, sparks, stones) {
       }
 
       for (const foot of feet) {
-        const {position,at} = foot
-        const down = position.y-height(position.x,position.z) < .21
-        const moved = Math.hypot(position.x-at.x,position.z-at.z)
-        if (down && moved > .06) {
-          if (inside(position.x,position.z)) {
-            const force = Math.min(1,.25+pace*.14)
-            push(position.x,position.z,.16,1.5+2.6*force)
-            if (force > .4) drops(position.x,position.z,2+force*7,.9*force,2.3*force)
-          }
-          at.copy(position)
-        } else if (!down && foot.down && inside(at.x,at.z)) push(at.x,at.z,.14,-1.2)
-        foot.down = down
+        const {position,at} = foot, {x,z} = position, sole = position.y-.185
+        const dx = (x-at.x)/dt, dz = (z-at.z)/dt, moving = Math.min(12,Math.hypot(dx,dz))
+        const deep = inside(x,z,1) ? depthAt(x,z) : 0, top = surface(x,z), wet = deep > .004 && sole < top+.012
+        if (wet && !foot.wet) {
+          // In it goes, as hard as he is going.
+          const force = pressed(Math.max(pace,foot.quick*.4),deep)
+          push(x,z,.14+.06*force,(1.6+3.6*force)*(.85+.3*Math.random()))
+          splash.at(x,top+.02,z,{force,depth:deep,dx,dz})
+        } else if (wet && moving > .35) {
+          // The leg shoulders water aside in front and leaves a hollow behind.
+          const much = Math.min(3,moving)*dt*9, ax = dx/moving*.13, az = dz/moving*.13
+          push(x+ax,z+az,.11,-much)
+          push(x-ax,z-az,.12,much)
+        } else if (!wet && foot.wet) {
+          push(at.x,at.z,.13,-1.3)
+          foot.drips = .5
+        }
+        if (foot.drips > 0 && !wet && (foot.drips -= dt) > 0 && Math.random() < dt*26*foot.drips) splash.drip(x,sole+.05,z,1)
+        foot.quick = Math.max(moving,(foot.quick || 0)*.8)
+        foot.wet = wet
+        at.copy(position)
       }
+      splash.update(dt,push)
       for (const [stone,state] of rolling) {
         const {position,velocity} = stone
         const wet = Boolean(stone.slot < 0 && stone.lift < .05 && inside(position.x,position.z))
@@ -198,7 +223,7 @@ export function water(sky, sparks, stones) {
         state.wet = wet
       }
 
-      spare = Math.min(spare+dt*120,8)
+      spare = Math.min(spare+dt*beat,4)
       const steps = Math.floor(spare)
       spare -= steps
       let changed = false
@@ -210,7 +235,8 @@ export function water(sky, sparks, stones) {
         // Ease to flat at the end so it never snaps.
         const fade = Math.min(1,Math.max(0,sheet.active)/1.2)
         const offset = sheet.index*count
-        for (let k = 0; k < count; k++) data[offset+k] = THREE.DataUtils.toHalfFloat(THREE.MathUtils.clamp(sheet.level[k]*fade,-1,1))
+        if (!steps && sheet.active > 0) continue
+        for (let j = 1; j < rows-1; j++) for (let k = j*columns+sheet.first[j], end = j*columns+sheet.last[j]; k <= end; k++) data[offset+k] = THREE.DataUtils.toHalfFloat(THREE.MathUtils.clamp(sheet.level[k]*fade,-1,1))
         changed = true
       }
       if (changed) map.needsUpdate = true
@@ -229,7 +255,7 @@ export const waterShader = `
     return 0.;
   }
   vec2 slopeAt(vec2 p) {
-    vec2 slope = vec2(levelAt(p+vec2(.05,0.))-levelAt(p-vec2(.05,0.)),levelAt(p+vec2(0.,.05))-levelAt(p-vec2(0.,.05)))/.1;
+    vec2 slope = vec2(levelAt(p+vec2(.045,0.))-levelAt(p-vec2(.045,0.)),levelAt(p+vec2(0.,.045))-levelAt(p-vec2(0.,.045)))/.09;
     return slope/(1.+1.4*length(slope));
   }
 `

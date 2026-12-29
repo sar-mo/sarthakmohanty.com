@@ -110,6 +110,7 @@ export function rainbow(scene, camera, sky, weather, obstacles, random = Math.ra
       set('standing')
       return true
     },
+    end() { if (phase !== 'none') set('fading') },
     update(dt, player, pace, moved) {
       age += dt
       if (weather.count !== seen) { seen = weather.count; chance = random() < (weather.kind === 'sunshower' ? .85 : .4); due = between(5,8) }

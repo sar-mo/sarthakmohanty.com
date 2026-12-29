@@ -119,6 +119,8 @@ export function daylight(scene, coarse) {
     /* The hour being shown. Setting one holds it there; null lets it go. */
     get hour() { return clockHour() },
     set hour(value) { pinned = value; if (value === null) forced = null },
+    /* Whether it is being held, or is whatever hour it is. */
+    get held() { return pinned !== null || forced !== null },
     /* Is it dark, or on its way there? */
     get dark() { return weights().day < .5 },
     toggle() {

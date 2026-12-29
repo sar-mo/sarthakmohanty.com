@@ -18,7 +18,7 @@ const style = `
  * Numbers and switches for whoever is building this. Opens with #debug in the
  * address, and is only downloaded then. Click the frame rate to fold it away.
  */
-export function debug({eyes, renderer, state, doing, acts, act, tools, places, visit, animals, switches, light, moon, zoom, canvas}) {
+export function debug({eyes, renderer, state, doing, acts, act, choices, places, visit, whereabouts, animals, closed, light, moon, zoom, canvas}) {
   const sheet = document.createElement('style')
   sheet.textContent = style
   const panel = document.createElement('section')
@@ -26,7 +26,7 @@ export function debug({eyes, renderer, state, doing, acts, act, tools, places, v
   panel.setAttribute('aria-label','Debug panel')
   panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div><div class="doing" title="What the robot is doing"></div>
     <canvas class="graph" width="424" height="72"></canvas><dl></dl>
-    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Camera</h2><div class="row camera"></div><div class="slide sight" hidden><input type="range" min="40" max="110" step="1" aria-label="How wide he sees"><output></output></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>Take him to</h2><div class="row places"></div><h2>World</h2><div class="row tools"></div><h2>Who is about</h2><dl class="wild"></dl>`
+    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Camera</h2><div class="row camera"></div><div class="slide sight" hidden><input type="range" min="40" max="110" step="1" aria-label="How wide he sees"><output></output></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>Take him to</h2><div class="row places"></div><div class="choices"></div><h2>Who is about</h2><dl class="wild"></dl>`
   document.head.append(sheet)
   document.body.append(panel)
   const find = name => panel.querySelector(name)
@@ -55,10 +55,15 @@ export function debug({eyes, renderer, state, doing, acts, act, tools, places, v
     find('.doing').classList.toggle('manual',now === 'manual')
     for (const [name,made] of buttons) made.setAttribute('aria-pressed',name === now)
   }
-  for (const name of places) button('.places',name,() => visit(name))
-  for (const [name,run] of Object.entries(tools)) button('.tools',name,run)
+  // In each of these rows the button that is lit is how things are now.
+  const rows = [[whereabouts,places.map(name => [name,button('.places',name,() => visit(name))])]]
+  Object.entries(choices).forEach(([title,[options,now]],i) => {
+    find('.choices').insertAdjacentHTML('beforeend',`<h2>${title}</h2><div class="row" id="choice${i}"></div>`)
+    rows.push([now,Object.entries(options).map(([name,run]) => [name,button(`#choice${i}`,name,run)])])
+  })
+  const lit = () => { for (const [now,made] of rows) { const on = now(); for (const [name,one] of made) { const so = String(name === on); if (one.getAttribute('aria-pressed') !== so) one.setAttribute('aria-pressed',so) } } }
 
-  // Drag through the day. `auto` lets it follow the clock again.
+  // Drag through the day.
   const slider = find('.hour input'), told = find('.time')
   const tell = () => {
     const minutes = Math.round(light.hour*60)%1440
@@ -66,7 +71,6 @@ export function debug({eyes, renderer, state, doing, acts, act, tools, places, v
   }
   slider.addEventListener('input',() => { light.hour = Number(slider.value); tell() })
   slider.addEventListener('change',() => slider.blur())
-  button('.hour','auto',() => { light.hour = null })
 
   // The sea takes a moment to follow. `auto` gives it back to the moon.
   const float = find('.tide input'), depth = find('.level')
@@ -107,15 +111,6 @@ export function debug({eyes, renderer, state, doing, acts, act, tools, places, v
   wide.addEventListener('change',() => wide.blur())
   see(eyes.on)
 
-  for (const [name,flip] of Object.entries(switches)) {
-    const made = button('.tools',name,() => {
-      const on = made.getAttribute('aria-pressed') !== 'true'
-      made.setAttribute('aria-pressed',on)
-      flip(on)
-    })
-    made.setAttribute('aria-pressed',false)
-  }
-
   const values = {}
   function show(name, value, list = 'dl') {
     if (!values[name]) {
@@ -148,6 +143,7 @@ export function debug({eyes, renderer, state, doing, acts, act, tools, places, v
     end() {
       work += performance.now()-began
       say()
+      lit()
       const span = last-since
       if (span < 500 || !frames) return
       find('b').textContent = Math.round(frames*1000/span)
@@ -180,7 +176,7 @@ export function debug({eyes, renderer, state, doing, acts, act, tools, places, v
       see(false)
       zoom(1)
       moon.level = null
-      for (const flip of Object.values(switches)) flip(false)
+      closed()
       canvas.removeEventListener('wheel',wheel)
       renderer.info.autoReset = true
       panel.remove()

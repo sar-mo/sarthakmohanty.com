@@ -6,6 +6,7 @@ import { surge, surgeShader } from './surge.js'
 import { skyShader } from './sky.js'
 import { above } from './burn.js'
 import { dimpleShader } from './rain.js'
+import { pressed, splashing } from './splash.js'
 import { field } from '../drawing/stencil.js'
 
 // The strip of beach that remembers things: from far up the sand to the edge of
@@ -92,7 +93,8 @@ export function coast(coarse) {
         float around = texture(was,at+vec2(cell.x,0.)).x+texture(was,at-vec2(cell.x,0.)).x+texture(was,at+vec2(0.,cell.y)).x+texture(was,at-vec2(0.,cell.y)).x-4.*here.x;
         float rise = here.y, level = here.x;
         float beat = min(dt,.026);
-        rise = (rise+around*beat*${(1.3/(cell*cell)).toFixed(2)})*exp(-1.7*dt);
+        // Quick over deep water and slow in the shallows.
+        rise = (rise+around*beat*${(1.3/(cell*cell)).toFixed(2)}*mix(.22,1.3,smoothstep(0.,.5,over)))*exp(-(1.2+2.4*exp(-max(0.,over)*14.))*dt);
         for (int i = 0; i < ${most}; i++) {
           vec2 d = vec2(b-hits[i].x,z-hits[i].y)/hits[i].z;
           float q = dot(d,d);
@@ -501,6 +503,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       sparks.droplet(x+Math.cos(angle)*.1,y,z+Math.sin(angle)*.1,Math.cos(angle)*pace+dx,up*between(.4,1),Math.sin(angle)*pace+dz,shade(between(.85,1.15)))
     }
   }
+  const splash = splashing(sparks,shade)
   const landed = sparks.landed
   sparks.landed = (x,z) => { landed?.(x,z); if (water(x,z,time) > .01) shore.push(x,z,.09,.5) }
   let feet = [], count = null, reached = 1
@@ -526,7 +529,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     push:shore.push, web:shore.web, drops, flow:surge.flow,
     /* Rocks and such, which stay where they are. */
     around(things) { surge.rocks(things); things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
-    wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true,pace:0})) },
+    wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true,pace:0,dx:0,dz:0})) },
 
     /* A shot out over the water: it tears a line of spray along the surface. */
     shock(from, direction, length, leaves) {
@@ -584,6 +587,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         if (boil.age > 4.5) boils.splice(i,1)
       }
 
+      splash.update(dt,shore.push)
       feet.forEach((foot,i) => {
         const {position,at} = foot
         const s = offshore(position.x,position.z), stand = shore.stands[i]
@@ -597,16 +601,16 @@ export function sea(scene, sky, shore, sparks, coarse) {
         if (over > .012 && up < over) {
           // In it: the leg shoulders water aside, and a step makes a splash.
           if (down && !foot.down) {
-            const force = clamp(foot.pace*.16,.25,1)
-            shore.push(position.x,position.z,.17,1.4+2.4*force)
-            if (force > .32) drops(position.x,position.z,2+Math.round(force*6*Math.min(1,over*6)),.8*force,1.1+1.4*force)
+            const force = pressed(foot.pace*.55,over)
+            shore.push(position.x,position.z,.11+.3*Math.min(.45,over),(1.2+3*force)*between(.75,1.25))
+            splash.at(position.x,position.y-up-.185+over+.02,position.z,{force,depth:over,dx:foot.dx,dz:foot.dz})
           } else if (pace > .5) shore.push(position.x,position.z,.15,Math.min(3.4,pace*.8)*dt*16)
         } else if (foot.wet && up >= over && s > -4) {
           // Coming out it drips.
-          if (over > .05) drops(position.x,position.z,2,.25,.9)
+          if (over > .03) splash.drip(position.x,position.y-.12,position.z,3)
         }
         foot.wet = over > .012 && up < over
-        if (!down) foot.pace = Math.max(pace,foot.pace*.8)
+        if (!down) { foot.pace = Math.max(pace,foot.pace*.8); if (pace > .5) { foot.dx = (position.x-at.x)/dt; foot.dz = (position.z-at.z)/dt } }
         foot.down = down
         at.copy(position)
       })

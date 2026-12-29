@@ -48,6 +48,7 @@ import { relics } from './world/relics.js'
 import { coast, sea as ocean } from './world/sea.js'
 import { daylight } from './world/sky.js'
 import { streaks } from './world/streaks.js'
+import { puddleTops } from './world/puddles.js'
 import { rainfall } from './world/rain.js'
 import { rainbow } from './world/rainbow.js'
 import { runoff } from './world/runoff.js'
@@ -90,15 +91,15 @@ const life = living(weather)
 const drains = runoff()
 const laid = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains)
 await breath()
-const {rocks, large, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
+const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
 const {move, obstacles, footing, lumps} = rockCollision(rocks)
 const oak = tree(scene,light.uniforms,view,coarse)
 obstacles.push(oak.obstacle)
 const plank = ropeSwing(scene,oak)
-stream(scene,light.uniforms,burn.uniforms.clock)
 const strokes = streaks(scene,light.uniforms,view)
 const edge = barrier(scene,light.uniforms)
 const rain = rainfall(scene,light.uniforms,burn.uniforms.clock,gusts,pads,coarse)
+puddleTops(scene,light.uniforms,burn)
 const drops = dew(scene,light.uniforms,trail,coarse)
 await breath()
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
@@ -113,6 +114,7 @@ const flock = butterflies(scene,flowers,obstacles,new THREE.Vector3(0,0,4))
 const glowing = fireflies(scene,light.uniforms,flock.flock,coarse)
 const dust = pollen(scene)
 const sparks = embers(scene)
+const brook = stream(scene,light.uniforms,burn.uniforms.clock,standing,sparks)
 const blaze = flames(scene,sparks,Math.random,light.uniforms)
 const zzz = snore(scene)
 const clocks = dandelions(scene,burn,light.uniforms,sparks.scale,coarse)
@@ -143,7 +145,9 @@ const controls = controlling({canvas:renderer.domElement, watcher, coarse, door,
 const {cursor, glance, direction} = controls
 const touched = poking({camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const spots = spotting({camera, view, canvas:renderer.domElement, life, butterflies:flock, glowing, solid:[...rocks,...oak.trunk,...buried.targets], him:() => him, calm,
-  away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1)})
+  away:() => door.open || eyes.on, click:at => listen.tiny('shutter',at,1), finished() { owed = true }})
+// Whoever has found them all gets a rainbow, as soon as there can be one.
+let owed = false
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,
@@ -219,7 +223,8 @@ function nameToggle() {
 }
 toggle.addEventListener('click', () => { light.toggle(); nameToggle(); toggle.blur(); listen.dusk(light.dark) })
 nameToggle()
-const panel = panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind})
+const panel = panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind,
+  arrive() { walk?.settle(); mind?.settle(); watcher.settle(player,height(player.x,player.z)) }})
 
 // The animals and the taller plants. Fetched while the ground is being laid.
 const fetched = import('./wildlife.js')
@@ -290,6 +295,7 @@ function frame(now) {
   marks.tread(dt,feet(),body)
   mud.update(dt,feet(),walk?.yaw ?? 0)
   puddles.update(dt,time,robot.pacing)
+  brook.update(dt,focus)
   moon.update(dt)
   sea.update(dt,player,walk?.yaw ?? 0)
   buried.update(dt,time)
@@ -345,6 +351,7 @@ function frame(now) {
   if (eyes.on && head) eyes.update(head)
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, sharp:spots.ready})
   spots.update(dt)
+  if (owed && bow.begin(player)) owed = false
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready()
   panel.end()

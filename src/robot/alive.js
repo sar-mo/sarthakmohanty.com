@@ -175,8 +175,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         else if (young.idle) things.chick = {at:nest.at, want:1.2*wants('chick',0,190)*THREE.MathUtils.smoothstep(since('hatch'),50,90), far:9}
       }
       const troop = now.wild.ducks?.troop
-      // Once in a long while, and not straight after a rainbow. There is no hurry.
-      if (troop?.ready && now.clock > 40 && (last.parade === undefined || since('parade') > 1500) && (last.rainbow === undefined || since('rainbow') > 400) && wants('parade',55,420) > 0 && march.course()) things.parade = {at:now.wild.ducks.family.mother.at, want:1.6*wants('parade',55,420), far:11}
+      // Early on, for few people stay long, and after that only once in a while.
+      if (troop?.ready && now.clock > 22 && (last.parade === undefined || since('parade') > 480) && (last.rainbow === undefined || since('rainbow') > 120) && march.course()) things.parade = {at:now.wild.ducks.family.mother.at, want:last.parade === undefined ? 7 : 1.6, far:15}
       if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
     }
     // Only from the side the gate is on. Round the back there is a fence.
@@ -404,6 +404,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     },
     /* What must not be missed: `at` a spot, `share` of the way there from him, and how `close`. */
     get frame() { return controlled ? null : intent.frame },
+    /* He has been put somewhere else. Nothing on him should notice. */
+    settle() { placed = false },
     get activity() { return controlled ? 'controlled' : current?.name ?? 'idle' },
 
     /* Advance the mind and body. Returns nothing; read velocity, heading, pose. */

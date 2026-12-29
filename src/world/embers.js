@@ -62,6 +62,35 @@ export function embers(scene) {
   streaks.frustumCulled = false
   streaks.renderOrder = 4
   scene.add(streaks)
+  // Water in the air is drawn out along its flight too, and rounds up as it slows.
+  const bead = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
+  const course = new THREE.InstancedBufferAttribute(new Float32Array(limit*3),3).setUsage(THREE.DynamicDrawUsage)
+  const dye = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
+  const drop = new THREE.InstancedBufferGeometry()
+  drop.setAttribute('position',new THREE.Float32BufferAttribute([0,-1,0, .5,-.1,0, .32,.62,0, 0,.85,0, -.32,.62,0, -.5,-.1,0],3))
+  drop.setIndex([0,1,2,0,2,3,0,3,4,0,4,5])
+  for (const [name,attribute] of [['bead',bead],['course',course],['dye',dye]]) drop.setAttribute(name,attribute)
+  drop.instanceCount = 1
+  const beads = new THREE.Mesh(drop,new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
+    vertexShader:`attribute vec4 bead, dye; attribute vec3 course; varying vec4 tint;
+      void main(){
+        vec4 at = viewMatrix*vec4(bead.xyz,1.);
+        vec2 way = (viewMatrix*vec4(course,0.)).xy;
+        float pace = length(way), stretch = 1.+min(1.5,pace*.42);
+        way = pace > .01 ? way/pace : vec2(0.,1.);
+        at.xy += (vec2(way.y,-way.x)*position.x/sqrt(stretch)+way*position.y*.55*stretch)*bead.w*1.25;
+        // The leading end catches the light.
+        tint = vec4(dye.rgb*(position.y > .5 ? 1.2 : position.y < -.5 ? .72 : .95),dye.a);
+        gl_Position = projectionMatrix*at;
+      }`,
+    fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint;
+      #include <colorspace_fragment>
+    }`}))
+  beads.frustumCulled = false
+  beads.renderOrder = 3
+  scene.add(beads)
   points.frustumCulled = false
   points.renderOrder = 3
   scene.add(points)
@@ -128,7 +157,7 @@ export function embers(scene) {
         if (fire.age > 5) fires.splice(i,1)
       }
       let count = 0
-      let flying = 0
+      let flying = 0, falling = 0
       for (let i = motes.length-1; i >= 0; i--) {
         const mote = motes[i]
         mote.age += dt
@@ -147,13 +176,19 @@ export function embers(scene) {
         mote.y += mote.vy*dt
         mote.z += mote.vz*dt
         position.set([mote.x,mote.y,mote.z],count*3)
+        if (mote.falls) {
+          bead.setXYZW(falling,mote.x,mote.y,mote.z,mote.size*(1-.35*t))
+          course.setXYZ(falling,mote.vx,mote.vy,mote.vz)
+          dye.setXYZW(falling++,mote.tone.r,mote.tone.g,mote.tone.b,.86*(1-t**4))
+          continue
+        }
         if (mote.smoke) {
           const {r,g,b} = mote.tone ?? {r:.12,g:.09,b:.13}
           color.set([r,g,b,(mote.tone ? .26 : .34)*Math.sin(Math.PI*Math.sqrt(t))],count*4)
           width[count] = mote.size*(1+1.6*t)
         } else if (mote.tone) {
-          color.set([mote.tone.r,mote.tone.g,mote.tone.b,(mote.falls ? .82 : Math.min(1,t*8))*(1-t**4)],count*4)
-          width[count] = mote.size*(mote.falls ? 1-.4*t : .65+.35*Math.sin(mote.age*13+mote.phase))
+          color.set([mote.tone.r,mote.tone.g,mote.tone.b,Math.min(1,t*8)*(1-t**4)],count*4)
+          width[count] = mote.size*(.65+.35*Math.sin(mote.age*13+mote.phase))
         } else {
           // Drawn as a sliver instead, and winks as it turns over.
           const wink = .72+.28*Math.sin(mote.age*(17+mote.phase*2)+mote.phase)
@@ -165,6 +200,9 @@ export function embers(scene) {
       }
       if (!flying) flight.setXYZW(0,0,-50,0,0)
       sliver.instanceCount = Math.max(1,flying)
+      if (!falling) bead.setXYZW(0,0,-50,0,0)
+      drop.instanceCount = Math.max(1,falling)
+      bead.needsUpdate = course.needsUpdate = dye.needsUpdate = true
       flight.needsUpdate = speed.needsUpdate = true
       geometry.setDrawRange(0,count)
       for (const attribute of Object.values(geometry.attributes)) attribute.needsUpdate = true

@@ -23,6 +23,8 @@ export async function browser({size = 'desk', before = ''} = {}) {
   // Machines without a graphics card, such as GitHub's, draw in software.
   const software = process.env.CI ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'] : []
   const child = spawn(chrome,['--headless=new','--mute-audio','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-first-run',...software,`--window-size=${width},${height}`,'about:blank'],{stdio:['ignore','ignore','pipe']})
+  // However the test ends, the browser goes with it.
+  process.on('exit',() => child.kill())
   const port = await new Promise((done,fail) => {
     child.on('exit',() => fail(Error('Chrome stopped before it started')))
     child.stderr.on('data',data => { const found = /127\.0\.0\.1:(\d+)/.exec(data); if (found) done(found[1]) })

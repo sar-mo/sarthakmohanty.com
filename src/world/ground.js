@@ -42,7 +42,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         return mix(mix(soot(a),soot(a+vec2(c,0)),f.x),mix(soot(a+vec2(0,c)),soot(a+vec2(c)),f.x),f.y);
       }
       vec3 smolder;
-      float wet;
+      float wet, under;
       float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); }
       float grain(vec2 p) {
         vec2 a = floor(p), f = fract(p);
@@ -125,6 +125,8 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       if (black > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p*11.)*.55),black*.9);
       // Mud along the stream, and under it a bed of silt and small stones.
       float side = bankAt(p);
+      // Where it comes out on the beach the sand is soaked a long way to either side.
+      if (sandy > 0. && side < 1.6) diffuseColor.rgb *= mix(vec3(1.),vec3(.6,.55,.5),sandy*(1.-damp)*(1.-smoothstep(-.1,1.3,side+.7*(n-.65))));
       if (side < 1.) {
         float muddy = (1.-smoothstep(.02,.62,side+.5*(n-.65)))*(1.-.75*sandy);
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.3,.21,.125)*(.7+.4*n),muddy*.85);
@@ -132,10 +134,12 @@ export function ground(scene, burn, sky, shore, trail, drains) {
           vec2 lie = p*vec2(5.2,6.4)+.7*vec2(grain(p*3.),grain(p*3.+7.));
           float pick = hash(floor(lie)), round = length(fract(lie)-.5);
           vec3 stone = mix(vec3(.24,.21,.16),vec3(.52,.48,.4),pick);
+          // Loose sand has fewer of them in it.
+          pick *= 1.-.6*sandy;
           vec3 bed = mix(vec3(.2,.16,.095)*(.7+.5*n),stone,(1.-smoothstep(.36,.5,round))*step(.45,pick));
-          diffuseColor.rgb = mix(diffuseColor.rgb,bed,(1.-smoothstep(-.06,.12,side+.12*(n-.65)))*(1.-.5*sandy));
+          diffuseColor.rgb = mix(diffuseColor.rgb,bed,(1.-smoothstep(-.06,.12,side+.12*(n-.65)))*(1.-.85*sandy));
         }
-        diffuseColor.rgb *= mix(1.,.72,(1.-smoothstep(.02,.34,side+.2*(n-.65))));
+        diffuseColor.rgb *= mix(1.,.72,(1.-.8*sandy)*(1.-smoothstep(.02,.34,side+.2*(n-.65))));
       }
       // Bare earth drinks it and goes dark and rich, fallen leaves deepen, and the roots of
       // the grass hardly change.
@@ -162,10 +166,12 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       diffuseColor.rgb *= mix(.52,1.,smoothstep(.95,1.4,q));
       wet = max(max((1.-smoothstep(.93,1.,q)),damp*.34),max(wetted*bare*(1.-sandy)*(1.-roof)*(.1+.2*brim*smoothstep(.45,.8,n)),rills*.55));
       float puddle = (1.-smoothstep(.93,1.,q));
+      // The bottom of a puddle does not shine. The water over it does that.
+      under = 1.-.8*puddle*(1.-smoothstep(1.12,1.26,poolAt(p)));
       // A shot boils its way through a puddle. The burnt bed shows until the
       // water closes over it from both sides, and leaves its soot on top.
       if (fire.z > 0.) wet *= 1.-smoothstep(.16,.4,fire.z+.34*(grain(p*3.1)-.5));
-      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.055,.05,.042),min(wet,puddle)*.8);
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.075,.062,.045),min(wet,puddle)*.4);
       // What the wash leaves behind on the sand.
       if (froth > .02 && seaward(p) < .3) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.9,.92,.89),suds(p,froth*.9,.35)*smoothstep(.2,.75,soft(p*13.)+froth*.5)*.7);
       if (puddle*wet*fire.w > .01) {
@@ -196,7 +202,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
       }
     `).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += smolder;')
       // The final pass reads this to know where to put reflections.
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet*under;')
   }
   const tiles = lie()
   const lay = () => {

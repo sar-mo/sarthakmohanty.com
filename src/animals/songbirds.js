@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { bank, flood, grove, height, path, pools, reclaimed, run, sand, shade, tide, tread, verge, wet } from '../world/terrain.js'
+import { bank, flood, grove, height, path, pools, reclaimed, run, sand, shade, surface, tide, tread, verge, wet } from '../world/terrain.js'
 import { cropped, posts, within } from '../plants/plot.js'
 import { boulders } from '../plants/meadow.js'
 import { recall, keep } from '../keep.js'
@@ -202,7 +202,7 @@ export function songbirds(world) {
         const angle = Math.abs(wrap(Math.atan2(best.x-x,best.z-z)-front))
         if (angle < .55 || angle > 1.55 || verge(x,z) > -.15) continue
       }
-      const place = ground(x,z,inside && !best.stream ? .045 : 0)
+      const place = inside && !best.stream ? {kind:'ground', x, z, at:out => out.set(x,surface(x,z)-.045,z)} : ground(x,z)
       place.key = 'bath'+Math.round(best.x)
       place.face = Math.atan2(best.x-x,best.z-z)
       return place

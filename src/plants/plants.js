@@ -117,7 +117,7 @@ function fern(span) {
  * A round shrub: solid lobes, each lit on top and dark beneath, with broad
  * leaves breaking their outline. Mostly shape, and only then leaves.
  */
-function shrub(span, {from, to, old, flower, berry}) {
+function shrub(span, {from, to, old, flower}) {
   const s = sprig(), lobes = []
   for (let i = 0; i < 8; i++) {
     const [x,z] = round(i*2.4+span(-.2,.2),i < 1 ? 0 : i < 4 ? .4 : .66)
@@ -135,7 +135,6 @@ function shrub(span, {from, to, old, flower, berry}) {
       const p = [x+c*r*.86,y+up*r*.72,z+d*r*.86], light = Math.min(1,.42+.45*up+.2*y+span(-.08,.08))
       s.leaf(p,[c*.17,.13*up+.02,d*.17],.17,mix(from,to,light*.7),k === 6 ? old : mix(from,to,light+.1),{n:[c*.6,up*.7+.4,d*.6+.1]})
       if (flower && k%5 === 1 && d > -.3) s.puff([p[0]+c*.1,p[1]+.08,p[2]+d*.1],.085,flower,'#d99a86',{flat:.6,turn:k})
-      if (berry && k%4 === 1 && d > -.4) for (const e of [-.05,.05]) s.puff([p[0]+c*.1+e,p[1]+.05-e*.5,p[2]+d*.1],.045,berry,'#c4641f',{flat:1.05,turn:k,sides:4})
     }
   }
   return s.done(.12)
@@ -182,7 +181,7 @@ export function plants(world) {
   const daisies = [daisy(span),daisy(span),daisy(span,2),daisy(span)]
   const parsleys = many(3,() => parsley(span)), gone = [parsley(span,true)]
   const ferns = many(2,() => fern(span)), marrams = [marram(span,1),marram(span,2),marram(span,0)]
-  const hawthorn = shrub(span,{from:'#2f5228',to:'#93b254',old:'#cfa94e'}), rose = shrub(span,{from:'#33573a',to:'#94b46a',old:'#c08d52',flower:'#f6d3c6'}), buckthorn = shrub(span,{from:'#4a6650',to:'#a9ba80',old:'#c9b46a',berry:'#f0933a'})
+  const hawthorn = shrub(span,{from:'#2f5228',to:'#93b254',old:'#cfa94e'}), rose = shrub(span,{from:'#33573a',to:'#94b46a',old:'#c08d52',flower:'#f6d3c6'})
   // Some of each drift move on their own, so they can be landed on and sniffed.
   const heads = [], perches = [], shelter = [], obstacles = []
   const live = (name, shapes, x, z, count, long, wide, how) => drift(name,shapes,x,z,count,long,wide,{...how,tip:true}).forEach(({stalk}) => stalk && heads.push(stalk))
@@ -241,17 +240,14 @@ export function plants(world) {
     shelter.push({x,z:z+.2,reach:.6*size})
     obstacles.push(post(new THREE.Vector3(x,y,z),.75*size+.62))
   }
-  for (const [shape,x,z,size,squat] of [[hawthorn,12.1,4.3,1.12,1],[rose,11.2,5.5,.8,.92],[hawthorn,-10.6,-6.3,1.05,.85],[rose,22.9,-.55,.95,.8],
-    // The hibiscus is the showpiece of a thicket: buckthorn at its back keeps
-    // the wind off it, as it does wherever a garden meets a beach.
-    [buckthorn,-13.1,2.95,.86,.86],[buckthorn,-11.75,3.75,.62,.8]]) bush(shape,x,z,size,squat)
+  for (const [shape,x,z,size,squat] of [[hawthorn,12.1,4.3,1.12,1],[rose,11.2,5.5,.8,.92],[hawthorn,-10.6,-6.3,1.05,.85],[rose,22.9,-.55,.95,.8]]) bush(shape,x,z,size,squat)
 
   // Out toward the edge, a few places worth the walk: bushes in a loose ring round
   // the eastern hollow, one alone on the north rise, a hedge's worth in the south.
   for (const [shape,x,z,size,squat] of [[rose,24.2,-10.4,.95,.85],[hawthorn,29,-9.4,1.15,.95],[hawthorn,19,-22.8,1.2,1],[rose,-6.4,-25.6,.85,.85],
-    [hawthorn,29.4,14.6,1.1,.9],[hawthorn,10.8,29,1.15,1],[rose,13.2,29.8,.85,.85],[buckthorn,-13.4,21.8,.8,.85]]) bush(shape,x,z,size,squat)
+    [hawthorn,31.6,16.2,1.1,.9],[hawthorn,10.8,29,1.15,1],[rose,13.2,29.8,.85,.85]]) bush(shape,x,z,size,squat)
   drift('parsley',parsleys,18,-20.6,6,1.8,.8,tall)
-  drift('parsley',parsleys,29,17,6,1.8,.8,{...tall,turn:.4})
+  drift('parsley',parsleys,24.6,8.6,6,1.8,.8,{...tall,turn:.4})
   drift('parsley',parsleys,-7.4,25.2,5,1.4,.7,tall)
   drift('foxglove',spires,30,-11.4,5,1,.6,cool)
   drift('foxglove',spires,-10.8,-23.2,4,.8,.6,cool)

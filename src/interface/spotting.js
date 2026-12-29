@@ -1,46 +1,42 @@
 import * as THREE from 'three'
-import { book as binding, pages } from './book.js'
+import { book as binding, caption, pages } from './book.js'
 
 /*
  * Touch an animal and it has its picture taken, and goes in the book. There is no mode
- * and nothing to read. Until somebody has found that out, a viewfinder settles on one
+ * and nothing to explain. Until somebody has found that out, a viewfinder settles on one
  * of them every now and then, as if about to.
  */
-// Out at night there are more of these than anyone would count.
-const fireflies = 7
 const flying = ['butterfly','firefly','bird','gull']
 const patience = {first:6, next:11, lasts:2.4}
 
-export function spotting({camera, view, canvas, life, butterflies, glowing, solid, him, calm, away, click}) {
+export function spotting({camera, view, canvas, life, butterflies, glowing, solid, him, calm, away, click, finished}) {
   const finder = document.querySelector('#finder')
   const point = new THREE.Vector3(), ray = new THREE.Raycaster()
   const crop = document.createElement('canvas')
-  crop.width = crop.height = 128
+  crop.width = crop.height = 192
   const pen = crop.getContext('2d')
   pen.imageSmoothingEnabled = false
   const {flock} = butterflies, parts = []
-  // Everybody there is to find, and which of its kind each one is.
-  let all = [], known = -1, totals = {}
+  // Everybody there is to find.
+  let all = [], known = -1
   const insects = [
-    ...flock.map((fly,who) => ({kind:'butterfly', who, at:fly.position, size:.25, get hidden() { return !fly.group.visible || fly.group.scale.x < .55 }, touched:from => butterflies.shoo(fly,from)})),
-    ...[...flock,...glowing.strays].map((fly,who) => ({kind:'firefly', who, at:fly.position, size:.16, get hidden() { return !glowing.awake || fly.glow < .12 }, touched() { fly.push?.set(0,3,0) }}))
+    ...flock.map(fly => ({kind:'butterfly', at:fly.position, size:.25, get hidden() { return !fly.group.visible || fly.group.scale.x < .55 }, touched:from => butterflies.shoo(fly,from)})),
+    ...[...flock,...glowing.strays].map(fly => ({kind:'firefly', at:fly.position, size:.16, get hidden() { return !glowing.awake || fly.glow < .12 }, touched() { fly.push?.set(0,3,0) }}))
   ]
   function everybody() {
     if (known === life.all.length) return all
     known = life.all.length
-    totals = {}
-    all = life.all.filter(animal => pages[animal.kind]).map(animal => {
-      totals[animal.kind] = (totals[animal.kind] ?? 0)+1
-      return {kind:animal.kind, who:totals[animal.kind]-1, at:animal.at, size:animal.size, get hidden() { return 'shown' in animal ? !animal.shown : animal.hidden || animal.here === false },
-        // It does something back, or at least looks up.
-        touched(from) { if (!animal.reply?.()) animal.startled?.(from,.13,'hello') }}
-    })
+    all = life.all.filter(animal => pages[animal.kind]).map(animal => ({
+      kind:animal.kind, at:animal.at, size:animal.size,
+      get hidden() { return 'shown' in animal ? !animal.shown : animal.hidden || animal.here === false },
+      get doing() { return Number(animal.asleep) > .5 ? 'asleep' : animal.doing },
+      // It does something back, or at least looks up.
+      touched(from) { if (!animal.reply?.()) animal.startled?.(from,.13,'hello') }
+    }))
     all.push(...insects)
-    totals.butterfly = flock.length
-    totals.firefly = fireflies
     return all
   }
-  const book = binding({totals:() => { everybody(); return totals }})
+  const book = binding({finished})
 
   // Where it is on the page, and how large, or nothing if it is not in the picture.
   const spot = {x:0, y:0, size:0}
@@ -97,31 +93,38 @@ export function spotting({camera, view, canvas, life, butterflies, glowing, soli
       pen.globalCompositeOperation = 'source-over'
     }
     const print = crop.toDataURL('image/jpeg',.88)
-    const fresh = book.add(animal.kind,animal.who,print)
+    const {kind,doing} = animal, news = book.add(kind,doing,print), said = caption(kind,doing)
     hint.animal = null
     click(animal.at)
     animal.touched(from)
     frame({x:x+wide/2,y:y+wide/2},wide)
     finder.animate([{opacity:1,scale:1.12},{opacity:1,scale:1,offset:.25},{opacity:0,scale:1}],520)
-    post(print,x,y,wide,() => {
-      book.count(animal.kind)
-      if (fresh && !calm.matches) book.button.animate([{scale:1},{scale:1.22},{scale:.95},{scale:1}],420)
+    post(print,`${pages[kind][0]}${news === 'star' ? ' ★' : ''}`,said,x,y,wide,() => {
+      book.count(news)
+      if (news && !calm.matches) book.button.animate([{scale:1},{scale:1.22},{scale:.95},{scale:1}],420)
     })
   }
-  // The print goes into the book by itself.
-  function post(print, x, y, wide, landed) {
-    const card = new Image()
-    card.src = print
-    card.alt = ''
+  // The print is held up for long enough to read what is written under it, and then goes
+  // into the book by itself.
+  function post(print, name, note, x, y, wide, landed) {
+    const card = document.createElement('div'), title = document.createElement('b'), line = document.createElement('span'), image = new Image()
+    const across = Math.max(148,wide), tall = across+(note ? 46 : 30)
+    image.src = print
+    image.alt = ''
+    title.textContent = name
+    line.textContent = note
+    card.append(image,title,line)
     card.className = 'print'
-    card.style.cssText = `left:${x}px;top:${y}px;width:${wide}px;height:${wide}px`
+    const left = Math.max(10,Math.min(innerWidth-across-10,x+wide/2-across/2)), top = Math.max(10,Math.min(innerHeight-tall-10,y+wide/2-across/2))
+    card.style.cssText = `left:${left}px;top:${top}px;width:${across}px;height:${tall}px`
     document.body.append(card)
-    const to = book.button.getBoundingClientRect(), dx = to.x+to.width/2-x-wide/2, dy = to.y+to.height/2-y-wide/2
-    const steps = calm.matches ? [{opacity:1},{opacity:0}] : [
-      {transform:'none',easing:'cubic-bezier(.2,.8,.3,1)'},
-      {transform:'translateY(-10px) rotate(-5deg) scale(1.12)',offset:.38,easing:'cubic-bezier(.6,0,.3,1)'},
-      {transform:`translate(${dx}px,${dy}px) rotate(8deg) scale(${26/wide})`}]
-    card.animate(steps,{duration:1050,fill:'forwards'}).finished.catch(() => {}).then(() => { card.remove(); landed() })
+    const to = book.button.getBoundingClientRect(), dx = to.x+to.width/2-left-across/2, dy = to.y+to.height/2-top-tall/2
+    const steps = calm.matches ? [{opacity:1},{opacity:1,offset:.9},{opacity:0}] : [
+      {transform:`scale(${wide/across})`,easing:'cubic-bezier(.2,.8,.3,1)'},
+      {transform:'translateY(-8px) rotate(-3deg)',offset:.16},
+      {transform:'translateY(-8px) rotate(-2deg)',offset:.74,easing:'cubic-bezier(.6,0,.3,1)'},
+      {transform:`translate(${dx}px,${dy}px) rotate(8deg) scale(${26/across})`}]
+    card.animate(steps,{duration:2300,fill:'forwards'}).finished.catch(() => {}).then(() => { card.remove(); landed() })
   }
 
   /* ---- Letting on ---- */

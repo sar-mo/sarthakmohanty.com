@@ -200,7 +200,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const lush = broad*.55+small*.45
     // Low beside the stream, and lowest on the near side, or it would hide it.
     const e = bank(x,z), lowly = z > run(x) ? 1-.66*(1-THREE.MathUtils.smoothstep(e,.3,3)) : 1-.4*(1-THREE.MathUtils.smoothstep(e,.1,1.2))
-    const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)*(1-.45*short)*(1-.42*under)*(1-.35*dry)*(1-.42*THREE.MathUtils.smoothstep(within(x,z),-1.5,.2))*(1-.6*beforeWeb(x,z))*lowly*(1-.72*cropped(x,z))
+    const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)*(1-.45*short)*(1-.42*under)*(1-.35*dry)*(1-.42*THREE.MathUtils.smoothstep(within(x,z),-1.5,.2))*(1-.6*beforeWeb(x,z))*lowly*(1-.55*Math.exp(-(((x+6.6)/1.9)**2))*(z > run(x) ? 1-THREE.MathUtils.smoothstep(e,.8,2.4) : 0))*(1-.72*cropped(x,z))
     // The old garden keeps some of its earth clear, and is thin between the rows.
     const inside = within(x,z), dug = inside > 0 ? tilled(x,z) : 0
     if (inside > .15 && a*7.3%1 < Math.max(.3,dug*.93)) continue

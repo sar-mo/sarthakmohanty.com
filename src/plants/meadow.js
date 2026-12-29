@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from '../world/terrain.js'
+import { streambed } from '../world/streambed.js'
 import { solid } from '../drawing/stencil.js'
 import { damp } from '../drawing/damp.js'
 import { charred, regrow } from '../world/burn.js'
@@ -114,7 +115,7 @@ export function meadow(scene, sky) {
     boulderSpots.every(([a,b,r]) => Math.hypot(x-a,z-b) > r*1.05)
   // Places the bushes and stones already fill. A flower thrown there is left out only after
   // its dice are spent, so that the stones thrown later stay where they are.
-  const filled = [[-13.1,2.95,.7],[-11.75,3.75,.5],[-14.4,5,1.5],[12.1,4.3,.85],[11.2,5.5,.65],[-10.6,-6.3,.8],[22.9,-.55,.75],[-3.4,-9.3,.2],
+  const filled = [[-14.4,5,1.5],[12.1,4.3,.85],[11.2,5.5,.65],[-10.6,-6.3,.8],[22.9,-.55,.75],[-3.4,-9.3,.2],
     [7.4,17.8,.4],[6.9,18,.15],[24.6,15.7,.5],[25.7,15.4,.15]]
   function drift(x, z, long, wide, turn, tone, count) {
     const c = Math.cos(turn), s = Math.sin(turn), taken = []
@@ -269,12 +270,28 @@ export function meadow(scene, sky) {
   }
   // Stones lie in company where the stream bends, one or two big ones and then
   // smaller, some with their feet in the water. Between them the bank is clear.
-  for (const [x,side,big,count] of [[-16.2,-1,.4,5],[-14.2,1,.46,6],[-7.4,-1,.55,7],[-4,1,.36,5],[4.6,-1,.62,8],[7.4,1,.38,5],[10.9,-1,.5,6],[13,1,.42,6],[17.4,-1,.66,8],[20.4,1,.4,5],[24.6,-1,.5,6]]) {
+  for (const [x,side,big,count] of [[-16.2,-1,.4,5],[-14.2,1,.46,6],[-2.9,-1,.5,7],[-4,1,.36,5],[4.6,-1,.62,8],[7.4,1,.38,5],[10.9,-1,.5,6],[13,1,.42,6],[17.4,-1,.66,8],[20.4,1,.4,5],[24.6,-1,.5,6]]) {
     for (let i = 0; i < count; i++) {
       const r = i ? i < 3 ? big*(.42+.2*dice()) : .08+.1*dice() : big, a = dice()*6.28, d = i ? big*(.75+.32*i) : 0
       const px = x+Math.cos(a)*d*1.5, pz = run(px)+side*(breadth(px)+(i%3 === 2 ? -.22 : .16)+Math.abs(Math.sin(a))*d*.45)*1.05
       boulder(px,pz,r,.6+.25*dice(),colors[(i+Math.round(x))%3 < 0 ? 0 : (i+Math.abs(Math.round(x)))%3])
     }
+  }
+  const {small,rocks:sills} = streambed()
+  const standing = boulders.map(({x,z,r}) => ({x,z,r:r*.95,top:height(x,z)+r}))
+  // The pebbles are only ever seen from above, through water: a few faces, and no shadow.
+  const pebble = new THREE.CylinderGeometry(.62,1,1,5).toNonIndexed(), bed = []
+  // Without the side it lies on.
+  for (const name of Object.keys(pebble.attributes)) pebble.setAttribute(name,new THREE.BufferAttribute(pebble.attributes[name].array.slice(0,45*pebble.attributes[name].itemSize),pebble.attributes[name].itemSize))
+  for (const list of [small,sills]) for (const {x,z,r,flat,y,color} of list) {
+    transform.position.set(x,y,z)
+    transform.rotation.set(dice()*.4-.2,dice()*Math.PI*2,dice()*.4-.2)
+    transform.scale.set(r*(1+.25*dice()),r*flat,r)
+    transform.updateMatrix()
+    if (list === small) bed.push(painted(pebble,transform.matrix,new THREE.Color(color),0))
+    else pieces.push(painted(chipped,transform.matrix,new THREE.Color(color),r > .3 ? .7 : 0))
+    standing.push({x,z,r,top:y+r*flat*.8})
+    if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8+.62))
   }
   for (const {x,z,r,top,turn} of steps) {
     transform.position.set(x,top-.17,z)
@@ -291,7 +308,7 @@ export function meadow(scene, sky) {
     place(stones,i,x,height(x,z),z,radius,radius*.7,radius*.8,'#ada690',dice())
   }
   for (const one of [[26.5,-10.8,2.2,.9,.4,coral,34],[30,-7.4,1.8,.8,-.6,cream,30],[20.5,-19.5,2.6,1,.2,amber,42],[14,-24,2.4,1,-.2,cream,40],[4.6,-22.6,1.9,.8,.3,coral,32],
-    [-6,-22.5,2.2,.9,-.3,amber,34],[-13.5,-20.5,2,.9,.4,cream,34],[30.4,4.6,1.7,.8,1.1,amber,30],[28.4,12,2.2,.9,.3,coral,34],[24,22.6,2.4,.9,-.3,cream,38],
+    [-6,-22.5,2.2,.9,-.3,amber,34],[-13.5,-20.5,2,.9,.4,cream,34],[30.4,4.6,1.7,.8,1.1,amber,30],[25,10.6,2.2,.9,.3,coral,34],[24,22.6,2.4,.9,-.3,cream,38],
     [17,24.6,2.1,.9,.2,coral,34],[8.4,26.6,2.2,.9,-.1,amber,34],[-5.6,25.4,2,.8,.3,coral,32],[-12.5,24.6,2.2,.9,-.2,cream,36],[4,29.6,2,.9,.2,cream,30]]) drift(...one)
   for (let i = 0; i < 12; i++) {
     const angle = -.6+i/12*3.9, away = 35+7*dice()
@@ -304,8 +321,11 @@ export function meadow(scene, sky) {
   if (sky) damp(rockery.material,sky,{dark:.62,gloss:.4})
   rockery.castShadow = rockery.receiveShadow = true
   scene.add(rockery)
+  const gravel = new THREE.Mesh(mergeGeometries(bed),rockery.material)
+  gravel.receiveShadow = true
+  scene.add(gravel)
   transform.rotation.set(0,0,0)
-  return {rocks, large, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
+  return {rocks, large, standing, flowers, update(dt) { for (const flower of moving) flower.update(dt) }}
 }
 
 // The loose stones along the stream, for whoever is small enough to walk into one.

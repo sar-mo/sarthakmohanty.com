@@ -18,6 +18,7 @@ export function wind(sky, first = 150+Math.random()*150) {
       return strength*(1-THREE.MathUtils.smoothstep(s,-1.2,1.8))*Math.exp(Math.min(s,0)*.17)
     },
     blow() { wait = 0 },
+    calm() { front = end+1 },
     update(dt, focus) {
       wait -= dt
       if (!blowing && wait <= 0) {

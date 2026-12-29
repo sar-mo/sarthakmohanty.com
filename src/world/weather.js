@@ -34,7 +34,7 @@ export function showers(sky, gusts, random = Math.random) {
     /* Hard enough to want a roof. */
     get pouring() { return phase === 'raining' && kinds[kind].hard > .9 },
     begin(name) {
-      if (phase === 'gathering' || phase === 'raining') return
+      if (phase === 'gathering' || phase === 'raining') { kind = name ?? kind; return }
       const draw = random()
       kind = name ?? (draw < .24 && sky.night.value < .3 ? 'sunshower' : draw < .4 ? 'drizzle' : draw < .7 ? 'shower' : 'downpour')
       veil = cover.value
