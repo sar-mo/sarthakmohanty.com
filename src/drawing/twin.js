@@ -12,7 +12,7 @@ export function twin(renderer, scene) {
   const inside = new THREE.PerspectiveCamera(), above = new THREE.OrthographicCamera(-1.9,1.9,1.9,-1.9,1,40)
   const ahead = new THREE.Vector3(), up = new THREE.Vector3(), to = new THREE.Vector3(), across = new THREE.Vector3(), turn = new THREE.Quaternion()
   const shown = {ownMap:{value:target.texture}, ownScreen:{value:new THREE.Matrix4()}, ownLevel:{value:-99}}
-  let him = null, ease = 1
+  let him = null, below = [], ease = 1
 
   function draw(camera) {
     const {background} = scene, alpha = renderer.getClearAlpha(), shadows = renderer.shadowMap.autoUpdate
@@ -36,6 +36,7 @@ export function twin(renderer, scene) {
     /* The one it is all about. Lights have to be on the same layer, or he would be dark. */
     of(robot, legs) {
       him = robot
+      below = legs
       for (const thing of [robot,...legs]) thing.traverse(part => part.layers.enable(1))
       scene.traverse(thing => { if (thing.isLight) thing.layers.enable(1) })
       above.layers.set(1)
@@ -82,7 +83,10 @@ export function twin(renderer, scene) {
       turn.setFromAxisAngle(across.set(-ahead.z/l,0,ahead.x/l),.85*ease)
       inside.position.sub(eye.position).applyQuaternion(turn).add(eye.position)
       inside.quaternion.premultiply(turn)
+      // From the bank it is only head and shoulders.
+      for (const leg of below) leg.visible = ease < .5
       draw(inside)
+      for (const leg of below) leg.visible = true
     }
   }
 }

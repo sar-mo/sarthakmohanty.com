@@ -199,7 +199,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         // From the top of the water, which is a little way up from the bottom of it.
         vec3 back = toEye(p);
         vec4 q = ownScreen*vec4(p+back*((ownLevel-p.y)/max(back.y,.2)),1.);
-        vec4 him = texture2D(ownMap,q.xy/q.w*.5+.5+normal.xz*.09);
+        vec2 there = q.xy/q.w*.5+.5+normal.xz*.09, edge = step(vec2(0.),there)*step(there,vec2(1.));
+        vec4 him = q.w > 0. ? texture2D(ownMap,there)*edge.x*edge.y : vec4(0.);
         shown = mix(shown,him.rgb,clamp(him.a,0.,1.));
       }
       return shown;
