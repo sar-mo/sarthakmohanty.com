@@ -63,7 +63,7 @@ export function daylight(scene, coarse) {
     rain:{value:0}, soaked:{value:0}, brim:{value:0}, cover:{value:0},
     // And what only shows from down there. See heavens.js.
     dome:{value:[]}, orb:{value:new THREE.Vector4()}, luna:{value:new THREE.Vector4()}, rays:{value:new THREE.Vector2()},
-    skies:{value:[new THREE.Vector4(.42,0,0,0),new THREE.Vector4(.42,0,0,0)]}, heapMap:{value:null}, bellyMap:{value:null},
+    skies:{value:[new THREE.Vector4(.42,0,0,0),new THREE.Vector4(.42,0,0,0)]}, heapMap:{value:null}, bellyMap:{value:null}, billowMap:{value:null},
     shadowMap:{value:null}, shadowMatrix:{value:new THREE.Matrix4()}, shadowReady:{value:0},
     lampAt:{value:new THREE.Vector3()}, lampTo:{value:new THREE.Vector3(0,0,-1)}, lamp:{value:0},
     gust:{value:new THREE.Vector4(1,0,-99,0)},

@@ -21,7 +21,7 @@ export const heavensShader = `
   uniform vec4 orb, luna;    // where the sun and the moon stand, and how large the sun is
   uniform vec4 skies[2];     // in the west and in the east: heaps, heavy cloud, a thin sheet, rain hanging from it
   uniform vec2 rays;         // how much the sun comes through in shafts, and how much of it is hidden
-  uniform sampler2D heapMap, bellyMap;
+  uniform sampler2D heapMap, bellyMap, billowMap;
   const vec4 banks[${banks.length}] = vec4[](${banks.map(bank => `vec4(${bank.map(f).join(',')})`).join(',')});
   float starDice(vec3 p) { return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
   // The same throw of the dice as in thrown() further down, to the last bit.
@@ -37,6 +37,8 @@ export const heavensShader = `
     vec2 a = normalize(ray.xz+1e-5), b = normalize(orb.xz);
     float k = dot(a,b)*.5+.5;
     vec3 color = mix(dome[3],dome[2],k*k*(3.-2.*k));
+    // A low sun colors the air on its own side, and less and less of it to either hand.
+    color = mix(color,dome[1],(1.-smoothstep(.08,.42,orb.y))*(1.-night)*mix(.8,.3,smoothstep(.75,1.,k)));
     // Behind rain even a red evening is only a paler place.
     return mix(color,vec3(dot(color,vec3(.33))),.6*cover)*mix(vec3(1.),vec3(.6,.68,.76),cover);
   }
@@ -56,13 +58,14 @@ export const heavensShader = `
     float rise = ray.y/max(length(ray.xz),.02), round_ = atan(ray.z,ray.x);
     vec4 here = mix(skies[0],skies[1],smoothstep(-.8,.8,ray.x/max(length(ray.xz),.02)));
     float grey = max(here.y,here.z*.8);
+    float late = 1.-smoothstep(.08,.42,orb.y);
     vec3 rim = rimAt(ray);
     vec3 sky = mix(rim,dome[1],smoothstep(0.,.3,up));
     sky = mix(sky,dome[0],smoothstep(.12,.8,up));
     // Low down the light has come a long way through the air, and lies in a broad band.
-    float late = 1.-smoothstep(.08,.42,orb.y);
     sky += dome[2]*late*pow(near,5.)*.34*exp(-up*3.2)*(1.-grey*.7);
     sky += sunlight*(pow(near,30.)*.12+pow(near,160.)*.3)*smoothstep(-.12,.06,orb.y)*(1.-.75*grey);
+    vec3 brink = sky;
     if (night > .05 && up > .01 && !brief) {
       float clear = (1.-grey)*night*night;
       // The milky way: a pale river from one side to the other, with dark islands in it.
@@ -180,20 +183,16 @@ export const heavensShader = `
         tone = step3(clamp(face*.8+.45-thick*.65,0.,1.));
         vec3 color = mix(shade,lit,tone);
         if (here.y > .02) {
-          // Long rolls, one behind the other all the way out, each dark along its belly.
-          float bend = (textureLod(cloudMap,q*.5+.1,2.5).r-.5)*2.6+(textureLod(cloudMap,q*1.4+.6,2.).r-.5)*.8;
-          float roll = dot(q,vec2(4.6,1.7))+bend, belly = .5+.5*cos(6.2831853*(roll+.11*sin(6.2831853*roll)));
-          float puff = textureLod(bellyMap,q*1.3+.2,lod+2.).r-.5;
-          float storm = .06+.24*here.y+.58*belly+(textureLod(cloudMap,q*.25+.2,2.).r-.5)*1.1-puff*.35;
+          // Billows, dark over the whole of the belly and light on the shoulder.
+          vec2 hung = -q.yx*.8+(vec2(textureLod(cloudMap,q*.6+.1,2.).r,textureLod(cloudMap,q*.6+.6,2.).r)-.5)*.3;
+          vec2 billow = vec2(textureLod(billowMap,hung,lod).r,textureLod(billowMap,hung*1.2+.4,lod).g);
+          float storm = -.12+.24*here.y+.72*billow.x+.2*billow.y+(textureLod(cloudMap,q*.25+.2,2.).r-.5)*.9;
           storm = mix(.5,storm,smoothstep(.0,.12,up))-.2*near*near;
           storm = clamp(storm,0.,.999)*4.;
-          storm = (floor(storm)+smoothstep(.3,.7,fract(storm)))/4.;
+          storm = (floor(storm)+smoothstep(.15,.85,fract(storm)))/4.;
           color = mix(color,mix(slate,pewter,1.-storm),gloomy);
         }
         color = mix(color,sunlight*1.5+.12,(1.-smoothstep(.022,.03,in_))*sunward*(1.-smoothstep(.25,.6,here.y))*(1.-here.z));
-        // A few torn scraps hang below it, and go by quicker.
-        float torn = textureLod(bellyMap,q*vec2(.9,2.3)+wind*3.4+.37,lod+.6).r-.13*smoothstep(.45,.6,luck)-.06;
-        color = mix(color,slate*.84,smoothstep(.62,.66,torn)*gloomy*smoothstep(.08,.2,up)*.75);
         color = mix(rim,color,smoothstep(-.02,.2,up));
         sum += color*on*left;
         left *= 1.-on;
@@ -220,7 +219,7 @@ export const heavensShader = `
     }
     if (!brief) sky += shaftsAt(ray,sunlight);
     // It all goes into the haze at the bottom.
-    return mix(rim,sky,smoothstep(-.004,.03,ray.y));
+    return mix(brink,sky,smoothstep(-.004,.05,ray.y));
   }
   vec3 glimpseAt(vec3 ray, vec3 sunlight, vec3 low, float time) {
     brief = true;
@@ -301,13 +300,18 @@ export function heavens(scene, sky, sun) {
       uniform float clock;
       ${skyShader}
       ${heavensShader}
-      void main() { gl_FragColor = vec4(heavensAt(normalize(far),sunlight,low,clock),1.); }`
+      void main() {
+        vec3 ray = normalize(far), color = heavensAt(ray,sunlight,low,clock);
+        // Below the horizon hazed() comes over it as well, and once is enough.
+        gl_FragColor = vec4(ray.y < 0. ? color-rimAt(ray)+low : color,1.);
+      }`
   }))
   const turned = new THREE.Matrix4()
   const sheets = painted()
   let hidden = 0
   sky.heapMap.value = sheets.heaps.map
   sky.bellyMap.value = sheets.bellies.map
+  sky.billowMap.value = sheets.billows.map
   mesh.frustumCulled = false
   // After everything solid, so that nothing is painted that something stands in front of.
   mesh.renderOrder = 99

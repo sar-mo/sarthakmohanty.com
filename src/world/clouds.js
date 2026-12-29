@@ -155,7 +155,34 @@ function bellies() {
   return {data,w,h,map:sheet(data,w,h)}
 }
 
-export const painted = () => ({heaps:heaps(),bellies:bellies()})
+/*
+ * The underside of rain cloud, dark where it is light on the sheet: billows that hang over
+ * one another. Each is cut off sharply in front, where it is lowest, and goes up and away
+ * into nothing behind. Large ones in r, and small ones in g.
+ */
+function billows() {
+  const w = 256, h = 256, random = dice(58), data = new Uint8Array(w*h*4).fill(90)
+  const between = (a, b) => a+random()*(b-a)
+  for (const [channel,rows,across] of [[0,7,5],[1,15,11]]) {
+    const all = [], tall = h/rows
+    for (let row = 0; row < rows; row++) for (let i = 0; i < across; i++) {
+      const r = tall*between(.62,1.25)
+      all.push({x:(i+row%2*.5+between(-.35,.35))*w/across,y:(row+between(-.35,.35))*tall,r,wide:r*between(1.1,1.7),turn:random()*6.28,dark:between(150,250)})
+    }
+    // Round the sheet once more at either end, so that it tiles.
+    const line = [-h,0,h].flatMap(on => all.map(one => ({...one,y:one.y+on}))).sort((a, b) => b.y-a.y)
+    for (const {x,y,r,wide,turn,dark} of line) for (let j = Math.max(0,Math.floor(y-r)); j < Math.min(h,y+r*1.2); j++) for (let i = Math.floor(x-wide*1.1); i < x+wide*1.1; i++) {
+      const u = (i-x)/wide, v = (j-y)/r, bump = .1*Math.abs(Math.sin(u*4.3+turn))+.05*Math.abs(Math.sin(u*9+turn*2))
+      const in_ = clamp((1.08-bump-Math.hypot(u,v))*r*.7)*clamp((v+.95)/1.1)
+      if (in_ <= 0) continue
+      const at = (j*w+(i%w+w)%w)*4+channel, belly = clamp((v+.75)/1.35)
+      data[at] += (40+(dark-40)*belly*belly*(3-2*belly)-data[at])*in_
+    }
+  }
+  return {data,w,h,map:sheet(data,w,h)}
+}
+
+export const painted = () => ({heaps:heaps(),bellies:bellies(),billows:billows()})
 
 /* What the graphics card would find there, for whoever has to know it as well. */
 export function lookUp({data,w,h,width = w,height = h}, u, v) {
