@@ -1,11 +1,12 @@
 import * as THREE from 'three'
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from '../world/terrain.js'
 import { streambed } from '../world/streambed.js'
 import { solid } from '../drawing/stencil.js'
 import { damp } from '../drawing/damp.js'
 import { charred, regrow } from '../world/burn.js'
 import { cropped, within } from './plot.js'
+import { poppy, skyward, stalk, susan, tulip } from './blooms.js'
 
 // The big rocks, and how big.
 export const boulderSpots = [[4.1,-7.8,1.88],[-5.5,5.8,1.46],[-3.3,-7.9,1.32],
@@ -58,23 +59,22 @@ export function meadow(scene, sky) {
   let seed = 35
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const transform = new THREE.Object3D()
-  const palette = ['#fbf0cf', '#f4b94e', '#e98e6c']
+  const palette = ['#fbf0cf', '#f4b94e', '#e98468'], kinds = [tulip,susan,poppy]
   const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1), new THREE.MeshStandardMaterial({flatShading:true}), 290)
-  const stalk = new THREE.CylinderGeometry(.017,.022,1,4,1,true)
-  // Lit as if open to the sky, like the grass, or they stand there like burnt sticks.
-  for (let i = 0; i < stalk.attributes.normal.count; i++) stalk.attributes.normal.setXYZ(i,0,1,0)
-  const stems = new THREE.InstancedMesh(stalk, new THREE.MeshStandardMaterial({color:'#6f943c',...solid}), 2500)
-  // Twelve shared corners, not sixty: there are well over a thousand of these.
-  const bead = new THREE.IcosahedronGeometry(1).deleteAttribute('normal').deleteAttribute('uv')
-  const petals = new THREE.InstancedMesh(mergeVertices(bead), new THREE.MeshStandardMaterial({flatShading:true,...solid}), 2500)
+  const stems = new THREE.InstancedMesh(stalk(), new THREE.MeshStandardMaterial({color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}), 2500)
+  stems.material.onBeforeCompile = shader => skyward(shader,1)
+  const petal = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid})
+  const blooms = kinds.map(kind => new THREE.InstancedMesh(kind.shape(),petal,1100))
+  const picked = kinds.map(() => 0)
   // Petals hold a little of the day's light after dark.
-  if (sky) petals.material.onBeforeCompile = shader => {
+  if (sky) petal.onBeforeCompile = shader => {
+    skyward(shader,.46)
     shader.uniforms.night = sky.night
     shader.fragmentShader = 'uniform float night;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb*night*.13;')
   }
   if (sky) damp(stones.material,sky,{dark:.64,gloss:.42})
-  scene.add(stones,stems,petals)
+  scene.add(stones,stems,...blooms)
   stones.castShadow = true
   function place(mesh,index,x,y,z,w,h,d,color,spin) {
     transform.position.set(x,y,z)
@@ -130,11 +130,10 @@ export function meadow(scene, sky) {
       taken.push([px,pz])
       // Tallest in the thick of it, and now and then a stray from next door.
       const y = height(px,pz), edge = Math.min(1,Math.hypot(px-x,pz-z)/long), length = (.42+dice()*.34+.14*(1-edge))*(.62+.38*Math.min(1,Math.max(0,(bank(px,pz)-.3)/2.2)))
-      const color = palette[dice() < .07 ? (tone+1+Math.floor(dice()*2))%3 : tone], size = .92+.3*dice()
+      const kind = dice() < .07 ? (tone+1+Math.floor(dice()*2))%3 : tone, color = palette[kind], size = .92+.3*dice()
       if (filled.some(([a,b,r]) => Math.hypot(px-a,pz-b) < r)) continue
       place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff',0)
-      place(petals,index,px,y+length,pz,.108*size,.078*size,.108*size,color,0)
-      flowers.push(flower(index,px,y,pz,length,color,size))
+      flowers.push(flower(index,px,y,pz,length,color,size,kind))
       index++
     }
   }
@@ -150,7 +149,21 @@ export function meadow(scene, sky) {
   }
 
   // Each flower can bend from its root, burn, and grow back.
-  function flower(index,x,y,z,length,color,size = 1) {
+  function flower(index,x,y,z,length,color,size,kind) {
+    const {wide,nod,bud:[few,narrow,tall]} = kinds[kind], petals = blooms[kind], slot = picked[kind]++
+    // No two hold their heads alike. They turn to the light, and to whoever is looking.
+    const luck = n => { const v = Math.sin(index*n+x*7.3+z*3.1)*43758.5453; return v-Math.floor(v) }
+    const shut = luck(5.13)*10 < few, big = wide*size*(.72+.52*luck(2.71)), hang = nod*(.45+.9*luck(9.37)), way = .32+3.4*(luck(3.33)-.5)
+    const held = new THREE.Vector3(big*(shut ? narrow : 1),big*(shut ? tall : .75+.5*luck(7.77)),big*(shut ? narrow : 1))
+    const facing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(way),0,-Math.sin(way)),hang)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),luck(1.91)*6.28))
+    transform.position.set(x,y+length,z)
+    transform.quaternion.copy(facing)
+    transform.scale.copy(held)
+    transform.updateMatrix()
+    transform.rotation.set(0,0,0)
+    petals.setMatrixAt(slot,transform.matrix)
+    petals.setColorAt(slot,new THREE.Color(color).multiplyScalar(.9+.2*luck(4.19)))
     const petal = new THREE.Color(color)
     const tone = new THREE.Color()
     const ash = new THREE.Color('#1c1517')
@@ -201,11 +214,12 @@ export function meadow(scene, sky) {
         top(transform.position)
         // The bloom opens last.
         const bloom = Math.max(.02,age < 1 ? 1-.75*burnt : (bloomer.health-.45)/.55)
-        transform.scale.set(.108,.078,.108).multiplyScalar(bloom*size)
+        transform.quaternion.multiply(facing)
+        transform.scale.copy(held).multiplyScalar(bloom)
         transform.updateMatrix()
-        petals.setMatrixAt(index,transform.matrix)
+        petals.setMatrixAt(slot,transform.matrix)
         stems.setColorAt(index,tone.set('#ffffff').lerp(ash,burnt))
-        petals.setColorAt(index,tone.copy(petal).lerp(ash,burnt))
+        petals.setColorAt(slot,tone.copy(petal).lerp(ash,burnt))
         stems.instanceColor.needsUpdate = petals.instanceColor.needsUpdate = true
         stems.instanceMatrix.needsUpdate = petals.instanceMatrix.needsUpdate = true
       }
@@ -315,7 +329,8 @@ export function meadow(scene, sky) {
     const x = Math.sin(angle)*away, z = Math.cos(angle)*away
     if (Math.abs(x-path(z)) > 4 && sand(x-2,z) < .05 && bank(x,z) > 2) drift(x,z,2.4+dice(),1,dice()*3-1.5,i%3,26)
   }
-  for (const mesh of [stems,petals]) mesh.count = Math.min(index,mesh.count)
+  stems.count = Math.min(index,2500)
+  blooms.forEach((mesh,i) => { mesh.count = Math.min(picked[i],1100) })
   const rockery = new THREE.Mesh(mergeGeometries(pieces),new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}))
   rockery.name = 'rocks'
   if (sky) damp(rockery.material,sky,{dark:.62,gloss:.4})

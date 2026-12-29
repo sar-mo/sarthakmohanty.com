@@ -214,16 +214,31 @@ export const beachShader = `
     f = f*f*(3.-2.*f);
     return mix(mix(dice(a),dice(a+vec2(1.,0.)),f.x),mix(dice(a+vec2(0.,1.)),dice(a+1.),f.x),f.y);
   }
-  // How much foam shows, from what the beach remembers of it. Thick, it is
-  // whole; as it thins it wears through, into streaks that lie the way the
-  // water is running, and the streaks fade instead of breaking into crumbs.
-  float suds(vec2 p, float amount, float run) {
-    if (amount < .02) return 0.;
+  // Foam is a raft of clumps, each with an edge and a side in the light. Where it is thick
+  // they lie close. As it thins, holes open in the middle of them until only lace is left,
+  // and then that breaks. It is there or it is not: it never turns to mist.
+  // x is whether there is any here, and y how light it is.
+  vec2 suds(vec2 p, float amount, float run, vec2 sunny) {
+    if (amount < .03) return vec2(0.);
     p += .3*vec2(sin(p.y*1.1),sin(p.x*.9+p.y*.4));
     // Rolled up along the crest, then drawn out down the beach.
-    float worn = mix(soft(p*vec2(2.,1.1)),soft(p*vec2(.95,2.4)),run)*.45+soft(p*vec2(2.7,3.6)+7.)*.33+soft(p*8.)*.22;
+    float worn = mix(soft(p*vec2(2.,1.1)),soft(p*vec2(.95,2.4)),run)*.6+soft(p*vec2(2.7,3.6)+7.)*.4;
     float left = amount*1.2-(worn-.12)*1.25;
-    return smoothstep(-.1,.5,left)*smoothstep(.02,.25,amount);
+    if (left < -.08) return vec2(0.);
+    vec2 q = p*mix(vec2(1.75,1.35),vec2(1.5,1.8),run)+.3*vec2(soft(p*3.),soft(p*3.+31.)), home = floor(q), at = q-home, lean = vec2(0.);
+    float near = 9., next = 9., own = 0.;
+    for (int i = 0; i < 9; i++) {
+      vec2 c = vec2(i%3-1,i/3-1), spot = home+c;
+      float mark = dice(spot);
+      vec2 d = at-c-.5-.95*(vec2(mark,dice(spot+17.))-.5);
+      float far = dot(d,d);
+      if (far < near) { next = near; near = far; own = mark; lean = d; }
+      else next = min(next,far);
+    }
+    float seam = sqrt(next)-sqrt(near);
+    float there = 1.-smoothstep(0.,.05,seam-.95*smoothstep(-.12,.5,left));
+    float tone = .56+.3*own+.55*dot(lean,sunny)-.22*(1.-smoothstep(0.,.1,seam))*smoothstep(.2,.6,left);
+    return vec2(there,floor(clamp(tone,0.,.99)*4.)/3.);
   }
 `
 
@@ -431,21 +446,15 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec2 ride = spot+vec2(.12*sin(spot.y*1.7+seaTime*.4),.1*sin(spot.x*2.1-seaTime*.3));
         ride.x -= edge*(1.-smoothstep(-.4,6.,s));
         float run = 1.-smoothstep(.2,2.6,s);
-        float dab = suds(ride,froth,run);
+        vec2 raft = suds(ride,froth,run,normalize(toSun.xz+.001));
+        float dab = raft.x, tone = raft.y;
         // Where the water ends it holds itself up in a bead, thicker in places.
-        float rim = s < .4 ? smoothstep(.02+.13*soft(vec2(spot.y*2.6,3.)),.01,s+edge)*step(.12,edge) : 0.;
-        dab = max(dab,rim*.8);
-        // Thick foam is white and thin foam lets the water through. It has a lit
-        // side and a blue one, and it shades the water just in front of it.
+        if (s < .4 && edge > .12 && s+edge < .012+.075*soft(vec2(spot.y*2.6,3.))) { dab = 1.; tone = max(tone,.67); }
+        // It stands up out of the water, and shades what is just in front of it.
         float ahead = inStrip(q) ? texture2D(shoreMap,q-vec2(${(.16/(strip.to-strip.from)).toFixed(6)},0.)).z : 0.;
-        float churn = soft(ride*vec2(5.,3.4)+seaTime*.25)*.6+soft(ride*11.)*.4;
-        float bulk = smoothstep(.3,.95,froth)*dab*mix(.35,1.,smoothstep(.25,.6,churn));
-        float side = clamp((froth-ahead)*1.4,-1.,1.);
-        color *= 1.-.16*smoothstep(.15,.6,ahead-froth)*(1.-dab);
-        vec3 white = mix(vec3(.66,.8,.84),vec3(.95,.96,.91),clamp(.25+.75*bulk+.25*side,0.,1.))*(ambient*1.05+direct*lit*.92);
-        dab = floor(dab*5.+dice(floor(gl_FragCoord.xy))*.7)/5.;
-        dab = clamp(dab,0.,1.);
-        color = mix(color,white,dab*.94);
+        color *= 1.-.22*smoothstep(.12,.5,ahead-froth)*(1.-dab);
+        vec3 white = mix(vec3(.5,.69,.75),vec3(.9,.92,.87),tone)*(ambient*.95+direct*lit*.72);
+        color = mix(color,white,dab*.96);
         // Far brighter than white, which is what the lens has to work with.
         color += mix(direct,vec3(1.,.31,.05),dusk)*(glint*mix(mix(15.,8.,dusk),3.5,night)+shimmer*.22)*(1.-dab);
 
