@@ -204,9 +204,10 @@ export function eyes(scene, above, glass, calm) {
       camera.position.z += -Math.sin(yaw)*sway.value+clamp(push.z.value,-.3,.3)
       camera.position.y += dip.value+craned
       // Bent right over he cranes his neck, or there would be nothing to see but his own shins.
-      const over = own*smoothstep(-pitch,.3,1.05)
-      camera.position.x += Math.sin(yaw)*.5*over
-      camera.position.z += Math.cos(yaw)*.5*over
+      // Not so far back on an upright phone, which would look right down into his body.
+      const over = own*smoothstep(-pitch,.3,1.05), behind = innerWidth < innerHeight ? .2 : .5
+      camera.position.x += Math.sin(yaw)*behind*over
+      camera.position.z += Math.cos(yaw)*behind*over
       camera.position.y += .55*over
 
       // Whatever he does with his head, it is never inside anything: his neck gives way.
@@ -235,8 +236,8 @@ export function eyes(scene, above, glass, calm) {
       camera.aspect = innerWidth/innerHeight
       peering = Math.max(0,peering-dt)
       peered += ((peering > 0 ? 1 : 0)-peered)*easing(peering > 0 ? 5 : 2.5,dt)
-      // Held upright, a phone would be a slit to look through, with no room in it for two feet.
-      camera.fov = (Math.max(wide,Math.atan(.42/camera.aspect)*360/Math.PI)+3.5*fast+(camera.aspect < 1 ? 12*over : 0))*(1-.14*peered)
+      // Held upright, a phone would be a slit to look through.
+      camera.fov = (Math.max(wide,Math.atan(.42/camera.aspect)*360/Math.PI)+3.5*fast)*(1-.14*peered)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       above.update(dt,time)
