@@ -212,7 +212,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     const slow = now.wild?.snails?.crossing(player)
     if (slow) things.snail = {at:slow.at, want:3*wants('snail',0,240), far:9}
     const ship = now.wild?.boat
-    if (ship?.ready && player.z < run(player.x)) things.boat = {at:ship.at, want:7, far:16}
+    // Any further off and it would be gone before he got there.
+    if (ship?.ready && player.z < run(player.x) && flat(ship.at,player) < 13) things.boat = {at:ship.at, want:7, far:16}
     let sum = 0
     for (const [name,thing] of Object.entries(things)) {
       if (!thing) continue
