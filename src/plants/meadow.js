@@ -4,6 +4,7 @@ import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } fro
 import { streambed } from '../world/streambed.js'
 import { solid } from '../drawing/stencil.js'
 import { damp } from '../drawing/damp.js'
+import { grained } from '../world/underfoot.js'
 import { charred, regrow } from '../world/burn.js'
 import { cropped, within } from './plot.js'
 import { boulderSpots, cobble, hewn } from './boulders.js'
@@ -300,14 +301,14 @@ export function meadow(scene, sky) {
   blooms.forEach((mesh,i) => { mesh.count = Math.min(picked[i],1100) })
   const rockery = new THREE.Mesh(mergeGeometries(pieces),new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}))
   rockery.name = 'rocks'
-  if (sky) damp(rockery.material,sky,{dark:.62,gloss:.4})
+  if (sky) { damp(rockery.material,sky,{dark:.62,gloss:.4}); grained(rockery.material) }
   rockery.castShadow = rockery.receiveShadow = true
   scene.add(rockery)
   const gravel = new THREE.Mesh(mergeGeometries(bed),rockery.material)
   gravel.receiveShadow = true
   scene.add(gravel)
   transform.rotation.set(0,0,0)
-  return {rocks, large, standing, flowers, blooms, update(dt) { for (const flower of moving) flower.update(dt); closeups() }}
+  return {rocks, large, standing, flowers, update(dt) { for (const flower of moving) flower.update(dt); closeups() }}
 }
 
 // The loose stones along the stream, for whoever is small enough to walk into one.

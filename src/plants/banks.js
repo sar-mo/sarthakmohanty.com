@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { bank, breadth, level, pond, pools, run, sand } from '../world/terrain.js'
-import { mix, planter, slab, sprig } from './sprig.js'
+import { mix, planter, slab, sprig, twice } from './sprig.js'
 import { fluff } from './fluff.js'
 
 const green = '#5f8a4c', deep = '#2a4a30', grey = '#8fae78', straw = '#c0a868', husk = '#8d7443'
@@ -40,7 +40,7 @@ function bulrush(span, heads, {broken = false, ripe = false} = {}) {
 
 /* Common reed: a few broad leaves standing off one side and then the other of a
    green cane, all swung round by the wind, and a soft plume that nods over. */
-function reed(span, plume) {
+function reed(span, plume, fine = false) {
   const s = sprig(), tall = span(1.3,1.62), lean = span(-.05,.2)
   const at = t => [lean*t*t,tall*t,.05*t*t]
   s.stem([at(0),at(.45),at(1)],.07,green,'#8b9a58')
@@ -49,7 +49,11 @@ function reed(span, plume) {
     s.blade(p[0],p[2],(i%2 ? -.45 : 2.75)+span(-.3,.3),long*.42,long*span(.85,1.1),.19,mix(deep,green,.7+.1*i),mix(green,grey,span(.5,1)),{droop:.62,y:p[1],belly:.5})
   }
   // The plume: loose tresses, all falling to the lee side.
-  if (plume) for (let i = 0; i < 3; i++) {
+  if (plume && fine) for (let i = 0; i < 26; i++) {
+    const p = at(.8+.2*i/26), a = i*2.4, long = .16+.1*Math.sin(3.14*i/26), out = [Math.cos(a)*.35+.65,Math.sin(a)*.4]
+    s.strip([p,[p[0]+long*.5*out[0],p[1]+.1,p[2]+long*.5*out[1]],[p[0]+long*out[0]+.03,p[1]+.045,p[2]+long*out[1]]],.034,'#8a6a56',i%3 ? '#cdb395' : '#b9907c',{belly:.4,flat:true,across:[-out[1]*.5,.8,out[0]*.5]})
+  }
+  else if (plume) for (let i = 0; i < 3; i++) {
     const p = at(.84+i*.06), side = i%2 ? -.3 : 1, long = .22+.03*i
     s.strip([p,[p[0]+long*.5*side+.02,p[1]+.13,p[2]+.02],[p[0]+long*side+.06,p[1]+.08-.004*i,p[2]+.05]],.19,'#8a6a56','#cdb395',{belly:.7})
   }
@@ -84,7 +88,7 @@ function sedge(span) {
 
 /* Kingcup: round glossy leaves in a cushion, and wide yellow cups held just
    clear of them, five petals each. */
-function kingcup(span) {
+function kingcup(span, fine = false) {
   const s = sprig()
   for (let i = 0; i < 11; i++) {
     const a = i*2.4, r = .05+.082*Math.sqrt(i), y = .19-r*.42+span(0,.05), size = span(.1,.14)
@@ -100,13 +104,16 @@ function kingcup(span) {
   for (let i = 0; i < 5; i++) {
     const a = i*2.1+.5, r = .05+.055*i, y = .33-r*.25+span(-.03,.03), p = [Math.cos(a)*r,y,Math.sin(a)*r]
     s.stem([[p[0]*.4,.05,p[2]*.4],p],.022,'#5d8a3c')
-    s.puff(p,.08,'#f7c63c','#d1941f',{flat:.6,turn:a})
+    if (!fine) { s.puff(p,.08,'#f7c63c','#d1941f',{flat:.6,turn:a}); continue }
+    const n = [Math.cos(a)*.3,1,Math.sin(a)*.3+.1]
+    for (let k = 0; k < 5; k++) s.petal(p,n,a+k*1.257,.008,.082,.075,'#d99a1e','#fbd04a',{cup:.55,droop:.12,notch:-.04})
+    s.puff([p[0],p[1]+.012,p[2]],.02,'#ffe27a','#c98f22',{sides:7})
   }
   return s.done(.22)
 }
 
 /* Yellow flag: flat fans of swords, and flowers with three hanging falls. */
-function flag(span, flowers) {
+function flag(span, flowers, fine = false) {
   const s = sprig()
   for (let i = 0; i < 8; i++) {
     const k = i/7*2-1, tall = span(.78,1.08)*(1-.3*Math.abs(k)), z = span(-.05,.05)
@@ -120,6 +127,14 @@ function flag(span, flowers) {
     s.stem([[x*.3,0,0],[x*.8,y*.6,z*.6],[x,y,z]],.034,'#44693a','#7a9a4c')
     for (let k = 0; k < 3; k++) {
       const a = turn+k*2.094, c = Math.cos(a), d = Math.sin(a)
+      // From close by it is broader, bent down in the middle, with dark lines on its yellow.
+      if (fine) {
+        const over = [[0,.03,.02],[.05,.07,.045],[.1,.08,.075],[.145,.045,.095],[.168,-.02,.088],[.17,-.085,.03]]
+        const row = over.map(([r,h,w],j) => [-1,-.35,0,.35,1].map(e => s.put([x+c*r-d*w*e*.8,y+h+.012*e*e,z+d*r+c*w*e*.8],e ? mix('#c98a22','#f8d24e',Math.min(1,j/3)) : j < 4 ? '#8d5a1f' : '#eab83a',[c*.4-d*e*.2,.85,d*.4+c*e*.2])))
+        for (let j = 0; j < 5; j++) for (let e = 0; e < 4; e++) { s.face(row[j][e],row[j][e+1],row[j+1][e]); s.face(row[j][e+1],row[j+1][e+1],row[j+1][e]) }
+        s.folded([x,y+.03,z],[Math.cos(a+1.05)*.06,.15,Math.sin(a+1.05)*.06],.06,'#dfa62a','#f8da6a',{rows:4,at:.6})
+        continue
+      }
       // Out over a shoulder, then straight down.
       s.strip([[x,y+.03,z],[x+c*.1,y+.075,z+d*.1],[x+c*.17,y-.01,z+d*.17],[x+c*.17,y-.1,z+d*.17]],.115,'#b97c20','#f5ca45',{belly:.65,across:[-d*.55+.6,0,c*.55-.2]})
       s.leaf([x,y+.03,z],[Math.cos(a+1.05)*.05,.15,Math.sin(a+1.05)*.05],.05,'#dfa62a','#f8da6a')
@@ -159,11 +174,12 @@ export function banks(world) {
   const {zoo, puddles, life, robot, wind, sparks, sky, coarse} = world
   const {random, span, drift, set, kinds} = planter(world,2207)
   const many = (n, make) => Array.from({length:n}, make)
-  const plain = [bulrush(span,0),bulrush(span,0),bulrush(span,0,{broken:true})]
-  const headed = [bulrush(span,1),bulrush(span,2)], ripe = [bulrush(span,1,{ripe:true})]
-  const plumed = many(2,() => reed(span,true)), reeds = [plumed[0],...many(3,() => reed(span,false))]
-  const rushes = many(2,() => rush(span)), sedges = many(2,() => sedge(span)), cups = many(2,() => kingcup(span))
-  const flags = [flag(span,2),flag(span,1),flag(span,0)]
+  const both = twice(span)
+  const plain = [both(bulrush,0),both(bulrush,0),both(bulrush,0,{broken:true})]
+  const headed = [both(bulrush,1),both(bulrush,2)], ripe = [both(bulrush,1,{ripe:true})]
+  const plumed = many(2,() => both(reed,true)), reeds = [plumed[0],...many(3,() => both(reed,false))]
+  const rushes = many(2,() => both(rush)), sedges = many(2,() => both(sedge)), cups = many(2,() => both(kingcup))
+  const flags = [both(flag,2),both(flag,1),both(flag,0)]
   const damp = [slab(random,'#a39c8f','#6f6a62',.32),slab(random,'#8f8c8d','#5f5d61',.26)]
   const heads = [], ripened = []
 

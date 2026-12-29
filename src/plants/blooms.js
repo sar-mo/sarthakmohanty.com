@@ -1,4 +1,3 @@
-import { parted, partedShader } from './parted.js'
 import { near, nearShader } from './near.js'
 import { skyShader } from '../world/sky.js'
 import * as THREE from 'three'
@@ -183,10 +182,9 @@ export function fineStalk() {
    goes through them. Otherwise they stand there like burnt sticks. `much` is how far.
    `fine` ones take over from the others a pixel at a time, close to his eye. */
 export const skyward = (shader, much, sky, fine = false) => {
-  Object.assign(shader.uniforms,sky,parted,near)
-  shader.vertexShader = `varying float tier, lit;\n${fine ? 'attribute float plain;\n' : ''}${skyShader}\n${partedShader}\n${nearShader}\n`+shader.vertexShader
+  Object.assign(shader.uniforms,sky,near)
+  shader.vertexShader = `varying float tier, lit;\n${fine ? 'attribute float plain;\n' : ''}${skyShader}\n${nearShader}\n`+shader.vertexShader
     .replace('#include <color_vertex>',fine ? '#include <color_vertex>\nvColor.rgb = mix(vColor.rgb,color,plain);' : '#include <color_vertex>')
-    .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed *= partedAt(instanceMatrix[3].xz,partedWide.y);')
     .replace('#include <project_vertex>',`
       vec4 mvPosition = instanceMatrix*vec4(transformed,1.);
       tier = 0.; lit = 0.;

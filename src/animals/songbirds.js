@@ -77,7 +77,7 @@ export function songbirds(world) {
   let trust = recall('trust',0), clock = 0, still = 0, gull = null
 
   // Bare twigs that stand clear of the leaves, for whoever wants a view.
-  const bough = skin([[0,0,.045,.045],[.45,.03,.036,.036],[.85,.0,.027,.027],[1.12,.05,.0,.0]],4,'#6d5145')
+  const bough = skin([[0,0,.045,.045],[.2,.012,.043,.039],[.45,.03,.034,.037],[.66,.012,.032,.029],[.85,.0,.026,.027],[1.12,.05,.0,.0]],7,(x,y,z) => Math.sin(Math.atan2(x,y)*5+z*7) > .2 ? '#94765f' : y > .01 ? '#7d6252' : '#664c42')
   const sprig = skin([[0,0,.022,.022],[.2,.02,.018,.018],[.4,.0,.0,.0]],3,'#7d6050')
   const spurs = [
     {key:'nest', from:[-.2,1.72,.2], to:[-1.62,2.44,1.3]},
@@ -1016,7 +1016,7 @@ export function songbirds(world) {
     b.nerve = Math.max(0,b.nerve-every/22)
     // It gets used to a robot that means no harm.
     if (d < 5 && pace < 1 && !b.nerve) { trust = Math.min(1,trust+every*.0009); if (chance(.01)) keep('trust',+trust.toFixed(3)) }
-    const height = at.y-robot.at.y, comfort = (.85+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(height > 2.2 ? .35 : 1)/Math.sqrt(b.bold)
+    const height = at.y-robot.at.y, comfort = (.85+(nearing.on ? .7 : 0)+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(height > 2.2 ? .35 : 1)/Math.sqrt(b.bold)
     const riding = b.place?.key === 'robot'
     if (b.flying) return
     if (riding ? pace > .12 || robot.driven || still < 1 : d < comfort) { b.threat = robot.at; flush(b); return }

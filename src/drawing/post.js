@@ -285,7 +285,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     uniform vec4 eyeAt;
     uniform vec2 range;
     // Looking out of his own eyes, only what nearly touches them goes soft, and past its edge too.
-    float brushing(vec2 uv) { return 1.-smoothstep(.32,.85,range.x*range.y/(range.y-texture2D(depth,uv).r*(range.y-range.x))); }
+    float brushing(vec2 uv) { return 1.-smoothstep(.24,.6,range.x*range.y/(range.y-texture2D(depth,uv).r*(range.y-range.x))); }
     // How far out of focus: by distance from the robot, and toward the rim.
     float softness(vec2 uv) {
       if (eyeAt.w > .5) {

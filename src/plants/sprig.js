@@ -21,6 +21,27 @@ const right = [.949,0,-.316]
 const open = unit([.1,.9,.35])
 const none = [0,0,0]
 
+/*
+ * Makes a plant twice with the same throws of the dice: once to be seen from above, and once, in
+ * its userData.fine, for whoever stands beside it. A builder is told so by a last argument.
+ */
+let round = false
+export const twice = span => (make, ...how) => {
+  const thrown = [], plain = make((a, b) => { const v = span(a,b); thrown.push(v); return v },...how)
+  let next = 0
+  round = true
+  plain.userData.fine = make(() => thrown[next++%thrown.length],...how,true)
+  round = false
+  return plain
+}
+// More points along the same line, so that it bends instead of being bent.
+const eased = points => points.flatMap((p,i) => {
+  const q = points[i+1]
+  if (!q) return [p]
+  const o = points[i-1] ?? add(add(p,p),q,-1), r = points[i+2] ?? add(add(q,q),p,-1)
+  return [p,[0,1,2].map(k => (9*(p[k]+q[k])-o[k]-r[k])/16)]
+})
+
 /* Draws one plant out of a few flat shapes, standing on y = 0. */
 export function sprig() {
   const position = [], normal = [], color = [], shut = [], thin = [], index = []
@@ -35,7 +56,15 @@ export function sprig() {
     },
     face(a, b, c) { index.push(a,b,c) },
     /* A strip along some points, tapering from `wide` to `end`. */
-    strip(points, wide, from, to = from, {end = 0, across = right, n = open, belly = 0} = {}) {
+    strip(points, wide, from, to = from, {end = 0, across = right, n = open, belly = 0, flat = false} = {}, crossing = false) {
+      if (round && !crossing) {
+        // From beside it a flat strip would be gone, so it has another one through it.
+        points = eased(points)
+        if (!flat) {
+          const along = add(points[points.length-1],points[0],-1), other = unit(cross(unit(along),across))
+          api.strip(points,wide*.8,mix(from,[0,0,0],.14),mix(to,[0,0,0],.1),{end:end*.8,across:other,n,belly},true)
+        }
+      }
       let a, b
       points.forEach((p,i) => {
         const t = i/(points.length-1), w = (wide+(end-wide)*t*t)*(1-belly*(1-t)*(1-t)), c = mix(from,to,t)
@@ -145,6 +174,7 @@ export function sprig() {
     },
     /* Something round, given as [height, radius] from the bottom up. */
     turned(p, profile, sides, colors, {turn = 0, lean = [0,0]} = {}) {
+      if (round) sides = Math.max(sides,9)
       const rings = profile.map(([y,r],k) => {
         const c = Array.isArray(colors) && typeof colors[0] !== 'number' ? colors[Math.min(k,colors.length-1)] : colors
         const [y0,r0] = profile[Math.max(0,k-1)], [y1,r1] = profile[Math.min(profile.length-1,k+1)]

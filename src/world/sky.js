@@ -180,6 +180,8 @@ export function daylight(scene, coarse) {
       if (wide !== reach) {
         reach = wide
         Object.assign(sun.shadow.camera,{left:-wide,right:wide,top:wide,bottom:-wide,far:wide > 16 ? 100 : 60})
+        // The same map over more ground: bigger pixels, which would show as stripes.
+        sun.shadow.normalBias = wide > 16 ? .085 : .035
         sun.shadow.camera.updateProjectionMatrix()
       }
       middle.copy(focus)

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { burrows, cropped, within } from './plot.js'
 import { height, level, run, sand, shoreline } from '../world/terrain.js'
-import { mix, planter, sprig } from './sprig.js'
+import { mix, planter, sprig, twice } from './sprig.js'
 
 const round = (a, r) => [Math.cos(a)*r,Math.sin(a)*r]
 // Flowers look at the sky and a little toward the sun and whoever is watching.
@@ -238,15 +238,10 @@ export function plants(world) {
   const {span, drift, set, dry, kinds} = planter(world,9203)
   const many = (n, make) => Array.from({length:n}, make)
   // Thrown once and made twice: as it is seen from up there, and as it is with one's nose in it.
-  const both = (make, ...how) => {
-    const thrown = [], plain = make((a, b) => { const v = span(a,b); thrown.push(v); return v },...how)
-    let next = 0
-    plain.userData.fine = make(() => thrown[next++%thrown.length],...how,true)
-    return plain
-  }
+  const both = twice(span)
   const daisies = [both(daisy,1),both(daisy,1),both(daisy,2),both(daisy,1)]
   const parsleys = many(3,() => both(parsley,false)), gone = [both(parsley,true)]
-  const ferns = many(2,() => both(fern)), marrams = [marram(span,1),marram(span,2),marram(span,0)]
+  const ferns = many(2,() => both(fern)), marrams = [both(marram,1),both(marram,2),both(marram,0)]
   // Some of each drift move on their own, so they can be landed on and sniffed.
   const heads = []
   const live = (name, shapes, x, z, count, long, wide, how) => drift(name,shapes,x,z,count,long,wide,{...how,tip:true}).forEach(({stalk}) => stalk && heads.push(stalk))

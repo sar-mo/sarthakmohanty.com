@@ -46,7 +46,7 @@ export function hoppers({zoo, robot, sky}) {
       last = {x:robot.at.x, z:robot.at.z}
       if (nearing.on && moved > .002 && moved < .5 && sky.night.value < .5 && sky.rain.value < .05) {
         gone -= moved
-        if (gone < 0) { gone = between(1.2,5); const one = pool.find(({age,long}) => age > long+.1); if (one) jump(one,mx/moved,mz/moved) }
+        if (gone < 0) { gone = between(3,11); const one = pool.find(({age,long}) => age > long+.1); if (one) jump(one,mx/moved,mz/moved) }
       }
       for (const one of pool) {
         const {root,wings,at,from,to,long,high} = one

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { nearing } from '../plants/near.js'
 import { height, ledgeFoot } from '../world/terrain.js'
 import { cobble } from '../plants/boulders.js'
 import { post } from '../plants/meadow.js'
@@ -398,9 +399,15 @@ export function rabbits(world) {
     const d = away(b.at,robot.at)
     if (d < 5 && robot.pace < .2) b.trust = Math.min(1,b.trust+.001)
     if (b.hidden || b.panic || b.doing === 'dive') return
-    const danger = 1.48+.32*(1-b.i)+Math.min(robot.pace,3)*.9-.5*b.trust
+    // Seen from his own height they are further off than they look from above, and so is he for them.
+    const wary = nearing.on ? 1.1 : 0, danger = 1.48+wary+.32*(1-b.i)+Math.min(robot.pace,3)*.9-.5*b.trust
     if (d < danger || life.weather.rain.value > .45) b.alarm = 1
-    if (d < 5 && robot.pace > .35) b.turn = wrap(Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)-b.yaw)
+    // Up on its haunches first, to see who that is.
+    if (wary && d < danger+3 && robot.pace > .35 && !b.crop && !b.food && b.guest <= 0 && !b.air && ['graze','wash','rest','stretch'].includes(b.doing)) {
+      b.heading = Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)
+      wait(b,'listen',Math.random() < .5 ? 'stand' : 'sit',between(1.4,2.6))
+    }
+    if (d < 5+wary*3 && robot.pace > .35) b.turn = wrap(Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)-b.yaw)
     else if (b.listen < 0) { b.listen = between(.3,1.1); b.turn = between(-.52,.52) }
   }
   function live(b,dt,time) {

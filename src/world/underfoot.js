@@ -1,3 +1,5 @@
+import { near, nearShader } from '../plants/near.js'
+
 /*
  * The ground at his feet. From above a path is one soft colour, and that is enough. For whoever
  * stands on it there are small stones in it, straw, and fallen leaves one by one. It is painted on,
@@ -49,3 +51,33 @@ export const underfootShader = `
     return mix(ground*(1.-.4*under*show),tone,on*show);
   }
 `
+
+/* Rock from close by: patches a shade apart, specks of whatever it is made of, and a hairline crack or two. */
+export function grained(material) {
+  const before = material.onBeforeCompile
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material,shader,renderer)
+    Object.assign(shader.uniforms,near)
+    shader.fragmentShader = `
+      ${nearShader.slice(0,nearShader.indexOf('// How far something rooted'))}
+      float rockDice(vec3 p) { p = fract(p*vec3(.1031,.103,.0973)); p += dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
+      float rockGrain(vec3 p) {
+        vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+        vec2 e = vec2(0.,1.);
+        return mix(mix(mix(rockDice(i),rockDice(i+e.yxx),f.x),mix(rockDice(i+e.xyx),rockDice(i+e.yyx),f.x),f.y),
+          mix(mix(rockDice(i+e.xxy),rockDice(i+e.yxy),f.x),mix(rockDice(i+e.xyy),rockDice(i+e.yyy),f.x),f.y),f.z);
+      }
+    `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float closeRock = closeTo(dampAt,2.5,11.);
+      if (closeRock > .01) {
+        vec3 p = dampAt+20.;
+        float rough_ = rockGrain(p*vec3(5.,8.,5.)), speck = rockGrain(p*41.), wander = rockGrain(p*7.);
+        float crack = abs(rockGrain(p*vec3(1.5,1.1,1.5)+.3*wander)-.5);
+        float marks = .13*(smoothstep(.44,.5,rough_)-.5)+.06*(smoothstep(.62,.66,rough_)-.3)+.2*smoothstep(.72,.78,speck)-.22*smoothstep(.27,.21,speck);
+        marks -= .34*(1.-smoothstep(.003,.012,crack))*smoothstep(.5,.6,rockGrain(p*.9+4.));
+        diffuseColor.rgb *= 1.+closeRock*marks;
+      }`)
+  }
+  const key = material.customProgramCacheKey()
+  material.customProgramCacheKey = () => key+'grained'
+}

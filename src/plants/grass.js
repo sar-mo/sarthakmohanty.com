@@ -4,7 +4,6 @@ import { burnShader, regrow } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
 import { field } from '../drawing/stencil.js'
 import { trailShader } from '../world/trail.js'
-import { parted, partedShader } from './parted.js'
 import { near, nearShader } from './near.js'
 import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
 
@@ -61,7 +60,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   const slender = tuft(15,[0,.3,.58,.82,1],.42,() => (own = own*16807%2147483647)/2147483647)
 
   const uniforms = {
-    ...burn.uniforms, ...sky, ...parted, ...near,
+    ...burn.uniforms, ...sky, ...near,
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     density:{value:1}, sparse:{value:0}, time:{value:0}, trailMap:{value:trail.map}, wearMap:{value:trail.wear}
   }
@@ -82,7 +81,6 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       ${burnShader}
       ${skyShader}
       ${trailShader}
-      ${partedShader}
       ${nearShader}
       void main() {
         float c = cos(trait.x), s = sin(trait.x);
@@ -99,7 +97,6 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         float size = spot.w*(.8+.4*luck)*(1.+.75*seedling)*(1.-smoothstep(most,most+.15,rank));
         // Short and sparse where animals keep passing.
         size *= 1.-smoothstep(.25,.95,wornAt(root.xz)+.3*(luck-.5))*.85;
-        size *= partedAt(root.xz,partedWide.x);
         vec2 flat2 = position.xz;
         #ifdef LENS
           // Broad ones suit someone up in the air. Beside him they are slender.
@@ -168,6 +165,10 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
 
         // Dew turns it silver, except where something has been through.
         float dewy = dawn > .02 ? dawn*(1.-shakenAt(root.xz)) : 0.;
+        #ifdef LENS
+          // Only the tips have it, and not every one.
+          dewy *= .35+.4*step(.6,luck);
+        #endif
         color = mix(color,vec3(.4,.52,.46)*(.5+.5*t)+.35*color,dewy*(.16+.36*t)*(.7+.6*luck));
 
         vec3 at = root+vec3(0.,.12+.2*t*size,0.);
@@ -179,7 +180,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
           blade = vec3(broad.z,t,close);
           // Deep down between them it is dark, and toward the sun every tip is a small lamp.
           tint *= mix(1.,.62+.5*smoothstep(0.,.75,t),close*.8+.2);
-          tint += color*vec3(1.2,1.1,.42)*direct*lit*against(root)*t*(1.5+.7*paw);
+          tint += color*vec3(1.12,1.,.55)*direct*lit*against(root)*t*(1.5+.7*paw)*(1.-.42*max(dusk,dawn));
           tint += (ambient*.1+direct*lit*.16)*paw*t*vec3(.9,1.,.75);
         #endif
         tint += color*vec3(1.,.62,.34)*lampLight(at)*3.4*(.3+.7*t);

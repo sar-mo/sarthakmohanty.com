@@ -7,6 +7,7 @@ import { skyShader } from './sky.js'
 import { beachShader } from './sea.js'
 import { near, nearShader } from '../plants/near.js'
 import { underfootShader } from './underfoot.js'
+import { foam } from './foam.js'
 import { plotShader } from '../plants/plot.js'
 import { runoffShader } from './runoff.js'
 import { field as open } from '../drawing/stencil.js'
@@ -133,8 +134,8 @@ export function ground(scene, burn, sky, shore, trail, drains) {
         float open_ = bare*(1.-smoothstep(.0,.35,roof))*(1.-smoothstep(.1,.4,sandy))*smoothstep(-.02,.1,shallow)*by;
         if (open_ > .01) {
           // Trodden earth: a crust that has cracked into flakes, grit, and what has been dropped on it.
-          float crust = grain(p*vec2(23.,19.)), bits = hash(floor(p*46.));
-          diffuseColor.rgb *= 1.+open_*(.16*(floor(crust*3.99)/3.-.5)+.2*(step(.93,bits)-step(bits,.06)));
+          float crust = grain(p*vec2(9.,13.)+2.*grain(p*4.)), grit_ = grain(p*vec2(61.,53.)), crack = abs(grain(p*vec2(5.,6.)+.6*grain(p*19.))-.5);
+          diffuseColor.rgb *= 1.+open_*(.14*(smoothstep(.42,.5,crust)-.5)+.16*(smoothstep(.72,.8,grit_)-smoothstep(.28,.2,grit_))-.3*(1.-smoothstep(.008,.026,crack))*smoothstep(.4,.7,grain(p*1.3+7.)));
           diffuseColor.rgb = strawy(diffuseColor.rgb,p,7.,2.,.3,open_);
           diffuseColor.rgb = stony(diffuseColor.rgb,p,15.,11.,.3,open_,sunward,wetted);
           diffuseColor.rgb = stony(diffuseColor.rgb,p,6.,23.,.2,open_,sunward,wetted);
@@ -154,7 +155,7 @@ export function ground(scene, burn, sky, shore, trail, drains) {
           float dryish = by*smoothstep(.3,.7,sandy)*smoothstep(-.3,.2,shallow), run_ = offshore(p);
           // The wind lays it in small waves, one side of each in the light.
           float wave = sin((run_+.12*sin(p.y*2.3)+.22*grain(p*1.7))*31.), calm = smoothstep(.35,.65,grain(p*.6+9.))*(1.-damp);
-          diffuseColor.rgb *= 1.+dryish*(.075*wave*calm+.13*(hash(floor(p*52.))-.5));
+          diffuseColor.rgb *= 1.+dryish*(.075*wave*calm+.2*(smoothstep(.7,.8,grain(p*vec2(57.,63.)))-smoothstep(.3,.2,grain(p*vec2(57.,63.)))));
           diffuseColor.rgb = stony(diffuseColor.rgb,p,9.,31.,.075,dryish,sunward,wetted);
           vec3 at = piece(p,8.,41.);
           float shell = step(at.z,.05)*smoothstep(.0,.03,.12-length(at.xy*vec2(1.,1.3)))*step(-.05,at.y);

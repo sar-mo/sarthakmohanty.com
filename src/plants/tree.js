@@ -4,6 +4,8 @@ import { flood, height, grove, shade, tide } from '../world/terrain.js'
 import { post } from './meadow.js'
 import { skyShader } from '../world/sky.js'
 import { solid } from '../drawing/stencil.js'
+import { near, nearing, nearShader } from './near.js'
+import { sprig as drawn } from './sprig.js'
 
 const base = new THREE.Vector3(grove.x,height(grove.x,grove.z),grove.z)
 const girth = .5
@@ -20,23 +22,80 @@ const tones = ['#f5c552','#eda63c','#dd7c2f','#b9482a','#e8b84a'].map(tone => ne
 // A pointed leaf, folded along its middle and curling at the tip.
 function leafShape(length, wide, curl) {
   const at = [[0,0,0],[wide,.42*length,.12*length],[0,.4*length,0],[-wide,.42*length,.12*length],[0,length,curl*length]]
-  return {points:at,faces:[[0,1,2],[0,2,3],[2,1,4],[2,4,3]]}
+  return {points:at,lies:[[0,0],[1,.42],[0,.4],[-1,.42],[0,1]],faces:[[0,1,2],[0,2,3],[2,1,4],[2,4,3]]}
 }
 function build(parts) {
-  const points = [], index = []
-  for (const {points:list,faces,matrix} of parts) {
+  const points = [], index = [], lies = []
+  for (const {points:list,lies:where,faces,matrix} of parts) {
     const first = points.length/3
     for (const p of list) points.push(...new THREE.Vector3(...p).applyMatrix4(matrix))
+    lies.push(...where.flat())
     for (const f of faces) index.push(...f.map(i => i+first))
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3))
+  // Where on its leaf each corner is: from one side to the other, and from the stalk to the tip.
+  geometry.setAttribute('lies',new THREE.Float32BufferAttribute(lies,2))
   geometry.setIndex(index)
   geometry.computeVertexNormals()
   return geometry
 }
+/* A leaf from close by is an oak leaf: lobed, with a rib and veins, and the sun comes through it. */
+const veined = (shader, sky) => {
+  Object.assign(shader.uniforms,sky,near)
+  shader.vertexShader = 'attribute vec2 lies;\nvarying vec2 leafAt;\nvarying vec3 leafIn;\n'+shader.vertexShader
+    .replace('#include <fog_vertex>','#include <fog_vertex>\nleafAt = lies;\nleafIn = (inverse(viewMatrix)*mvPosition).xyz;')
+  shader.fragmentShader = `varying vec2 leafAt;\nvarying vec3 leafIn;\n${skyShader.replace('uniform float night,','uniform float night, ')}\n${nearShader}\n`+shader.fragmentShader
+    .replace('uniform float night;\n','')
+    .replace('#include <color_fragment>',`#include <color_fragment>
+      float closeLeaf = closeTo(leafIn,3.,9.), t = leafAt.y, rim = t < .42 ? t/.42 : (1.-t)/.58;
+      float out_ = abs(leafAt.x)/max(rim,.02);
+      if (out_ > mix(1.2,.72+.27*cos(t*27.),closeLeaf)) discard;
+      float rib = 1.-smoothstep(.03,.09,abs(leafAt.x)), vein = 1.-smoothstep(.08,.22,abs(fract(t*4.3-abs(leafAt.x)*.55)-.5));
+      diffuseColor.rgb *= 1.+closeLeaf*(.3*rib+.1*vein*(1.-rib)+(leafAt.x > 0. ? .07 : -.07));`)
+    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      vec3 looking = normalize(leafIn-cameraPosition);
+      float sunny_ = max(0.,dot(looking,toSun)), lit_ = mix(.35,1.,cloudLight(leafIn))*(1.-.6*cover);
+      totalEmissiveRadiance += diffuseColor.rgb*direct*lit_*(.32*smoothstep(-.1,.6,looking.y)+1.5*sunny_*sunny_)*(1.-.25*(1.-closeLeaf));`)
+}
 const matrix = (x, y, z, rx, ry, rz, s = 1) => new THREE.Matrix4().compose(
   new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),new THREE.Vector3(s,s,s))
+
+/* A bluebell from close by: the stalk hangs over at the top, and so do the bells, all to one side,
+   each with its rim curled back. */
+function bluebell() {
+  const s = drawn(), at = t => [.1*t*t*t,.5*t-.05*t*t*t*t,0]
+  s.pipe([0,.25,.5,.7,.85,1].map(at),.009,.004,'#4f6f34','#6a5f8a')
+  for (const [a,long] of [[.4,.3],[2.6,.34],[4.4,.27]]) s.folded([0,.01,0],[Math.cos(a)*long,.2,Math.sin(a)*long],.035,'#36602c','#6d9445',{rows:6,droop:.35,at:.4})
+  for (let i = 0; i < 8; i++) {
+    const t = .5+i*.068, p = at(t), side = i%2 ? 1 : -1, size = .031*(1-.055*i), x = p[0]+.045+.012*(i%3), z = side*(.034-.002*i), y = p[1]-.012
+    s.pipe([p,[p[0]*.4+x*.6,p[1]+.012,z*.6],[x,y,z]],.003,.002,'#6a5f8a','#7a72b8',3)
+    if (i > 6) { s.puff([x,y-.01,z],.012,'#a9b0ee','#7a7fd8',{flat:1.4,sides:5}); continue }
+    // Hanging, so from the rim up.
+    const ring = (down, r, tones, flip = 1) => Array.from({length:12}, (_, k) => {
+      const a = k/12*6.283+i, lobe = k%2 ? 1 : .8, far = r*(down > size*1.6 ? lobe : 1)
+      return s.put([x+Math.cos(a)*far,y-down+(down > size*2.2 && k%2 ? size*.3 : 0),z+Math.sin(a)*far],tones[k%2],[Math.cos(a)*flip,.45,Math.sin(a)*flip])
+    })
+    const rows = [ring(0,size*.3,['#5a5cc4','#6266cc']),ring(size*.7,size*.72,['#5f62cd','#6d72d8']),ring(size*1.7,size*.78,['#6f74dc','#7f85e6']),ring(size*2.5,size*1.25,['#8a90ec','#a9b0f6'])]
+    for (let j = 0; j < 3; j++) for (let k = 0; k < 12; k++) { const l = (k+1)%12; s.face(rows[j][k],rows[j][l],rows[j+1][k]); s.face(rows[j][l],rows[j+1][l],rows[j+1][k]) }
+  }
+  return s.done(1)
+}
+/* And a toadstool: gills, a ring, and flecks on the cap that the rain has not washed off. */
+function toadstool() {
+  const s = drawn()
+  s.turned([0,-.02,0],[[0,.05],[.03,.044],[.06,.031],[.11,.026],[.15,.025]],9,['#d9c8a8','#f1e6cf','#e8dabc','#f4ead6','#efe2c8'])
+  s.turned([0,.098,0],[[0,.047],[.004,.044],[.014,.026]],9,['#e2d3b2','#f6eddb','#f4ead6'])
+  for (let i = 0; i < 26; i++) { const a = i/26*6.283, c = Math.cos(a), d = Math.sin(a), q = i%2 ? .094 : .09; s.face(s.put([0,.142,0],'#b89f7c',[0,-1,0]),s.put([c*q,.119,d*q],i%2 ? '#f3e7cc' : '#cdb48c',[0,-1,0]),s.put([Math.cos(a+.24)*q,.119,Math.sin(a+.24)*q],i%2 ? '#dcc8a2' : '#efe2c4',[0,-1,0])) }
+  const cap = [[0,.094],[.004,.1],[.024,.095],[.045,.079],[.06,.053],[.069,.024],[.071,0]]
+  s.turned([0,.117,0],cap,13,['#e9c9a4','#a83a28','#b8442f','#c24c34','#c9553a','#cf6042','#d2664a'])
+  for (let i = 0; i < 17; i++) {
+    const a = i*2.4, k = Math.sqrt((i+.5)/17)*.9, [y,r] = [.071-.055*k*k,.1*k], r1 = .0065+.005*((i*7)%5)/5
+    const n = [Math.cos(a)*k,1.1-k*.6,Math.sin(a)*k], hub = [Math.cos(a)*r,.12+y,Math.sin(a)*r]
+    s.floret(hub,r1,5,'#f6ecd8','#fffaf0',n,i)
+  }
+  return s.done(0)
+}
 
 /* One old tree on its own small rise, with everything that lives beneath it. */
 export function tree(scene, sky, view, coarse, random = Math.random) {
@@ -56,7 +115,9 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
     const rings = Math.max(6,Math.round(curve.getLength()*5))
     const frames = curve.computeFrenetFrames(rings,false)
-    const position = [], color = [], index = []
+    const position = [], color = [], index = [], rough = []
+    // Whole furrows only, or they would not meet where they come round.
+    const furrows = Math.max(3,Math.round(radii[Math.min(1,radii.length-1)]*2*Math.PI/.085)), length = curve.getLength(), about = sides+1
     const phase = fixed()*6
     for (let i = 0; i <= rings; i++) {
       const t = i/rings
@@ -74,15 +135,20 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
         const damp = Math.max(0,out.x*.7-out.z*.35+out.y*.5)*THREE.MathUtils.clamp(1.25-at.y*.55,0,1)
         tint.lerp(barks[3],Math.min(.8,damp*(.6+.6*fixed())))
         color.push(tint.r,tint.g,tint.b)
+        rough.push(j/sides*furrows,t*length)
       }
+      // Round to where it began.
+      const first = i*about*3
+      position.push(...position.slice(first,first+3)); color.push(...color.slice(first,first+3)); rough.push(furrows,t*length)
     }
     for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) {
-      const a = i*sides+j, b = i*sides+(j+1)%sides
-      index.push(a,b,a+sides,b,b+sides,a+sides)
+      const a = i*about+j, b = a+1
+      index.push(a,b,a+about,b,b+about,a+about)
     }
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3))
+    geometry.setAttribute('rough',new THREE.Float32BufferAttribute(rough,2))
     geometry.setIndex(index)
     wood.push(geometry)
   }
@@ -115,10 +181,37 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   bark.castShadow = bark.receiveShadow = true
   // Rooted: the higher up, the further it goes.
   bark.material.onBeforeCompile = shader => {
-    shader.uniforms.sway = uniforms.sway
-    shader.vertexShader = 'uniform vec2 sway;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    Object.assign(shader.uniforms,near,{sway:uniforms.sway,toSun:sky.toSun})
+    shader.vertexShader = 'uniform vec2 sway;\nattribute vec2 rough;\nvarying vec2 barkAt;\nvarying vec3 barkIn;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       float high = max(0.,position.y)/${tall};
-      transformed.xz += sway*high*high;`)
+      transformed.xz += sway*high*high;
+      barkAt = rough;
+      barkIn = (modelMatrix*vec4(transformed,1.)).xyz;`)
+    // Oak bark: long plates with deep furrows between them, broken across here and there.
+    shader.fragmentShader = `
+      varying vec2 barkAt;
+      varying vec3 barkIn;
+      uniform vec3 toSun;
+      ${nearShader}
+      float barkDice(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); }
+      float furrowed(vec2 p, out float own) {
+        // Two of them run together for a while and part again.
+        p.x += .32*sin(p.y*5.3+floor(p.x+.5)*2.1)+.18*sin(p.y*11.+p.x);
+        float column = floor(p.x), row = p.y*(1.1+barkDice(vec2(column,3.))*.9)+barkDice(vec2(column,7.))*9.;
+        own = barkDice(vec2(column,floor(row)));
+        vec2 in_ = vec2(abs(fract(p.x)-.5),abs(fract(row)-.5));
+        return min(smoothstep(.5,.3,in_.x),.42+.58*smoothstep(.5,.465,in_.y+.03*sin(p.x*17.)));
+      }
+      `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float closeBark = closeTo(barkIn,2.5,9.5);
+      if (closeBark > .01) {
+        float own, other, high_ = furrowed(barkAt,own), beside = furrowed(barkAt+vec2(.16,.0),other);
+        float chipped = barkDice(floor(barkAt*vec2(5.,13.)));
+        vec3 plate = diffuseColor.rgb*(.92+.34*own+.1*(chipped-.5))+vec3(.02,.018,.014);
+        // One edge of each plate has the light and the other the shade.
+        plate *= 1.+.45*clamp(high_-beside,-.6,.8);
+        diffuseColor.rgb = mix(diffuseColor.rgb,mix(diffuseColor.rgb*vec3(.3,.27,.3),plate,smoothstep(.1,.6,high_)),closeBark);
+      }`)
   }
   bark.userData.round = true
   group.add(bark)
@@ -213,6 +306,38 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*diffuseColor.rgb*mix(.42,.06,night);')
   }
   group.add(leaves)
+  // What he sees when he stands under it. The shade under it moves as well, for him.
+  const close = []
+  const swapped = (mesh, name) => {
+    const plain = mesh.material, own = plain.clone(), before = plain.onBeforeCompile
+    own.onBeforeCompile = shader => { before.call(plain,shader); veined(shader,sky) }
+    own.customProgramCacheKey = () => name
+    // There from the start, or the first look up would be a jerk.
+    const waiting = new THREE.InstancedMesh(mesh.geometry,own,1)
+    waiting.visible = false
+    waiting.setColorAt(0,new THREE.Color())
+    group.add(waiting)
+    close.push([mesh,plain,own])
+  }
+  swapped(leaves,'veined sprig')
+  const stirred = new THREE.MeshDepthMaterial({side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking})
+  stirred.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms,{time:uniforms.time})
+    shader.vertexShader = 'attribute vec4 outward;\nattribute vec2 trait;\nuniform float time;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      vec4 mvPosition = instanceMatrix*vec4(transformed,1.);
+      float ride = time*(.75+.09*trait.x)+trait.x*2.1, luck = outward.w;
+      mvPosition.xyz += trait.y*.05*vec3(.9*sin(ride),1.2*sin(ride*1.31+1.),.6*cos(ride))+(outward.xyz+luck-.5)*length(position)*.16*sin(time*(1.3+1.4*luck)+luck*50.);
+      mvPosition = modelViewMatrix*mvPosition;
+      gl_Position = projectionMatrix*mvPosition;`)
+  }
+  let among = false
+  const closer = () => {
+    if (among === nearing.on) return
+    among = nearing.on
+    for (const [mesh,plain,own] of close) mesh.material = among ? own : plain
+    for (const [mesh,plain,own] of finer) mesh.geometry = among ? own : plain
+    leaves.customDepthMaterial = among ? stirred : undefined
+  }
 
   // What grows in the shade: ferns by the roots, bluebells further out.
   const swaying = (material,amount) => {
@@ -258,18 +383,20 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     scene.add(mesh)
     return mesh
   }
+  const finer = []
   const ring = (angle,away) => [grove.x+Math.cos(angle)*away,grove.z+Math.sin(angle)*away]
   // Kept off the front, where the robot comes and goes.
-  plant(build(frond),swaying(new THREE.MeshStandardMaterial({color:'#5f8a3a',side:THREE.DoubleSide,...solid}),.5),
-    [[3.5,1.15],[3.95,1.7],[4.45,1.3],[5.2,1.6],[5.75,1.25],[2.85,1.55],[2.35,1.9]].map(([a,r]) => [...ring(a,r),span(.75,1.15)]))
+  swapped(plant(build(frond),swaying(new THREE.MeshStandardMaterial({color:'#5f8a3a',side:THREE.DoubleSide,...solid}),.5),
+    [[3.5,1.15],[3.95,1.7],[4.45,1.3],[5.2,1.6],[5.75,1.25],[2.85,1.55],[2.35,1.9]].map(([a,r]) => [...ring(a,r),span(.75,1.15)])),'veined fern')
   const bell = [paint(new THREE.CylinderGeometry(.012,.018,.5,4).translate(0,.25,0),'#5b7a3a')]
   for (let i = 0; i < 5; i++) {
     const side = i%2 ? 1 : -1, y = .3+i*.055
     bell.push(paint(new THREE.CylinderGeometry(.018,.05,.085,5).translate(side*(.075-.008*i),y-.02,.02*side),i > 3 ? '#8f8fe8' : '#6f73d6'))
   }
   const clumps = Array.from({length:11}, (_,i) => ring(i*.571+span(-.15,.15),span(2.75,3.95)))
-  plant(mergeGeometries(bell),swaying(new THREE.MeshStandardMaterial({vertexColors:true,...solid}),1.1),
+  const bells = plant(mergeGeometries(bell),swaying(new THREE.MeshStandardMaterial({vertexColors:true,...solid}),1.1),
     clumps.flatMap(([x,z]) => Array.from({length:9}, () => [x+span(-.42,.42),z+span(-.42,.42),span(.75,1.25)])))
+  finer.push([bells,bells.geometry,bluebell()])
   const cap = new THREE.SphereGeometry(.1,8,4,0,Math.PI*2,0,Math.PI*.55).scale(1,.72,1).translate(0,.12,0)
   // Toadstools. A few are always there; after rain they swell, and others come up between them.
   const caps = [[1.05,.98],[1.25,1.12],[1.16,1.3],[2.25,1.05],[2.4,1.22],[.2,1.15],[.05,1.32],[.3,1.4],[1.4,1.36],[1.02,1.24],[2.12,1.3],[2.52,1.42],[.42,1.18],[-.08,1.12]]
@@ -294,6 +421,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   const toadstools = plant(mergeGeometries([paint(new THREE.CylinderGeometry(.026,.036,.15,6).translate(0,.07,0),'#eadcc0'),paint(cap,'#b8442f')]),
     new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}),
     caps)
+  finer.push([toadstools,toadstools.geometry,toadstool()])
 
   // Every fallen leaf, whether it is on the ground, in the air, or on a robot.
   const carpet = coarse ? 260 : 460
@@ -303,6 +431,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   fallen.frustumCulled = false
   fallen.castShadow = fallen.receiveShadow = true
   scene.add(fallen)
+  swapped(fallen,'veined leaf')
   const between = (a,b) => a+random()*(b-a)
   const hidden = new THREE.Matrix4().makeScale(0,0,0)
   const quaternion = new THREE.Quaternion()
@@ -397,6 +526,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     get riders() { return loose.filter(leaf => leaf.stage === 'stuck').length },
     update(dt, time, player, head, gusts, feet = [player]) {
       swell(dt)
+      closer()
       uniforms.time.value = time
       uniforms.rattle.value *= Math.exp(-1.5*dt)
       const squall = gusts.at(base)
