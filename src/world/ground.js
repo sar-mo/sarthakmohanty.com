@@ -257,6 +257,7 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
   far.updateMatrixWorld()
   far.matrixAutoUpdate = far.visible = false
   far.receiveShadow = true
+  far.renderOrder = 1
   scene.add(far)
   const tiles = lie(), all = []
   const lay = () => {
@@ -268,6 +269,8 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
       // It never moves, so that need not be worked out again every frame.
       mesh.matrixAutoUpdate = false
       mesh.receiveShadow = true
+      // Last of all that is solid, so that nothing is worked out for the ground under the grass.
+      mesh.renderOrder = 1
       scene.add(mesh)
       all.push({mesh,tile,center:tile.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld),radius:tile.boundingSphere.radius})
     }
