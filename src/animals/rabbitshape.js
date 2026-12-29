@@ -71,10 +71,19 @@ export function anatomy(which = 0) {
     (c,n) => n.y < -.3 || c.z > .06 && c.y < -.012 ? fur.belly : which && Math.abs(c.x) < .02 && c.z > .05 ? fur.white : n.y > .5 ? fur.nape : fur.flank,.5)
   head.tri(v(-.015,-.006,.108),v(.015,-.006,.108),v(0,-.024,.117),v(0,-.02,.05),fur.blush)
   for (const s of [1,-1]) {
-    const at = v(s*.069,.02,.036), rim = Array.from({length:6},(_,i) => v(at.x+s*(i%3 === 1 ? -.003 : .003),at.y+.03*Math.sin(i*PI/3),at.z+.026*Math.cos(i*PI/3))), top = v(at.x+s*.0135,at.y,at.z)
-    rim.forEach((p,i) => head.tri(p,rim[(i+1)%6],top,v(0,.01,.03),fur.eye))
+    const at = v(s*.069,.02,.036), ring = k => Array.from({length:8},(_,i) => { const a = i*PI/4; return v(at.x+s*(.003-.004*Math.abs(Math.sin(a))),at.y+.03*k*Math.sin(a),at.z+.026*k*Math.cos(a)) })
+    const rim = ring(1), lid = ring(1.22), top = v(at.x+s*.0135,at.y,at.z), inner = v(0,.01,.03)
+    rim.forEach((p,i) => {
+      const n = (i+1)%8
+      head.tri(p,rim[n],top,inner,fur.eye)
+      head.tri(p,rim[n],lid[n],inner,fur.foot)
+      head.tri(p,lid[n],lid[i],inner,fur.foot)
+    })
     // A speck of light in it, or it would look like a hole.
-    head.tri(v(at.x+s*.013,.036,.042),v(at.x+s*.015,.026,.05),v(at.x+s*.017,.024,.038),v(0,.01,.03),'#fffdf6')
+    head.tri(v(at.x+s*.012,.037,.041),v(at.x+s*.013,.029,.048),v(at.x+s*.016,.027,.039),inner,'#fffdf6')
+    // The split in its lip, and the corner of its mouth.
+    head.tri(v(0,-.024,.1165),v(s*.0022,-.0345,.108),v(0,-.036,.109),v(0,-.02,.05),fur.tip)
+    head.tri(v(0,-.0335,.1095),v(s*.018,-.0385,.0985),v(0,-.037,.1075),v(0,-.02,.05),fur.tip)
   }
   // Ears stand on y; the open, blushing side faces +z.
   const ear = (rings, dark) => facets().loft(rings,6,(c,n) => n.y < -.5 ? fur.blush : dark && c.z > .06 ? fur.tip : fur.ear).done(-PI/2)

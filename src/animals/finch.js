@@ -8,8 +8,8 @@ import { gathered } from '../plants/flora.js'
 const size = 1.95
 const hip = .096
 const coats = {
-  he:{cap:'#7fa6d4', cheek:'#f59676', back:'#8c5440', breast:'#ffa582', belly:'#fff0de', rump:'#7f8a68', wing:'#3f3a47', edge:'#8c7867', bar:'#fbf3e4', tail:'#37333f', beak:'#7e8ca0'},
-  she:{cap:'#96784f', cheek:'#dcbc8c', back:'#927449', breast:'#f8dfb0', belly:'#fcf1da', rump:'#8f8a5c', wing:'#463a32', edge:'#9c866a', bar:'#fbf0da', tail:'#4e433c', beak:'#a08b76'}
+  he:{cap:'#7fa6d4', cheek:'#f59676', back:'#8c5440', breast:'#ffa582', belly:'#fff0de', rump:'#7f8a68', wing:'#3f3a47', edge:'#8c7867', bar:'#fbf3e4', tail:'#37333f', under:'#8f8896', beak:'#7e8ca0'},
+  she:{cap:'#96784f', cheek:'#dcbc8c', back:'#927449', breast:'#f8dfb0', belly:'#fcf1da', rump:'#8f8a5c', wing:'#463a32', edge:'#9c866a', bar:'#fbf0da', tail:'#4e433c', under:'#a3937f', beak:'#a08b76'}
 }
 
 const shaded = (position, color) => {
@@ -36,36 +36,51 @@ export function skin(rings, sides, paint) {
   }
   return shaded(position,color)
 }
-/* Flat pieces such as feathers, seen from both sides. Each is a fan of points. */
-export function blades(list) {
+/* Flat pieces such as feathers, seen from both sides. Each is a fan of points. From below
+   they are `under`, if that is given: a wing with the sky behind it lets some light through. */
+export function blades(list, under) {
   const position = [], color = [], tone = new THREE.Color()
-  for (const [paint,...at] of list) {
-    tone.set(paint)
-    for (let i = 1; i < at.length-1; i++) for (const p of [at[0],at[i],at[i+1],at[0],at[i+1],at[i]]) { position.push(...p); color.push(tone.r,tone.g,tone.b) }
+  for (const [paint,...at] of list) for (let i = 1; i < at.length-1; i++) {
+    const [a,b,c] = [at[0],at[i],at[i+1]], up = (b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]) > 0
+    for (const [top,...face] of [[up,a,b,c],[!up,a,c,b]]) {
+      tone.set(top || !under ? paint : under[paint] ?? paint)
+      for (const p of face) { position.push(...p); color.push(tone.r,tone.g,tone.b) }
+    }
   }
   return shaded(position,color)
+}
+/* An eye on the side `s` of a head: a little dome, and in it the sky. */
+export function eye(s, x, y, z, r, {turn = .3, dark = '#17131a', rim} = {}) {
+  const c = Math.cos(turn), n = Math.sin(turn)
+  const on = (a, k, out) => { const along = Math.cos(a)*k*r; return [s*(x-along*n+out*r*c),y+Math.sin(a)*k*r,z+along*c+out*r*n] }
+  const ring = (k, out) => Array.from({length:7},(_,i) => on(i/7*2*Math.PI,k,out))
+  const edge = ring(1,.1), fan = edge.map((p,i) => [dark,on(0,0,.42),p,edge[(i+1)%7]])
+  if (rim) fan.unshift([rim,...ring(1.38,.03)])
+  return blades([...fan,['#fffdf6',on(1.1,.72,.36),on(2,.5,.5),on(1.5,.12,.6),on(.5,.5,.5)]])
 }
 export const joined = shapes => shaded(...['position','color'].map(name => shapes.flatMap(shape => [...shape.attributes[name].array])))
 
 function shapes(coat) {
-  const body = skin([[-.118,.012,0,0],[-.105,.012,.02,.017],[-.06,.004,.045,.043],[.0,-.002,.059,.06],[.055,.004,.057,.06],[.098,.024,.04,.044],[.122,.04,.022,.026]],8,(x,y,z) => {
+  const under = {[coat.wing]:coat.under, [coat.back]:coat.under, [coat.tail]:coat.under}
+  const body = skin([[-.118,.012,0,0],[-.105,.012,.02,.017],[-.06,.004,.045,.043],[.0,-.002,.059,.06],[.055,.004,.057,.06],[.098,.024,.04,.044],[.122,.04,.022,.026],[.13,.042,0,0]],8,(x,y,z) => {
     if (y > .03+.1*Math.max(0,z)) return z < -.05 ? coat.rump : z > .085 ? coat.cap : coat.back
     if (z < -.045) return coat.belly
     return z < .015 && y < -.015 ? coat.belly : coat.breast
   })
   // Measured from the neck, and a little flat on top.
   const head = joined([
-    skin([[-.036,.006,0,0],[-.026,.012,.03,.03],[.006,.018,.043,.041],[.036,.014,.034,.032],[.053,.008,.014,.014]],7,(x,y,z) => y > .03 || z < -.012 && y > .005 ? coat.cap : coat.cheek),
-    // The eye is only a dark facet, so it never stares.
-    blades([-1,1].map(s => ['#1d1a1f',[s*.0425,.030,.015],[s*.0405,.030,.030],[s*.0405,.017,.030],[s*.0435,.017,.015]])),
+    skin([[-.036,.006,0,0],[-.026,.012,.03,.03],[.006,.018,.043,.041],[.036,.014,.034,.032],[.053,.008,.014,.014],[.056,.007,0,0]],7,(x,y,z) => y > .03 || z < -.012 && y > .005 ? coat.cap : coat.cheek),
+    ...[-1,1].map(s => eye(s,.0395,.0235,.0215,.0088)),
     skin([[.044,.011,.013,.010],[.094,.005,0,0]],4,coat.beak)
   ])
   const jaw = skin([[0,0,.010,.006],[.04,.004,0,0]],3,coat.beak)
   // Two halves with a notch between, pale at the outer edges.
   const tail = blades([-1,1].flatMap(s => [
-    [coat.tail,[0,.004,.01],[s*.017,.002,.01],[s*.026,0,-.125],[s*.004,.004,-.112]],
-    [coat.bar,[s*.017,.001,.0],[s*.026,-.002,-.02],[s*.036,-.003,-.122],[s*.026,-.001,-.125]]
-  ]))
+    [coat.tail,[0,.004,.01],[s*.017,.002,.01],[s*.026,0,-.125],[s*.015,.003,-.127],[s*.004,.004,-.112]],
+    [coat.bar,[s*.017,.001,.0],[s*.026,-.002,-.02],[s*.036,-.003,-.122],[s*.026,-.001,-.125]],
+    // Down and short feathers under the root of it, or it would be a card stuck in his back.
+    [coat.belly,[0,-.016,.012],[s*.02,-.004,.012],[s*.017,-.003,-.05],[0,-.008,-.062]]
+  ]),under)
   // Shut wings, lying along the flanks and crossing over the rump.
   const shut = blades([-1,1].flatMap(s => [
     [coat.back,[s*.036,.046,.062],[s*.062,.016,.056],[s*.056,.036,.024],[s*.040,.052,.0]],
@@ -77,19 +92,23 @@ function shapes(coat) {
   const arm = blades([
     [coat.back,[0,0,.034],[.095,.004,.052],[.098,.002,.016],[0,0,.004]],
     [coat.bar,[0,.001,.006],[.098,.003,.018],[.099,.002,-.004],[0,.0,-.012]],
-    [coat.wing,[0,0,-.010],[.099,.002,-.004],[.102,-.002,-.055],[.0,-.004,-.052]]
-  ])
+    [coat.wing,[0,0,-.010],[.099,.002,-.004],[.102,-.002,-.055],[.084,-.003,-.05],[.07,-.003,-.058],[.05,-.003,-.05],[.035,-.004,-.057],[.0,-.004,-.052]],
+    ...[.035,.07].map(x => [coat.edge,[x+.006,.0005,-.012],[x+.002,-.0022,-.054],[x-.002,-.0022,-.054]])
+  ],under)
   const hand = blades([
-    [coat.wing,[0,0,.052],[.075,0,.036],[.150,0,-.022],[.146,0,-.036],[.112,0,-.052],[.066,0,-.062],[0,0,-.055]],
-    [coat.bar,[0,.0015,.016],[.052,.0015,.008],[.050,.0015,-.008],[0,.0015,-.006]]
-  ])
+    // The long feathers stand apart at the tip.
+    [coat.wing,[0,0,.052],[.075,0,.036],[.152,0,-.02],[.137,0,-.026],[.143,0,-.042],[.119,0,-.041],[.117,0,-.057],[.091,0,-.051],[.082,0,-.066],[.056,0,-.055],[.044,0,-.064],[.02,0,-.054],[0,0,-.057]],
+    [coat.bar,[0,.0015,.016],[.052,.0015,.008],[.050,.0015,-.008],[0,.0015,-.006]],
+    ...[[.137,-.036],[.112,-.051],[.079,-.06],[.042,-.058]].map(([x,z]) => [coat.edge,[x*.35,.0012,-.012],[x+.002,.0012,z],[x-.002,.0012,z-.001]])
+  ],under)
   return {body,head,jaw,tail,shut,arm,hand}
 }
 
 const shank = '#8c6656'
 const leg = gathered([
   {geometry:new THREE.CylinderGeometry(.0085,.0065,.096,3).translate(0,-.048,0),color:shank},
-  {geometry:new THREE.ConeGeometry(.012,.052,3).rotateX(Math.PI/2).translate(0,-.091,.016),color:shank},
+  // Three toes in front and one behind, each to hold on with.
+  ...[-.5,0,.5].map(turn => ({geometry:new THREE.ConeGeometry(.0068,turn ? .042 : .052,3).rotateX(Math.PI/2).translate(0,0,.018).rotateY(turn).translate(0,-.091,-.004),color:shank})),
   {geometry:new THREE.ConeGeometry(.008,.03,3).rotateX(-Math.PI/2).translate(0,-.091,-.012),color:shank}
 ])
 const twig = gathered([
