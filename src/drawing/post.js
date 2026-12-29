@@ -142,7 +142,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     }`)
 
   const own = twin(renderer,scene)
-  const compose = pass({...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()}},`
+  const compose = pass({...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector3()},bowWay:{value:new THREE.Vector3()},glare:{value:new THREE.Vector3()}},`
     ${common}
     ${sane}
     uniform sampler2D glow;
@@ -155,19 +155,28 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     ${dimpleShader}
     ${bowShader}
     ${heavensShader}
-    ${airShader}
-    uniform sampler2D ownMap;
+    uniform sampler2D ownMap, aroundMap;
     uniform mat4 ownScreen;
-    uniform float ownLevel;
-    // Damp sand only shows what stands right on it; open water shows it all.
-    vec3 mirror(vec3 p, vec2 lie, vec2 slope, float far) {
-      // Barely moving water, ruffled when a gust goes over it.
-      float ruffle = .012+.09*gustAt(lie);
+    uniform float ownLevel, ownHere;
+    uniform vec3 glare;
+    // Damp sand only shows what stands right on it; open water shows it all. The last number
+    // is how much of what is seen there is himself, which is always worth seeing.
+    vec4 mirror(vec3 p, vec2 lie, vec2 slope, float far) {
+      bool inside = eyeAt.w > .5;
+      vec3 back = toEye(p);
+      // Barely moving water, ruffled when a gust goes over it. Far off it is too fine to see.
+      float ruffle = (.012+.09*gustAt(lie))/(inside ? 1.+.02*dot(p-eyeAt.xyz,p-eyeAt.xyz) : 1.);
       vec3 normal = normalize(vec3(sin(lie.x*9.+clock*1.3+sin(lie.y*7.))*ruffle,1.,cos(lie.y*11.-clock*1.1)*ruffle)-vec3(slope.x,0.,slope.y)*.75);
-      vec3 ray = reflect(-toEye(p),normal);
-      vec3 sky = eyeAt.w > .5 ? heavensAt(normalize(vec3(ray.x,abs(ray.y)+.02,ray.z)),sunColor,haze,clock)
-        : mix(haze,ambient*mix(vec3(.95,1.25,1.6),vec3(1.6),night),.6)*mix(.75,1.,cloudLight(p));
-      sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
+      vec3 ray = reflect(-back,normal);
+      // From above, every line of sight is as steep as the next, and a pond would show one spot
+      // of the sky. So it is seen from a place after all, a long way back.
+      vec3 to = ray;
+      if (!inside) { vec2 off = p.xz-centre.xz; to.xz += off*.1/(1.+length(off)*.07); }
+      vec3 sky = heavensAt(normalize(vec3(to.x,abs(to.y)+.02,to.z)),sunColor,haze,clock);
+      if (!inside) {
+        sky = mix(sky,haze,.18)*mix(.8,1.,cloudLight(p));
+        sky += sunColor*pow(max(0.,dot(ray,normalize(toSun*vec3(1.,.8,1.)))),40.)*mix(.6,1.4,shafts*3.);
+      }
       // Fireflies are only points of light, so find them along the ray directly.
       for (int i = 0; i < 8 && night > .05; i++) {
         vec3 v = flies[i].xyz-p;
@@ -175,6 +184,21 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         sky += (vec3(1.,.95,.42)*1.6*(1.-smoothstep(.02,.08,off))+vec3(.62,.8,.14)*.35*exp(-off*off*22.))*flies[i].w;
       }
       if (bow.y > .002) sky = bowOver(sky,p+ray*30.,-ray,30.,ambient*.55+direct*.6,clock);
+      if (inside) {
+        if (ownHere < .004) return vec4(sky,0.);
+        // Water that stands higher or lower than the one the picture was made for.
+        vec4 q = toScreen*vec4(p.x,2.*ownLevel-p.y,p.z,1.);
+        vec2 there = q.xy/q.w*.5+.5, push = vec2(dot(normal.xz,sideways.xz),dot(normal.xz,normalize(upward.xz-view.xz)))*.11;
+        there = vec2(1.-there.x-push.x,there.y+push.y);
+        vec4 stands = texture2D(aroundMap,clamp(there,vec2(0.),vec2(1.)));
+        // Ground says in its alpha how wet it is. It is there all the same.
+        vec3 shown = mix(sky,sky*(1.-min(1.,stands.a*1.6))+min(stands.rgb,vec3(4.)),ownHere);
+        there = vec2(1.-at.x-push.x,at.y+push.y);
+        vec4 him = texture2D(ownMap,clamp(there,vec2(0.),vec2(1.)))*(1.-smoothstep(.2,.4,abs(p.y-ownLevel)));
+        him.a = clamp(him.a,0.,1.);
+        // His glow has no edge, and lies over what is there already.
+        return vec4(shown*(1.-him.a)+him.rgb*mix(min(1.,him.r*1.4),1.,him.a),him.a);
+      }
       // Whatever stands behind the water comes into it bit by bit. A blade of grass that is
       // only just hit is only just there, so nothing jumps when the wind moves it.
       vec3 sum = vec3(0.);
@@ -199,15 +223,13 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       }
       vec3 shown = sum+sky*left;
       // And himself, who is too big and too close to be found that way in one piece.
-      if (abs(p.y-ownLevel) < .3) {
-        // From the top of the water, which is a little way up from the bottom of it.
-        vec3 back = toEye(p);
-        vec4 q = ownScreen*vec4(p+back*((ownLevel-p.y)/max(back.y,.2)),1.);
-        vec2 there = q.xy/q.w*.5+.5+normal.xz*.09, edge = step(vec2(0.),there)*step(there,vec2(1.));
-        vec4 him = q.w > 0. ? texture2D(ownMap,there)*edge.x*edge.y : vec4(0.);
-        shown = mix(shown,him.rgb,clamp(him.a,0.,1.));
-      }
-      return shown;
+      if (abs(p.y-ownLevel) > .3) return vec4(shown,0.);
+      // From the top of the water, which is a little way up from the bottom of it.
+      vec4 q = ownScreen*vec4(p+back*((ownLevel-p.y)/max(back.y,.2)),1.);
+      vec2 there = q.xy/q.w*.5+.5+normal.xz*.09, edge = step(vec2(0.),there)*step(there,vec2(1.));
+      vec4 him = texture2D(ownMap,there)*edge.x*edge.y;
+      him.a = clamp(him.a,0.,1.);
+      return vec4(mix(shown,him.rgb,him.a),him.a);
     }
     void main() {
       float d = texture2D(depth,at).r;
@@ -232,8 +254,11 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         if (runs) slope += currentAt(lie);
         vec3 dimples = dimplesAt(p.xz,clock,rain*smoothstep(.36,.6,wet));
         slope += dimples.xy*.75;
-        vec3 shown = mirror(p,lie,slope,runs ? 6.4 : wet < .36 ? 1.9 : 5.4);
-        color = mix(color,runs ? shown*vec3(.8,.98,.95) : shown,wet*.62);
+        vec4 shown = mirror(p,lie,slope,runs ? 6.4 : wet < .36 ? 1.9 : 5.4);
+        // Looked at from the side it is all sky, and from straight above one sees the bottom.
+        float across = 1.-clamp(dot(toEye(p),normalize(vec3(-slope.x,1.,-slope.y))),0.,1.);
+        float much = max(.36+.6*pow(across,1.25),.72*shown.a);
+        color = mix(color,runs ? shown.rgb*vec3(.8,.98,.95) : shown.rgb,wet*much);
         // Waves are shaded like any surface: brighter toward the light.
         float facing = -dot(slope,normalize(toSun.xz));
         color *= 1.+wet*clamp(facing*1.5,-.36,.6);
@@ -276,6 +301,14 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       color = max(vec3(0.),(color-.18)*(1.+.1*(1.-night))+.18);
       vec2 corner = at-.5;
       color *= 1.-dot(corner,corner)*mix(.12,.5,night);
+      // The glass he looks through, when he shoots: it glows from the rim inwards, and cools.
+      if (glare.x+glare.y > .004) {
+        float ring_ = length(corner*vec2(1.7,1.9)), lick = textureLod(cloudMap,corner*.5+vec2(clock*.05,-clock*.13),0.).r-.5;
+        float hot = max(glare.x*glare.x,glare.y*.8), rim = smoothstep(1.12-.5*hot,1.5-.35*hot,ring_+lick*.5);
+        vec3 ember = mix(vec3(.8,.03,.08),vec3(1.5,.42,.05),rim*(.35+.65*max(glare.x,glare.z)));
+        color = mix(color,color*vec3(.5,.22,.12)+ember,rim*min(1.,hot*1.3)*.85);
+        color += vec3(1.,.5,.18)*glare.z*(.06+.45*smoothstep(.4,1.4,ring_));
+      }
       gl_FragColor = vec4(color+(weave(gl_FragCoord.xy+7.)-.5)*.004,1.);
     }`)
 
@@ -358,7 +391,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     parts:{shared,gather,soften,compose,run},
     own, frame, materials:[gather,compose,lens,soften], last:enlarge,
     set waves(value) { compose.uniforms.waves.value = value },
-    set bow({light, way, at, stands}) { Object.assign(compose.uniforms,{bow:light, bowWay:way, bowAt:at, bowEnds:stands}) },
+    set bow({light, way}) { compose.uniforms.bow = light; compose.uniforms.bowWay = way },
+    set glare(value) { compose.uniforms.glare.value = value },
     steady:true,
     /* The picture has a spare pixel on every side to slide into. */
     get size() { return `${frame.width}×${frame.height}` },
@@ -371,10 +405,11 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       enlarge.uniforms.size.value.set(width,height)
       enlarge.uniforms.screen.value.set(across,down)
       shared.texel.value.set(1/width,1/height)
+      own.resize(width,height)
       for (const glow of glows) glow.setSize(Math.ceil(width/2),Math.ceil(height/2))
     },
     /* Through somebody else's eyes, if there is a second camera. */
-    render(time, focus, {eye, water = null} = {}) {
+    render(time, focus, {eye} = {}) {
       shared.clock.value = time
       shared.centre.value.copy(focus)
       const slide = enlarge.uniforms.slide.value.set(0,0)
@@ -398,7 +433,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       shared.toWorld.value.copy(shared.toScreen.value).invert()
       seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
       shared.focus.value = (camera.position.clone().sub(focus).dot(shared.view.value)-camera.near)/(camera.far-camera.near)
-      if (eye) own.within(eye,water)
+      if (eye) own.within(eye)
       else own.from(camera)
       renderer.setRenderTarget(frame)
       renderer.render(scene,seen)
