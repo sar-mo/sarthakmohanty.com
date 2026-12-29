@@ -267,6 +267,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
         float across = 1.-clamp(dot(toEye(p),normalize(vec3(-slope.x,1.,-slope.y))),0.,1.);
         float much = max(.36+.6*pow(across,1.25),.72*shown.a);
         much = mix(much,max(much,.8),night);
+        // Seen from high up by day, there is mostly the bottom of it.
+        if (eyeAt.w < .5) much *= mix(.72,1.,max(night,shown.a));
         color = mix(color,runs ? shown.rgb*vec3(.8,.98,.95) : shown.rgb,wet*much);
         // Waves are shaded like any surface: brighter toward the light.
         float facing = -dot(slope,normalize(toSun.xz));

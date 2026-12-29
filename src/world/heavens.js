@@ -231,8 +231,10 @@ export const heavensShader = `
   // the ground. The same colors and the same clouds from below, but not where they really are.
   vec3 overheadAt(vec2 spot, vec3 low) {
     vec4 here = mix(skies[0],skies[1],.5);
-    vec3 lit = dome[4], shade = dome[5], sky = mix(dome[1],dome[0],.55);
+    vec3 lit = dome[4], shade = dome[5], sky = mix(dome[1],dome[0],.15);
     float late = max(dusk,dawn)*(1.-night), dull = dot(shade,vec3(.3,.5,.2)), grey = smoothstep(.35,.75,here.y);
+    // Pale, as from far up: it must not be the strongest color in the meadow.
+    sky = mix(mix(sky,vec3(dot(sky,vec3(.3,.5,.2))),.3),low,.25);
     sky = mix(sky,low*vec3(1.,.84,.96),late*.8);
     vec2 q = spot*.12+cloudDrift*vec2(-1.6,-.8);
     vec4 lump = textureLod(bellyMap,q,1.5);
