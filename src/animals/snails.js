@@ -230,7 +230,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
     if (d < .12) return
     if (d < .5) {
       side.crossVectors(line.subVectors(at,last),normal).setLength(.034*snail.root.scale.x)
-      starting.setXYZW(next,last.x+normal.x*.025,last.y+normal.y*.025,last.z+normal.z*.025,snail.since)
+      starting.setXYZW(next,last.x+normal.x*.025,last.y+normal.y*.025,last.z+normal.z*.025,Math.max(snail.since ?? 0,now.value-2))
       ending.setXYZW(next,at.x+normal.x*.025,at.y+normal.y*.025,at.z+normal.z*.025,now.value)
       across.setXYZ(next,side.x,side.y,side.z)
       for (const one of [starting,ending,across]) { one.addUpdateRange(next*one.itemSize,one.itemSize); one.needsUpdate = true }
@@ -388,7 +388,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
     update(dt, time) {
       now.value += dt
       const {weather} = life, asleep = all.every(snail => snail.shut && snail.out <= 0 && snail.alarm <= 0)
-      damp = Math.max(weather.wet.value,weather.rain.value > .05 ? 1 : 0,life.now.dawn > .5 ? life.now.dawn : 0)
+      damp = Math.max(weather.wet.value,weather.rain.value > .05 ? 1 : 0,clamp((life.now.dawn-.2)*1.5,0,1))
       slime.visible = now.value-lasts < Math.max(...all.map(snail => snail.since ?? -999))
       due += dt
       const thinking = due > .25
