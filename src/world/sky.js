@@ -57,7 +57,7 @@ export function daylight(scene, coarse) {
   const uniforms = {
     night:{value:0}, dusk:{value:0}, dawn:{value:0}, ambient:{value:new THREE.Color()}, direct:{value:new THREE.Color()}, zenith:{value:new THREE.Color()},
     toSun:{value:new THREE.Vector3(0,1,0)}, shafts:{value:0}, mist:{value:0},
-    cloudMap:{value:clouds()}, cloudDrift:{value:new THREE.Vector2()},
+    cloudMap:{value:clouds()}, cloudDrift:{value:new THREE.Vector2()}, shadeDrift:{value:new THREE.Vector4()},
     // The weather's own: how hard it is raining, how damp the ground is, how much water
     // stands on it, and how much cloud there is. See weather.js.
     rain:{value:0}, soaked:{value:0}, brim:{value:0}, cover:{value:0},
@@ -201,6 +201,9 @@ export function daylight(scene, coarse) {
       uniforms.shafts.value *= 1+1.6*Math.min(1,uniforms.rain.value*2)*(1-veil)
       uniforms.toSun.value.copy(from)
       uniforms.cloudDrift.value.set(time*.0035,time*.0016)
+      // From above the shade only stirs. Whoever sees the clouds as well sees it go their way.
+      if (facing === null) uniforms.shadeDrift.value.set(time*.0035,time*.0016,-time*.00595,-time*.00272)
+      else uniforms.shadeDrift.value.set(-time*.033,-time*.015,-time*.0759,-time*.0345)
       // Follow in whole shadow pixels, so edges don't crawl or jump.
       side.set(from.z,0,-from.x).normalize()
       rise.crossVectors(from,side)
@@ -244,6 +247,7 @@ export const skyShader = `
   uniform vec3 ambient, direct, toSun, lampAt, lampTo;
   uniform sampler2D cloudMap;
   uniform vec2 cloudDrift;
+  uniform vec4 shadeDrift;
   ${shadowLookup}
   uniform mat4 shadowMatrix;
   uniform vec4 gust;
@@ -252,7 +256,7 @@ export const skyShader = `
   // How much light gets through overhead, followed down the sun's slant.
   float skyGap(vec3 p) {
     vec2 q = (p.xz-toSun.xz/toSun.y*p.y)*.043;
-    return textureLod(cloudMap,q+cloudDrift,0.).r*.62+textureLod(cloudMap,q*2.3-cloudDrift*1.7,0.).r*.38;
+    return textureLod(cloudMap,q+shadeDrift.xy,0.).r*.62+textureLod(cloudMap,q*2.3+shadeDrift.zw,0.).r*.38;
   }
   float cloudLight(vec3 p) { return smoothstep(.34+.24*cover,.6+.26*cover,skyGap(p)); }
   float shadowAt(vec3 p) {

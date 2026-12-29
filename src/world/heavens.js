@@ -12,7 +12,7 @@ import { base, lookUp, painted } from './clouds.js'
  */
 // How high each bank has its base, how many squares of the sheet go round it, how small they
 // are drawn, and how soon it fills up. The nearest come first.
-const banks = [[.44,9,.1,.12],[.27,11,.4,0],[.2,17,.9,-.05],[.125,19,1.1,.08],[.085,27,1.6,0],[.05,34,1.9,.06],[.022,46,2.4,.1]]
+const banks = [[.44,9,.1,.12],[.27,11,.4,0],[.2,17,.9,-.05],[.125,19,1.1,.08],[.085,25,1.5,0],[.052,26,1.7,.0],[.024,31,2.,.02]]
 const f = n => n.toFixed(4)
 
 export const heavensShader = `
@@ -36,7 +36,9 @@ export const heavensShader = `
   vec3 rimAt(vec3 ray) {
     vec2 a = normalize(ray.xz+1e-5), b = normalize(orb.xz);
     float k = dot(a,b)*.5+.5;
-    return mix(dome[3],dome[2],k*k*(3.-2.*k))*mix(vec3(1.),vec3(.6,.68,.76),cover);
+    vec3 color = mix(dome[3],dome[2],k*k*(3.-2.*k));
+    // Behind rain even a red evening is only a paler place.
+    return mix(color,vec3(dot(color,vec3(.33))),.6*cover)*mix(vec3(1.),vec3(.6,.68,.76),cover);
   }
   // Where the sun gets through, it comes down in shafts.
   vec3 shaftsAt(vec3 ray, vec3 sunlight) {
@@ -69,8 +71,8 @@ export const heavensShader = `
       float cloudy = textureLod(cloudMap,flow+.2,0.).r, isle = textureLod(cloudMap,flow*2.3+.63,0.).r;
       float way = exp(-off*off*11.)*smoothstep(.2,.75,cloudy*.8+isle*.35);
       way *= 1.-.8*smoothstep(.47,.6,isle*.6+cloudy*.25+.24*exp(-off*off*90.)-.02);
-      way = (floor(way*5.)+smoothstep(.3,.7,fract(way*5.)))/5.*smoothstep(.12,.6,up);
-      sky += mix(vec3(.12,.17,.42),vec3(.3,.34,.5),way)*way*.22*clear;
+      way = (floor(way*5.)+smoothstep(.3,.7,fract(way*5.)))/5.*smoothstep(.34,.72,up);
+      sky += mix(vec3(.12,.17,.42),vec3(.3,.34,.5),way)*way*.62*clear;
       for (int i = 0; i < 2; i++) {
         float fine = i == 0 ? 34. : 74.;
         vec3 cell = floor(ray*fine), in_ = fract(ray*fine)-.5-.5*(vec3(starDice(cell+1.),starDice(cell+2.),starDice(cell+3.))-.5);
@@ -103,7 +105,7 @@ export const heavensShader = `
     vec2 flat_ = ray.xz/(ray.y+.1), wind = cloudDrift*vec2(-1.,-.5);
     vec3 lit = dome[4], shade = dome[5], under = dome[6];
     float dull = dot(shade,vec3(.3,.5,.2));
-    vec3 slate = mix(shade,vec3(dull),.4+.3*here.z)*mix(.56,.35,here.y), pewter = mix(mix(lit,vec3(dot(lit,vec3(.33))),.3+.4*here.z),shade,.42)*mix(.95,.74,here.y);
+    vec3 slate = mix(shade,vec3(dull),.4+.3*here.z)*mix(.52,.31,here.y), pewter = mix(mix(lit,vec3(dot(lit,vec3(.33))),.3+.4*here.z),shade,.42)*mix(.95,.74,here.y);
     vec3 veil = mix(lit,vec3(dull),.72)*vec3(.95,1.,1.03);
     // High up, and thin: combed out by the wind.
     float comb = brief ? 0. : textureLod(bellyMap,mat2(.9,.42,-.42,.9)*flat_*.2+wind*.5+.3,max(0.,-2.9-2.*log2(up+.1))).a;
@@ -128,12 +130,13 @@ export const heavensShader = `
       if (rise < bank.x*.7 || rise > bank.x+5./bank.y) continue;
       // Each cloud is flat and stands square to the line of sight, so its base is level.
       float k = float(i), turn = (round_/6.2831853+k*.613+cloudDrift.x*(.5-.06*k))*bank.y, home = floor(turn);
-      float which = mod(home,bank.y), dice1 = thrown(which,k,1.), dice2 = thrown(which,k,2.), dice3 = thrown(which,k,3.);
-      // They swell and shrink, one after another.
-      float grown = smoothstep(0.,.3,max(here.x,here.y*.75)*.98+bank.w+.08-dice1+.1*sin(time*.021+dice2*40.));
+      float which = mod(home,bank.y), dice1 = thrown(which,k,1.), dice2 = thrown(which,k,2.), dice3 = thrown(which,k,3.), dice4 = thrown(which,k,4.);
+      float half_ = 3.14159265/bank.y, off = (turn-home-.5)*2.*half_, wide = tan(half_)*2.;
+      // They swell and shrink, one after another, and most where the bank in front has a gap.
+      float grown = smoothstep(0.,.3,max(here.x,here.y*.75)*.92+bank.w-.02-dice1+.1*sin(time*.021+dice2*40.)+.34*cos((round_-off)*5.+k*2.3));
       if (grown < .02) continue;
-      float half_ = 3.14159265/bank.y, off = (turn-home-.5)*2.*half_, wide = tan(half_)*2., big = (.62+.38*dice2)*(.2+.8*grown);
-      vec2 at = vec2(tan(off)/wide-(dice3-.5)*(1.-big),(rise/cos(off)-bank.x*(.74+.52*dice3))*(1.+.7*smoothstep(.3,.8,here.y))/wide)/big+vec2(.5,${f(base)});
+      float big = (.42+.58*dice2*(2.-dice2))*(.2+.8*grown);
+      vec2 at = vec2(tan(off)/wide-(dice3-.5)*(1.-big),(rise/cos(off)-bank.x*(.74+.52*dice3))*(.72+.8*dice4*dice4+.09*k+.7*smoothstep(.3,.8,here.y))/wide)/big+vec2(.5,${f(base)});
       if (abs(at.x-.5) > .5 || at.y < ${f(base-.02)} || at.y > .98) continue;
       float flip = dice2 > .5 ? -1. : 1.;
       at.x = .5+(at.x-.5)*flip;
@@ -177,19 +180,29 @@ export const heavensShader = `
         tone = step3(clamp(face*.8+.45-thick*.65,0.,1.));
         vec3 color = mix(shade,lit,tone);
         if (here.y > .02) {
-          // Rolls and rags: dark where it hangs lowest.
-          vec4 rag = textureLod(bellyMap,q*2.3+wind+.37,lod+1.);
-          float sag = clamp(.68*luck+.42*(rag.r-.3)+.22*(rag.g-.5)+.26*(lump.g-.5),0.,1.);
-          float storm = step3(clamp((sag-.18+.1*here.y)*2.5,0.,1.));
+          // Long rolls, one behind the other all the way out, each dark along its belly.
+          float bend = (textureLod(cloudMap,q*.5+.1,2.5).r-.5)*2.6+(textureLod(cloudMap,q*1.4+.6,2.).r-.5)*.8;
+          float roll = dot(q,vec2(4.6,1.7))+bend, belly = .5+.5*cos(6.2831853*(roll+.11*sin(6.2831853*roll)));
+          float puff = textureLod(bellyMap,q*1.3+.2,lod+2.).r-.5;
+          float storm = .06+.24*here.y+.58*belly+(textureLod(cloudMap,q*.25+.2,2.).r-.5)*1.1-puff*.35;
+          storm = mix(.5,storm,smoothstep(.0,.12,up))-.2*near*near;
+          storm = clamp(storm,0.,.999)*4.;
+          storm = (floor(storm)+smoothstep(.3,.7,fract(storm)))/4.;
           color = mix(color,mix(slate,pewter,1.-storm),gloomy);
         }
         color = mix(color,sunlight*1.5+.12,(1.-smoothstep(.022,.03,in_))*sunward*(1.-smoothstep(.25,.6,here.y))*(1.-here.z));
+        // A few torn scraps hang below it, and go by quicker.
+        float torn = textureLod(bellyMap,q*vec2(.9,2.3)+wind*3.4+.37,lod+.6).r-.13*smoothstep(.45,.6,luck)-.06;
+        color = mix(color,slate*.84,smoothstep(.62,.66,torn)*gloomy*smoothstep(.08,.2,up)*.75);
         color = mix(rim,color,smoothstep(-.02,.2,up));
         sum += color*on*left;
         left *= 1.-on;
       }
     }
     sky = sum+sky*left;
+    // Under the edge of it, far out over the sea, it is light.
+    float slit = up+.05*(textureLod(cloudMap,vec2(round_*.4,.3),1.).r-.5);
+    sky = mix(sky,mix(rim,lit,.4)*mix(1.,1.12,here.y),here.y*smoothstep(.085,.03,slit)*smoothstep(.0,-.75,ray.x)*.75);
     // Hills a long way off, inland. To the west there is only sea.
     float inland = 1.-smoothstep(1.75,2.5,abs(round_));
     if (inland > .01 && up < .12) for (int i = 0; i < 2; i++) {
@@ -256,12 +269,13 @@ function cloudAt({x,y,z}, sky, sheets, time) {
     const [low,times,,soon] = banks[k]
     if (rise < low*.7 || rise > low+5/times) continue
     const turn = (Math.atan2(z,x)/6.2831853+k*.613+drift.x*(.5-.06*k))*times, home = Math.floor(turn), which = (home%times+times)%times
-    const [one,two,three] = [1,2,3].map(n => thrown(which,k,n))
-    const grown = smoothstep(Math.max(heaped,heavy*.75)*.98+soon+.08-one+.1*Math.sin(time*.021+two*40),0,.3)
+    const [one,two,three,four] = [1,2,3,4].map(n => thrown(which,k,n))
+    const half = Math.PI/times, off = (turn-home-.5)*2*half, wide = Math.tan(half)*2
+    const grown = smoothstep(Math.max(heaped,heavy*.75)*.92+soon-.02-one+.1*Math.sin(time*.021+two*40)+.34*Math.cos((Math.atan2(z,x)-off)*5+k*2.3),0,.3)
     if (grown < .02) continue
-    const half = Math.PI/times, off = (turn-home-.5)*2*half, wide = Math.tan(half)*2, big = (.62+.38*two)*(.2+.8*grown)
+    const big = (.42+.58*two*(2-two))*(.2+.8*grown)
     let u = (Math.tan(off)/wide-(three-.5)*(1-big))/big
-    const v = (rise/Math.cos(off)-low*(.74+.52*three))*(1+.7*smoothstep(heavy,.3,.8))/wide/big+base
+    const v = (rise/Math.cos(off)-low*(.74+.52*three))*(.72+.8*four*four+.09*k+.7*smoothstep(heavy,.3,.8))/wide/big+base
     if (Math.abs(u) > .5 || v < base || v > .98) continue
     if (two > .5) u = -u
     if (lookUp(sheets.heaps,(Math.floor(three*8)%4+u+.5)*.25,(Math.floor(three*2)%2+v)*.5) > .52) return 1

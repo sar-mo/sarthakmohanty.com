@@ -18,13 +18,13 @@ function dice(seed) {
 function stamp(w, h, lumps, whole) {
   const depth = new Float32Array(w*h).fill(-999), inside = new Float32Array(w*h).fill(-1), ways = new Float32Array(w*h*2)
   for (const {x,y,r,z} of lumps) {
-    const reach = r*1.7
+    const reach = r+2
     for (let j = Math.floor(y-reach); j <= y+reach; j++) {
       if (whole && (j < 0 || j >= h)) continue
       for (let i = Math.floor(x-reach); i <= x+reach; i++) {
         if (whole && (i < 0 || i >= w)) continue
         const dx = (i+.5-x)/r, dy = (j+.5-y)/r, d = Math.hypot(dx,dy)
-        if (d > 1.7) continue
+        if (d > 1+2/r) continue
         const at = ((j%h+h)%h)*w+(i%w+w)%w
         if (1-d > inside[at]) inside[at] = 1-d
         const front = d < 1 ? z+r*Math.sqrt(1-d*d) : z-r*(d-1)*3-99
