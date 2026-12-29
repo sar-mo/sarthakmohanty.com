@@ -285,6 +285,13 @@ function eyeAt() {
 }
 // How long the shore has been waiting for its turn.
 let ebb = 0
+// The whole coast near him, and whether any of it is in front of his eyes.
+const strand = new THREE.Box3(), inFront = new THREE.Frustum(), through = new THREE.Matrix4()
+function coastSeen({projectionMatrix, matrixWorldInverse}) {
+  strand.min.set(-60,-2,focus.z-34)
+  strand.max.set(-8,3,focus.z+34)
+  return inFront.setFromProjectionMatrix(through.multiplyMatrices(projectionMatrix,matrixWorldInverse)).intersectsBox(strand)
+}
 function frame(now) {
   // Some phones ask for 120 pictures a second, and get hot in the hand making them.
   if (coarse && now-last < 11) return
@@ -403,10 +410,11 @@ function frame(now) {
   }
   // How much of the coast the camera takes in, looking down it at a slant. What the water does to
   // the sand is too fine to see from the far side of the meadow, and a phone works it out some
-  // 30 times a second.
+  // 30 times a second. With his back to it, a few times a second keeps it going until he turns
+  // round, as long as he is not leaving footprints in it.
   if (eyes.on ? player.x < 6 : sea.always || player.x < -4) {
     ebb += dt
-    if (!coarse || ebb > .03) {
+    if (ebb > (eyes.on && player.x > -8 && !coastSeen(eyes.camera) ? .12 : coarse ? .03 : 0)) {
       const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1
       shore.render(renderer,ebb,focus.z,reach)
       foam.render(renderer,ebb,focus,reach)
