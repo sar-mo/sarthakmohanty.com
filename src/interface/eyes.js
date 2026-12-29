@@ -17,7 +17,7 @@ export function eyes(scene, above, glass, calm) {
   let on = false, facing = 0, wide = 70, rise = null
   // Where the visitor has turned to, and how far that is off when he hands his head over.
   const look = {yaw:0, pitch:-.1}, carry = {yaw:0, pitch:0}
-  let led = false, own = 0, drawn = 0, fast = 0, was = 0, surge = 0
+  let led = false, own = 0, bent = 0, drawn = 0, fast = 0, was = 0, surge = 0
   // A step, or a bump: down, forward and a nod, each on a soft spring.
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   // The lamp in his lens, and its glow: from behind they would be all he saw. And the rest of
@@ -101,9 +101,10 @@ export function eyes(scene, above, glass, calm) {
       if (force > .7) blink.age = 0
     },
     /* `at` is where he stands, `driven` whether the visitor turns his head, and `room` how
-       much space there is round a spot. */
-    update(dt, time, {head, at, driven, feet, pace, going, room}) {
+       much space there is round a spot. `tip` is how much further up a scene has him look. */
+    update(dt, time, {head, at, driven, feet, pace, going, room, tip = 0}) {
       const body = head.parent
+      bent += (tip-bent)*easing(4,dt)
       if (!lamp) {
         lamp = [head.getObjectByName('Light'),...head.children.filter(child => child.isSprite)]
         head.traverse(part => { if (part.isMesh) skull.push(part) })
@@ -114,7 +115,7 @@ export function eyes(scene, above, glass, calm) {
       head.localToWorld(camera.position.copy(lens))
       turned.setFromRotationMatrix(head.matrixWorld,'YXZ')
       // By himself he holds his head up for whoever is above him. In here that is a little high.
-      const yaw = driven ? look.yaw : turned.y, pitch = driven ? look.pitch : turned.x-.12
+      const yaw = driven ? look.yaw : turned.y, pitch = driven ? look.pitch : turned.x-.12+bent
       if (rise !== null && led !== driven) {
         carry.yaw = wrap(before.yaw-yaw)
         carry.pitch = before.pitch-pitch

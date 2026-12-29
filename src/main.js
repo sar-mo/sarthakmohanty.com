@@ -332,6 +332,11 @@ function frame(now) {
     mind.apply(dt,fire.locked)
     wire.update(dt)
   }
+  if (eyes.on && head) {
+    // To see himself in the water he has to look well down into it.
+    const tip = mind.activity === 'mirror' && robot.pacing < .6 ? -.28 : 0
+    eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, tip})
+  }
   fire.update(dt,head,firing && driven,eyes.on)
   // The hum of it winding up lifts every head for a moment before the shot.
   if (fire.charge > .3 && !hummed && !fire.locked) { hummed = true; life.startle(player,9,'hum',.42) }
@@ -357,7 +362,6 @@ function frame(now) {
   }
   // How much of the coast the camera takes in, looking down it at a slant.
   if (sea.always || player.x < -4) shore.render(renderer,dt,focus.z,eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1)
-  if (eyes.on && head) eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room})
   spots.update(dt)
   post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, water:eyes.on ? eyes.water : null})
   eyes.over(dt,{time, lid:mind?.lid, driven, rain:oak.roof(player.x,player.z) ? 0 : weather.rain.value, light:1-.6*light.night})
