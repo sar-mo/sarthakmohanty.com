@@ -10,12 +10,12 @@ let site
 before(async () => { site = await built() })
 after(() => site.close())
 
-async function visit({size, script = '', stop, block, hour = 13}, look) {
+async function visit({size, script = '', stop, block, hour = 13, way = ''}, look) {
   const page = await browser({size,before:script})
   try {
     if (stop) await page.send('Fetch.enable',{patterns:[{urlPattern:stop}]})
     if (block) { await page.send('Network.enable'); await page.send('Network.setBlockedURLs',{urls:block}) }
-    await page.goto(`${site.origin}/?hour=${hour}`)
+    await page.goto(`${site.origin}/?hour=${hour}${way}`)
     await look(page)
   } finally { await page.close() }
 }
@@ -28,7 +28,8 @@ const opens = async page => {
 
 test('the site opens', {concurrency:process.env.CI ? 1 : 3}, async t => {
   await Promise.all([
-    ...[{size:'desk',hour:13},{size:'phone',hour:21}].map(how => t.test(`${how.size} at ${how.hour}`,() => visit(how,async page => {
+    // As it is now, the way it is going to be, and that without WebGPU: see src/drawing/renderer.js.
+    ...[{size:'desk',hour:13},{size:'phone',hour:21},{size:'desk',hour:13,way:'&auto'},{size:'phone',hour:21,way:'&tsl'}].map(how => t.test(`${how.size} at ${how.hour}${how.way ?? ''}`,() => visit(how,async page => {
       await opens(page)
       assert.deepEqual(page.errors,[])
     }))),
@@ -39,6 +40,16 @@ test('the site opens', {concurrency:process.env.CI ? 1 : 3}, async t => {
     t.test('the graphics card never says it is ready',() => visit({script:`
       const ask = WebGL2RenderingContext.prototype.getProgramParameter
       WebGL2RenderingContext.prototype.getProgramParameter = function(program, what) { return what === 0x91B1 ? false : ask.call(this,program,what) }`},opens)),
+    t.test('WebGPU is taken away meanwhile',() => visit({way:'&auto',script:`
+      const ask = window.GPUAdapter?.prototype.requestDevice
+      if (ask) GPUAdapter.prototype.requestDevice = async function(what) {
+        const device = await ask.call(this,what)
+        Object.defineProperty(device,'lost',{value:new Promise(done => setTimeout(done,500,{reason:'unknown',message:'a test'}))})
+        return device
+      }`},async page => {
+      await page.until('document.querySelector("canvas") && performance.now() > 1500',patience)
+      await opens(page)
+    })),
     t.test('no robot at all says so',() => visit({block:['*robot*.bin','*robot.glb']},async page => {
       assert.ok(await page.until('document.querySelector("#error").textContent',patience))
       assert.ok(await page.run('return [...document.querySelectorAll("button")].some(button => button.textContent === "Try again" && !button.disabled)'))
