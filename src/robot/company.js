@@ -50,18 +50,18 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     }
   }
   // They left before it could say hello. It watches them go, and wilts.
-  function* missed({at,hidden}) {
+  function* missed({at,shown = true}) {
     // Somebody else will do, and sooner than usual.
     last.company = now.clock-20
     intent.goal = null
-    intent.gaze = hidden ? null : at
+    intent.gaze = shown ? at : null
     intent.roll = 0
     intent.height = .1
     intent.neck = .16
     intent.eye = 1.6
     perk(1.6)
     for (let t = 0; t < .8;) {
-      if (!hidden) intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+      if (shown) intent.face = Math.atan2(player.x-at.x,player.z-at.z)
       t += yield
     }
     intent.gaze = null
@@ -195,8 +195,8 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     yield* rest(.35)
   }
   // Someone to watch, who is on the ground and was not the last one either.
-  function inSight({at,hidden,out,here}) {
-    return !hidden && out !== false && here !== false && at.y > -1.4 && at.y-height(at.x,at.z) < 1.4
+  function inSight({at,shown = true}) {
+    return shown && at.y > -1.4 && at.y-height(at.x,at.z) < 1.4
   }
   // Worth walking up to: someone who is up, about, able to answer, and not
   // already leaving. A crab down its hole and a gull out at sea are on the list too.

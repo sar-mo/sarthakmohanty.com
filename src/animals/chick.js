@@ -278,7 +278,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     if (goalAt !== bed) crumbs(at,3,.6)
   }
 
-  life.add({kind:'chick', at, size:.1, hidden:true, get shown() { return phase === 'out' || phase === 'aboard' }, startled(source, force, by) {
+  life.add({kind:'chick', at, size:.1, get shown() { return phase === 'out' || phase === 'aboard' }, startled(source, force, by) {
     // Those two may flap as much as they like.
     if (parents().some(b => b.life === by)) return
     if (phase === 'out' && force > .12 && !['hatch','trick'].includes(kind)) scared = 1

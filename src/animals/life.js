@@ -3,7 +3,7 @@
  * anything sudden is told to whoever is close enough to notice.
  *
  * A living thing: {kind, at:{x,y,z}, size, pace?, startled?(from, force, by),
- * noticed?(from), free?, bears?(pace), visited?(near), reply?(), mind?}. reply() is asked by the robot when it wants to
+ * noticed?(from), shown?, free?, bears?(pace), visited?(near), reply?(), mind?}. reply() is asked by the robot when it wants to
  * play: the animal does its own thing back, and says how long that takes, or 0 if
  * it would rather not. `free` is whether it is worth walking over to: able to
  * answer, and not in the middle of something. Only the animal knows, so nobody else
@@ -12,6 +12,7 @@
  * one, and an old friend nearer than a stranger. visited() is told again and
  * again while the robot is on its way and there, and `near` once it is close: who
  * is only pottering about potters on where it is, and has a look at who is coming.
+ * `shown` is false while there is nothing of it to be seen: down a hole, or still out at sea.
  * noticed() is told when there is something to look up at, and nothing to fear.
  * Several may be of one `mind`, like a family of ducks, and are told things as one.
  */
@@ -49,7 +50,7 @@ export function living(weather) {
       fires = blaze.burning.filter(flame => flame.age > flame.wait)
       if (!fires.length) return
       for (const thing of [...all]) {
-        if (!thing.startled || thing.hidden || clock-(singed.get(thing) ?? -9) < 2.5) continue
+        if (!thing.startled || thing.shown === false || clock-(singed.get(thing) ?? -9) < 2.5) continue
         const flame = fires.find(({x,y,z}) => Math.hypot(x-thing.at.x,z-thing.at.z) < 1.5 && Math.abs(thing.at.y-y) < 1.4)
         if (!flame) continue
         singed.set(thing,clock)
@@ -60,11 +61,11 @@ export function living(weather) {
     now:{hour:13, night:0, dawn:0},
     add(thing) { all.push(thing); return thing },
     remove(thing) { const i = all.indexOf(thing); if (i >= 0) all.splice(i,1) },
-    /* The closest thing of some kinds, or null. */
+    /* The closest thing of some kinds that is there to be seen, or null. */
     near(at, reach, kinds, except, accepts) {
       let best = null, far = reach
       for (const thing of all) {
-        if (thing === except || kinds && !kinds.includes(thing.kind)) continue
+        if (thing === except || thing.shown === false || kinds && !kinds.includes(thing.kind)) continue
         const d = Math.hypot(thing.at.x-at.x,thing.at.z-at.z)
         if (d < far && (!accepts || accepts(thing))) { far = d; best = thing }
       }

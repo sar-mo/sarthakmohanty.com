@@ -93,7 +93,6 @@ export function crabs(world, beach) {
       kind:'crab', at, size:.3, pace:0, doing:'under', mood:0, den:home, might:bold*size, out:false, foe:null,
       hunger:between(.2,.8), sore:0, tired:0, fear:0, calm:0,
       /* Down its hole there is nobody to visit. */
-      get hidden() { return sunk > .9 },
       get shown() { return sunk < .1 },
       /* A gull is after it. */
       hunted(gull) { chaser = gull; if (me.out && !scared()) start(flee()) },

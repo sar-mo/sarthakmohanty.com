@@ -28,7 +28,7 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
       kind:animal.kind, at:animal.at, size:animal.size,
       measure(tell, clear) { animal.measure ? animal.measure(tell) : world.zoo.measure(animal,tell) },
       clear:tell => world.gauze.measure(animal,tell),
-      get hidden() { return 'shown' in animal ? !animal.shown : animal.hidden || animal.here === false },
+      get hidden() { return animal.shown === false },
       // It does something back, or at least looks up.
       touched(from) { if (!animal.reply?.()) animal.noticed?.(from) }
     }))
