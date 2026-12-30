@@ -4,7 +4,7 @@ import * as THREE from 'three'
  * The one who is watching. Always from the same side and the same way up: it goes
  * after the robot, leans in and back, and is shaken when something big happens.
  */
-const clampTo = (v, most) => Math.max(-most,Math.min(most,v))
+const {clamp} = THREE.MathUtils
 
 export function watcher({scene, renderer, calm}) {
   const camera = new THREE.OrthographicCamera(-5,5,5,-5,.1,120)
@@ -14,8 +14,6 @@ export function watcher({scene, renderer, calm}) {
   const view = offset.clone().normalize()
   const focus = new THREE.Vector3(), goal = new THREE.Vector3(), wanted = new THREE.Vector3()
   const lead = new THREE.Vector3(), aside = new THREE.Vector3(), kick = new THREE.Vector3(), right = new THREE.Vector3(), across = new THREE.Vector3()
-  // How many times more of the world is in view than usual. Only #debug asks.
-  let wide = 1
   // Pixels to a metre, before anyone leans in.
   let grain = 1
   let shake = 0, follow = 2.6, charging = 1, nearer = 1
@@ -23,12 +21,12 @@ export function watcher({scene, renderer, calm}) {
   const along = axis => right.setFromMatrixColumn(camera.matrixWorld,axis)
   return {
     camera, offset, view, focus,
-    get wide() { return wide },
-    set wide(value) { wide = value },
+    // How many times more of the world is in view than usual. Only #debug asks.
+    wide:1,
     get grain() { return grain },
     /* Fits the window. `rough` is for a phone that cannot keep up. */
     resize(post, rough) {
-      const half = wide * Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth))
+      const {wide} = this, half = wide * Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth))
       // A phone fits more of the field on a smaller screen, so its pixels are finer
       // and the robot is drawn with as many as it gets anywhere else.
       const block = Math.min(innerWidth,innerHeight) < 600 && !rough ? 1 : 2
@@ -73,7 +71,7 @@ export function watcher({scene, renderer, calm}) {
       // In company the picture is of both of them. It is eased into and out of, or
       // the camera would set off with a lurch.
       wanted.set(0,0,0)
-      if (friend) wanted.set(clampTo((friend.x-player.x)*.42,1.7),0,clampTo((friend.z-player.z)*.42,1.7))
+      if (friend) wanted.set(clamp((friend.x-player.x)*.42,-1.7,1.7),0,clamp((friend.z-player.z)*.42,-1.7,1.7))
       // Or something is going on that nobody should miss, and it may well be up a tree.
       if (frame) wanted.copy(frame.at).sub(goal).multiplyScalar(frame.share).clampLength(0,3)
       goal.add(aside.lerp(wanted,1-Math.exp(-2.5*dt)))

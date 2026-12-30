@@ -16,7 +16,7 @@ export function eyes(scene, above, shutters, calm) {
   const camera = new THREE.PerspectiveCamera(70,1,.08,150)
   const fog = {near:0, far:0}
   const ahead = new THREE.Vector3(), turned = new THREE.Euler(0,0,0,'YXZ'), neck = new THREE.Vector3(), to = new THREE.Vector3(), loose = new THREE.Vector3(), facingBy = new THREE.Quaternion()
-  let on = false, facing = 0, wide = 70, rise = null
+  let on = false, facing = 0, rise = null
   // Where the visitor has turned to. And while he looks about by himself, where the picture has
   // got to: a bird's quick turns of the head are nothing to look out of, so it comes after him.
   const look = {yaw:0, pitch:-.1}, view = {yaw:0, pitch:0, roll:0, x:0, y:0}
@@ -57,7 +57,7 @@ export function eyes(scene, above, shutters, calm) {
   }
 
   // A foot that comes down is felt, softly, and every other pair a little to the other side.
-  function tread(feet, pace, {x,z}) {
+  function tread(feet, pace) {
     const i = feet.findLastIndex(foot => foot.landed)
     if (i < 0 || pace < .3) return
     const weight = .35+.65*smoothstep(pace,.5,5)
@@ -173,8 +173,7 @@ export function eyes(scene, above, shutters, calm) {
     /* The lower rim of what he sees, a little to one side: somewhere to sit. */
     sill:target => camera.localToWorld(target.set(.2,.04-.72*Math.tan(camera.fov*Math.PI/360),-.72)),
     /* How wide he sees, in degrees from top to bottom. */
-    get wide() { return wide },
-    set wide(value) { wide = value },
+    wide:70,
     /* Pixels to a metre, one metre away. */
     grain:({camera:{top}, grain}) => top*grain/Math.tan(camera.fov*Math.PI/360),
     /* Ran into something, going that way. */
@@ -241,7 +240,7 @@ export function eyes(scene, above, shutters, calm) {
       stood = ground
       falling = fresh ? 0 : falling+drop
       if (drop > 0 && falling < 0 && !calm.matches) dip.velocity -= .4*drop
-      if (!calm.matches) tread(feet,pace,at)
+      if (!calm.matches) tread(feet,pace)
       const still = 1-smoothstep(pace,.1,.8)
       dip.step(dt,calm.matches ? 0 : .007*still*Math.sin(time*1.5))
       // Getting going lifts his chin a little, and stopping lets it drop.
@@ -298,7 +297,7 @@ export function eyes(scene, above, shutters, calm) {
       peering = Math.max(0,peering-dt)
       peered += ((peering > 0 ? 1 : 0)-peered)*easing(peering > 0 ? 5 : 2.5,dt)
       // Held upright, a phone would be a slit to look through.
-      camera.fov = (Math.max(wide,Math.atan(.42/camera.aspect)*360/Math.PI)+3.5*fast)*(1-.14*peered)
+      camera.fov = (Math.max(api.wide,Math.atan(.42/camera.aspect)*360/Math.PI)+3.5*fast)*(1-.14*peered)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       above.update(dt,time)
@@ -309,7 +308,7 @@ export function eyes(scene, above, shutters, calm) {
       // He blinks, but nobody notices their own. Only sleep closes them, all but a slit that goes
       // with his breath.
       const left = on && drowsy ? 1-Math.min(1,api.made()/.9) : 0, goal = asleep ? .9+.035*Math.sin(time*1.4) : held ? shut : .45*left
-      blurred += ((on ? drowsy ? .3+.7*left : 0 : 0)-blurred)*easing(drowsy ? 5 : 6,dt)
+      blurred += ((on && drowsy ? .3+.7*left : 0)-blurred)*easing(drowsy ? 5 : 6,dt)
       shutters.blur(on ? blurred : 0)
       shut += (goal-shut)*easing(asleep ? 1.6 : 6,dt)
       shutters.rest(on && shut > .004 ? shut : 0)
