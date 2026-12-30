@@ -98,7 +98,7 @@ function amiss(place, wide, skip) {
 
 /* One surface, cut into tiles so that only the ones in view are drawn. Yields
    them a strip at a time, from north to south. */
-export function* lie() {
+function* lie() {
   const cells = side-1, step = cells/tiles, wide = step+1
   // In the plane's own terms: x east, y north, and z up.
   const spots = Float32Array.from({length:side},(_,i) => i*apart-edge)
@@ -147,23 +147,19 @@ export function* lie() {
       let near = Infinity
       for (let j = from; j <= to; j++) near = Math.min(near,offshore(spots[(u+1)*step],spots[j]))
       if (near > 17) continue
-      const place = new Float32Array(wide*wide*3), up = new Float32Array(wide*wide*3)
-      for (let j = 0, k = 0; j < wide; j++) for (let i = 0; i < wide; i++, k += 3) {
+      const place = new Float32Array(wide*wide*3), start = strip.length*own
+      for (let j = 0, k = 0, put = start; j < wide; j++) for (let i = 0; i < wide; i++, k += 3, put += 6) {
         const at = (from+j)*side+u*step+i
-        place[k] = spots[u*step+i]
-        place[k+1] = -spots[from+j]
-        place[k+2] = tall[at]
+        row.array[put] = place[k] = spots[u*step+i]
+        row.array[put+1] = place[k+1] = -spots[from+j]
+        row.array[put+2] = place[k+2] = tall[at]
         const x = normal[at*3], y = normal[at*3+1], z = normal[at*3+2]
         const size = 1/Math.sqrt(x*x+y*y+z*z)
-        up[k] = x*size
-        up[k+1] = y*size
-        up[k+2] = z*size
+        row.array[put+3] = x*size
+        row.array[put+4] = y*size
+        row.array[put+5] = z*size
       }
-      const tile = new THREE.BufferGeometry(), start = strip.length*own
-      for (let k = 0; k < wide*wide; k++) for (let n = 0; n < 3; n++) {
-        row.array[start+k*6+n] = place[k*3+n]
-        row.array[start+k*6+3+n] = up[k*3+n]
-      }
+      const tile = new THREE.BufferGeometry()
       tile.setAttribute('position',new THREE.BufferAttribute(place,3))
       tile.computeBoundingSphere()
       tile.setAttribute('position',new THREE.InterleavedBufferAttribute(row,3,start))
