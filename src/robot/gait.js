@@ -19,8 +19,6 @@ export function gait(scene, model, footing) {
   const trim = metal(0xf6f8ff)
   const joint = metal(0x403754)
   const copper = metal(0xc4213a)
-  // Knees and hips stay clean and smooth.
-  const socket = metal(0x403754)
   const muddy = y => .95*THREE.MathUtils.smoothstep(y,.4,.95)
   const ball = new THREE.SphereGeometry(.115, 10, 8)
 
@@ -45,8 +43,8 @@ export function gait(scene, model, footing) {
     const shin = new THREE.Group()
     const ankle = new THREE.Group()
     scene.add(thigh, shin, ankle)
-    thigh.add(new THREE.Mesh(ball, socket))
-    shin.add(new THREE.Mesh(ball, socket))
+    thigh.add(new THREE.Mesh(ball, joint))
+    shin.add(new THREE.Mesh(ball, joint))
     plate(thigh, joint, .14, 1, .15, .5, 0, upperLength)
     plate(thigh, steel, .26, .55, .23, .53, 0, upperLength)
     plate(thigh, copper, .19, .19, .19, .19, 0, upperLength)
