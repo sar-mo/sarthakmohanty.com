@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { ours, suit } from './depth.js'
 import { both, developing, instead } from './passes.js'
 import { sight } from './sight.js'
 
@@ -50,7 +51,8 @@ export function portraits({renderer, scene, post, scales, night}) {
     })
     const {x:dx, y:dy} = shared.texel.value, shadows = renderer.shadowMap.autoUpdate
     shared.texel.value.set(1/across,1/down)
-    shared.toScreen.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    suit(camera,renderer)
+    ours(shared.toScreen.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
     shared.toWorld.value.copy(shared.toScreen.value).invert()
     renderer.shadowMap.autoUpdate = false
     renderer.setRenderTarget(frame)
@@ -64,7 +66,9 @@ export function portraits({renderer, scene, post, scales, night}) {
     }
     run(compose,finished)
     run(develop,paper)
-    renderer.readRenderTargetPixels(paper,0,0,across,down,dots)
+    // WebGPU cannot say what it drew before the next picture, and the print stays empty until then.
+    const later = !renderer.readRenderTargetPixels && renderer.readRenderTargetPixelsAsync(paper,0,0,across,down,dots)
+    if (!later) renderer.readRenderTargetPixels(paper,0,0,across,down,dots)
     renderer.setRenderTarget(null)
     renderer.shadowMap.autoUpdate = shadows
     camera.clearViewOffset()
@@ -74,9 +78,13 @@ export function portraits({renderer, scene, post, scales, night}) {
     const print = document.createElement('canvas'), pen = print.getContext('2d')
     print.width = across
     print.height = down
-    const picture = pen.createImageData(across,down)
-    for (let row = 0; row < down; row++) picture.data.set(dots.subarray((down-1-row)*across*4,(down-row)*across*4),row*across*4)
-    pen.putImageData(picture,0,0)
+    const fix = () => {
+      const picture = pen.createImageData(across,down)
+      for (let row = 0; row < down; row++) picture.data.set(dots.subarray((down-1-row)*across*4,(down-row)*across*4),row*across*4)
+      pen.putImageData(picture,0,0)
+    }
+    if (later) later.then(fix)
+    else fix()
     return print
   }
   const looks = sight({renderer,post})

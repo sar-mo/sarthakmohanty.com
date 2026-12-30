@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { kept } from './depth.js'
 import { asking, instead } from './passes.js'
 
 /*
@@ -39,11 +40,12 @@ export function sight({renderer, post}) {
     spots.length = 0
     const reach = corner => {
       point.copy(corner).project(camera)
-      out ||= Math.abs(point.z) > 1
+      const far = kept(point.z,camera)
+      out ||= far < 0 || far > 1
       const px = (point.x+1)*width/2, py = (point.y+1)*height/2
       left = Math.min(left,px); right = Math.max(right,px)
       top = Math.min(top,py); bottom = Math.max(bottom,py)
-      return {x:px,y:py,z:(point.z+1)/2}
+      return {x:px,y:py,z:far}
     }
     measure(corner => { const at = reach(corner); spots.push(at); deep += at.z; n++ })
     if (!n || out) return null
@@ -93,6 +95,8 @@ export function sight({renderer, post}) {
   return {
     most, material, outline,
     now(outlines) {
+      // With WebGPU there is only `soon`. Nobody counts as hidden then.
+      if (!renderer.readRenderTargetPixels) return outlines.map(() => 1)
       pose(outlines)
       renderer.readRenderTargetPixels(answer,0,0,cells,cells*most,given)
       return shares(outlines)

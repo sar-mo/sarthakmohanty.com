@@ -1,3 +1,4 @@
+import { onGPU, renderers } from './drawing/renderer.js'
 import { deal } from './random.js'
 import * as THREE from 'three'
 import { butterflies, pollen } from './animals/butterflies.js'
@@ -79,12 +80,11 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 door.loaded('code')
 const scene = new THREE.Scene()
-// The world has its own depth. What reaches the page is one flat picture, and needs none.
-const renderer = new THREE.WebGLRenderer({antialias:false,depth:false})
+const renderer = await renderers()
 // Asking each shader whether it is all right makes the page wait for the answer.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = true
-if (location.search.includes('tsl')) renderer.setNodesHandler(new Nodes())
+if (location.search.includes('tsl') && !onGPU) renderer.setNodesHandler(new Nodes())
 renderer.shadowMap.type = shadowType
 document.body.prepend(renderer.domElement)
 const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
@@ -93,6 +93,7 @@ const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
 const breath = () => new Promise(done => setTimeout(done))
 const light = daylight(scene,coarse)
 if (location.search.includes('tsl')) soften(light.sun.shadow)
+renderer.shades?.push(light.sun.shadow)
 const moon = tides(flood,light)
 const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)

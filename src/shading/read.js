@@ -1,5 +1,5 @@
 import { DepthTexture, LessEqualCompare, Matrix4, Texture, Vector2, Vector3, Vector4 } from 'three/webgpu'
-import { Fn, clamp, cos, dot, float, floor, fract, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, sin, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, clamp, cos, dot, float, floor, fract, int, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, select, sin, step, texture, textureSize, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { byHand } from '../drawing/shadows.js'
 
 /*
@@ -30,7 +30,19 @@ export const kept = (names, make) => {
 }
 
 // Our pictures are read the way they were drawn, so nothing is to be turned over.
-const asDrawn = node => { node.setupUV = (_, at) => at; return node }
+// WebGPU keeps what is drawn with the top first, so there it is.
+const drawn = map => map.isRenderTargetTexture || map.isDepthTexture
+const upsideDown = once(base => live({get value() { return drawn(base.value) ? 1 : 0 }},'float'))
+const asDrawn = node => {
+  node.setupUV = function (builder, at) {
+    if (builder.isFlipY()) return at
+    const base = this.getBase(), top = this.sampler ? at.y.oneMinus() : int(textureSize(this,0).y).sub(int(at.y)).sub(1)
+    // What is not there yet when the shader is built can turn out to be either.
+    const y = base.value !== none ? drawn(base.value) ? top : at.y : this.sampler ? mix(at.y,top,upsideDown(base)) : select(upsideDown(base).greaterThan(.5),top,int(at.y))
+    return this.sampler ? vec2(at.x,y) : ivec2(int(at.x),int(y))
+  }
+  return node
+}
 /* textureLod and texelFetch. */
 export const see = (map, at, level = 0) => asDrawn(map.sample(at).level(level))
 export const fetch = (map, at) => asDrawn(map.load(at))

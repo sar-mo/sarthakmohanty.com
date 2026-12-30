@@ -44,7 +44,7 @@ export const inside = {
     return built ??= (async () => {
       const late = new Set(waiting.flatMap(([,things]) => things))
       join()
-      const jobs = new Map(), known = new Set(renderer.info.programs)
+      const jobs = new Map(), programs = () => renderer.info.programs ?? [], known = new Set(programs())
       const passes = post.materials.filter(material => worn.has(material)).map(material => new THREE.Mesh(new THREE.PlaneGeometry(2,2),material))
       scene.traverse(thing => { if (thing.material && (worn.has(thing.material) || late.has(thing))) jobs.set([thing.material.uuid,!!thing.isInstancedMesh,!!thing.instanceColor,thing.receiveShadow].join(),thing) })
       // What is done to the whole picture has no light on it and no fog.
@@ -53,12 +53,14 @@ export const inside = {
         const {material} = thing, change = worn.has(material) && !on
         if (change) dress(material,true)
         renderer.setRenderTarget(post.frame)
-        renderer.compile(thing,camera,passes.includes(thing) ? bare : scene)
+        // WebGPU has no list of them, and is done when it says so.
+        const done = renderer[renderer.info.programs ? 'compile' : 'compileAsync'](thing,camera,passes.includes(thing) ? bare : scene)
         renderer.setRenderTarget(null)
+        if (!renderer.info.programs) await done
         if (change) dress(material,false)
         await new Promise(requestAnimationFrame)
       }
-      const fresh = renderer.info.programs.filter(program => !known.has(program))
+      const fresh = programs().filter(program => !known.has(program))
       await within((async () => { while (!fresh.every(program => program.isReady())) await new Promise(done => setTimeout(done,20)) })(),20)
       // A shader is only really finished the first time something is drawn with it, and what it
       // draws has to be sent over first. So that is done too, one a frame, and painted over at once.

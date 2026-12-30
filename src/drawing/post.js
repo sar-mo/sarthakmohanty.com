@@ -7,6 +7,7 @@ import { dimpleShader } from '../world/rain.js'
 import { bowShader } from '../world/rainbow.js'
 import { heavensShader } from '../world/heavens.js'
 import { airShader, beamsShader } from '../world/air.js'
+import { ours, suit } from './depth.js'
 import { twin } from './twin.js'
 import { inside } from './inside.js'
 import { both, chosen, composing, enlarging, gathering, instead, lensing, softening } from './passes.js'
@@ -470,7 +471,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       if (eye) shared.simple.value = 1
       shared.eyeAt.value.setFromMatrixPosition(seen.matrixWorld).w = eye ? 1 : 0
       shared.range.value.set(seen.near,seen.far)
-      shared.toScreen.value.multiplyMatrices(seen.projectionMatrix,seen.matrixWorldInverse)
+      suit(seen,renderer)
+      ours(shared.toScreen.value.multiplyMatrices(seen.projectionMatrix,seen.matrixWorldInverse),seen)
       shared.toWorld.value.copy(shared.toScreen.value).invert()
       seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
       shared.focus.value = (camera.position.clone().sub(focus).dot(shared.view.value)-camera.near)/(camera.far-camera.near)

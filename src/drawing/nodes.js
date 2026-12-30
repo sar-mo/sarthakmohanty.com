@@ -1,6 +1,7 @@
 import { WebGLNodesHandler } from 'three/addons/tsl/WebGLNodesHandler.js'
-import { GLSLNodeBuilder, InterpolationSamplingMode, InterpolationSamplingType, Node, PropertyNode } from 'three/webgpu'
-import { instanceColor, mat3, normalLocal, positionLocal, transformNormal } from 'three/tsl'
+import { ShaderChunk } from 'three'
+import { GLSLNodeBuilder, InterpolationSamplingMode, InterpolationSamplingType, Node, PropertyNode, ReferenceAttributeNode } from 'three/webgpu'
+import { instanceColor, mat3, normalLocal, positionLocal, property, transformNormal } from 'three/tsl'
 
 /*
  * What lets the WebGL renderer draw materials made of nodes, by three, with four things put right:
@@ -10,8 +11,10 @@ import { instanceColor, mat3, normalLocal, positionLocal, transformNormal } from
  */
 // An attribute the mesh has, and not its geometry. The renderer looks for these two by name.
 class Held extends Node {
-  constructor(name, type) { super(type); this.name = name }
-  generate(builder) { return builder.getAttribute(this.name,this.nodeType).name }
+  constructor(name, type) { super(type); this.name = name; this.own = new ReferenceAttributeNode(name,type) }
+  // The other renderer, see webgpu.js, has a word of its own for them.
+  setup(builder) { return builder instanceof Builder ? null : this.own }
+  generate(builder) { return builder instanceof Builder ? builder.getAttribute(this.name,this.nodeType).name : this.own.build(builder,this.nodeType) }
 }
 const placing = new Held('instanceMatrix','mat4'), dyeing = new Held('instanceColor','vec3')
 /* Where this one of many is put. Only in the vertex shader. */
@@ -22,10 +25,13 @@ class Said extends Node {
   generate() { return this.code }
 }
 const batched = new Said('getBatchingMatrix( getIndirectIndex( gl_DrawID ) )','mat4'), batchDye = new Said('getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb','vec3')
+// Where there is no such thing, webgpu.js reads it from here.
+export const wide = property('float','dotWide')
 /* gl_PointSize, for a vertex shader to assign. */
 class PointSize extends Node {
   constructor() { super('float') }
-  generate() { return 'gl_PointSize' }
+  setup(builder) { return builder instanceof Builder ? null : wide }
+  generate(builder) { return builder instanceof Builder ? 'gl_PointSize' : wide.build(builder) }
 }
 export const pointSize = new PointSize()
 /* `centroid varying`: read where the thing really is, and not in the middle of a pixel that it only touches. */

@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { near } from '../plants/near.js'
 import { depthAt, seaward, surface } from '../world/terrain.js'
+import { ours, theirs } from './depth.js'
 import { inside as only } from './inside.js'
 
 // Which layers he is on, and what stands about near water.
-const his = 1, theirs = 2
+const his = 1, others = 2
 // How far the water leans toward whoever looks into it, in radians.
 const lean = .42
 
@@ -56,13 +57,15 @@ export function twin(renderer, scene, coarse) {
     inside.quaternion.setFromRotationMatrix(basis)
     inside.position.copy(eyeAt).addScaledVector(n,-2*(to.copy(eyeAt).sub(at).dot(n)))
     inside.updateMatrixWorld()
-    inside.projectionMatrix.copy(eye.projectionMatrix)
+    inside.coordinateSystem = eye.coordinateSystem
+    ours(inside.projectionMatrix.copy(eye.projectionMatrix),eye)
     const e = inside.projectionMatrix.elements
     plane.setFromNormalAndCoplanarPoint(n,at).applyMatrix4(inside.matrixWorldInverse)
     clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant)
     corner.set((Math.sign(clip.x)+e[8])/e[0],(Math.sign(clip.y)+e[9])/e[5],-1,(1+e[10])/e[14])
     clip.multiplyScalar(2/clip.dot(corner))
     e[2] = clip.x; e[6] = clip.y; e[10] = clip.z+1; e[14] = clip.w
+    theirs(inside.projectionMatrix,eye)
     inside.projectionMatrixInverse.copy(inside.projectionMatrix).invert()
   }
   /* Puts a spot with whichever water it belongs to. A puddle and the stream beside it stand at
@@ -137,12 +140,12 @@ export function twin(renderer, scene, coarse) {
         if (!thing.geometry.boundingSphere) thing.geometry.computeBoundingSphere()
         things.push(thing)
       })
-      scene.traverse(thing => { if (thing.isInstancedMesh && !thing.material.transparent && !only.has(thing)) thing.layers.enable(theirs) })
+      scene.traverse(thing => { if (thing.isInstancedMesh && !thing.material.transparent && !only.has(thing)) thing.layers.enable(others) })
     }
     for (const thing of things) {
       const {center,radius} = thing.geometry.boundingSphere
-      if (!thing.frustumCulled || to.copy(center).applyMatrix4(thing.matrixWorld).distanceTo(eyeAt)-radius < 7) thing.layers.enable(theirs)
-      else thing.layers.disable(theirs)
+      if (!thing.frustumCulled || to.copy(center).applyMatrix4(thing.matrixWorld).distanceTo(eyeAt)-radius < 7) thing.layers.enable(others)
+      else thing.layers.disable(others)
     }
   }
 
@@ -153,7 +156,7 @@ export function twin(renderer, scene, coarse) {
       him = robot
       face = head
       for (const thing of [robot,...legs]) thing.traverse(part => part.layers.enable(his))
-      scene.traverse(thing => { if (thing.isLight) { thing.layers.enable(his); thing.layers.enable(theirs) } })
+      scene.traverse(thing => { if (thing.isLight) { thing.layers.enable(his); thing.layers.enable(others) } })
     },
     resize(width, height) { full.setSize(width,height); around.setSize(Math.ceil(width/2),Math.ceil(height/2)) },
     /* For whoever looks down at him from over there. */
@@ -203,7 +206,7 @@ export function twin(renderer, scene, coarse) {
         // plain ones do, all the way up to him.
         const close = near.lensTo.value.z
         near.lensTo.value.z = 0
-        draw(inside,around,theirs)
+        draw(inside,around,others)
         near.lensTo.value.z = close
         shown.aroundScreen.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
       }
