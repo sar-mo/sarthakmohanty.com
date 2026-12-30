@@ -4,8 +4,8 @@ import { live, see } from './read.js'
 
 const twice = v => v.mul(v)
 /* Light between the eye and whatever is behind it. The last pass works out where each line of sight goes
-   through the bow, so it also shows in the water, and through his eyes. `lit(a,b)` is a
-   where somebody looks out of his own eyes, and b from above. */
+   through the bow, so it also shows in the water, and through his eyes. `lit(a,b)` is a where somebody
+   looks out of his own eyes, and b from above. */
 export function bowed(slots, {cloudMap, cloudLight, haze, toSun, eyeAt, lit}) {
   const bow = live(slots.bow,'vec4'), bowWay = live(slots.bowWay,'vec3'), bowAt = live(slots.bowAt,'vec3'), bowEnds = live(slots.bowEnds,'vec4')
   // From red at 0 to violet at 1, all about as bright as each other: it is light, not paint.

@@ -1,9 +1,8 @@
 import { Fn, Loop, add, distance, dot, exp, float, max, min, mix, mul, pow, sub } from 'three/tsl'
 
-/* 
+/*
  * The air between him and whatever he looks at. From above there is as much of it over one thing as over
- * the next, so it is only worked out for whoever stands in it. `all` is what
-   the last passes know: see passes.js.
+ * the next, so it is only worked out for whoever stands in it. What it goes by, passes.js knows.
  */
 // What is further off is paler: cool by day, warm toward a low sun, and thickest low down.
 export const aired = ({dusk, dawn, night, cover, toSun, zenith, haze, sunColor}) => Fn(([color,p,back,far]) => {

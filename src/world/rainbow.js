@@ -11,9 +11,6 @@ import { height } from './terrain.js'
 const foot = {x:-3.7, z:.1}
 export const radius = 7.6, sunk = 2.6
 
-/* Light between the eye and whatever is behind it. The last pass works out where each line
-   of sight goes through the bow, so it also shows in the water, and through his eyes. */
-
 const {clamp, smoothstep:smooth} = THREE.MathUtils
 
 export function rainbow(sky, weather, view, life) {

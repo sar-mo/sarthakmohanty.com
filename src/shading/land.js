@@ -1,14 +1,15 @@
-import { Fn, If, Loop, abs, add, array, atan, clamp, cos, dot, exp, float, length, max, min, mix, mul, select, sin, smoothstep, sqrt, sub, vec2, vec4 } from 'three/tsl'
+import { Fn, If, Loop, abs, add, array, atan, clamp, cos, dot, exp, float, length, max, min, mul, select, sin, smoothstep, sqrt, sub, vec2, vec4 } from 'three/tsl'
 import { dugTo, plot } from '../plants/plot.js'
 import { pools } from '../world/terrain.js'
 import { map, see } from './read.js'
 
 /* Where the land is what. terrain.js and plot.js have the same sums for the page: change both. */
 const puddles = array(pools.map(({x,z,rx,rz}) => vec4(x,z,rx,rz)))
-export const inlet = Fn(([z]) => {
-  const d = z.sub(17.1).div(2.3).toVar()
+export const bell = Fn(([x,m,w]) => {
+  const d = x.sub(m).div(w).toVar()
   return exp(d.negate().mul(d))
-},{z: 'float',return: 'float'})
+},{x: 'float',m: 'float',w: 'float',return: 'float'})
+const inlet = z => bell(z,17.1,2.3)
 export const shoreline = Fn(([z]) => {
   return float(-20.6).add(mul(1.15,sin(z.mul(.17).add(.6)))).add(mul(.5,sin(z.mul(.43).add(2.1)))).add(mul(1.35,inlet(z)))
 },{z: 'float',return: 'float'})
@@ -19,10 +20,6 @@ export const sandAt = Fn(([p]) => {
   const s = offshore(p).toVar()
   return sub(1,smoothstep(-.7,.6,s.negate().sub(5.1).sub(mul(.9,inlet(p.y))).sub(mul(.75,sin(p.y.mul(.83).add(p.x.mul(.4))))).sub(mul(.4,sin(p.y.mul(2.1).sub(p.x.mul(.7))))).sub(mul(.2,sin(p.y.mul(4.7).add(p.x.mul(1.9)))))))
 },{p: 'vec2',return: 'float'})
-export const bell = Fn(([x,m,w]) => {
-  const d = x.sub(m).div(w).toVar()
-  return exp(d.negate().mul(d))
-},{x: 'float',m: 'float',w: 'float',return: 'float'})
 export const runAt = Fn(([x]) => {
   return add(15.8,mul(1.3,sin(x.mul(.28)))).add(mul(.5,sin(x.mul(.61)))).sub(mul(5.2,smoothstep(23.5,31,x)))
 },{x: 'float',return: 'float'})

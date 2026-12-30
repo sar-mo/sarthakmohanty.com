@@ -6,12 +6,12 @@ import { kept, live } from './read.js'
 export const nearness = kept(['lensAt','lensTo','brush',...skyLight.needs],slots => {
   const lensAt = live(slots.lensAt,'vec4'), lensTo = live(slots.lensTo,'vec3'), brush = live(slots.brush,'vec2'),
     {toSun} = skyLight(slots)
-  // 1 right in front of him, 0 from \`far\` metres on, and always 0 for anybody else.
+  // 1 right in front of him, 0 from `far` metres on, and always 0 for anybody else.
   const closeTo = Fn(([p,from,far]) => {
     return select(lensTo.z.greaterThan(.5),sub(1,smoothstep(from,far,distance(p,lensAt.xyz))),0)
   },{p: 'vec3',from: 'float',far: 'float',return: 'float'})
   // How far something rooted here leans out of his way, at the height of p, if it is within
-  // \`reach\`. It turns aside round a spot just behind his eye, so that it slides past and never
+  // `reach`. It turns aside round a spot just behind his eye, so that it slides past and never
   // jumps from one side to the other, and shivers while he goes through.
   const aside = Fn(([root,p,reach]) => {
     const off = root.sub(lensAt.xz).add(lensTo.xy.mul(.3)).toVar()
