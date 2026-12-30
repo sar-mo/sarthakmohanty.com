@@ -173,8 +173,7 @@ export function tank(wide, tall, made, uniforms) {
 
 /* The strip itself, and the stream. `life` is the shader that says what becomes of each spot, and
    `grow` the same made of nodes. */
-export function tide({renderer, sea, shore, brook, clock, sky, sparks, coarse}, life, grow, cell = coarse ? .06 : .042) {
-  const inNodes = renderer?.isWebGPURenderer || new URLSearchParams(location.search).get('tsl') === ''
+export function tide({renderer, sea, shore, brook, clock, sky, sparks, coarse, nodes = renderer?.isWebGPURenderer || new URLSearchParams(location.search).get('tsl') === ''}, life, grow, cell = coarse ? .06 : .042) {
   const shader = (water, wide, tall, span, cell, fine) => `
     layout(location = 0) out vec4 now;
     in vec2 at;
@@ -191,7 +190,7 @@ export function tide({renderer, sea, shore, brook, clock, sky, sparks, coarse}, 
   const data = new Uint16Array(rows*4), edges = new THREE.DataTexture(data,1,rows,THREE.RGBAFormat,THREE.HalfFloatType)
   edges.minFilter = edges.magFilter = THREE.LinearFilter
   const uniforms = {seaTime:{value:0}, flood, ...surge.uniforms, was:{value:null}, edges:{value:edges}, dt:{value:0}, pop:{value:0}, stands:{value:shore.stands}}
-  const make = (kind, sums, uniforms, wide, tall, span, cell, fine) => tank(wide,tall,inNodes ? growing(kind,grow,uniforms,{wide,tall,span,cell,fine}) : shader(sums,wide,tall,span,cell,fine),uniforms)
+  const make = (kind, sums, uniforms, wide, tall, span, cell, fine) => tank(wide,tall,nodes ? growing(kind,grow,uniforms,{wide,tall,span,cell,fine}) : shader(sums,wide,tall,span,cell,fine),uniforms)
   const pool = make('sea',water,uniforms,wide,tall,[strip.to-strip.from,strip.along*2],cell,1)
 
   const small = coarse ? .045 : .032, long = Math.round((course.to-course.from)/small), across = Math.round(course.wide*2/small)

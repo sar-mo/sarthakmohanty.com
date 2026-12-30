@@ -3,6 +3,7 @@ import { breadth, coastShader, falls, floodShader, height, levelAt, run, seaward
 import { crests, shoreShader } from '../shore.js'
 import { surge, surgeShader } from '../surge.js'
 import { off, wake } from '../streambed.js'
+import { patMaterial } from './pats.js'
 import { spray } from './spray.js'
 import { skyShader } from '../sky.js'
 import { field } from '../../drawing/stencil.js'
@@ -29,7 +30,7 @@ function pat() {
   return {at,index}
 }
 
-function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
+function afloat({renderer, scene, sky, sea, shore, brook, sparks, coarse}) {
   const count = coarse ? 460 : 1300
   const shape = new THREE.InstancedBufferGeometry()
   const {at, index} = pat()
@@ -40,7 +41,7 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
   shape.setAttribute('lies',lies)
   shape.setAttribute('looks',looks)
   shape.instanceCount = 0
-  const material = new THREE.ShaderMaterial({
+  let material = new THREE.ShaderMaterial({
     fog:true, ...field, side:THREE.DoubleSide,
     uniforms:{...sky,...shore.uniforms,...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)},
     vertexShader:`
@@ -100,6 +101,12 @@ function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
         #include <fog_fragment>
       }`
   })
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
+  const trial = renderer.isWebGPURenderer ? '' : new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    window.pats = {old:material,neu:patMaterial(material.uniforms,scene)}
+    if (!trial) material = window.pats.neu
+  }
   const mesh = new THREE.Mesh(shape,material)
   mesh.frustumCulled = false
   mesh.renderOrder = 1

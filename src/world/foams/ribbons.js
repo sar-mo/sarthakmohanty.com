@@ -1,4 +1,4 @@
-import { growRibbons } from './stranded.js'
+import { growRibbons } from '../../shading/foams/ribbons.js'
 import { tide, tideShader } from './tide.js'
 
 /*

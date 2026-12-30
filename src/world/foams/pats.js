@@ -2,7 +2,6 @@ import { DoubleSide, NodeMaterial } from 'three/webgpu'
 import { Fn, If, attribute, atan, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, cross, dFdx, dFdy, dot, floor, max, mix, normalize, positionGeometry, select, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { field } from '../../drawing/stencil.js'
 import { flat, fogging } from '../../shading/fog.js'
-import { foamOverStep, soft } from '../../shading/foam.js'
 import { live } from '../../shading/read.js'
 import { skyLight } from '../../shading/sky.js'
 import { waves } from '../../shading/waves.js'
@@ -52,13 +51,3 @@ export function patMaterial(slots, scene) {
   })()
   return material
 }
-
-/* What the water itself shows of them. They lie on it, not in it: it only holds itself up in a bead where it ends. */
-const none = {
-  foamOverStep,
-  foamOnSea:Fn(([p, s, edge, amount, wave, time, sunny]) => select(s.lessThan(.4).and(edge.greaterThan(.12)).and(s.add(edge).lessThan(soft(vec2(p.y.mul(2.6),3)).mul(.06).add(.012))),vec3(1,1,0),vec3(0)),
-    {p:'vec2', s:'float', edge:'float', amount:'float', wave:'vec3', time:'float', sunny:'vec2', return:'vec3'}),
-  foamOnBrook:() => vec3(0),
-  foamOnSand:() => vec2(0)
-}
-export const rafted = () => none

@@ -1,10 +1,10 @@
 import { Fn, If, Loop, abs, clamp, exp, exp2, float, floor, fract, fwidth, length, log2, max, min, mix, mod, select, smoothstep, sqrt, step, vec2, vec3, vec4 } from 'three/tsl'
-import { dice, foamOverStep, soft } from '../../shading/foam.js'
-import { kept, map, see } from '../../shading/read.js'
-import { waves } from '../../shading/waves.js'
+import { dice, foamOverStep, soft } from '../foam.js'
+import { kept, map, see } from '../read.js'
+import { waves } from '../waves.js'
 import { beaded, bared, courseMetre, onCourse, onTide, tideMetre, tumbling } from './ontide.js'
 
-/* What skin.js does, made of nodes. Change both. First what becomes of a spot. */
+/* What world/foams/skin.js does, made of nodes. Change both. First what becomes of a spot. */
 export function growSkin({at, s, z, covered, flow, beaten, grain, swells, now, worse, dt, pop, was, cell, span, grid, fine}) {
   // It keeps its place along the coast, so that its bubbles can be told apart by it.
   flow.y.mulAssign(1-swells)
@@ -83,9 +83,10 @@ const skinOn = (picture, metre_, fine, out) => Fn(([q, sun, along]) => {
 },{q:'vec2', sun:'vec2', along:'float', return:'vec3'})
 
 /* Then what is seen of it. */
-export const skinned = kept(['foamMap','brookFoam','flood','surgeMap','surging'],slots => {
+export const skin = kept(['foamMap','brookFoam','flood','surgeMap','surging'],slots => {
   const foamMap = map(slots.foamMap), {seaward} = waves(slots), onBeach = skinOn(foamMap,tideMetre,1,1), inStream = skinOn(map(slots.brookFoam),courseMetre,.5,0)
   return {
+    kept:true,
     foamOverStep,
     // Out to sea is west, the other way round from x.
     foamOnSea:Fn(([p, s, edge, amount, wave, time, sunny]) => {

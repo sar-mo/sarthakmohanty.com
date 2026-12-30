@@ -1,10 +1,10 @@
 import { Fn, If, abs, dot, exp, float, floor, fract, length, max, min, mix, select, sign, smoothstep, sqrt, step, vec2, vec3, vec4 } from 'three/tsl'
-import { dice, foamOverStep, soft } from '../../shading/foam.js'
-import { kept, map, see } from '../../shading/read.js'
-import { waves } from '../../shading/waves.js'
+import { dice, foamOverStep, soft } from '../foam.js'
+import { kept, map, see } from '../read.js'
+import { waves } from '../waves.js'
 import { beaded, bared, courseMetre, onCourse, onTide, tideMetre, tumbling } from './ontide.js'
 
-/* What ribbons.js does, made of nodes. Change both. First what becomes of a spot. */
+/* What world/foams/ribbons.js does, made of nodes. Change both. First what becomes of a spot. */
 export function growRibbons({at, s, z, covered, flow, beaten, grain, swells, now, worse, dt, was, span, fine}) {
   const from = at.sub(flow.mul(dt).div(span)), p = vec2(s,z).div(fine).toVar(), small = sqrt(float(fine))
   const here = see(was,from).toVar(), much = here.x.toVar(), age = here.y.add(worse.mul(select(covered,1,1.3)).div(small)).toVar(), strand = here.z.toVar()
@@ -45,9 +45,10 @@ const strandOn = (picture, metre_, fine) => Fn(([q, sun, along]) => {
 },{q:'vec2', sun:'vec2', along:'float', return:'vec3'})
 
 /* Then what is seen of it. */
-export const stranded = kept(['foamMap','brookFoam','flood','surgeMap','surging'],slots => {
+export const ribbons = kept(['foamMap','brookFoam','flood','surgeMap','surging'],slots => {
   const foamMap = map(slots.foamMap), {seaward} = waves(slots), onBeach = strandOn(foamMap,tideMetre,1), inStream = strandOn(map(slots.brookFoam),courseMetre,.5)
   return {
+    kept:true,
     foamOverStep,
     foamOnSea:Fn(([p, s, edge, amount, wave, time, sunny]) => {
       const q = onTide(s,p.y).toVar()

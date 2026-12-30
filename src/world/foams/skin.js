@@ -1,4 +1,4 @@
-import { growSkin } from './skinned.js'
+import { growSkin } from '../../shading/foams/skin.js'
 import { tide, tideShader } from './tide.js'
 
 /*

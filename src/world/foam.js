@@ -102,7 +102,7 @@ export const foam = {
   set choice(name) {
     if (name === chosen || !foams[name]) return
     // Not every graphics card can keep numbers in a picture.
-    if (foams[name].makes && !(world && ['float','half_float'].some(kind => world.renderer.extensions.has(`EXT_color_buffer_${kind}`)))) return
+    if (foams[name].makes && !(world && (world.renderer.isWebGPURenderer || ['float','half_float'].some(kind => world.renderer.extensions.has(`EXT_color_buffer_${kind}`))))) return
     living?.clear()
     chosen = name
     living = foams[name].makes?.(world) ?? null
