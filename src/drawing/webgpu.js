@@ -124,7 +124,7 @@ export async function webgpu(asked) {
     let camera = null
     Object.defineProperty(builder,'camera',{get:() => camera,set(value) { camera = value && Object.create(value,{isOrthographicCamera:{value:false}}) }})
     // Ours are also compared inside branches, and in vertex shaders, where only the plain way is allowed.
-    if (!over) builder.generateTextureCompare = (_, name, at, depth) => `textureSampleCompareLevel( ${name}, ${name}_sampler, ${at}, ${depth} )`
+    builder.generateTextureCompare = (_, name, at, depth) => over ? `textureLod( ${name}, vec3( ${at}, ${depth} ), 0. )` : `textureSampleCompareLevel( ${name}, ${name}_sampler, ${at}, ${depth} )`
     const build = builder.build
     builder.build = function (...how) {
       const built = build.apply(this,how)

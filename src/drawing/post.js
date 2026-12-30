@@ -33,7 +33,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   frame.depthTexture.format = THREE.DepthStencilFormat
   frame.samples = coarse ? 2 : 4
   // Only the finished depth is read. A phone would otherwise write all of its samples to memory for nothing.
-  frame.storeMultisampledDepthBuffer = false
+  // But WebGPU has no finished depth, and reads the samples themselves.
+  frame.storeMultisampledDepthBuffer = !!renderer.backend?.isWebGPUBackend
   const finished = target(false), focused = target(false)
   const glows = [target(false),target(false)]
 
