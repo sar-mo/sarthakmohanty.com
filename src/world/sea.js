@@ -8,6 +8,7 @@ import { heavensShader } from './heavens.js'
 import { inside } from '../drawing/inside.js'
 import { skyShader } from './sky.js'
 import { above } from './burn.js'
+import { brineMaterial } from './brine.js'
 import { dimpleShader } from './rain.js'
 import { pressed, splashing } from './splash.js'
 import { field } from '../drawing/stencil.js'
@@ -274,12 +275,15 @@ export function sea(scene, sky, shore, sparks, coarse) {
     ...sky, ...shore.uniforms, ...swell.uniforms, ...foam.uniforms,
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)
   }
-  const material = new THREE.ShaderMaterial({
-    uniforms, fog:true, transparent:true, ...field,
+  const laid = {
+    transparent:true,
     // Colour is laid over what is below. Alpha marks puddles for the last pass,
     // so deep water wipes the mark and a thin film lets it through.
     blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor
+  }
+  let material = new THREE.ShaderMaterial({
+    uniforms, fog:true, ...laid, ...field,
     vertexShader:`
       #include <fog_pars_vertex>
       attribute float bed, fresh;
@@ -530,6 +534,12 @@ export function sea(scene, sky, shore, sparks, coarse) {
   })
 
   inside.wears(foam.wears(material))
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    window.brine = {old:material,neu:inside.wears(brineMaterial(laid,uniforms,scene,strip))}
+    if (!trial) material = window.brine.neu
+  }
 
   // Fine across the beach, coarse out at sea, and cut into lengths so that only
   // the stretch on screen is drawn.
