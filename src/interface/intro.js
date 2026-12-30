@@ -28,13 +28,15 @@ export function intro({calm, enter}) {
     return name.animate([{transform:'none'},{transform:`translate(${to.x-from.x}px,${to.y-from.y}px) scale(${to.width/from.width},${to.height/from.height})`}],
       {duration:1150,easing:'cubic-bezier(.6,0,.16,1)',fill:'forwards'}).finished.catch(() => {})
   }
-  // The eye that has been opening goes to where his is, and is his from there on.
+  // The head that has been waking goes to where his is, turned and tilted as his is, and is his from there on.
   // He may be on the move already, so it asks every time.
   let landing = null
   function land(dt) {
-    const {from, eye} = landing, t = landing.t = Math.min(1,landing.t+dt/1.2), k = smooth(Math.min(1,t/.65)), {x,y,wide} = eye()
-    lens.style.transform = `translate(${(x-from.x)*k}px,${(y-from.y)*k}px) scale(${1+(wide/from.wide-1)*k})`
-    lens.style.opacity = 1-smooth(Math.max(0,t-.6)/.4)
+    const {from, eye} = landing, t = landing.t = Math.min(1,landing.t+dt/1.2), k = smooth(Math.min(1,t/.65)), {x,y,across,down} = eye(), half = from.wide/2
+    // With his back to us there is no face to land on, so it only fades.
+    const seen = across.x*down.y-across.y*down.x > 0, to = (now, then) => now+((seen ? then/half : now)-now)*k
+    lens.style.transform = `matrix(${to(1,across.x)},${to(0,across.y)},${to(0,down.x)},${to(1,down.y)},${(x-from.x)*k},${(y-from.y)*k})`
+    lens.style.opacity = 1-smooth(Math.max(0,t-(seen ? .6 : 0))/(seen ? .4 : .3))
     if (t < 1) return
     landing = null
     loader.remove()
@@ -63,7 +65,7 @@ export function intro({calm, enter}) {
       loader.style.setProperty('--done',(all/100).toFixed(3))
       lens.setAttribute('aria-valuenow',Math.round(all))
     },
-    /* There is something to look at now. `eye` says where in the window his eye is, and how wide. */
+    /* There is something to look at now. `eye` says where in the window his eye is, and which way his face goes across and down. */
     ready(eye) {
       if (ready) return
       ready = true

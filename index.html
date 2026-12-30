@@ -123,18 +123,20 @@ body{--mist:#f3f0d8}body.night{--mist:#131c33}
 .loading #loader,#loader.leaving{visibility:visible;animation:wake .5s ease backwards}@media(pointer:fine){.loading #loader{animation-delay:1.1s}}
 @media(min-aspect-ratio:105/100){#loader{top:43%}}
 @keyframes wake{from{opacity:0}}
-#loader div{position:absolute;left:-30px;top:-30px;width:60px;height:60px}
-#loader div::before{content:'';position:absolute;inset:-46px;border-radius:50%;background:radial-gradient(closest-side,#ff5a4a99,#ff5a4a00);opacity:calc(.12 + .7*var(--done));transition:opacity .6s;animation:breathe 2.6s ease-in-out infinite alternate}
+#loader div{position:absolute;left:-18px;top:-18px;width:36px;height:36px}
+#loader div::before{content:'';position:absolute;inset:-40px;border-radius:50%;background:radial-gradient(closest-side,#ff5a4a99,#ff5a4a00);opacity:calc(.12 + .7*var(--done));transition:opacity .6s;animation:breathe 2.6s ease-in-out infinite alternate}
 @keyframes breathe{from{transform:scale(.86)}}
-#loader svg{position:absolute;width:100%;height:100%}
-#loader u{position:absolute;inset:12px;overflow:hidden}
+#loader svg{position:absolute;width:100%;height:100%;overflow:visible}.night #loader g{filter:brightness(.42)}
+/* The glow of his eye on his own face. */
+#loader div::after{content:'';position:absolute;inset:-26px;border-radius:50%;background:radial-gradient(closest-side,#ff244800 24%,#ff2448a8 38%,#ff365a00);opacity:calc(.85*var(--done));transition:opacity .6s}.night #loader div::after{opacity:var(--done)}
+#loader u{position:absolute;inset:14%;overflow:hidden}
 #loader i{position:absolute;left:0;right:0;height:50%;transition:transform .6s cubic-bezier(.3,.7,.2,1);will-change:transform}
-#loader i:first-child{top:0;background:linear-gradient(#a7a9cf 14px,#7b7ba6 0);transform:translateY(calc(-2px - 17px*var(--done)))}
-#loader i:last-child{bottom:0;background:linear-gradient(#c9cae6 0,#c9cae6 3px,#8d8eb8 0);transform:translateY(calc(2px + 17px*var(--done)))}
+#loader i:first-child{top:0;background:linear-gradient(#a7a9cf 78%,#7b7ba6 0);transform:translateY(calc(-6% - 96%*var(--done)))}
+#loader i:last-child{bottom:0;background:linear-gradient(#c9cae6 17%,#8d8eb8 0);transform:translateY(calc(6% + 96%*var(--done)))}
 #loader span{position:absolute;top:52px;left:-60px;width:120px;text-align:center;opacity:.72;transition:opacity .25s}
 .night #loader span,.night #error{color:#e4eaff}
 #loader.leaving span{opacity:0}#loader.leaving div::before{animation:none}
-.failed #loader{--done:-.12!important;animation:none}.failed #loader span{visibility:hidden}.failed #loader div::before{opacity:0}
+.failed #loader{--done:-.12!important;animation:none}.failed #loader span{visibility:hidden}.failed #loader div::before,.failed #loader div::after{opacity:0}
 @media(prefers-reduced-motion:reduce){#loader div::before{animation:none}}@media(prefers-reduced-motion:reduce) and (pointer:fine){.loading #loader{animation:wake .01s 1.1s backwards!important}}
 #intro{position:fixed;inset:0;display:flex;align-items:flex-end;padding:0 clamp(20px,4vw,64px) clamp(56px,11vh,120px);cursor:pointer;visibility:hidden;text-shadow:0 0 2px #f6f2d8,0 0 6px #f6f2d8d0,0 0 16px #f6f2d8b0}
 .intro #intro,.leaving #intro{visibility:visible}.night #intro{color:#e4eaff;text-shadow:0 0 3px #101a35c0,0 0 12px #101a35a0}
@@ -162,7 +164,7 @@ nav{z-index:2}
 <body class="intro loading"><script>/* Night or day before anything has arrived, by the same clock as sky.js. */
 {const d=new Date,q=new URLSearchParams(location.search).get('hour'),h=q&&q>=0&&q<=24?+q:d.getHours()+d.getMinutes()/60,s=Math.cos((d.getMonth()+d.getDate()/31+.35)/6*Math.PI);if(h<6.05+.9*s||h>18.6-1.2*s)document.body.classList.add('night')}</script>
 <div id="veil"></div>
-<div id="loader"><div role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path fill="#8586b0" d="M-44-50H44L50-44V44L44 50H-44L-50 44V-44z"/><path fill="#9a9cc4" d="M-50-44L-38-38V38L-50 44z"/><path fill="#dcddf4" d="M-44-50H44L38-38H-38L-50-44z"/><path fill="#6f6f9c" d="M-50 44L-38 38H38L44 50H-44z"/><path fill="#3a2f4c" d="M-34-34H34V34H-34z"/><path fill="#f2473f" d="M-30-30H30V30H-30z"/><path fill="#ff8a3c" d="M-21-21H21V21H-21z"/><path fill="#ffe25e" d="M-14-14H14V14H-14z"/></svg><u><i></i><i></i></u></div><span role="status">Loading</span></div>
+<div id="loader"><div role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><svg viewBox="-50 -50 100 100" aria-hidden="true"><g><path stroke="#dcdcf2" stroke-width="4" d="M-38-104L-55-183"/><path fill="#9a99c6" d="M-86.8 -103.8H-26.4V-75.5H-86.8z"/><path fill="#9a99c6" d="M26.4 -103.8H86.8V-75.5H26.4z"/><path fill="#c8c8e6" d="M-86.8 -103.8H-26.4V-98.1H-86.8z"/><path fill="#c8c8e6" d="M26.4 -103.8H86.8V-98.1H26.4z"/><path fill="#9ea0c8" d="M-121.7 -52.8H-107.5V75.5H-121.7z"/><path fill="#9ea0c8" d="M107.5 -52.8H121.7V75.5H107.5z"/><path fill="#4b2c3c" d="M-109.4 -49.1H-92.5V75.5H-109.4z"/><path fill="#4b2c3c" d="M92.5 -49.1H109.4V75.5H92.5z"/><path fill="#b2b3d6" d="M-142.5 -63.2H-95.3V-13.2H-142.5z"/><path fill="#b2b3d6" d="M95.3 -63.2H142.5V-13.2H95.3z"/><path fill="#d9daf0" d="M-142.5 -63.2H-95.3V-57.5H-142.5z"/><path fill="#d9daf0" d="M95.3 -63.2H142.5V-57.5H95.3z"/><circle fill="#77749f" cx="-128" cy="-46" r="6"/><circle fill="#77749f" cx="-128" cy="-26" r="6"/><circle fill="#77749f" cx="-109" cy="-46" r="6"/><circle fill="#77749f" cx="-109" cy="-26" r="6"/><circle fill="#77749f" cx="128" cy="-46" r="6"/><circle fill="#77749f" cx="128" cy="-26" r="6"/><circle fill="#77749f" cx="109" cy="-46" r="6"/><circle fill="#77749f" cx="109" cy="-26" r="6"/><path fill="#c3bcdf" d="M-93.4 -78.3H93.4V79.2H-93.4z"/><path fill="#ece9fb" d="M-93.4 -78.3H-84.9V79.2H-93.4z"/><path fill="#ece9fb" d="M84.9 -78.3H93.4V79.2H84.9z"/><path fill="#ece9fb" d="M-93.4 -78.3H93.4V-74.5H-93.4z"/></g><path fill="#8f1c33" d="M-50 -50H50V50H-50z"/><path fill="#d52a40" d="M-40.6 -41.5H40.6V41.5H-40.6z"/><path fill="#ffe84c" d="M-32.1 -33H32.1V32.1H-32.1z"/></svg><u><i></i><i></i></u></div><span role="status">Loading</span></div>
 <section id="intro"><div class="words"><h1><span>Hi, I’m </span><b>Sarthak</b><span>.</span></h1><p>I do machine learning at Google in San Francisco.</p><button type="button" disabled>Loading</button></div></section>
 <header><div><b>Sarthak</b><span> Mohanty</span></div></header>
 <button id="sound" type="button" aria-pressed="true" aria-label="Turn sound off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.300L12 18.500v-13L7.300 9.500z"/><path class="waves" d="M15.300 9.200a4 4 0 0 1 0 5.600M17.900 6.700a7.500 7.500 0 0 1 0 10.600"/><path class="off" d="M16 9.700l4.600 4.600M20.600 9.700 16 14.300"/></svg></button>

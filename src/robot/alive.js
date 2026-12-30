@@ -34,7 +34,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // when it has something to be sorry for; the rest of the time it is busy.
   const elsewhere = () => viewYaw+either(between(.9,2))
 
-  const look = {yaw:spring(yaw,3,.72), pitch:spring(0,3,.7), roll:spring(0,2.1,.55)}
+  // He looks up at whoever arrives from the start: the head on the loading screen turns into his.
+  const look = {yaw:spring(yaw,3,.72), pitch:spring(.5,3,.7), roll:spring(0,2.1,.55)}
   const body = {
     height:spring(0,2,.5), lean:spring(0,2,.7), neck:spring(0,2.4,.55), shift:spring(0,2,.75), eye:spring(1,3,.7)
   }
@@ -46,7 +47,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   let sill = null
   const atop = (target, x, y, z) => sill ? sill(target) : head.localToWorld(target.set(x,y,z))
   const perch = target => atop(target,-.1,.95,-.25)
-  const fixation = {yaw, pitch:0}
+  const fixation = {yaw, pitch:.5}
   const last = {}
   let regret = null
   // Flames it has tried for and cannot get at, by the fire they were then.
@@ -391,8 +392,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           // Someone has the controls.
           perk(1.2)
           body.eye.velocity += 26
-        } else {
-          if (now.clock > 1) last.greet ??= now.clock
+        } else if (now.clock > 1) {
+          last.greet ??= now.clock
           start('settle')
         }
       }

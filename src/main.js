@@ -298,8 +298,14 @@ let driven = false, dark = null, hummed = false, shown = 0
 const lens = new THREE.Vector3(), ahead = new THREE.Vector3()
 // Where in the window his eye is, and how wide.
 function eyeAt() {
-  ahead.copy(lens).project(camera)
-  return {x:(ahead.x+1)/2*innerWidth, y:(1-ahead.y)/2*innerHeight, wide:.62*camera.zoom*innerHeight/(camera.top-camera.bottom)}
+  // From the middle of his eye to the side and to the bottom of its frame.
+  const at = (x, y) => {
+    ahead.set(x,.39+y,-.82)
+    ;(head ?? player).localToWorld(ahead).project(camera)
+    return {x:(ahead.x+1)/2*innerWidth, y:(1-ahead.y)/2*innerHeight}
+  }
+  const eye = at(0,0), side = at(-.2465,0), low = at(0,-.2465)
+  return {...eye, across:{x:side.x-eye.x, y:side.y-eye.y}, down:{x:low.x-eye.x, y:low.y-eye.y}}
 }
 // How long the shore has been waiting for its turn.
 const draw = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
