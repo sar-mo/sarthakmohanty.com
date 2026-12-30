@@ -97,6 +97,9 @@ export function gait(scene, model, footing) {
   let pair = 0
   let stretch = 0
   let sag = 0
+  let perch = 0
+  // How far his legs hold his body away from where it would like to be.
+  const held = new THREE.Vector3(), free = new THREE.Vector3()
   let paw = null
   const spare = new THREE.Vector3()
   const quarter = Math.PI / 2
@@ -163,8 +166,12 @@ export function gait(scene, model, footing) {
 
     // Start a step only when a planted foot leaves its permitted radius.
     if (legs.every(leg => leg.progress === 1)) {
-      // Measured from where the foot should be right after landing.
-      const error = leg => leg === paw ? 0 : slip.copy(leg.target).addScaledVector(velocity, lead).distanceTo(leg.ankle.position)
+      // Measured from where the foot should be right after landing, which has to be a spot it can have.
+      const error = leg => {
+        if (leg === paw) return 0
+        footing?.(slip.copy(leg.target).addScaledVector(velocity, lead), position)
+        return Math.hypot(slip.x - leg.ankle.position.x, slip.z - leg.ankle.position.z)
+      }
       const a = Math.max(error(legs[0]), error(legs[1]))
       const b = Math.max(error(legs[2]), error(legs[3]))
       let stepping = []
@@ -204,7 +211,10 @@ export function gait(scene, model, footing) {
       }
       foot.lerpVectors(leg.start, leg.end, t * t * (3 - 2 * t))
       const from = Math.max(0, leg.start.y - height(leg.start.x, leg.start.z) - .185)
-      foot.y = height(foot.x, foot.z) + .185 + from * (1 - t) ** 2 + leg.lift * Math.sin(Math.PI * t)
+      foot.y = height(foot.x, foot.z) + .185 + from * (1 - t) ** 2
+      // No higher than the leg can fold.
+      const room = model.position.y + leg.socket.y - foot.y - Math.sqrt(Math.max(0, (lowerLength - upperLength + .04) ** 2 - (foot.x - model.position.x) ** 2 - (foot.z - model.position.z) ** 2))
+      foot.y += Math.min(leg.lift, Math.max(.05, room)) * Math.sin(Math.PI * t)
       leg.ankle.rotation.y += (heading - leg.ankle.rotation.y) * (1 - Math.exp(-25 * dt))
       lift += Math.sin(Math.PI * t) * .5 * leg.lift / .4
     }
@@ -217,11 +227,23 @@ export function gait(scene, model, footing) {
     const still = 1 - THREE.MathUtils.smoothstep(speed, .3, 1.4)
     sag += ((still ? Math.max(0, sag + stretch - 1.585) : 0) - sag) * (1 - Math.exp(-9 * dt))
     goal.y -= Math.min(.4, sag) * still
+    // With a foot right under him, uphill against a rock, he stands higher, or that leg would kick him up at every step.
+    let short = 0
+    for (const leg of legs) {
+      if (leg === paw) continue
+      slip.copy(leg.socket).applyAxisAngle(up, heading).add(goal)
+      const x = leg.end.x - slip.x, z = leg.end.z - slip.z, tall = lowerLength - upperLength + .16
+      if (leg.progress < 1 || !initialized) short = Math.max(short, Math.sqrt(Math.max(0, tall * tall - x * x - z * z)) - (goal.y - leg.end.y))
+      else short = Math.max(short, Math.sqrt(Math.max(0, tall * tall - (leg.ankle.position.x - slip.x) ** 2 - (leg.ankle.position.z - slip.z) ** 2)) - (goal.y - leg.ankle.position.y))
+    }
+    perch += (short - perch) * (1 - Math.exp(-(short > perch ? 14 : 4) * dt)) * (1 - calm) - perch * calm
+    goal.y += perch
     if (!initialized) {
       lastGoal.copy(goal)
       model.position.copy(goal)
       initialized = true
     }
+    model.position.sub(held)
     const stable = Math.max(k2, dt * dt / 2 + dt * k1 / 2, dt * k1)
     axis.subVectors(goal, lastGoal).multiplyScalar(k3 / dt).add(goal)
     axis.sub(model.position).addScaledVector(bodyVelocity, -k1)
@@ -266,6 +288,8 @@ export function gait(scene, model, footing) {
     }
 
     // Respect both full extension and the folded limit during diagonal turns.
+    free.copy(model.position)
+    model.position.add(held)
     for (let pass = 0; pass < 8; pass++) {
       for (const leg of legs) {
         axis.copy(leg.socket).applyQuaternion(model.quaternion).add(model.position).sub(leg.ankle.position)
@@ -274,6 +298,11 @@ export function gait(scene, model, footing) {
         if (span !== allowed) model.position.addScaledVector(axis.normalize(), allowed - span)
       }
     }
+    // Let go of slowly, and never snapped into: his legs give a little instead.
+    spare.subVectors(model.position, free)
+    axis.copy(held).lerp(spare, 1 - Math.exp(-(spare.lengthSq() > held.lengthSq() ? 30 : 8) * dt))
+    held.copy(spare).add(axis.sub(spare).clampLength(0, .07))
+    model.position.copy(free).add(held)
     for (const leg of legs) {
       const hip = leg.thigh.position.copy(leg.socket).applyQuaternion(model.quaternion).add(model.position)
       const foot = leg.ankle.position
@@ -304,8 +333,8 @@ export function gait(scene, model, footing) {
   update.settle = () => {
     initialized = false
     paw = null
-    for (const v of [velocity,bodyVelocity,smooth,push]) v.set(0,0,0)
-    yawing = sag = stretch = 0
+    for (const v of [velocity,bodyVelocity,smooth,push,held]) v.set(0,0,0)
+    yawing = sag = perch = stretch = 0
     for (const leg of legs) leg.progress = 1
   }
   return Object.assign(update,{limbs, feet:legs.map(leg => leg.ankle.position), knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
