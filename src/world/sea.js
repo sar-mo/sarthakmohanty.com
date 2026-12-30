@@ -12,7 +12,7 @@ import { dimpleShader } from './rain.js'
 import { pressed, splashing } from './splash.js'
 import { field } from '../drawing/stencil.js'
 import { rows } from '../drawing/rows.js'
-import { either } from '../nodes/trial.js'
+import { either, made } from '../nodes/trial.js'
 
 // The strip of beach that remembers things: from far up the sand to the edge of
 // the world, along the whole coast. Measured across from the usual waterline.

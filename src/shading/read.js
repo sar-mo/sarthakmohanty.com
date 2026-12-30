@@ -1,5 +1,5 @@
-import { DepthTexture, LessEqualCompare, Matrix4, Texture, Vector2, Vector3, Vector4 } from 'three/webgpu'
-import { Fn, clamp, cos, dot, float, floor, fract, int, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, select, sin, step, texture, textureSize, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { DepthTexture, LessEqualCompare, Matrix4, RenderTarget, Texture, Vector2, Vector3, Vector4 } from 'three/webgpu'
+import { Fn, clamp, cos, dot, float, floor, fract, int, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, select, sin, step, texture, textureSize, uniform, uniformArray, uniformTexture, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { byHand } from '../drawing/shadows.js'
 
 /*

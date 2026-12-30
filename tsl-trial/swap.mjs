@@ -1,6 +1,5 @@
 // What all of it costs: one page, one frozen picture, everything in GLSL and then in nodes, taking turns.
 // ALONE=1 ROOT=<worktree> node swap.mjs <lap|hand> <hour> [meadow,pond,beach]   NULL=1: GLSL against itself, to see how far to trust it
-import "/private/tmp/claude-501/s/822615949901/scratchpad/gate.mjs"
 import {readFileSync} from 'node:fs'
 const root=process.env.ROOT,[size,hour,where='meadow,pond,beach']=process.argv.slice(2),{source}=await import(root+'/tests/server.js'),{browser,sizes}=await import(root+'/tests/browser.js')
 setTimeout(()=>{console.log('gave up');process.exit(1)},150000)

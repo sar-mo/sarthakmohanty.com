@@ -12,9 +12,7 @@ import { fineStalk, poppy, skyward, stalk, susan, tulip } from './blooms.js'
 import { near, nearing } from './near.js'
 import { rows } from '../drawing/rows.js'
 import { inside } from '../drawing/inside.js'
-import { skyward as openly } from '../shading/skyward.js'
-import { either } from '../nodes/trial.js'
-import { dampNodes } from '../nodes/damp.js'
+import { either, made } from '../nodes/trial.js'
 
 export function meadow(scene, sky) {
   let seed = 35
