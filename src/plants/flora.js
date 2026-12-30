@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
-import { charred, regrow } from '../world/burn.js'
 import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { rows } from '../drawing/rows.js'
@@ -42,7 +41,7 @@ export function flora(scene, burn, sky, trail) {
    * as the meadow's own flowers, so whoever likes those likes these.
    */
   function stalk(x, y, z, tip, flex, i) {
-    let vx = 0, vz = 0, age = Infinity
+    let vx = 0, vz = 0
     const lean = leans[i], length = tip.y-y
     return {
       x, y, z, length, health:1, load:0,
@@ -57,9 +56,8 @@ export function flora(scene, burn, sky, trail) {
         this.load = load
         vx += change*dx*5; vz += change*dz*5
       },
-      burn(delay) { age = this.health < .5 ? .3 : -delay },
       update(dt, now, squall, wind) {
-        if (age < regrow.end+1) { age += dt; this.health = 1-charred(age) } else this.health = 1
+        this.health = burn.fresh ? 1-burn.at(x,z) : 1
         const swell = .07+.06*Math.sin(now*.31+x*.3)+.05*Math.sin(now*1.9-x*1.2+z*.45)
         const gx = wind.x*(swell+squall*(.55+.12*Math.sin(now*14+x*2)))+this.load*.5, gz = wind.z*(swell+squall*.55)+this.load*.22
         // Heavier with someone on it, so it swings more slowly.

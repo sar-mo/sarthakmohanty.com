@@ -1,5 +1,6 @@
 import { Fn, If, abs, clamp, dot, float, ivec2, length, max, select, smoothstep, sub, vec2, vec3 } from 'three/tsl'
 import { fetch, kept, live, map } from './read.js'
+import { burnt, regrow } from '../world/burn.js'
 
 /* Fire and what it leaves. burn.js has the same sums for the page: change both. */
 export const burning = kept(['scorch','clock','singed','blast','blastAge','blastLight','blastPush'],slots => {
@@ -7,14 +8,14 @@ export const burning = kept(['scorch','clock','singed','blast','blastAge','blast
     blastAge = live(slots.blastAge,'float'), blastLight = live(slots.blastLight,'float'), blastPush = live(slots.blastPush,'float')
   // x: seconds since ignition, y: strength.
   const burnAt = Fn(([p]) => {
-    If(singed.lessThan(.5).or(max(abs(p.x),abs(p.y)).greaterThan(48.8)),() => {
+    If(singed.lessThan(.5).or(max(abs(p.x),abs(p.y)).greaterThan(burnt.size/2-.2)),() => {
       return vec2(99,0)
     })
-    const cell = fetch(scorch,ivec2(clamp(p.div(98).add(.5).mul(836),vec2(0),vec2(835)))).xy.toVar()
+    const cell = fetch(scorch,ivec2(clamp(p.div(burnt.size).add(.5).mul(burnt.cells),vec2(0),vec2(burnt.cells-1)))).xy.toVar()
     return vec2(clock.sub(cell.x),select(clock.lessThan(cell.x),0,cell.y))
   },{p: 'vec2',return: 'vec2'})
   const charred = Fn(([age]) => {
-    return smoothstep(0,.3,age).mul(sub(1,smoothstep(16.5,22.5,age)))
+    return smoothstep(0,.3,age).mul(sub(1,smoothstep(regrow.start,regrow.end,age)))
   },{age: 'float',return: 'float'})
   const fromBeam = Fn(([p]) => {
     const ab = blast.zw.sub(blast.xy).toVar()

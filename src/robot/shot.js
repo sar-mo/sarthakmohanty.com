@@ -20,10 +20,7 @@ export function shot({camera, watcher, burn, sparks, flowers, edge, flock, glowi
     burn.uniforms.blastPush.value = 1
     for (const flower of flowers) {
       const [along,across] = beside(flower)
-      const struck = hit ? Math.hypot(flower.x-hit.x,flower.z-hit.z) : Infinity
-      if (along > .4 && along < length && Math.abs(across) < .72 || struck < 1.7) flower.burn(.05+Math.abs(across)*.35)
-      else if (along > -1 && along < length+1 && Math.abs(across) < 4) {
-        // The rest just get blown sideways.
+      if (along > -1 && along < length+1 && Math.abs(across) < 4) {
         const push = Math.sign(across)*7*Math.exp(-Math.abs(across)*.7)
         flower.nudge(direction.z*push,-direction.x*push)
       }

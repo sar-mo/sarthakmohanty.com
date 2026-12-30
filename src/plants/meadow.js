@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from '../world/terrain.js'
 import { streambed } from '../world/streambed.js'
 import { solid } from '../drawing/stencil.js'
-import { charred, regrow } from '../world/burn.js'
 import { cropped, within } from './plot.js'
 import { boulderSpots, cobble, hewn } from './boulders.js'
 import { fineStalk, poppy, stalk, susan, tulip } from './blooms.js'
@@ -13,7 +12,7 @@ import { inside } from '../drawing/inside.js'
 import { dampNodes } from '../nodes/damp.js'
 import { skyward } from '../shading/skyward.js'
 
-export function meadow(scene, sky) {
+export function meadow(scene, sky, burn) {
   let seed = 35
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const transform = new THREE.Object3D()
@@ -170,7 +169,7 @@ export function meadow(scene, sky) {
     const petal = new THREE.Color(color)
     const tone = new THREE.Color()
     const ash = new THREE.Color('#1c1517')
-    let age = Infinity
+    let black = 0
     const tilt = new THREE.Vector3()
     const velocity = new THREE.Vector3()
     const tip = new THREE.Vector3()
@@ -186,11 +185,6 @@ export function meadow(scene, sky) {
     }
     const bloomer = {
       x, y, z, length, color, top, health:1, slots:[[0,index],[kind+1,slot]],
-      burn(delay) {
-        // Still black: keep it that way and start the regrowth over.
-        age = bloomer.health < .5 ? .3 : -delay
-        moving.add(bloomer)
-      },
       nudge(dx,dz) {
         velocity.x += dx
         velocity.z += dz
@@ -199,11 +193,9 @@ export function meadow(scene, sky) {
       update(dt) {
         velocity.addScaledVector(tilt,-130*dt).multiplyScalar(Math.exp(-3.2*dt))
         tilt.addScaledVector(velocity,dt)
-        age += dt
-        const burnt = charred(age)
-        bloomer.health = 1-burnt
-        if (tilt.lengthSq()+velocity.lengthSq() < .00002 && age > regrow.end+1) {
-          bloomer.health = 1
+        black = burn.at(x,z)
+        bloomer.health = 1-black
+        if (tilt.lengthSq()+velocity.lengthSq() < .00002) {
           tilt.set(0,0,0)
           velocity.set(0,0,0)
           moving.delete(bloomer)
@@ -215,14 +207,14 @@ export function meadow(scene, sky) {
         transform.updateMatrix()
         stems.setMatrixAt(index,transform.matrix)
         top(transform.position)
-        // The bloom opens last.
-        const bloom = Math.max(.02,age < 1 ? 1-.75*burnt : (bloomer.health-.45)/.55)
+        // The bloom goes first, and opens last.
+        const bloom = Math.max(.02,(bloomer.health-.45)/.55)
         transform.quaternion.multiply(facing)
         transform.scale.copy(held).multiplyScalar(bloom)
         transform.updateMatrix()
         petals.setMatrixAt(slot,transform.matrix)
-        stems.setColorAt(index,tone.set('#ffffff').lerp(ash,burnt))
-        petals.setColorAt(slot,tone.copy(petal).lerp(ash,burnt))
+        stems.setColorAt(index,tone.set('#ffffff').lerp(ash,black))
+        petals.setColorAt(slot,tone.copy(petal).lerp(ash,black))
         for (const [which,id] of bloomer.slots) {
           changed(whole[which].instanceMatrix,id)
           changed(whole[which].instanceColor,id)
@@ -351,7 +343,13 @@ export function meadow(scene, sky) {
   gravel.receiveShadow = true
   scene.add(gravel)
   transform.rotation.set(0,0,0)
-  return {rocks, large, standing, flowers, update(dt) { for (const flower of moving) flower.update(dt); closeups() }}
+  // Others are added to `flowers` later, and look after themselves.
+  const own = [...flowers]
+  return {rocks, large, standing, flowers, update(dt) {
+    if (burn.fresh) for (const flower of own) if (1-burn.at(flower.x,flower.z) !== flower.health) moving.add(flower)
+    for (const flower of moving) flower.update(dt)
+    closeups()
+  }}
 }
 
 // The loose stones along the stream, for whoever is small enough to walk into one.

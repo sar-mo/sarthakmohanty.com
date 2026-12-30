@@ -420,10 +420,8 @@ export function hibiscus(world) {
     tremble(from,clamp(2.4-near*.3,0,1.6))
     let some = near < 4 ? 2 : 0
     for (const site of sites) {
-      if (beamed(site.at) < .62) { site.lost = 1.1; site.fall = 0 }
-      else if (some && site.health >= 1 && Math.max(site.open,site.wilt) > .4 && Math.random() < .5) { some--; site.fall = between(.03,.4); site.blown = {x:from.x,z:from.z} }
+      if (some && site.health >= 1 && Math.max(site.open,site.wilt) > .4 && Math.random() < .5) { some--; site.fall = between(.03,.4); site.blown = {x:from.x,z:from.z} }
     }
-    for (const rag of loose) if (beamed(rag.at) < .7) rag.going = rag.scorched = true
   }})
 
   /* ---- Every frame ---- */
@@ -448,6 +446,7 @@ export function hibiscus(world) {
         // The next bud was already waiting behind it.
         Object.assign(site,{open:0,wilt:0,show:0,grow:.05,health:early ? 0 : .3,blown:null,day:next,worn:Math.random()})
       }
+      if (burn.fresh && burn.caught(site.at.x,site.at.z,dt) > .5) { site.lost = 1.1; site.fall = 0 }
       if (site.lost && (site.lost -= dt) <= 0) Object.assign(site,{lost:0,open:0,wilt:0,show:0,grow:0,day:next,health:-(regrow.end+between(4,18))/75})
       if (site.health < 1) site.health = Math.min(1,site.health+dt/75)
       const w = wanted(site), well = clamp(site.health,0,1), ready = smooth(well,.75,1), pace = dt/(8+7*site.late)
@@ -478,6 +477,7 @@ export function hibiscus(world) {
     for (let i = loose.length-1; i >= 0; i--) {
       const rag = loose[i]
       carry(rag,dt,time)
+      if (burn.fresh && burn.caught(rag.at.x,rag.at.z,dt) > .5) rag.going = rag.scorched = true
       // Curls up where it lies, and fades into the ground in a day or so.
       if (rag.state !== 'fall' && !rag.petal) { rag.open = Math.max(0,rag.open-dt/22); rag.wilt = Math.min(1,rag.wilt+dt/34) }
       const fade = rag.going || rag.petal && rag.age > 70 ? 1 : smooth(clock-rag.born,20,44)
@@ -556,7 +556,7 @@ export function hibiscus(world) {
       if (dew.value > .4 && (drop -= dt) < 0) { drop = between(3,11); drip(sites[Math.floor(Math.random()*sites.length)]) }
       // Far off, once a second is enough.
       slow += dt
-      if (d < 24 || slow > 1) { tend(Math.min(slow,1),time); slow = 0 }
+      if (d < 24 || slow > 1) { tend(Math.min(slow,1.1),time); slow = 0 }
       if ((visit -= dt) < 0) { visit = between(25,70); invite() }
       bees.update(dt,time,hour,gust)
     }

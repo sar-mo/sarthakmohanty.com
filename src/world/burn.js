@@ -24,7 +24,7 @@ export function burnField() {
   const map = new THREE.DataTexture(data,cells,cells,THREE.RGFormat,THREE.FloatType)
   map.needsUpdate = true
   const clock = {value:0}
-  let last = -Infinity
+  let last = -Infinity, scar = null
   const uniforms = {
     scorch:{value:map}, clock,
     // Whether there is any use in looking at the map. Most of the time nothing has burnt,
@@ -35,11 +35,14 @@ export function burnField() {
     blastPush:{value:1}
   }
 
+  // Where a spot is kept, or -1 if it is off the map.
+  function cellAt(x, z) {
+    const column = Math.floor((x/size+.5)*cells), row = Math.floor((z/size+.5)*cells)
+    return column < 0 || row < 0 || column >= cells || row >= cells ? -1 : (row*cells+column)*2
+  }
   function touch(x, z, birth, strength) {
-    const column = Math.floor((x/size+.5)*cells)
-    const row = Math.floor((z/size+.5)*cells)
-    if (column < 0 || row < 0 || column >= cells || row >= cells) return
-    const i = (row*cells+column)*2
+    const i = cellAt(x,z)
+    if (i < 0) return
     const now = uniforms.clock.value
     const age = now-data[i]
     if (data[i+1] && age < .5) {
@@ -54,6 +57,20 @@ export function burnField() {
 
   return {
     uniforms,
+    /* Whether anything is black, or was a moment ago. If not, nobody needs to ask. */
+    get fresh() { return uniforms.singed.value > 0 },
+    /* The last line that was burnt: {from, direction, length, at}. */
+    get scar() { return scar },
+    /* How black it is here now, from 0 to 1. The shaders work it out in the same way. */
+    at(x, z) {
+      const i = cellAt(x,z)
+      return i < 0 || !data[i+1] ? 0 : charred(clock.value-data[i])*smooth(.12,.5,data[i+1])
+    },
+    /* How hard the fire hit this spot, if it got here in the last `dt` seconds. */
+    caught(x, z, dt) {
+      const i = cellAt(x,z), age = i < 0 ? -1 : clock.value-data[i]
+      return age >= 0 && age < dt ? smooth(.12,.5,data[i+1]) : 0
+    },
     /* A small breath of air, outward from one spot. It gives way to anything bigger. */
     breathe(x, z) {
       if (uniforms.blastPush.value === 1 && uniforms.blastAge.value < .8) return
@@ -65,6 +82,7 @@ export function burnField() {
     line(from, direction, length) {
       const now = last = uniforms.clock.value
       const cell = size/cells
+      scar = {from:from.clone(),direction:direction.clone(),length,at:now}
       for (let s = .5; s < length; s += cell*.7) {
         const x = from.x+direction.x*s
         const z = from.z+direction.z*s

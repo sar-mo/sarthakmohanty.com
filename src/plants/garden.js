@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { plot, posts, webSpan, scarecrow as stand, inPlot, inRow, dugTo } from './plot.js'
-import { charred } from '../world/burn.js'
 import { post } from './meadow.js'
 import { facets, backed } from '../drawing/facets.js'
 import { smooth, spoke, soot, vegetables } from './crops.js'
@@ -327,13 +326,7 @@ export function garden(world) {
   obstacles.push(scarecrow.obstacle)
 
   /* ---- Keeping it all going ---- */
-  // Fire is kept as a picture of the ground; look up one spot in it.
-  const {scorch, clock} = burn.uniforms
-  const burnt = at => {
-    const {data, width} = scorch.value.image
-    const i = 2*(Math.floor((at.z/90+.5)*width)*width+Math.floor((at.x/90+.5)*width))
-    return data[i+1] ? charred(clock.value-data[i])*smooth(.12,.5,data[i+1]) : 0
-  }
+  const {clock} = burn.uniforms, burnt = ({x, z}) => burn.at(x,z)
   const creak = force => {
     if (force < .35 || gate.quiet > 0) return
     gate.quiet = 3

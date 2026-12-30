@@ -57,7 +57,7 @@ function stem() {
  * now and then a bit of their silk starts another somewhere else.
  */
 export function fireweed(world) {
-  const {scene, burn, life:living, zoo, robot, wind, obstacles = [], flock} = world
+  const {scene, burn, zoo, robot, wind, obstacles = [], flock} = world
   const plants = [], coming = [], spires = []
   const geometry = stem()
   const lists = ['root','stage','bend'].map(name => {
@@ -102,26 +102,18 @@ export function fireweed(world) {
     return plant
   }
 
-  /* ---- After a shot ---- */
-  const {shot} = living
-  let calm = 0
-  living.shot = (origin, direction, length) => {
-    shot(origin,direction,length)
-    for (const plant of plants) {
-      const s = clamp((plant.x-origin.x)*direction.x+(plant.z-origin.z)*direction.z,0,length)
-      if (Math.hypot(plant.x-origin.x-direction.x*s,plant.z-origin.z-direction.z*s) < .7) { plant.health = 0; plant.burnt = 1.2 }
-    }
+  /* ---- After a fire ---- */
+  let calm = 0, scar = null
+  function follow({from:origin, direction, length}) {
     // Often nothing comes, and never again so soon after the last time.
     const crowd = plants.length+coming.length
     if (calm > 0 || Math.random() > .5*(1-crowd/most)) return
-    const {data,width} = burn.uniforms.scorch.value.image
     const middle = between(1.5,Math.max(2,length-1)), many = 2+Math.floor(Math.random()**2*3)
     for (let i = 0, found = 0; i < 24 && found < many && plants.length+coming.length < most; i++) {
       const s = clamp(middle+between(-2.4,2.4),1,length), w = between(-.6,.6)
       const x = origin.x+direction.x*s-direction.z*w, z = origin.z+direction.z*s+direction.x*w
       // Only where the fire really went: the map has the shape of the scar.
-      const cell = (Math.floor((z/90+.5)*width)*width+Math.floor((x/90+.5)*width))*2+1
-      if (!(data[cell] > .4) || !suits(x,z)) continue
+      if (!burn.at(x,z) || !suits(x,z)) continue
       coming.push({x,z,wait:regrow.start+between(-4,2)})
       found++
       calm = 45
@@ -166,12 +158,15 @@ export function fireweed(world) {
     spires, plants, coming, sow,
     update(dt, time) {
       calm -= dt
+      // It takes a moment until all of it has burnt.
+      if (burn.scar !== scar && burn.uniforms.clock.value-burn.scar.at > 1.3) follow(scar = burn.scar)
       for (let i = coming.length-1; i >= 0; i--) if ((coming[i].wait -= dt) < 0) { sow(coming[i]); coming.splice(i,1); trouble = true }
       for (const bit of drifting) if (bit.group.visible) drift(bit,dt,time)
       spires.length = 0
       for (let i = plants.length-1; i >= 0; i--) {
         const plant = plants[i]
         plant.age += dt*plant.haste
+        if (burn.fresh && burn.caught(plant.x,plant.z,dt) > .5) { plant.health = 0; plant.burnt = 1.2 }
         if (plant.burnt && (plant.burnt -= dt) <= 0 || plant.age > life.gone) { plants.splice(i,1); trouble = true }
       }
       geometry.instanceCount = plants.length
