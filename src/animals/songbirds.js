@@ -342,9 +342,10 @@ export function songbirds(world) {
         if (b.fold) b.rise -= 5.5*dt
         else b.rise += (-b.bob*26-b.rise*7+(cruising ? 1.6 : 0))*dt
         b.bob += b.rise*dt
-        if (left < 1.5) b.bob *= Math.exp(-9*dt)
-        const dx = ahead.x-spot.x, dz = ahead.z-spot.z, dy = ahead.y+b.bob-b.at.y
-        b.at.set(ahead.x,ahead.y+b.bob,ahead.z)
+        // Whatever is left of it is gone by the time the feet touch.
+        const bob = b.bob*Math.min(1,left/1.5)
+        const dx = ahead.x-spot.x, dz = ahead.z-spot.z, dy = ahead.y+bob-b.at.y
+        b.at.set(ahead.x,ahead.y+bob,ahead.z)
         if (dx*dx+dz*dz > 1e-7) b.face = Math.atan2(dx,dz)
         const flare = !s.air && left < .75
         const climb = clamp(dy/Math.max(.004,Math.hypot(dx,dz)),-1.2,1.2)
