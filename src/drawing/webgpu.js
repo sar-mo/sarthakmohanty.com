@@ -165,7 +165,7 @@ export async function webgpu(asked) {
         const text = this[stage]
         // What is put right above goes by how three writes it. When that changes nothing would say so.
         if (/v_positionViewDirection = /.test(text) && !/\[ 2 \]\[ 3 \] == 0/.test(text)) console.error('webgpu.js: the way to the eye is written in some other way now')
-        if (!over && /[^=] array<[^>]+>? ?, \d+ >\( (?!vec[234]<[fiu]32>\( [a-z]|[a-z])/.test(text.replace(/const table\d+ = .*/g,'').replace(/^.*(?:var|let|const) \w+.*$/gm,''))) console.error('webgpu.js: a table of numbers is still written out where it is read')
+        if (!over && /array< (vec[234]<)?[fiu]32>?, \d+ >\( (vec[234]<[fiu]32>\( )?[-\d.]+/.test(text.replace(/\nconst table\d+ = .*/g,''))) console.error('webgpu.js: a table of numbers is still written out where it is read')
       }
       return built
     }
@@ -177,6 +177,9 @@ export async function webgpu(asked) {
   // on meanwhile. What is not there yet is left out of the picture. `compileAsync` would only see to
   // what is in the picture, and not to its shadows or to what is done to it afterwards.
   const pipelines = renderer._pipelines, get = pipelines.getForRender
+  // Three throws away what nothing uses just then, and going into his eyes and out again would build it anew
+  // each time. There are only so many: they go by their text.
+  pipelines._releasePipeline = pipelines._releaseProgram = () => {}
   let coming = null
   pipelines.getForRender = function (thing, promises = coming) { return get.call(this,thing,promises) }
   renderer.ahead = draw => {

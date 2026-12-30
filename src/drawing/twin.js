@@ -158,6 +158,23 @@ export function twin(renderer, scene, coarse) {
       for (const thing of [robot,...legs]) thing.traverse(part => part.layers.enable(his))
       scene.traverse(thing => { if (thing.isLight) { thing.layers.enable(his); thing.layers.enable(others) } })
     },
+    /* All that may ever stand in the water, wherever it is now, in one go. */
+    rehearse(eye) {
+      const things = [], {mask} = eye.layers
+      scene.traverse(thing => { if (thing.isMesh && !thing.material.transparent && thing.renderOrder >= -9) things.push([thing,thing.visible,thing.frustumCulled,thing.layers.mask]) })
+      for (const [thing] of things) {
+        thing.visible = true
+        thing.frustumCulled = false
+        thing.layers.enable(others)
+      }
+      draw(eye,around,others)
+      renderer.setRenderTarget(null)
+      eye.layers.mask = mask
+      for (const [thing,visible,frustumCulled,layers] of things) {
+        Object.assign(thing,{visible,frustumCulled})
+        thing.layers.mask = layers
+      }
+    },
     resize(width, height) { full.setSize(width,height); around.setSize(Math.ceil(width/2),Math.ceil(height/2)) },
     /* For whoever looks down at him from over there. */
     from(eye, time) {

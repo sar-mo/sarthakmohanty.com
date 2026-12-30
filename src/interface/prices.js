@@ -42,7 +42,8 @@ export async function prices({renderer, scene, post, draw, told}) {
   const {shadowMap} = renderer, shade = shadowMap.render
   parts.shadows = off => { shadowMap.render = off ? () => {} : shade }
   const {frame} = post, {samples} = frame
-  parts['smooth edges'] = off => { frame.samples = off ? 0 : samples; frame.dispose() }
+  // For WebGPU that would take shaders of its own.
+  if (!queue) parts['smooth edges'] = off => { frame.samples = off ? 0 : samples; frame.dispose() }
 
   const once = async () => {
     paint()

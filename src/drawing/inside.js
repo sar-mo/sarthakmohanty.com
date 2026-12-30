@@ -86,6 +86,13 @@ export const inside = {
           }
           renderer.setRenderTarget(null)
         }))
+        // What stands in the puddles is drawn into a picture of another kind, which takes others again.
+        waiting.push(renderer.ahead(() => {
+          const changed = on ? [] : [...worn]
+          for (const material of changed) dress(material,true)
+          post.own.rehearse(camera)
+          for (const material of changed) dress(material,false)
+        }))
         await within(Promise.all(waiting),20)
         small.dispose()
       }
