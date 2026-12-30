@@ -6,7 +6,7 @@ import { height } from '../../world/terrain.js'
  * His pile of stones.
  */
 export function stones({between, blink, either, flock, free, intent, jaw, look, now, pebbles, perk,
-  player, random, reach, rest, say, travel, view, viewYaw}) {
+  player, random, reach, rest, say, towards, travel, view, viewYaw}) {
   return {
     // Carry stones home in its jaw, one at a time, and balance them. It has no
     // hands, so all the care is in how it lowers its head.
@@ -47,7 +47,6 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
           yield* travel(goal.copy(stand),1.8,.1)
           intent.past = null
         }
-        const toward = point => Math.atan2(player.x-point.x,player.z-point.z)
         const up = new THREE.Vector3()
         try {
           intent.gaze = stone.position
@@ -60,13 +59,13 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
             if (!beside(stone.position)) return
             intent.eye = 1.15
             if (!(yield* travel(stand,3.4,.05))) return
-            intent.face = toward(stone.position)
+            intent.face = towards(stone.position)
             intent.fuss = true
             intent.neck = .08
             intent.roll = either(.14)
             yield* beat(.6)
             yield* creep(stone.position)
-            intent.face = toward(stone.position)
+            intent.face = towards(stone.position)
             // Down on its elbows, fingers out.
             intent.roll = intent.neck = 0
             intent.squint = true
@@ -142,11 +141,11 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
             // Over the top of the tower, stop, then down by its own weight.
             const slot = pebbles.placed()
             const seat = pebbles.seat(slot,new THREE.Vector3())
-            intent.face = toward(pile)
+            intent.face = towards(pile)
             intent.yaw = null
             intent.gaze = seat
             yield* creep(pile)
-            intent.face = toward(pile)
+            intent.face = towards(pile)
             intent.fuss = true
             intent.low = slot < 3
             const rise = high(seat.y)
@@ -183,7 +182,7 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
             jaw.rest()
             intent.eye = 1.15
             yield* retreat()
-            intent.face = toward(pile)
+            intent.face = towards(pile)
             yield* beat(.3)
             if (slot > 2 && random() < .16) {
               // So close.

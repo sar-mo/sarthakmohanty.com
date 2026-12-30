@@ -6,7 +6,7 @@ import { hull, roomAt } from '../../world/solids.js'
  * He has set the grass on fire again.
  */
 export function fire({ablaze, between, beyond, blink, body, dab, during, ease, either, elsewhere, intent, look, now,
-  obstacles, perk, player, random, rest, say, travel, view, viewYaw, visible}) {
+  obstacles, perk, player, random, rest, say, towards, travel, view, viewYaw, visible}) {
   // One foot, again and again on the same spot, the other three holding on. At
   // least so many, and after that until the thing is done. The foot is left
   // where it came down, for whoever asked to pick up again.
@@ -96,7 +96,7 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
           const out = () => !flame.burning || flame.seed !== mine
           // Somewhere with room to stand, a foot's reach from it: this side of it
           // if possible, and not where a boulder would hide the whole thing.
-          const from = Math.atan2(player.x-flame.x,player.z-flame.z)
+          const from = towards(flame)
           let best = Infinity
           for (let i = 0; i < 16; i++) {
             const angle = from+Math.ceil(i/2)*.39*(i%2 ? 1 : -1)
@@ -132,7 +132,7 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
             miss(flame,4)
             continue
           }
-          intent.face = Math.atan2(player.x-flame.x,player.z-flame.z)
+          intent.face = towards(flame)
           // Pulls up too late, and has to catch itself.
           body.shift.velocity += .9
           // Out, out, out, out: and once more after it has gone.

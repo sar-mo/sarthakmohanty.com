@@ -5,7 +5,7 @@ import { flat, wrap } from '../range.js'
 /*
  * Five ducklings take him for their mother. He would only like to go for a walk.
  */
-export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, since, travel, until, viewYaw, visible}) {
+export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, since, towards, travel, until, viewYaw, visible}) {
   const ducks = () => now.wild?.ducks
   // A walk that starts beside them and takes the shortest way through the grass, which is
   // taller than they are, to the bare path. All that matters happens there, where they can
@@ -61,7 +61,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         frame.at.copy(troop.middle)
         const act = run => during(run,watch)
         intent.gaze = late.at
-        intent.face = Math.atan2(player.x-late.at.x,player.z-late.at.z)
+        intent.face = towards(late.at)
         intent.height = -.36
         intent.roll = either(.2)
         yield* act(rest(.6))
@@ -113,7 +113,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         intent.height = 0
         yield* act(travel(list[6],2.7,.15))
         // Round he turns. Round they stand.
-        intent.face = Math.atan2(player.x-troop.middle.x,player.z-troop.middle.z)
+        intent.face = towards(troop.middle)
         intent.gaze = them
         intent.eye = 1.6
         perk(1.8)
@@ -151,7 +151,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         // Their mother. She has a few things to say, and he gets smaller.
         intent.gaze = mother.at
         // Half towards her, so that his face shows.
-        const hers = Math.atan2(player.x-mother.at.x,player.z-mother.at.z)
+        const hers = towards(mother.at)
         intent.face = viewYaw+.45*wrap(hers-viewYaw)
         intent.nod = -.04
         intent.height = -.44
@@ -188,7 +188,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         intent.gaze = them
         yield* act(rest(.9))
         intent.gaze = null
-        const side = Math.sign(wrap(Math.atan2(player.x-troop.middle.x,player.z-troop.middle.z)-viewYaw)) || 1
+        const side = Math.sign(wrap(towards(troop.middle)-viewYaw)) || 1
         intent.yaw = intent.face = viewYaw-.3*side
         intent.pitch = .06
         for (const roll of [1,-1,1,-1,1,-1]) {

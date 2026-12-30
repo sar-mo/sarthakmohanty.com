@@ -6,7 +6,7 @@ import { height } from '../../world/terrain.js'
  * In between things, and what he makes of the visitor.
  */
 export function idling({before, between, blink, body, bow, either, elsewhere, flock, free, intent,
-  last, now, pebbles, perk, player, random, rest, say, travel, tree, viewYaw, wind}) {
+  last, now, pebbles, perk, player, random, rest, say, towards, travel, tree, viewYaw, wind}) {
   let seen = null
   return {
     // Look around, at things rather than at nothing.
@@ -23,7 +23,7 @@ export function idling({before, between, blink, body, bow, either, elsewhere, fl
           intent.gaze = point
           intent.fuss = true
           intent.neck = .08
-          intent.face = Math.atan2(player.x-point.x,player.z-point.z)
+          intent.face = towards(point)
           intent.roll = random() < .5 ? either(.14) : 0
           yield* rest(between(.5,.8))
         }
@@ -49,7 +49,7 @@ export function idling({before, between, blink, body, bow, either, elsewhere, fl
           if (free(point,.15)) break
         }
         if (!free(point)) return
-        intent.yaw = Math.atan2(player.x-point.x,player.z-point.z)
+        intent.yaw = towards(point)
         yield* rest(.35)
         intent.yaw = null
         yield* travel(point,between(2.2,3))

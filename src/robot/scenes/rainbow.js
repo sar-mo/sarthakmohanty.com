@@ -5,7 +5,7 @@ import { flat, wrap } from '../range.js'
  * He goes to see where the rainbow comes down, and it turns out that one can stand in it.
  * It is all over him. If it goes before he has had enough of it, he looks for where it went.
  */
-export function rainbowEnd({before_, between, blink, bow, either, flock, free, intent, now, perk, rest, say, travel, view, viewYaw, player}) {
+export function rainbowEnd({before_, between, blink, bow, either, flock, free, intent, now, perk, rest, say, towards, travel, view, viewYaw, player}) {
   const l = Math.hypot(view.x,view.z), near = {x:view.x/l, z:view.z/l}
   const top = new THREE.Vector3(), foot = new THREE.Vector3(), before = new THREE.Vector3(), leg = new THREE.Vector3(), toe = new THREE.Vector3()
   return {
@@ -34,7 +34,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
         if (!free(before,.1)) before.copy(foot).addScaledVector(near,1.7)
         if (flat(before,player) > .6) yield* travel(before,3.6,.3,() => { intent.gaze = foot; return !bow.there },12)
         if (!bow.there) return
-        intent.face = Math.atan2(player.x-foot.x,player.z-foot.z)
+        intent.face = towards(foot)
         yield* spend(1.4,part => face(.75*part,.5*part))
         intent.yaw = intent.pitch = null
         intent.gaze = foot

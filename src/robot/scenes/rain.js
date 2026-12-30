@@ -7,7 +7,7 @@ import { flat, wrap } from '../range.js'
  * puddles or for a roof, and neither turns out quite as he had it planned.
  */
 export function rain({before_, beneath, blink, body, dab, drips, ease, either, free, head, intent, jolt, now,
-  perk, player, puddles, raining, rest, say, shake, soak, travel, tree, view, viewYaw, visible, weather}) {
+  perk, player, puddles, raining, rest, say, shake, soak, towards, travel, tree, view, viewYaw, visible, weather}) {
   let felt = 0
   const crown = new THREE.Vector3()
   const top = (side = 0) => head.localToWorld(crown.set(side,.93,-.15))
@@ -134,14 +134,14 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         const toe = new THREE.Vector3(), edge = new THREE.Vector3()
         const water = new THREE.Vector3(pool.x,height(pool.x,pool.z)+.1,pool.z)
         // From behind it, so that it lies between him and the viewer.
-        const from = Math.atan2(player.x-pool.x,player.z-pool.z), front = Math.atan2(view.x,view.z)
+        const from = towards(pool), front = Math.atan2(view.x,view.z)
         const turn = wrap(from-front), angle = front+Math.sign(turn || 1)*Math.min(2.7,Math.max(1.5,Math.abs(turn)))
         const out = 1.06, rim = (a,k) => edge.set(pool.x+Math.sin(a)*(pool.rx*out+k),0,pool.z+Math.cos(a)*(pool.rz*out+k))
         intent.gaze = water
         intent.eye = 1.35
         const goal = free(rim(angle,.45),0) ? edge.clone() : rim(from,.45).clone()
         if (!(yield* travel(goal,3.2,.18))) return
-        const face = Math.atan2(player.x-pool.x,player.z-pool.z)
+        const face = towards(pool)
         intent.face = face
         intent.height = -.12
         intent.roll = either(.2)
@@ -230,7 +230,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         intent.pitch = -.2
         if (!(yield* travel(stand,4.6,.1))) return
         intent.squint = false
-        const side = Math.sign(wrap(Math.atan2(-(tree.base.x-player.x),-(tree.base.z-player.z))-viewYaw)) || 1
+        const side = Math.sign(wrap(towards(tree.base)-viewYaw)) || 1
         intent.face = intent.yaw = viewYaw+.22*side
         intent.pitch = 0
         intent.height = -.05

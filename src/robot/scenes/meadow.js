@@ -7,7 +7,7 @@ import { inPlot, within } from '../../plants/plot.js'
  * Things to do in the grass and among the flowers.
  */
 export function meadow({above, before, between, blink, body, clocks, dab, during, ease, either, free, inhale, intent,
-  invite, jolt, look, now, perk, pivot, player, puddles, random, rest, say, shake, travel, tree, until, view, viewYaw,
+  invite, jolt, look, now, perk, pivot, player, puddles, random, rest, say, shake, towards, travel, tree, until, view, viewYaw,
   visible}) {
   // The nearest puddle big enough to see itself in, from the side where the
   // visitor sees it too.
@@ -47,7 +47,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
           for (let i = 0; i < 15; i++) if (free(at(angle+Math.ceil(i/2)*.3*(i%2 ? 1 : -1),away),.45)) return true
           return false
         }
-        if (!edge(Math.atan2(player.x-x,player.z-z),radius+.5)) return
+        if (!edge(towards(clearing),radius+.5)) return
         // It has seen them, and it knows what they do.
         say('happy',14)
         intent.gaze = middle
@@ -61,7 +61,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         }
         yield* bound(spot.clone(),3.4,.3)
         if (flat(player,middle) > radius+1.6) return
-        intent.face = Math.atan2(player.x-x,player.z-z)
+        intent.face = towards(clearing)
         intent.height = -.28
         intent.lean = .1
         intent.fuss = true
@@ -73,7 +73,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         perk(2.4)
         // Right across as we see it, and back to the far side of what is left. There
         // are not so many that it can do more and still have some to blow on.
-        const side = Math.sin(Math.atan2(player.x-x,player.z-z)-front) > 0 ? 1 : -1
+        const side = Math.sin(towards(clearing)-front) > 0 ? 1 : -1
         for (const [angle,away] of [[front-side*1.7,.8],[front+Math.PI,.35]]) {
           if (!edge(angle,radius*away)) continue
           yield* bound(spot.clone(),3.8,.35)
@@ -314,7 +314,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         if (!(yield* travel(stand,2.6,.15))) return
         const low = at.y-height(at.x,at.z) < .5
         intent.gaze = at
-        intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+        intent.face = towards(at)
         intent.lean = low ? .16 : .08
         intent.height = low ? -.34 : .02
         intent.neck = .12
@@ -341,9 +341,8 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         const gate = inPlot(2.45,-3.5), stand = inPlot(2.5,-.7), {at} = him, face = new THREE.Vector3(at.x,at.y+1.7,at.z)
         if (within(player.x,player.z) < 0 && !(yield* travel(new THREE.Vector3(gate.x,0,gate.z),2.9,.5))) return
         if (!(yield* travel(new THREE.Vector3(stand.x,0,stand.z),2.4,.15))) return
-        const toHim = () => Math.atan2(player.x-at.x,player.z-at.z)
         intent.gaze = face
-        intent.face = toHim()
+        intent.face = towards(at)
         intent.eye = 1.3
         intent.roll = .24
         yield* rest(.45)
@@ -365,7 +364,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         intent.roll = 0
         blink()
         // Still nothing. A nudge, then.
-        intent.face = toHim()
+        intent.face = towards(at)
         intent.height = -.12
         intent.shift = -.12
         yield* rest(.35)

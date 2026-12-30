@@ -10,7 +10,7 @@ import { hull, roomAt } from '../../world/solids.js'
 const open = [-9.5,4.6]
 
 export function water({above, before, before_, between, blink, dab, during, ease, either, finds, intent, jolt, now, obstacles,
-  perk, player, puddles, rest, say, sea, shake, travel, view, viewYaw, visible}) {
+  perk, player, puddles, rest, say, sea, shake, towards, travel, view, viewYaw, visible}) {
   const found = []
   return {
     // The sea keeps coming at it and then thinking better of it.
@@ -142,7 +142,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
         }
         if (best === Infinity) return
         if (!(yield* travel(stand,3,.12))) return
-        intent.face = Math.atan2(player.x-look.x,player.z-look.z)
+        intent.face = towards(look)
         const side = either(1)
         // What have we here? Right down to it, one way and then the other.
         intent.lean = .12

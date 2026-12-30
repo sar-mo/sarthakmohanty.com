@@ -6,7 +6,7 @@ import { wrap } from '../range.js'
  * after that. The little one runs its own life: all he does is turn up.
  */
 export function nest({atop, beneath, blink, body, ease, free, intent, look, now, perk, player, rest, say, since,
-  sky, travel, tree, until, view, viewYaw}) {
+  sky, towards, travel, tree, until, view, viewYaw}) {
   const top = target => atop(target,.02,.925,.06)
   // How often he has been to see the chick.
   let visits = 0
@@ -39,7 +39,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
     intent.crane = .45
     intent.frame = {at:new THREE.Vector3(), close:2.3, share:.72}
     framed(at)
-    intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+    intent.face = towards(at)
     intent.height = -.14
     yield* rest(.35)
     yield* ease(.6,k => { intent.height = -.14+.38*k; intent.neck = .3*k; intent.shift = .12*k })

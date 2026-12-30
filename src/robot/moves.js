@@ -98,6 +98,8 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
     target.y = height(target.x,target.z)+rise
     return target
   }
+  // Which way he stands to look at something.
+  const towards = at => Math.atan2(player.x-at.x,player.z-at.z)
   // A front foot held up, on one side.
   const before_ = (toe,side) => before(1.25,.3*side,.42,toe)
   // Run one action while doing something else every frame.
@@ -129,5 +131,5 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
     return {at, near:3.1, over:above({x:at.x+view.x/far*1.7,z:at.z+view.z/far*1.7},2.3), look:tree.crown}
   }
 
-  return {above, beneath, free, visible, route, ease, rest, until, travel, before, before_, during, reach}
+  return {above, beneath, towards, free, visible, route, ease, rest, until, travel, before, before_, during, reach}
 }

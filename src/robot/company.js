@@ -12,7 +12,7 @@ const creep = 1.2
 const berth = friend => Math.max(2,friend.bears(creep)+.5)
 
 export function company({blink, body, dab, during, ease, either, free, intent, jolt, last, now, perk, player, random,
-  rest, say, travel, tree, view, viewYaw, visible}) {
+  rest, say, towards, travel, tree, view, viewYaw, visible}) {
   // Whom he went to see last.
   let watched = null
   // Its idea of how each of them moves.
@@ -60,7 +60,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     intent.eye = 1.6
     perk(1.6)
     for (let t = 0; t < .8;) {
-      if (shown) intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+      if (shown) intent.face = towards(at)
       t += yield
     }
     intent.gaze = null
@@ -127,7 +127,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     intent.neck = .06
     for (let t = 0; t < .8; ) {
       if (!inSight(friend) || flat(at,player) >= 8) return yield* missed(friend)
-      intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+      intent.face = towards(at)
       intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
       intent.roll = t < .4 ? .24 : -.22
       t += yield
@@ -165,7 +165,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
       answered = true
       intent.eye = 1.55
       for (let t = 0; t < long;) {
-        intent.face = Math.atan2(player.x-at.x,player.z-at.z)
+        intent.face = towards(at)
         t += yield
       }
       if (!inSight(friend)) break
