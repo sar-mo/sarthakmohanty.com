@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { across, down } from '../drawing/portrait.js'
 import { book as binding, pages } from './book.js'
+import { picture } from '../drawing/picture.js'
 
 /*
  * Touch an animal and it has its picture taken, and goes in the book. There is no mode
@@ -14,7 +15,7 @@ const patience = {first:6, next:11, again:2, lasts:2.4}
 // How much of it has to be in sight.
 const enough = .4
 
-export function spotting({eye, canvas, life, glowing, wild, portraits, calm, away, click}) {
+export function spotting({canvas, life, glowing, wild, portraits, calm, away, click}) {
   const finder = document.querySelector('#finder'), {sight} = portraits
   const point = new THREE.Vector3()
   // Everybody there is to find.
@@ -37,17 +38,17 @@ export function spotting({eye, canvas, life, glowing, wild, portraits, calm, awa
 
   // Pixels of the page to a metre, that far from whoever is looking.
   const scale = at => {
-    const camera = eye()
+    const camera = picture.camera
     return innerHeight/2*camera.projectionMatrix.elements[5]/(camera.isPerspectiveCamera ? Math.max(.2,at.distanceTo(camera.position)) : 1)
   }
   /* Where it is on the page and how much of it that takes up, or null if it is not all there. */
-  const outline = (animal, x, y) => animal.hidden ? null : sight.outline((tell,clear) => { if (tell) animal.measure(tell); else animal.clear?.(clear) },eye(),x,y)
+  const outline = (animal, x, y) => animal.hidden ? null : sight.outline((tell,clear) => { if (tell) animal.measure(tell); else animal.clear?.(clear) },picture.camera,x,y)
   // Whoever is near there, the nearest first.
   function near(x, y, finger) {
     const close = []
     for (const animal of everybody()) {
       if (book.has(animal.kind) || animal.hidden) continue
-      point.copy(animal.at).project(eye())
+      point.copy(animal.at).project(picture.camera)
       if (Math.abs(point.z) > 1) continue
       const far = Math.hypot((1+point.x)*innerWidth/2-x,(1-point.y)*innerHeight/2-y), reach = animal.size*scale(animal.at)*1.5+60
       if (far < reach) close.push({animal,far})
@@ -80,7 +81,7 @@ export function spotting({eye, canvas, life, glowing, wild, portraits, calm, awa
     }
     return {x:within(shape.left,shape.right,wide,innerWidth), y:within(shape.top,shape.bottom,tall,innerHeight), wide, tall}
   }
-  const picture = piece => portraits.take(eye(),piece,[wild()?.kinds.spider?.grain].filter(Boolean))
+  const photograph = piece => portraits.take(picture.camera,piece,[wild()?.kinds.spider?.grain].filter(Boolean))
   function frame({x, y, wide, tall}) {
     finder.style.translate = `${x}px ${y}px`
     finder.style.width = `${wide}px`
@@ -89,7 +90,7 @@ export function spotting({eye, canvas, life, glowing, wild, portraits, calm, awa
   function shoot(animal, from) {
     const shape = outline(animal)
     if (!shape) return
-    const piece = framed(animal,shape), image = picture(piece)
+    const piece = framed(animal,shape), image = photograph(piece)
     hint.animal = over.animal = null
     canvas.style.cursor = ''
     click(animal.at)
@@ -109,7 +110,7 @@ export function spotting({eye, canvas, life, glowing, wild, portraits, calm, awa
     const found = []
     for (const animal of everybody()) {
       if (animal.size < .25 || animal.hidden) continue
-      point.copy(animal.at).project(eye())
+      point.copy(animal.at).project(picture.camera)
       if (Math.abs(point.z) > 1 || Math.abs(point.x) > .85 || Math.abs(point.y) > .7) continue
       const shape = outline(animal)
       if (shape) found.push({animal,shape,score:Math.min(40,shape.right-shape.left)/(1+Math.hypot(point.x,point.y)*1.5)})
@@ -158,7 +159,7 @@ export function spotting({eye, canvas, life, glowing, wild, portraits, calm, awa
   }
   let turn = 0
   return {
-    book, everybody, sight, outline, framed, picture,
+    book, everybody, sight, outline, framed, photograph,
     /* A finger comes down. Whether there was somebody to take a picture of. */
     async touch(x, y, ground) {
       const animal = away() ? null : await who(x,y,true)

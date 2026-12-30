@@ -172,9 +172,9 @@ post.glare = fire.glare
 const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer.domElement,post,calm),calm)
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), pointed:(x,y) => spots.point(x,y,focus), touched:(x,y) => touched(x,y)})
 const {glance, direction} = controls
-const touched = poking({eye:() => eyes.on ? eyes.camera : camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
+const touched = poking({burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const portrait = portraits({renderer, scene, post, scales:[sparks.scale,glowing.scale,drops.scale], night:light.uniforms.night})
-const spots = spotting({eye:() => eyes.on ? eyes.camera : camera, canvas:renderer.domElement, life, glowing, wild:() => wild, portraits:portrait, calm,
+const spots = spotting({canvas:renderer.domElement, life, glowing, wild:() => wild, portraits:portrait, calm,
   away:() => door.open, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({

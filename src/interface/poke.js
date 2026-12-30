@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { height, surface } from '../world/terrain.js'
+import { picture } from '../drawing/picture.js'
 
 // From inside only what is close by feels it.
 const reach = 11
@@ -9,7 +10,7 @@ const reach = 11
  * and he carries on. But the grass shivers, water rings, clocks come apart, and whoever
  * was sitting there finds somewhere else to sit.
  */
-export function poking({eye, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips, wetness}) {
+export function poking({burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips, wetness}) {
   const from = new THREE.Vector3(), way = new THREE.Vector3(), at = new THREE.Vector3(), across = new THREE.Vector3()
   const near = (thing, reach) => Math.hypot(thing.x-at.x,thing.z-at.z) < reach
   // Down along the line of sight until there is ground, or water, in the way. How far that is.
@@ -37,7 +38,7 @@ export function poking({eye, burn, flowers, clocks, flock, life, oak, plank, pud
 
   /* How far off whatever felt it is, or Infinity if nothing did. */
   return (x, y) => {
-    const camera = eye(), inside = camera.isPerspectiveCamera, far = land(x,y,camera)
+    const camera = picture.camera, inside = camera.isPerspectiveCamera, far = land(x,y,camera)
     if (!inside && far === Infinity) return far
     // Through his eyes most things are in front of something, and some of them behind him.
     const before = inside ? point => { const along = off(point); return along > 0 && along < Math.min(reach,far+1) } : () => true
