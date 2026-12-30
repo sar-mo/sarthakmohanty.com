@@ -1,12 +1,13 @@
 import { Discard, Fn, If, Loop, abs, array, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, float, floor, fract, length, mat3, max, min, mix, mod, normalize, positionGeometry, pow, select, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
-import { bankAt, dipped, hillAt, offshore, poolAt, streamLevelAt } from '../shading/land.js'
+import { landAt, poolAt } from '../shading/land.js'
 import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
+import { risen } from '../world/terrain.js'
 import { bare, level } from './kit.js'
 
 /* `pads` are the crown of the oak, `grove` where it stands, and the rest the numbers rain.js starts with. */
 export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, spray, tide}) {
-  const {rain, ambient, direct, night, cover, toSun, cloudLight, lampLight, fireLight} = skyLight(uniforms)
+  const {rain, brim, ambient, direct, night, cover, toSun, cloudLight, lampLight, fireLight} = skyLight(uniforms)
   const clock = live(uniforms.clock,'float'), middle = live(uniforms.middle,'vec3'), lean = live(uniforms.lean,'vec2'), him = live(uniforms.him,'vec4')
   const flood = uniforms.flood ? live(uniforms.flood,'float') : float(0)
   const luck = attribute('luck','vec4'), tint = varyingProperty('vec4','tint'), out = vec4(2,2,2,1)
@@ -26,10 +27,8 @@ export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, 
         const thrown = fract(vec2(luck.x.add(turn.mul(.7548777)),luck.y.add(turn.mul(.5698403))).add(fract(luck.z.mul(vec2(17,31)))))
         const size = vec2(box.x,box.z), corner = middle.xz.sub(size.mul(vec2(.5,.56))).toVar()
         const p = corner.add(mod(thrown.mul(size).sub(corner),size)).toVar()
-        const y = hillAt(p).toVar(), onto = float(0).toVar()
-        If(offshore(p).add(flood.mul(11)).greaterThan(0),() => { y.assign(max(y,flood.add(tide))); onto.assign(1) })
-          .ElseIf(bankAt(p).lessThan(0),() => { y.assign(max(y,streamLevelAt(p))); onto.assign(1) })
-          .ElseIf(poolAt(p).lessThan(1),() => { y.assign(dipped(p,y)); onto.assign(1) })
+        const lies = landAt(p).toVar(), y = max(lies.y,flood.add(tide)).toVar()
+        const onto = select(y.greaterThan(lies.x.add(.01)).or(poolAt(p).lessThan(brim.mul(risen.out).add(1))),1,0).toVar()
         const off = p.sub(vec2(grove.x,grove.z)).toVar()
         // Some always find a way between the leaves.
         If(dot(off,off).lessThan(36).and(fract(luck.x.mul(7).add(turn.mul(.37))).greaterThan(.13)),() => {
@@ -44,7 +43,7 @@ export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, 
           y.assign(him.y)
           onto.assign(3)
         })
-        If(onto.equal(2),() => { p.subAssign(lean.mul(y.sub(hillAt(p)))) })
+        If(onto.equal(2),() => { p.subAssign(lean.mul(y.sub(lies.x))) })
         then({land:vec3(p.x,y,p.y).toVar(), gone, onto, duration, speed})
       })
     })

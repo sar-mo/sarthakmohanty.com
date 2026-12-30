@@ -10,6 +10,7 @@ import { map, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { waves } from '../shading/waves.js'
 import { foam } from './foam.js'
+import { risen } from './terrain.js'
 
 /*
  * The look of the ground, for ground.js: soil, sand, the bed of the water, the trail, scorch marks
@@ -225,7 +226,7 @@ export function soilMaterial(options, slots) {
     // It rises in the puddles there are, and finds every other hollow.
     const rills = float(0).toVar()
     If(brim.greaterThan(.01),() => {
-      q.subAssign(brim.mul(.3).mul(sub(1,smoothstep(1.2,1.7,q))))
+      q.subAssign(brim.mul(risen.out).mul(sub(1,smoothstep(1.2,1.7,q))))
       const r = runoffAt(p.add(mul(.18,vec2(grain(p.mul(2.1)).sub(.5),grain(p.mul(2.1).add(5)).sub(.5))))).toVar()
       const open_ = max(smoothstep(.35,.75,bare),0).mul(sub(1,smoothstep(.1,.4,sandy))).mul(sub(1,mul(.9,roof))).mul(smoothstep(.1,.5,side)).toVar()
       q.assign(min(q,sub(1.5,mul(.85,smoothstep(-.02,.3,r.x.add(mul(.1,grain(p.mul(6)).sub(.5))).sub(sub(1,brim.mul(.8))))).mul(open_))))

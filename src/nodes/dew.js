@@ -1,6 +1,6 @@
 import { Fn, If, abs, attribute, cameraProjectionMatrix, cameraViewMatrix, cos, float, fract, length, max, mix, mod, pointUV, positionGeometry, pow, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { pointSize } from '../drawing/nodes.js'
-import { bankAt, hillAt, poolAt, sandAt, vergeAt } from '../shading/land.js'
+import { bankAt, landAt, poolAt, sandAt, vergeAt } from '../shading/land.js'
 import { trails } from '../shading/marks.js'
 import { live, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
@@ -22,7 +22,7 @@ export function dewNodes(how, box) {
       const edge = abs(p.sub(middle.xz)).toVar()
       bright.mulAssign(smoothstep(box/2-3,box/2,max(edge.x,edge.y)).oneMinus())
       If(bright.greaterThanEqual(.02),() => {
-        const at = vec3(p.x,hillAt(p).add(positionGeometry.y),p.y).toVar()
+        const at = vec3(p.x,landAt(p).x.add(positionGeometry.y),p.y).toVar()
         bright.mulAssign(mix(.12,1,shadowAt(at).mul(cloudLight(at))))
         // Low sun goes through some of them, and they turn from red to blue as they swing.
         const through = cos(cos(swing).mul(.7).add(vec3(.5,.17,.83)).mul(6.2832)).mul(.5).add(.5)

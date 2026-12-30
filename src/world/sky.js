@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { shading } from '../drawing/rows.js'
 import { hours } from './hours.js'
+import { brim } from './terrain.js'
 
 const mix = THREE.MathUtils.lerp
 const smooth = THREE.MathUtils.smoothstep
@@ -60,7 +61,7 @@ export function daylight(scene, coarse) {
     cloudMap:{value:clouds()}, cloudDrift:{value:new THREE.Vector2()}, shadeDrift:{value:new THREE.Vector4()},
     // The weather's own: how hard it is raining, how damp the ground is, how much water
     // stands on it, and how much cloud there is. See weather.js.
-    rain:{value:0}, soaked:{value:0}, brim:{value:0}, cover:{value:0},
+    rain:{value:0}, soaked:{value:0}, brim, cover:{value:0},
     // And what only shows from down there. See heavens.js.
     dome:{value:[]}, orb:{value:new THREE.Vector4()}, luna:{value:new THREE.Vector4()}, rays:{value:new THREE.Vector2()},
     skies:{value:[new THREE.Vector4(.42,0,0,0),new THREE.Vector4(.42,0,0,0)]}, heapMap:{value:null}, bellyMap:{value:null}, billowMap:{value:null},

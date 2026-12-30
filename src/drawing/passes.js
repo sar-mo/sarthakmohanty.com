@@ -5,7 +5,7 @@ import { bowed } from '../shading/bow.js'
 import { currents } from '../shading/current.js'
 import { dimplesAt } from '../shading/drops.js'
 import { heavens } from '../shading/heavens.js'
-import { bankAt, dipped, hillAt, saltAt, streamLevelAt } from '../shading/land.js'
+import { bankAt, landAt, saltAt } from '../shading/land.js'
 import { fetch, live, map, pixel, see } from '../shading/read.js'
 import { rippled } from '../shading/sheets.js'
 import { skyLight } from '../shading/sky.js'
@@ -222,7 +222,7 @@ export const composing = slots => pass(eyes => {
     If(ownHere.lessThan(.004),() => vec4(shown,0))
     // From the top of the water, which is a little way up from the bottom of it. Two puddles side
     // by side stand at two heights, and he can be in both.
-    const top = select(bankAt(p.xz).lessThan(0),streamLevelAt(p.xz),dipped(p.xz,p.y)).toVar()
+    const top = landAt(p.xz).y.toVar()
     const q = ownScreen.mul(vec4(p.add(back.mul(max(0,top.sub(p.y)).div(max(back.y,.2)))),1)).toVar()
     const there = q.xy.div(q.w).mul(.5).add(.5).add(normal.xz.mul(.09)).toVar(), edge = step(vec2(0),there).mul(step(there,vec2(1))).toVar()
     const him = see(ownMap,there).mul(edge.x).mul(edge.y).mul(ownHere).toVar()
@@ -286,7 +286,7 @@ export const composing = slots => pass(eyes => {
     // up out of it stays clear, and so does the air around the robot.
     If(dawn.greaterThan(.02),() => {
       const p = worldAt(at,d).toVar()
-      const above = max(0,p.y.sub(hillAt(p.xz))).toVar()
+      const above = max(0,p.y.sub(landAt(p.xz).x)).toVar()
       const drift = p.xz.mul(.021).add(vec2(clock.mul(.0042),clock.negate().mul(.0016))).toVar()
       const bank = see(cloudMap,drift).r.mul(.65).add(see(cloudMap,drift.mul(2.7).add(.3)).r.mul(.35)).toVar()
       const thick = add(.07,mul(.44,smoothstep(.4,.68,bank))).mul(exp(above.negate().mul(1.25))).toVar()

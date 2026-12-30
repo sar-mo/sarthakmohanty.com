@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { height, offshore } from './terrain.js'
+import { fresh, height, offshore } from './terrain.js'
+import { apart, cells as side, edge, landMap } from '../shading/land.js'
 import { near } from '../plants/near.js'
 import { inside } from '../drawing/inside.js'
 import { foam } from './foam.js'
@@ -111,9 +112,11 @@ function amiss(place, wide, skip) {
 /* One surface, cut into tiles so that only the ones in view are drawn. Yields
    them a strip at a time, from north to south. */
 export function* lie() {
-  const cells = 560, side = cells+1, step = cells/tiles, wide = step+1
+  const cells = side-1, step = cells/tiles, wide = step+1
   // In the plane's own terms: x east, y north, and z up.
-  const spots = Float32Array.from({length:side},(_,i) => i*.2-56)
+  const spots = Float32Array.from({length:side},(_,i) => i*apart-edge)
+  // Whatever is drawn that has to know how high it is somewhere looks here: the ground, and the top of any water.
+  const {toHalfFloat} = THREE.DataUtils, land = new Uint16Array(side*side*2)
   const tall = new Float32Array(side*side), normal = new Float32Array(side*side*3)
   const index = []
   for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {
@@ -135,7 +138,11 @@ export function* lie() {
     // Slopes along the strip's last row need one more row beyond it.
     for (const last = Math.min(cells,to+1); known <= last; known++) {
       const z = spots[known]
-      for (let i = 0; i < side; i++) tall[known*side+i] = height(spots[i],z)
+      for (let i = 0; i < side; i++) {
+        const at = known*side+i, y = tall[at] = height(spots[i],z)
+        land[at*2] = toHalfFloat(y)
+        land[at*2+1] = toHalfFloat(Math.max(y,fresh(spots[i],z)))
+      }
     }
     for (const last = Math.min(cells,to+1); sloped < last; sloped++) {
       const deep = spots[sloped+1]-spots[sloped]
@@ -189,4 +196,7 @@ export function* lie() {
     }
     yield strip
   }
+  const map = landMap.value = new THREE.DataTexture(land,side,side,THREE.RGFormat,THREE.HalfFloatType)
+  map.minFilter = map.magFilter = THREE.LinearFilter
+  map.needsUpdate = true
 }

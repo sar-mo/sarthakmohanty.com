@@ -142,8 +142,10 @@ export const pools = [
   [path(27)-.2, 27, 1.7, 1.1], [26.2, -8.6, 1.5, 1.1]
 ].map(([x,z,rx,rz]) => ({x,z,rx,rz,level:hill(x,z)-.05,deep:.25*Math.min(1,rz/1.2)}))
 
+// How much rain stands on the ground, from 0 to 1, and how far out and up a puddle goes when it is 1.
+export const brim = {value:0}, risen = {out:.3, up:.035}
 // How far out from the middle of the nearest puddle or the stream: 1 is its edge.
-export const wet = (x, z) => Math.min(1+bank(x,z)/.6,...pools.map(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)))
+export const wet = (x, z) => Math.min(1+bank(x,z)/.6,Math.min(...pools.map(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)))-risen.out*brim.value)
 
 export function height(x, z) {
   let y = hill(x,z)
@@ -168,11 +170,16 @@ export function height(x, z) {
   if (s > -9.5) y += (beach(s,z)-y)*smooth(-9.5,-4.2,s)
   return carve(x,z,y)
 }
-const pooled = (x, z) => pools.find(pool => ((x-pool.x)/pool.rx)**2+((z-pool.z)/pool.rz)**2 < 1)?.level ?? -9
+const pooled = (x, z) => {
+  const pool = pools.find(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz) < 1+risen.out*brim.value)
+  return pool ? pool.level+risen.up*brim.value : -9
+}
+// How high the fresh water stands here, if there is any.
+export const fresh = (x, z) => bank(x,z) < 0 ? levelAt(x,z) : pooled(x,z)
 // Where something falling would land: the ground, or the water lying over it.
-export const surface = (x, z) => Math.max(height(x,z),tide+flood.value,bank(x,z) < 0 ? levelAt(x,z) : pooled(x,z))
+export const surface = (x, z) => Math.max(height(x,z),tide+flood.value,fresh(x,z))
 // How much fresh water a foot would go through on its way down.
-export const depthAt = (x, z) => Math.max(0,(bank(x,z) < 0 ? levelAt(x,z) : pooled(x,z))-tread(x,z))
+export const depthAt = (x, z) => Math.max(0,fresh(x,z)-tread(x,z))
 
 
 // Where the robot keeps its tower of stones, just off the trail.

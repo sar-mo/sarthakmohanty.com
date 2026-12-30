@@ -5,6 +5,7 @@ import { soft } from '../shading/foam.js'
 import { fogging } from '../shading/fog.js'
 import { poolAt } from '../shading/land.js'
 import { skyLight } from '../shading/sky.js'
+import { risen } from './terrain.js'
 
 /* The tops of the puddles, for puddles.js. */
 export function pooledMaterial(options, slots, scene) {
@@ -12,7 +13,7 @@ export function pooledMaterial(options, slots, scene) {
   const field = varyingProperty('vec3','field'), material = new NodeMaterial()
   Object.assign(material,options,{fog:false})
   material.vertexNode = Fn(() => {
-    field.assign(positionGeometry.add(vec3(0,brim.mul(.035),0)))
+    field.assign(positionGeometry.add(vec3(0,brim.mul(risen.up),0)))
     const seen = modelViewMatrix.mul(vec4(field,1)).toVar()
     fogDepth.assign(seen.z.negate())
     return cameraProjectionMatrix.mul(seen)
@@ -20,7 +21,7 @@ export function pooledMaterial(options, slots, scene) {
   material.fragmentNode = Fn(() => {
     const p = field.xz.toVar()
     // The same ragged edge the ground gives it.
-    const q = poolAt(p).add(soft(p.mul(2.6)).sub(.5).mul(.32)).add(soft(p.mul(9)).sub(.5).mul(.08)).sub(brim.mul(.3)).toVar()
+    const q = poolAt(p).add(soft(p.mul(2.6)).sub(.5).mul(.32)).add(soft(p.mul(9)).sub(.5).mul(.08)).sub(brim.mul(risen.out)).toVar()
     const deep = smoothstep(.42,1,q).oneMinus().toVar(), solid = deep.mul(.66).add(.2).mul(smoothstep(.93,1,q).oneMinus()).toVar()
     // Where a shot has boiled it away it is a while coming back.
     const fire = burnAt(p).toVar()
