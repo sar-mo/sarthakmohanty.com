@@ -1,4 +1,4 @@
-import { Fn, If, Loop, dot, exp, float, floor, length, log, max, min, mix, mod, select, sin, smoothstep, sqrt, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, Loop, dot, exp, float, floor, length, log, max, min, mix, mod, select, sin, smoothstep, sqrt, sub, vec2, vec3, vec4 } from 'three/tsl'
 import { dice, soft } from './dice.js'
 
 /*
@@ -98,6 +98,10 @@ const spilt = Fn(([p, s, thick, wave, time]) => {
   return max(thick,spill.mul(.9))
 },{p:'vec2',s:'float',thick:'float',wave:'vec3',time:'float',return:'float'})
 
+// What is about to be left on the sand crumbles where it lies. The rest of the pattern goes with the water,
+// and by now that has pulled it into stripes. `over` is how deep the water still is.
+const crumbled = (p, amount, over) => amount.mul(sub(1,smoothstep(.4,.56,soft(p.mul(5)).mul(.6).add(soft(p.mul(vec2(12,10)).add(40)).mul(.4))).mul(sub(1,smoothstep(.1,.55,over))).mul(sub(1,smoothstep(.3,.7,amount))).mul(.9)))
+
 /* On the sea. p is the place and s how far out that is, edge how far up the sand the water has got, amount
    how thick the foam lies, air how fresh it is, and wave the breaker here (see shore.js). `ride` is the place
    in the water that is here now, which goes up the sand and back with it. `form` is how much light the side of
@@ -107,7 +111,7 @@ export const foamOnSea = Fn(([p, s, edge, amount, air, wave, time, ride, form, d
   const front = lip(p,s,edge,amount).toVar()
   If(front.z.greaterThan(0),() => { return vec4(0) })
   If(front.x.greaterThan(0),() => { return vec4(front,0) })
-  const laid = spilt(p,s,amount,wave,time).toVar()
+  const laid = spilt(p,s,crumbled(p,amount,s.add(edge)),wave,time).toVar()
   return vec4(threads(ride.mul(vec2(1.35,1.1)),laid,air,form,drawn,time),laid)
 },{p:'vec2',s:'float',edge:'float',amount:'float',air:'float',wave:'vec3',time:'float',ride:'vec2',form:'float',drawn:'float',return:'vec4'})
 /* In the stream, where way is along it and across it. */
@@ -119,4 +123,4 @@ export const foamOverStep = Fn(([way, past, held, drop, time]) => {
   return select(web.greaterThan(0),vec2(1,select(web.lessThan(.14),.35,1)),vec2(0))
 },{way:'vec2',past:'float',held:'float',drop:'float',time:'float',return:'vec2'})
 /* What the last wave left lying on the sand. */
-export const foamOnSand = Fn(([ride, amount, drawn]) => threads(ride.mul(vec2(1.35,1.1)),amount,0,plain,drawn,0).xy.mul(vec2(.55,1)),{ride:'vec2',amount:'float',drawn:'float',return:'vec2'})
+export const foamOnSand = Fn(([p, ride, amount, drawn]) => threads(ride.mul(vec2(1.35,1.1)),crumbled(p,amount,0),0,plain,drawn,0).xy.mul(vec2(.55,1)),{p:'vec2',ride:'vec2',amount:'float',drawn:'float',return:'vec2'})

@@ -140,7 +140,7 @@ function remembering(slots, {strip, cell, wide, tall}) {
     come.x.assign(mix(come.x,travelled(from,beyond).x.add(travelled(from,beyond.negate()).x).mul(.5),select(covered,min(.6,dt.mul(24)),0)))
     // Evened out, or any pattern laid by it would swell and close into rings.
     const wide_ = across.mul(4), long = along_.mul(4)
-    come.assign(mix(come,travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),min(.2,dt.mul(6)).mul(smoothstep(.3,1,over)).mul(vec2(1,.35))))
+    come.assign(mix(come,travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),min(.2,dt.mul(6)).mul(smoothstep(.05,.5,over)).mul(vec2(1,.35))))
     come.mulAssign(exp(dt.negate().mul(sub(1,smoothstep(0,.06,foam)).mul(2.5).add(.1).add(mul(.9,smoothstep(.8,1,foam)).mul(smoothstep(1,2,s))))))
     return [vec4(level,rise,foam,wet),vec4(print,come.x,air,come.y)]
   }

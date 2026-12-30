@@ -229,7 +229,7 @@ export function soilMaterial(options, slots, eyes) {
     soilTone.assign(mix(soilTone,vec3(.075,.062,.045),min(wet,puddle).mul(.4)))
     // What the wash leaves behind on the sand.
     If(froth.greaterThan(.02).and(seaward(p).lessThan(.3)),() => {
-      const raft = foamOnSand(p.sub(come),froth,drawn).toVar()
+      const raft = foamOnSand(p,p.sub(come),froth,drawn).toVar()
       soilTone.assign(mix(soilTone,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x))
     })
     If(puddle.mul(wet).mul(fire.w).greaterThan(.01),() => {
