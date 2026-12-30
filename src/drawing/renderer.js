@@ -1,9 +1,9 @@
 import { asked, itself, nodes } from '../nodes/trial.js'
 
 /*
- * Who draws it all. That is WebGL, and with `?webgpu` in the address, as a trial, WebGPU: that one
- * can only draw what is made of nodes, so it comes with all that `?tsl` has. With `?auto` it is
- * WebGPU where that is any good, and else WebGL with the same nodes. See trial.js.
+ * Who draws it all. That is WebGPU where it is any good, and else WebGL with the same shaders, which
+ * are made of nodes. To compare: `?webgpu` insists on the first, `?tsl` on the second, and `?webgl`
+ * has WebGL draw with the GLSL they were made after. See trial.js.
  */
 
 /* Three also takes a graphics card that can do only part of it, or none at all, played by the

@@ -1,15 +1,15 @@
 /*
- * Trial: the same shaders made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
+ * The same shaders made of nodes, which everybody gets unless `?webgl` asks for the GLSL. `?tsl=ab`
+ * has both, to compare.
  * Each file in here is named after the one that has the GLSL. Change both. Grass, plants and water
  * have theirs beside them, and the shared functions are in shading/.
  *
- * Nobody else should have to download them. So whoever still has the GLSL imports nothing that is
+ * With `?webgl` nobody should have to download them. So whoever still has the GLSL imports nothing that is
  * made of nodes, but finds it in `made`, which is filled before anything is built.
  */
 export const asked = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
-/* Whether the page chooses by itself who draws it. To turn it on for everybody, say true for `everybody`. */
-const everybody = false
-export const itself = (everybody || asked.has('auto')) && !asked.has('webgpu') && !asked.has('tsl')
+/* The page chooses by itself who draws it. With `?webgl` it is drawn the old way, with GLSL. */
+export const itself = !['webgl','webgpu','tsl'].some(way => asked.has(way))
 // WebGPU can draw nothing else.
 export const trial = asked.get('tsl') ?? (asked.has('webgpu') || itself ? '' : null)
 export const made = {}

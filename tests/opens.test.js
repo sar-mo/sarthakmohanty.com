@@ -29,7 +29,7 @@ const opens = async page => {
 test('the site opens', {concurrency:process.env.CI ? 1 : 3}, async t => {
   await Promise.all([
     // As it is now, the way it is going to be, and that without WebGPU: see src/drawing/renderer.js.
-    ...[{size:'desk',hour:13},{size:'phone',hour:21},{size:'desk',hour:13,way:'&auto'},{size:'phone',hour:21,way:'&tsl'}].map(how => t.test(`${how.size} at ${how.hour}${how.way ?? ''}`,() => visit(how,async page => {
+    ...[{size:'desk',hour:13},{size:'phone',hour:21},{size:'desk',hour:13,way:'&webgl'},{size:'phone',hour:21,way:'&tsl'}].map(how => t.test(`${how.size} at ${how.hour}${how.way ?? ''}`,() => visit(how,async page => {
       await opens(page)
       assert.deepEqual(page.errors,[])
     }))),
@@ -37,10 +37,10 @@ test('the site opens', {concurrency:process.env.CI ? 1 : 3}, async t => {
     t.test('the packed robot never arrives',() => visit({script:`
       const ask = fetch
       window.fetch = (url, how) => String(url.url ?? url).includes('.bin') ? new Promise((_,fail) => how?.signal?.addEventListener('abort',() => fail(how.signal.reason))) : ask(url,how)`},opens)),
-    t.test('the graphics card never says it is ready',() => visit({script:`
+    t.test('the graphics card never says it is ready',() => visit({way:'&webgl',script:`
       const ask = WebGL2RenderingContext.prototype.getProgramParameter
       WebGL2RenderingContext.prototype.getProgramParameter = function(program, what) { return what === 0x91B1 ? false : ask.call(this,program,what) }`},opens)),
-    t.test('WebGPU is taken away meanwhile',() => visit({way:'&auto',script:`
+    t.test('WebGPU is taken away meanwhile',() => visit({script:`
       const ask = window.GPUAdapter?.prototype.requestDevice
       if (ask) GPUAdapter.prototype.requestDevice = async function(what) {
         const device = await ask.call(this,what)
