@@ -98,17 +98,17 @@ export function sprig() {
       api.strip(points,wide,from,to,{belly,across:unit(add([-dz*facing,0,dx*facing],right,.8)),n:unit([dx*.35,.9,dz*.35+.2])})
     },
     /* A pointed leaf from p along v, widest at `at`. */
-    leaf(p, v, wide, from, to = from, {lift = 0, n, at = .42} = {}) {
+    leaf(p, v, wide, from, to = from, {lift = 0, at = .42} = {}) {
       const long = Math.hypot(v[0],v[1],v[2]) || 1
       const side = unit(cross(v,Math.abs(v[1]) > .9*long ? [.3,0,1] : [0,1,0]))
-      const m = add(p,v,at), up = n ?? unit(add([0,1,0],v,.25/long)), c = mix(from,to,.5)
+      const m = add(p,v,at), up = unit(add([0,1,0],v,.25/long)), c = mix(from,to,.5)
       m[1] += lift
       const a = api.put(p,from,up), l = api.put(add(m,side,-wide/2),c,up), r = api.put(add(m,side,wide/2),c,up), b = api.put(add(p,v),to,up)
       index.push(a,l,r,l,b,r)
     },
     /* A flat flower: petals round a middle, facing n. `notch` is how far in the
        gaps between them reach. Those with `shuts` close at night. */
-    bloom(p, r, petals, notch, outer, inner, n = [0,1,0], {cup = 0, turn = 0, shuts = false} = {}) {
+    bloom(p, r, petals, notch, outer, inner, n, {cup = 0, turn = 0, shuts = false} = {}) {
       n = unit(n)
       const u = unit(cross(n,[.2,.1,1])), w = cross(n,u), hub = api.put(p,inner,n), ring = []
       for (let i = 0; i < petals*2; i++) {
@@ -119,7 +119,7 @@ export function sprig() {
       ring.forEach((v,i) => index.push(hub,v,ring[(i+1)%ring.length]))
     },
     /* A small solid head of blossom, like the ones in the meadow. */
-    puff(p, r, light, shade = light, {flat = .75, turn = 0, sides = 5} = {}) {
+    puff(p, r, light, shade, {flat = .75, turn = 0, sides = 5} = {}) {
       const was = api.thin
       api.thin = 0
       api.turned([p[0],p[1]-r*flat*.8,p[2]],[[0,r*.35],[r*flat*.75,r],[r*flat*1.45,r*.66],[r*flat*1.75,0]],sides,[shade,mix(shade,light,.75),light,light],{turn})

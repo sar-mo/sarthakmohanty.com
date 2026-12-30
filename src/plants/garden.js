@@ -240,7 +240,7 @@ export function garden(world) {
     const end = zoo.part(feeler)
     vines.add(end)
     const reach = min(1,[.92,.55,.8,.4,.7][i]+season*.4)
-    return {turns,end,reach,up:reach,cut:0,luck:i*1.7}
+    return {turns,end,reach,up:reach,luck:i*1.7}
   })
   zoo.add(vines)
 

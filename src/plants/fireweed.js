@@ -155,7 +155,7 @@ export function fireweed(world) {
   let saving = 0, visit = 20, trouble = false
   const save = () => keep('fireweed',plants.filter(plant => plant.health && plant.age < life.dry).map(plant => [+plant.x.toFixed(2),+plant.z.toFixed(2),+plant.tall.toFixed(2),Math.round(plant.age),plant.child ? 1 : 0]))
   return {
-    spires, plants, coming, sow,
+    spires,
     update(dt, time) {
       calm -= dt
       // It takes a moment until all of it has burnt.

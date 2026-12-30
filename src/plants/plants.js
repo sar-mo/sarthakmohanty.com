@@ -151,7 +151,7 @@ function crowfoot(span) {
 }
 
 /* The same leaf from close by: every tooth is a small leaf with teeth of its own. */
-function feather(s, p, turn, long, rise, from, to, pairs = 11, broad = .34) {
+function feather(s, p, turn, long, rise, from, to, pairs, broad) {
   const c = Math.cos(turn), d = Math.sin(turn)
   const at = t => [p[0]+c*long*t,p[1]+rise*(2.2*t-1.7*t*t),p[2]+d*long*t]
   s.pipe([at(0),at(.35),at(.7),at(1)],.0065,.002,from,to,3)
@@ -166,7 +166,7 @@ function feather(s, p, turn, long, rise, from, to, pairs = 11, broad = .34) {
 }
 
 /* One feathery leaf: a rib with toothed sides that narrow to the tip. */
-function fernlet(s, p, turn, long, rise, from, to, teeth = 5, broad = .34) {
+function fernlet(s, p, turn, long, rise, from, to, teeth, broad) {
   const c = Math.cos(turn), d = Math.sin(turn)
   const at = t => [p[0]+c*long*t,p[1]+rise*(2.2*t-1.7*t*t),p[2]+d*long*t]
   let rib = s.put(at(0),from,[c*.2,1,d*.2+.2])
