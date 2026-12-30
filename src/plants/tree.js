@@ -6,6 +6,7 @@ import { skyShader } from '../world/sky.js'
 import { solid } from '../drawing/stencil.js'
 import { clearOf, near, nearing, nearShader } from './near.js'
 import { inside } from '../drawing/inside.js'
+import { oakMaterials } from './oak.js'
 import { sprig as drawn } from './sprig.js'
 
 const base = new THREE.Vector3(grove.x,height(grove.x,grove.z),grove.z)
@@ -398,7 +399,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   const finer = []
   const ring = (angle,away) => [grove.x+Math.cos(angle)*away,grove.z+Math.sin(angle)*away]
   // Kept off the front, where the robot comes and goes.
-  plant(build(frond),closely(swaying(new THREE.MeshStandardMaterial({color:'#5f8a3a',side:THREE.DoubleSide,...solid}),.5),'fern'),
+  const ferns = plant(build(frond),closely(swaying(new THREE.MeshStandardMaterial({color:'#5f8a3a',side:THREE.DoubleSide,...solid}),.5),'fern'),
     [[3.5,1.15],[3.95,1.7],[4.45,1.3],[5.2,1.6],[5.75,1.25],[2.85,1.55],[2.35,1.9]].map(([a,r]) => [...ring(a,r),span(.75,1.15)]))
   const bell = [paint(new THREE.CylinderGeometry(.012,.018,.5,4).translate(0,.25,0),'#5b7a3a')]
   for (let i = 0; i < 5; i++) {
@@ -444,6 +445,16 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   fallen.castShadow = fallen.receiveShadow = true
   scene.add(fallen)
   closely(fallen.material,'leaf')
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    const made = oakMaterials({...sky,...near,...uniforms},+tall)
+    window.oaken = Object.entries({bark,leaves,fallen,fern:ferns,bells}).map(([name,mesh]) => {
+      const pair = [mesh.material,inside.wears(made[name])]
+      if (!trial) mesh.material = pair[1]
+      return pair
+    })
+  }
   const between = (a,b) => a+random()*(b-a)
   const hidden = new THREE.Matrix4().makeScale(0,0,0)
   const quaternion = new THREE.Quaternion()

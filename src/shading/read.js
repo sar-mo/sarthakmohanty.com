@@ -1,5 +1,5 @@
 import { DepthTexture, LessEqualCompare, Matrix4, Texture, Vector2, Vector3, Vector4 } from 'three/webgpu'
-import { clamp, cos, dot, float, floor, fract, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, sin, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, clamp, cos, dot, float, floor, fract, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, sin, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { byHand } from '../drawing/shadows.js'
 
 /*
@@ -45,11 +45,14 @@ export const litIn = map => s => {
 export const pixel = vec2(screenCoordinate.x,float(screenSize.y).sub(screenCoordinate.y))
 /* Three keeps the shadow off a thing by its normal, but by the one a material makes up for itself if it
    has a normalNode. In GLSL that is always the real one, and this is a receivedShadowPositionNode that
-   puts it right. `more` is how far to look for the shade from somewhere else, in metres. */
+   puts it right. `more` is how far to look for the shade from somewhere else, in metres. `place`
+   is where it stands without its swaying, for what GLSL only sways in `project_vertex`: its shade stays behind. */
 let sunShade = null
 const lift = live({get value() { return sunShade?.normalBias ?? 0 }},'float')
-export const upright = more => {
-  const at = positionWorld.add(normalize(modelWorldMatrix.mul(vec4(normalLocal,0)).xyz).mul(lift))
+export const upright = (more, place) => {
+  const from = place ? modelWorldMatrix.mul(vec4(place,1)).xyz : positionWorld
+  // What has no normals at all, and is only flat, is not moved in GLSL either.
+  const at = Fn(({geometry}) => geometry.hasAttribute('normal') ? from.add(normalize(modelWorldMatrix.mul(vec4(normalLocal,0)).xyz).mul(lift)) : from)()
   return varying(more ? at.add(more) : at).sub(normalWorld.mul(lift))
 }
 /* How three softens the sun's shadow, turned the same way at every pixel as in its GLSL. */
