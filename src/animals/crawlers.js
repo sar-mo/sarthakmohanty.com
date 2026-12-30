@@ -247,7 +247,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   const middle = {x:(nest.x+larder.x)/2, z:(nest.z+larder.z)/2}
   const seen = Array.from({length:3},(_,i) => {
     const one = {ant:crew[i], at:new THREE.Vector3(middle.x,nest.y,middle.z)}
-    life.add({kind:'ant', at:one.at, size:.18, get doing() { return prize.phase },
+    life.add({kind:'ant', mind:crew, at:one.at, size:.18, get doing() { return prize.phase },
       get shown() { return near && !one.ant.home && flat(one.ant,nest.x,nest.z) > .12 },
       reply() { if (one.ant.home || one.ant.lost > 0) return 0; one.ant.look = 1.7; return 1.7 },
       startled(from, force, by) { if (force > .5) scatter(from.x,from.z,by === 'shot' ? 2.5 : .6+force*.4) }})

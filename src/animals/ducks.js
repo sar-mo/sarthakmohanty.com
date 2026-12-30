@@ -832,12 +832,12 @@ export function ducks(world) {
     }
   }
   function startled(from, force, by) {
-    if (by?.kind === 'duck' || by?.kind === 'duckling') return
     danger.x = from.x; danger.z = from.z
     // Somebody being friendly gets a look, no more.
     if (troop.on && force <= .4) return
     if (by === 'hello') { if (mother.mood === 'calm') watch(mother,{...from},2); return }
-    if (by === 'shot') tame = Math.max(0,tame-.2)
+    // The nearer it went by, the longer she remembers.
+    if (by === 'shot') tame = Math.max(0,tame-.2*Math.min(1,force))
     if (force > .4) flee()
     else if (force > .12 && mother.mood === 'calm') { mood('alarm'); mother.alarmFor = between(.8,1.6) }
   }
@@ -856,11 +856,13 @@ export function ducks(world) {
     if (mother.mood === 'rush' && mother.moodFor < 1.2) return
     troop.on = false
     mood('rush')
+    // Whatever she was in the middle of has to be begun again.
+    mother.called = false; mother.ease = 0
     scares.push({x:mother.at.x,z:mother.at.z,when:clock}); if (scares.length > 5) scares.shift()
     mother.queue = []; mother.step = null; mother.brooding = false; mother.away = false
     refuge(); scatter(danger)
     mother.rush = 1; mother.rushFor = between(1.3,2.1); act(mother,'idle',9)
-    life.startle(mother.at,4,mother,.45)
+    life.startle(mother.at,4,mother.life,.45)
   }
   const calling = () => brood.forEach(b => { if (b.mode !== 'ride') { b.mode = 'come'; b.wait = b.hush = between(0,b === late ? 1.8 : .6); b.on = null } })
 
@@ -984,7 +986,7 @@ export function ducks(world) {
         if (!foe || t > 5 || flat(foe.at,at) > 3.2) { mood('calm'); act(mother,'idle',1); plan(doIt('alarm',.8,1.4),doIt('shake',.9),doIt('wag',.8)); return }
         if (mother.act !== 'hiss') act(mother,'hiss',9)
         go(mother,foe.at.x,foe.at.z,.85)
-        if (flat(foe.at,at) < .75) { life.startle(at,1.4,mother,1.2); mother.moodFor = Math.max(t,4) }
+        if (flat(foe.at,at) < .75) { life.startle(at,1.4,mother.life,1.2); mother.moodFor = Math.max(t,4) }
         return
       // Head down, tail up, and none the wiser.
       case 'blind':
@@ -1019,7 +1021,7 @@ export function ducks(world) {
           act(mother,'idle',9)
           mother.away = true
           haven.x = clamp(at.x,-13,2.2); haven.z = lane(haven.x,0)
-          brood.forEach(b => { b.mode = 'line'; b.rush = 0; b.strayIn = clock+40; act(b,'idle',9); b.hush = b === late ? 2.6 : .15+.2*b.i; if (b === late) { act(b,'peer',9); stop(b,toward(b,robot.at.x,robot.at.z)) } })
+          brood.forEach(b => { b.mode = 'line'; rejoin(b); b.rush = 0; b.strayIn = clock+40; act(b,'idle',9); b.hush = b === late ? 2.6 : .15+.2*b.i; if (b === late) { act(b,'peer',9); stop(b,toward(b,robot.at.x,robot.at.z)) } })
         }
         return
       case 'home': {
@@ -1253,7 +1255,7 @@ export function ducks(world) {
     b.at.y = support(b,b.at.x,b.at.z,b.kind.tall)
     b.gust = 0
     for (const leg of b.legs) leg.at.set(b.at.x,ground(b,b.at.x,b.at.z),b.at.z)
-    life.add({kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,visited,reply,
+    b.life = life.add({mind:family,kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,visited,reply,
       get game() { return game() && (!b.young || b.mode === 'near') },
       get free() { return this.game && !this.asleep && (b.young || !['travelling','resting','sleeping'].includes(mother.doing)) },
       get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood }})
@@ -1295,7 +1297,7 @@ export function ducks(world) {
       }
       if (troop.on) parade(dt)
       lead(dt)
-      if (mother.act === 'peck' && mother.morsel) { life.startle(mother.morsel.at,.3,mother,.8); mother.morsel = null }
+      if (mother.act === 'peck' && mother.morsel) { life.startle(mother.morsel.at,.3,mother.life,.8); mother.morsel = null }
       lay()
       for (const b of brood) mind(b,dt)
       for (const b of family) {
