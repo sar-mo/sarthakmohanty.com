@@ -14,7 +14,7 @@ const nest = new THREE.Vector3(-9.6,0,.35)
  * else is in flower: a spire of fireweed, or the meadow.
  */
 export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
-  const {zoo, gauze, life, robot, coarse, wind, flowers = []} = world
+  const {zoo, gauze, life, robot, coarse, wind, flowers} = world
   const bees = []
   nest.y = height(nest.x,nest.z)+.12
   const goal = new THREE.Vector3(), axis = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3(), step = new THREE.Vector3()
@@ -26,8 +26,8 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
       seat(h, into) { return flower.seat(into,this.lie).addScaledVector(this.lie,.086) }}))
   let hour = life.now.hour, gale = 0, busy = false
 
-  const parts = zoo ? beeShapes() : null
-  for (let i = 0; parts && i < (coarse ? 3 : 4); i++) {
+  const parts = beeShapes()
+  for (let i = 0; i < (coarse ? 3 : 4); i++) {
     const root = new THREE.Group(), body = zoo.part(parts.body)
     root.add(body,zoo.part(parts.legs))
     const wings = [1,-1].map(s => { const wing = zoo.part(parts.frame[s > 0 ? 0 : 1]); wing.position.set(.014*s,.044,-.066); root.add(wing); return wing })

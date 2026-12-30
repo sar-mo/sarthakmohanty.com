@@ -312,7 +312,7 @@ export function plants(world) {
   for (const [z,count,long] of [[-15.2,7,1.1],[-9.6,6,.9],[-4.6,8,1.2],[7.7,5,.7],[13.3,5,.6],[20.4,6,1]])
     drift(marrams,shoreline(z)+5.4,z,count,.75,long,{gap:.42,spin:.35,size:[.9,1.25],fits:dune})
 
-  flowers?.push(...heads)
-  flock?.welcome(heads)
+  flowers.push(...heads)
+  flock.welcome(heads)
   return {}
 }

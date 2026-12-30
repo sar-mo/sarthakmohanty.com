@@ -58,7 +58,7 @@ function stem() {
  * now and then a bit of their silk starts another somewhere else.
  */
 export function fireweed(world) {
-  const {scene, burn, zoo, robot, wind, obstacles = [], flock} = world
+  const {scene, burn, zoo, robot, wind, obstacles, flock} = world
   const plants = [], coming = [], spires = []
   const geometry = stem()
   const lists = ['root','stage','bend'].map(name => {
@@ -123,10 +123,10 @@ export function fireweed(world) {
   /* ---- Silk ---- */
   const blades = new THREE.BufferGeometry()
   blades.setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:7}, (_,i) => { const a = i/7*tau, c = Math.cos(a), s = Math.sin(a); return [0,0,0,c*.06-s*.007,.05,s*.06+c*.007,c*.06+s*.007,.05,s*.06-c*.007] }).flat(),3))
-  const drifting = zoo ? Array.from({length:5}, () => {
+  const drifting = Array.from({length:5}, () => {
     const group = new THREE.Group(); group.add(zoo.part(blades,'#f6f0e4')); group.visible = false; zoo.add(group)
     return {group,at:group.position,speed:new THREE.Vector3(),age:0,fertile:false,seed:between(0,9)}
-  }) : []
+  })
   function loosen(plant) {
     const bit = drifting.find(bit => !bit.group.visible)
     if (!bit) return
@@ -136,7 +136,7 @@ export function fireweed(world) {
     if (bit.fertile) plant.heir = false
   }
   function drift(bit, dt, time) {
-    const {at,speed,group} = bit, gust = wind?.at(at) ?? 0, t = time+bit.seed
+    const {at,speed,group} = bit, gust = wind.at(at), t = time+bit.seed
     bit.age += dt
     speed.x += (.42+.3*Math.sin(t*.7)+gust*5-speed.x)*dt*1.6
     speed.z += (-.15+.35*Math.sin(t*.53+2)-gust*1.8-speed.z)*dt*1.6
@@ -180,7 +180,7 @@ export function fireweed(world) {
         if (plant.open) spires.push(plant)
         if (seed > .5 && age < life.dry && (plant.silk -= dt) < 0) { plant.silk = between(7,20); loosen(plant) }
         // A spring in the wind, pushed over by feet, and by a bee that lands.
-        const gust = wind?.at(plant) ?? 0
+        const gust = wind.at(plant)
         let gx = plant.rest.x+.05+.05*Math.sin(time*1.1+x+plant.spin)*Math.sin(time*.43+z)+gust*.4+(plant.bee?.weight ?? 0)*.08, gz = plant.rest.y+.02*Math.sin(time*.9+z*2+plant.spin)-gust*.15
         for (const foot of robot.feet) {
           const dx = x-foot.x, dz = z-foot.z, d = Math.hypot(dx,dz)
@@ -197,7 +197,7 @@ export function fireweed(world) {
       if ((visit -= dt) < 0) {
         visit = between(20,50)
         const plant = spires[Math.floor(Math.random()*spires.length)]
-        const fly = plant && flock?.flock.find(fly => fly.state === 'fly' && !fly.fear && !fly.guide && !fly.seat && fly.position.distanceTo(plant.at) < 9)
+        const fly = plant && flock.flock.find(fly => fly.state === 'fly' && !fly.fear && !fly.guide && !fly.seat && fly.position.distanceTo(plant.at) < 9)
         if (fly) fly.flower = plant.flower
       }
     }

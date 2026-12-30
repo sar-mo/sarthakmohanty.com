@@ -102,7 +102,7 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
     for (let i = 0; i < 3; i++) perches[i].copy(local[i]).applyMatrix4(supports[i].matrixWorld)
   }
   place()
-  life?.add({kind:'scarecrow', at:him.position, size:1, startled(from, force, by) {
+  life.add({kind:'scarecrow', at:him.position, size:1, startled(from, force, by) {
     // Nothing frightens him, but a shot going by sets him swinging.
     if (by === 'shot') spin += force*(from.x > him.position.x ? -1.3 : 1.3)
   }})
@@ -129,10 +129,10 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
       him.traverse(node => node.tint?.(tone.copy(pale).lerp(soot,char*.72)))
     },
     update(dt, time) {
-      const squall = wind?.blowing ? wind.at(him.position) : 0
+      const squall = wind.at(him.position)
       if ((thought += dt) > .3) {
         for (let i = 0; i < 3; i++) {
-          const load = life?.near(perches[i],.35,['bird']) ? 1 : 0
+          const load = life.near(perches[i],.35,['bird']) ? 1 : 0
           // The first few to dare it tell all the others.
           if (load > loads[i]) known = min(1,known+.03)
           loads[i] = load

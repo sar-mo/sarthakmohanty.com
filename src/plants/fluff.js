@@ -22,7 +22,7 @@ export function fluff(world) {
     zoo.add(root)
     return {root,at:root.position,vx:0,vy:0,vz:0,age:0,still:0,luck:Math.random()}
   })
-  const way = wind?.direction ?? new THREE.Vector3(.94,0,-.34)
+  const way = wind.direction
   let next = 0
   return {
     /* Let some go from here, thrown a little by whatever shook them loose. */
@@ -48,7 +48,7 @@ export function fluff(world) {
         fleck.age += dt
         const size = (.7+.5*luck)*Math.min(1,fleck.age*5)
         if (!fleck.still) {
-          const blow = .45+3.6*(wind?.at(at) ?? 0), t = time*1.7+luck*50, ease = 1-Math.exp(-1.6*dt)
+          const blow = .45+3.6*wind.at(at), t = time*1.7+luck*50, ease = 1-Math.exp(-1.6*dt)
           fleck.vx += (way.x*blow+.35*Math.sin(t+at.z)-fleck.vx)*ease
           fleck.vz += (way.z*blow+.35*Math.cos(t*.8+at.x)-fleck.vz)*ease
           fleck.vy += (-.16+.2*Math.sin(t*.9)+blow*.05-fleck.vy)*ease

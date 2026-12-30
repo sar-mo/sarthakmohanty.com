@@ -199,7 +199,7 @@ function sited(random) {
 export function hibiscus(world) {
   const {scene, burn, life, sky, coarse, robot, sea, sparks, wind} = world
   // Asked of the light itself: nobody has told the animals the time yet.
-  life.now.hour = world.light?.hour ?? life.now.hour
+  life.now.hour = world.light.hour
   // The same bush on every visit.
   const random = finerDice(20)
   const ground = height(spot.x,spot.z)
@@ -313,7 +313,7 @@ export function hibiscus(world) {
     else face(axis.set(Math.cos(a),between(0,.3),Math.sin(a)).normalize(),rag.rest)
   }
   function carry(rag, dt) {
-    const {at:p, speed} = rag, gust = wind?.at(p) ?? 0
+    const {at:p, speed} = rag, gust = wind.at(p)
     rag.age += dt
     if (rag.state === 'fall') {
       const drag = rag.petal ? 3 : .8, sink = rag.petal ? -.75-.3*Math.sin(rag.age*5+rag.yaw) : -3.4
@@ -323,7 +323,7 @@ export function hibiscus(world) {
       p.addScaledVector(speed,dt)
       rag.turn.premultiply(q.setFromAxisAngle(axis.set(.25,1,.15).normalize(),rag.spin*dt))
       if (rag.petal) rag.turn.premultiply(q.setFromAxisAngle(axis.set(1,0,0),2.2*Math.sin(rag.age*4)*dt))
-      const wet = sea?.water(p.x,p.z) ?? 0, floor = height(p.x,p.z)+Math.max(0,wet)+(rag.petal ? .03 : .055)
+      const wet = sea.water(p.x,p.z), floor = height(p.x,p.z)+Math.max(0,wet)+(rag.petal ? .03 : .055)
       if (p.y-floor < .35 && speed.y < 0) rag.turn.slerp(rag.rest,1-Math.exp(-9*dt))
       if (p.y > floor || speed.y > 0) return
       p.y = floor
@@ -334,7 +334,7 @@ export function hibiscus(world) {
       return
     }
     rag.turn.slerp(rag.rest,1-Math.exp(-7*dt))
-    const over = sea?.water(p.x,p.z) ?? 0, floor = height(p.x,p.z)
+    const over = sea.water(p.x,p.z), floor = height(p.x,p.z)
     if (rag.state === 'float' || over > .02) {
       if (rag.state !== 'float') { rag.state = 'float'; speed.set(0,0,0) }
       if (over > .012) {
@@ -374,7 +374,7 @@ export function hibiscus(world) {
   // Whatever dew is on it comes off as drops.
   function drip(site) {
     site.seat(.8,axis)
-    sparks?.droplet(axis.x+between(-.15,.15),axis.y-.1,axis.z+between(-.15,.15),between(-.3,.3),between(-.2,.3),between(-.3,.3),clear,.9,between(.03,.05))
+    sparks.droplet(axis.x+between(-.15,.15),axis.y-.1,axis.z+between(-.15,.15),between(-.3,.3),between(-.2,.3),between(-.3,.3),clear,.9,between(.03,.05))
   }
   /* Something brushed against it at `from`. Around 1 is the robot in a hurry. */
   function tremble(from, force = 1) {
@@ -495,7 +495,7 @@ export function hibiscus(world) {
   // A butterfly passing by finds one of these as good as any other flower.
   function invite() {
     const site = sites[Math.floor(Math.random()*sites.length)]
-    const fly = site.flower.health && !site.bee && world.flock?.flock.find(fly => fly.state === 'fly' && !fly.fear && !fly.guide && !fly.seat && fly.position.distanceTo(site.at) < 9)
+    const fly = site.flower.health && !site.bee && world.flock.flock.find(fly => fly.state === 'fly' && !fly.fear && !fly.guide && !fly.seat && fly.position.distanceTo(site.at) < 9)
     if (fly) fly.flower = site.flower
   }
   // He can brush through the outer leaves, but not the middle.
@@ -515,7 +515,7 @@ export function hibiscus(world) {
       bush.visible = d < 60
       flowers.visible = d < 60
       // Wind leans the whole bush; whatever touches it sets it shivering.
-      const gust = wind?.at(at) ?? 0, breeze = .035+.03*Math.sin(time*.37)*Math.sin(time*.23+1)
+      const gust = wind.at(at), breeze = .035+.03*Math.sin(time*.37)*Math.sin(time*.23+1)
       vx += ((.94*(breeze+gust*.3*(1+.3*Math.sin(time*9)))-lean.x)*42-vx*3.4)*dt
       vz += ((-.34*(breeze+gust*.3)-lean.y)*42-vz*3.4)*dt
       lean.x += vx*dt; lean.y += vz*dt

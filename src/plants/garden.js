@@ -306,8 +306,8 @@ export function garden(world) {
     bumped(way, force, from) {
       const {at} = scarecrow, side = way.x*(from.z-at.z)-way.z*(from.x-at.x)
       scarecrow.knock((side < 0 ? -1 : 1)*(3+7*force))
-      say?.creak?.(at)
-      life?.startle(at,3+5*force,'thump',.3+.6*force)
+      say.creak(at)
+      life.startle(at,3+5*force,'thump',.3+.6*force)
       return true
     }})
   obstacles.push(scarecrow.obstacle)
@@ -317,12 +317,12 @@ export function garden(world) {
   const creak = force => {
     if (force < .35 || gate.quiet > 0) return
     gate.quiet = 3
-    say?.creak?.(gate.at)
+    say.creak(gate.at)
   }
 
   function swing(dt, near) {
     gate.quiet -= dt
-    const squall = wind?.blowing ? wind.at(gate.at) : 0, air = squall*3.4+.16*smooth(.7,1,sin(clock.value*.21)+.3*sin(clock.value*.9))
+    const squall = wind.at(gate.at), air = squall*3.4+.16*smooth(.7,1,sin(clock.value*.21)+.3*sin(clock.value*.9))
     // It leans, so left alone it hangs open. The wind blows it to and past.
     const world = shut+gate.open, c = cos(world), s = -sin(world), was = gate.turning
     const torque = (.34*c+.94*s)*air
@@ -346,7 +346,7 @@ export function garden(world) {
     gate.open += gate.turning*dt
     const stop = gate.open < -1.45 ? -1.45 : gate.open > 2.7 ? 2.7 : null
     if (stop !== null) {
-      if (abs(gate.turning) > 1.2) life?.startle(gate.at,4,gate,.4)
+      if (abs(gate.turning) > 1.2) life.startle(gate.at,4,gate,.4)
       gate.open = stop
       gate.turning *= -.3
     }
@@ -362,7 +362,7 @@ export function garden(world) {
     crops.forEach((crop,i) => crop.grow(dt,heat[i] = burnt(crop.at)))
     scarecrow.burn(burnt(scarecrow.at))
     for (const one of pumpkins) { const now = burnt(one.at); if (now !== one.black) one.burn(one.black = now) }
-    const hour = life?.now.hour ?? 13, singed = burnt(tepee)
+    const hour = life.now.hour, singed = burnt(tepee)
     for (const flower of blossoms) {
       const open = smooth(5.4+flower.luck,7+flower.luck,hour)*(1-smooth(10.5+flower.luck,12.5+flower.luck,hour))*(1-burnt(flower.at))
       flower.open += (open-flower.open)*min(1,dt*.25)
@@ -375,7 +375,7 @@ export function garden(world) {
       else vine.up = min(1,vine.up+dt*(vine.up < vine.reach ? .006 : .00006))
     }
     if (singed !== black) { black = singed; for (const {turns,end} of beans) for (const node of [end,...turns.map(turn => turn.node)]) node.tint(tone.copy(pale).lerp(soot,min(1,singed*1.3))) }
-    for (const flower of seedheads) flower.load = life?.near(flower.at,.35,['bird']) ? 1 : 0
+    for (const flower of seedheads) flower.load = life.near(flower.at,.35,['bird']) ? 1 : 0
   }
 
   return {
@@ -401,9 +401,8 @@ export function garden(world) {
         const dx = crop.at.x-foot.x, dz = crop.at.z-foot.z, d = hypot(dx,dz) || .01, reach = .3+.2*crop.size
         if (d < reach) crop.press(dx/d*(1-d/reach)*dt*9,dz/d*(1-d/reach)*dt*9)
       }
-      const blowing = wind?.blowing
-      for (const crop of crops) crop.update(dt,time,blowing ? wind.at(crop.at) : 0)
-      const squall = blowing ? wind.at(tepee) : 0
+      for (const crop of crops) crop.update(dt,time,wind.at(crop.at))
+      const squall = wind.at(tepee)
       for (const {turns,end,up,luck} of beans) {
         for (const {node,t,size,turn} of turns) {
           const s = smooth(t-.05,t+.16,up+.1)*size
@@ -418,7 +417,7 @@ export function garden(world) {
         end.visible = up > .02
       }
       for (const flower of seedheads) {
-        const gust = blowing ? wind.at(flower.group.position) : 0
+        const gust = wind.at(flower.group.position)
         flower.sink += ((flower.load*.3-flower.dip)*60-5*flower.sink)*dt
         flower.dip += flower.sink*dt
         flower.head.rotation.x = flower.dip+.04*sin(time*1.1+flower.luck)+gust*.3*sin(time*7)

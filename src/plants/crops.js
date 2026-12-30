@@ -163,7 +163,7 @@ export function vegetables({zoo, sparks, sky}, dice) {
       const tilt = group.rotation.clone(), turnC = cos(tilt.y), turnS = sin(tilt.y), luck = dice()*20
       let shown = -1, wait = 0, lean = 0, speed = 0, lx = 0, lz = 0, black = 0, leaving = 0, glow = -1, dew = 0, wiped = false
       const shed = () => {
-        if (dew > .25 && sparks) for (let i = 0; i < 5; i++) {
+        if (dew > .25) for (let i = 0; i < 5; i++) {
           const a = Math.random()*2*PI, r = .25*size
           sparks.droplet(at.x+cos(a)*r,at.y+.24*size,at.z+sin(a)*r,cos(a)*.7,.9+.5*Math.random(),sin(a)*.7,water,.6,.035)
         }

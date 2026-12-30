@@ -27,7 +27,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
     {geometry:new THREE.CylinderGeometry(.055,.03,.05,7,1,true).translate(0,.065,0),color:'#4d3626'},
     {geometry:new THREE.CircleGeometry(.05,7).rotateX(-Math.PI/2).translate(0,.05,0),color:'#1f1612'}
   ])
-  flora?.add(soil,{x:nest.x,z:nest.z,spin:.4})
+  flora.add(soil,{x:nest.x,z:nest.z,spin:.4})
 
   // The line itself, which bends round whatever is put down on it.
   const joints = 26, line = Array.from({length:joints},(_,i) => {
@@ -45,7 +45,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   }
   // A stone lies across the way. They go over it.
   const step = {...onLine(.55,.03),r:.21,tall:.075}
-  flora?.add(gathered([{geometry:slab(step.r,step.tall*2,7),color:'#a39c92'}]),{x:step.x,z:step.z,spin:.8})
+  flora.add(gathered([{geometry:slab(step.r,step.tall*2,7),color:'#a39c92'}]),{x:step.x,z:step.z,spin:.8})
   const ground = (x, z) => height(x,z)+Math.max(step.tall*smoothstep(step.r+.03-flat(step,x,z),0,.05),.085*smoothstep(.24-flat(nest,x,z),0,.18))
 
   const shape = antShape()
@@ -435,7 +435,7 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
 function pillbugs({zoo, flora, life, robot, sky, trail}) {
   const stone = {x:path(-1.5)+.85,z:-1.5,r:.3}
   stone.y = height(stone.x,stone.z)
-  flora?.add(gathered([
+  flora.add(gathered([
     {geometry:slab(stone.r,.17,7).translate(0,.1,0),color:'#8f8a88'},
     {geometry:slab(.13,.1,6).translate(-.33,.02,.2),color:'#a39a8d'}
   ]),{x:stone.x,z:stone.z,spin:.5,tilt:.07})
