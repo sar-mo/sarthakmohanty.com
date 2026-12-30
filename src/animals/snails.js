@@ -194,10 +194,10 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
   const attribute = (name, wide) => { const one = new THREE.InstancedBufferAttribute(new Float32Array(limit*wide).fill(-999),wide).setUsage(THREE.DynamicDrawUsage); strip.setAttribute(name,one); return one }
   const starting = attribute('starting',4), ending = attribute('ending',4), across = attribute('across',3), now = {value:0}
   strip.instanceCount = limit
-  const slime = new THREE.Mesh(strip,inside.wears(slimeNodes({
+  const slime = new THREE.Mesh(strip,inside.wears(eyes => slimeNodes({
     uniforms:{...sky,now}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
-  },lasts)))
+  },lasts,eyes)))
   slime.frustumCulled = false
   slime.renderOrder = 1
   scene.add(slime)

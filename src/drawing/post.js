@@ -42,11 +42,12 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   // `slots` are the numbers it draws by.
   const pass = (make, slots) => Object.assign(make(slots),{slots})
 
-  const gather = pass(gathering(coarse),shared)
+  const gather = inside.wears(eyes => pass(gathering(coarse,eyes),shared))
   const soften = pass(softening,{image:{value:null},along:{value:new THREE.Vector2()}})
 
   const own = twin(renderer,scene,coarse), close = coarse && patched(renderer,sun)
-  const compose = pass(composing,{...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()},glare:{value:new THREE.Vector3()}})
+  const composed = {...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()},glare:{value:new THREE.Vector3()}}
+  const compose = inside.wears(eyes => pass(composing(eyes),composed))
 
   // Out of focus, every point of light becomes a disc the shape of the opening
   // it came through. Dull things only go soft; anything bright enough shows its
@@ -57,7 +58,6 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   // lets the picture slide by any fraction without a jump.
   const enlarge = pass(enlarging,{image:{value:focused.texture},size:{value:new THREE.Vector2()},screen:{value:new THREE.Vector2()},slide:{value:new THREE.Vector2()}})
 
-  for (const material of [gather,compose]) inside.wears(material)
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2),gather)
   quad.frustumCulled = false
   const right = new THREE.Vector3()
@@ -67,7 +67,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   // Whether the last picture had fresh shadows, and whether it was out of his eyes.
   let shaded = false, inwards = false
   function run(material, into) {
-    quad.material = material.now ?? material
+    quad.material = inside.now(material)
     renderer.setRenderTarget(into)
     renderer.render(quad,flat)
   }

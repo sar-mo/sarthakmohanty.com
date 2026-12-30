@@ -16,7 +16,7 @@ export const clearOf = dice => If(positionView.z.negate().lessThan(dice.mul(.22)
 export const givesWay = (dice, tier, fine) => { clearOf(dice); If(fine ? tier.lessThanEqual(dice) : tier.greaterThan(dice),() => { Discard() }) }
 
 /* A material for many of one thing, lit as if open to the sky. `glow` is how much of its color it keeps at night. */
-export function skyward(options, much, slots, {fine = false, glow = 0} = {}) {
+export function skyward(options, much, slots, {fine = false, eyes = fine, glow = 0} = {}) {
   const {direct, toSun, night, shadowAt} = skyLight(slots), {closeTo, aside, against} = nearness(slots)
   const material = new MeshStandardNodeMaterial(options)
   const root = instanceMatrix.element(3).xyz, tier = varying(closeTo(root,4,5.4)), lit = varying(against(root).mul(shadowAt(root.add(toSun.mul(.2)))))
@@ -24,18 +24,13 @@ export function skyward(options, much, slots, {fine = false, glow = 0} = {}) {
   material.normalNode = normalize(mix(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,much))
   material.receivedShadowPositionNode = upright()
   const still = glow ? tone.mul(night).mul(glow) : null, through = tone.mul(direct).mul(lit).mul(.75)
-  const leaning = Fn(() => {
+  material.emissiveNode = still
+  if (!eyes) return material
+  material.positionNode = Fn(() => {
     if (fine) instanceColor.assign(mix(instanceColor,vec3(1),attribute('plain','float')))
     return positionLocal.add(aside(root.xz,positionLocal,2.4))
   })()
-  const parting = Fn(() => { givesWay(dithered(),tier,fine); return materialColor })()
-  const shining = still ? still.add(through) : through
-  material.dress = eyes => {
-    material.positionNode = eyes ? leaning : null
-    material.colorNode = eyes ? parting : null
-    material.emissiveNode = eyes ? shining : still
-    material.needsUpdate = true
-  }
-  material.dress(false)
+  material.colorNode = Fn(() => { givesWay(dithered(),tier,fine); return materialColor })()
+  material.emissiveNode = still ? still.add(through) : through
   return material
 }

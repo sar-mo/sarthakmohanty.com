@@ -10,13 +10,13 @@ import { skyLight } from '../shading/sky.js'
 import { dithered, givesWay } from '../shading/skyward.js'
 
 /* The look of all that grows and stays where it is, for flora.js. */
-export function greenMaterial(slots, fine, pushers) {
+export function greenMaterial(slots, pushers, {fine = false, eyes = fine}) {
   const {dusk, dawn, rain, soaked, direct, toSun, cloudMap, gust, cloudLight, shadowAt, gustAt} = skyLight(slots)
-  const {clock, burnAt, charred} = burning(slots), {lensTo, closeTo, aside, against} = nearness(slots), {trailAt} = trails(slots)
+  const {clock, burnAt, charred} = burning(slots), {closeTo, aside, against} = nearness(slots), {trailAt} = trails(slots)
   const time = live(slots.time,'float'), rest = live(slots.rest,'float'), leans = many(slots.leans,'vec4'), push = many(slots.push,'vec4')
   const charring = varyingProperty('float','charring'), through = varyingProperty('vec3','through'), tier = varyingProperty('float','tier'), dyed = varyingProperty('vec3','dyed')
   const color = property('vec3','leafColor')
-  const standing = eyes => Fn(() => {
+  const standing = Fn(() => {
     const place = fine ? matrixOf('place') : null, dye = fine ? attribute('toned','vec4') : null
     const root = fine ? vec4(place.element(3).xyz,attribute('sway_','float')).toVar() : attribute('root','vec4')
     const trait = fine ? vec2(attribute('thin','float'),dye.w).toVar() : attribute('trait','vec2')
@@ -72,28 +72,20 @@ export function greenMaterial(slots, fine, pushers) {
     charring.assign(black)
     return p
   })()
-  const painted = eyes => Fn(() => {
+  const painted = Fn(() => {
     if (eyes) givesWay(dithered(),tier,fine)
     const own = vertexColor().rgb
     color.assign(mix((fine ? own.mul(dyed) : own).mul(mix(vec3(1),vec3(.8,.86,.82),soaked)),vec3(.03,.024,.026),charring))
     return color
   })()
   const material = new MeshStandardNodeMaterial({side:DoubleSide,...solid})
-  const above = fine ? null : [standing(false),painted(false)], within = [standing(true),painted(true)]
+  material.positionNode = standing
+  material.colorNode = painted
   material.roughnessNode = mix(.9,.45,soaked)
   material.emissiveNode = color.mul(color.add(.35)).mul(through)
   // Its plainer self casts the shadow, and would cast it on this one too.
   material.receivedShadowPositionNode = upright(fine ? toSun.mul(.34) : null)
-  // Seen from the side they would be all shade.
-  const upward = normalize(mix(normalViewGeometry,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,fine ? .2 : .45))
-  const lit = select(lensTo.z.greaterThan(.5),upward,normalViewGeometry)
-  /* Whether somebody looks at it from among them; see inside.js. */
-  material.dress = eyes => {
-    [material.positionNode,material.colorNode] = eyes ? within : above ?? within
-    // Lit from both sides alike: leaves let the light through.
-    material.normalNode = eyes ? lit : normalViewGeometry
-    material.needsUpdate = true
-  }
-  material.dress(fine)
+  // Lit from both sides alike: leaves let the light through. Seen from the side they would be all shade.
+  material.normalNode = eyes ? normalize(mix(normalViewGeometry,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,fine ? .2 : .45)) : normalViewGeometry
   return material
 }

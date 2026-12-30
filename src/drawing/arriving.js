@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { inside } from './inside.js'
 
 /* Fetches something. If the connection is gone it asks again, less and less often. */
 export async function persist(fetch, pause = 4) {
@@ -33,6 +34,7 @@ export function arriving(scene, renderer, compile) {
     /* All of it is made. */
     async begin() {
       delete scene.add
+      inside.dress(scene)
       // The other renderer has a way of its own to build them beside the picture.
       if (!renderer.ahead) await compile(bed,...aloft)
       begun = true

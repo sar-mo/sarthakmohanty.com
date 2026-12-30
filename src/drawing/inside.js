@@ -2,29 +2,49 @@ import * as THREE from 'three'
 import { within } from './ready.js'
 
 /*
- * All that is only drawn for whoever looks out of his own eyes. A material that has more to it
- * for him has a `dress(eyes)`, and is another shader while somebody looks on from above. Things
- * that are only there for him join the world once somebody may ask for him. Until the
- * graphics card has built all of it he only sees a blur; see eyes.js.
+ * All that is only drawn for whoever looks out of his own eyes. What has more to it for him has
+ * two materials, one for each way of looking at it, and wears the one that is asked for. His are
+ * only made, and things that are only there for him only join the world, once somebody may ask
+ * for him. Until the graphics card has built all of it he only sees a blur; see eyes.js.
  */
-const worn = new Set(), waiting = [], unmade = [], brought = new Set()
+// By the plain material, how to make his and what came of it. And back again.
+const looks = new Map(), plains = new Map(), waiting = [], unmade = [], brought = new Set()
 // A layer for drawing one thing by itself, and the one he is on, see twin.js.
 const alone = 9, his = 1
-let on = false, joined = false, built = null, hurried = false, ready = 0
+let world = null, on = false, joined = false, built = null, hurried = false, ready = 0
 const more = []
-const dress = (material, much) => material.dress?.(much)
+const toHim = material => {
+  const look = looks.get(material)
+  if (!look) return material
+  if (!look.made) plains.set(look.made = look.make(true),material)
+  return look.made
+}
+const now = material => on ? toHim(material) : plains.get(material) ?? material
+const dress = root => root.traverse(thing => {
+  // Only the robot has more than one on the same thing.
+  if (thing.material && !Array.isArray(thing.material)) thing.material = now(thing.material)
+})
 const join = () => {
   while (unmade.length) unmade.shift()()
   joined = true
   for (const [parent,things] of waiting.splice(0)) parent.add(...things)
 }
 export const inside = {
-  /* For a material that can `dress` for him. `always` is for one that is never seen from above. */
-  wears(material, always = false) {
-    if (always || on) dress(material,true)
-    if (!always) worn.add(material)
+  /* Everything there is to be seen. What is added to it later on is dressed as it comes. */
+  set world(scene) {
+    world = scene
+    scene.addEventListener('childadded',({child}) => { if (on) dress(child) })
+  },
+  /* For a material that is another one to him: `make(eyes)` makes either. */
+  wears(make) {
+    const material = make(false)
+    looks.set(material,{make})
     return material
   },
+  /* Which of the two to draw with. */
+  now,
+  /* Puts it on all of them, down from there. */
+  dress,
   brings(parent, ...things) { for (const thing of things) brought.add(thing); if (joined) parent.add(...things); else waiting.push([parent,things]) },
   /* Something that is not even made before that. */
   later(make) { unmade.push(make); if (joined) join() },
@@ -35,7 +55,7 @@ export const inside = {
     if (value === on) return
     on = value
     if (on) join()
-    for (const material of worn) dress(material,on)
+    dress(world)
   },
   /* Something else that only he gets to see, and how to draw it `once`. It may be that a thing throws
      another `shade` when he is near. */
@@ -63,22 +83,22 @@ export const inside = {
         const {material, geometry} = thing
         if (!material || !geometry || Array.isArray(material)) return
         const key = [material.uuid,thing.type,!!thing.instanceColor,thing.receiveShadow,...Object.entries(geometry.attributes).map(([name,{itemSize,array,normalized,data}]) => [name,itemSize,array?.constructor.name,normalized,data?.stride])].join()
-        if (worn.has(material) || late.has(thing)) views.set(key,thing)
+        if (looks.has(material) || plains.has(material) || late.has(thing)) views.set(key,thing)
         if (thing.isMesh && (!material.transparent || thing.layers.isEnabled(his)) && thing.renderOrder >= -9 && !brought.has(thing)) waters.set(key,thing)
       })
-      const passes = post.materials.filter(material => worn.has(material))
+      const passes = post.materials.filter(material => looks.has(material))
       const small = new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:false})
       const lit = []
       scene.traverse(thing => { if (thing.isLight) lit.push(thing) })
-      // Nothing may wait while a material looks the way it does to him: the page goes on drawing.
-      const dressed = (material, act) => {
-        const change = worn.has(material) && !on
-        if (change) dress(material,true)
+      // Nothing may wait while a thing looks the way it does to him: the page goes on drawing.
+      const dressed = (thing, act) => {
+        const {material} = thing
+        thing.material = toHim(material)
         act()
-        if (change) dress(material,false)
+        thing.material = material
       }
       // One thing by itself, the way it looks to him.
-      const draw = (thing, into = post.frame) => dressed(thing.material,() => {
+      const draw = (thing, into = post.frame) => dressed(thing,() => {
         const {visible, frustumCulled, count, geometry} = thing, {instanceCount} = geometry, {autoUpdate} = renderer.shadowMap, layers = camera.layers.mask, parents = []
         for (let up = thing.parent; up; up = up.parent) { parents.push([up,up.visible]); up.visible = true }
         for (const one of [thing,...lit]) one.layers.enable(alone)
@@ -99,7 +119,7 @@ export const inside = {
         if (count === 0) thing.count = 0
         if (instanceCount === 0) geometry.instanceCount = 0
       })
-      const pass = material => dressed(material,() => { post.parts.run(material,small); renderer.setRenderTarget(null) })
+      const pass = material => { post.parts.run(toHim(material),small); renderer.setRenderTarget(null) }
       // Those for the water are quick, for WebGL mostly knows them by then.
       const pieces = [...views.values()].map(thing => () => draw(thing)), rest = [...waters.values()].map(thing => () => draw(thing,post.own.around))
       pieces.push(...passes.map(material => () => pass(material)),...more.map(({once}) => () => once(renderer,paint,draw)))
@@ -122,17 +142,17 @@ export const inside = {
           renderer.setRenderTarget(null)
         }
         for (const thing of views.values()) {
-          dressed(thing.material,() => compile(thing,camera,scene,post.frame))
+          dressed(thing,() => compile(thing,camera,scene,post.frame))
           await turn()
         }
         // Mostly the same ones again for the water, but not all of them.
         for (const [i,thing] of [...waters.values()].entries()) {
-          dressed(thing.material,() => compile(thing,camera,scene,post.own.around))
+          dressed(thing,() => compile(thing,camera,scene,post.own.around))
           if (i%4 === 3) await turn()
         }
         // What is done to the whole picture has no light on it and no fog.
         for (const material of passes) {
-          dressed(material,() => compile(new THREE.Mesh(new THREE.PlaneGeometry(2,2),material.now ?? material),camera,bare,post.frame))
+          compile(new THREE.Mesh(new THREE.PlaneGeometry(2,2),toHim(material)),camera,bare,post.frame)
           await turn()
         }
         for (const {shade} of more) if (shade) {

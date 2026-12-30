@@ -38,14 +38,7 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
     .add(vec3(1,.62,.34).mul(lampLight(p)).mul(.85)).add(vec3(.75,.85,.2).mul(flyLight(p)).mul(1.2))
   const drawn = p => cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(p,1))
   // It would take the fog of the scene by itself.
-  const made = (options, within, above) => {
-    const material = Object.assign(new NodeMaterial(),{fog:false},options)
-    /* Whether somebody looks at it from among them; see inside.js. */
-    if (above) material.dress = eyes => { [material.vertexNode,material.fragmentNode] = eyes ? within : above; material.needsUpdate = true }
-    if (above) material.dress(false)
-    else [material.vertexNode,material.fragmentNode] = within
-    return material
-  }
+  const made = (options, [vertexNode,fragmentNode]) => Object.assign(new NodeMaterial(),{fog:false},options,{vertexNode,fragmentNode})
 
   const tint = varyingProperty('vec3','tint')
   const stem = eyes => [Fn(() => {
@@ -179,5 +172,5 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
   })()
 
   const clear = {transparent:true,depthWrite:false}
-  return [made({},stem(true),stem(false)),made(clear,[heads(true),disc(true)],[heads(false),disc(false)]),made(clear,[flying,parasol])]
+  return [eyes => made({},stem(eyes)),eyes => made(clear,[heads(eyes),disc(eyes)]),() => made(clear,[flying,parasol])]
 }

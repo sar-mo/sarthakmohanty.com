@@ -16,10 +16,10 @@ const rockGrain = Fn(([p]) => {
   return mix(mix(mix(at(0,0,0),at(1,0,0),f.x),mix(at(0,1,0),at(1,1,0),f.x),f.y),mix(mix(at(0,0,1),at(1,0,1),f.x),mix(at(0,1,1),at(1,1,1),f.x),f.y),f.z)
 },{p:'vec3',return:'float'})
 
-/* `slots` is the sky, and for `grained` what is near as well. */
-export function dampNodes(plain, slots, {dark = .7, gloss = .4, grained = false} = {}) {
+/* `slots` is the sky, and for `eyes` what is near as well. */
+export function dampNodes(plain, slots, {dark = .7, gloss = .4, eyes = false} = {}) {
   const {soaked, rain} = skyLight(slots), material = lit(plain), wetHere = property('float','wetHere'), at = positionWorld
-  const tone = eyes => Fn(() => {
+  material.colorNode = Fn(() => {
     const color = materialColor.rgb.toVar()
     if (eyes) {
       const close = nearness(slots).closeTo(at,2.5,11).toVar()
@@ -45,9 +45,5 @@ export function dampNodes(plain, slots, {dark = .7, gloss = .4, grained = false}
     return vec4(color,1)
   })()
   material.roughnessNode = mix(materialRoughness,gloss,wetHere)
-  // Made once: new nodes would be a new shader each time he goes in or out of his eyes.
-  const above = tone(false), within = grained && tone(true)
-  if (grained) material.dress = eyes => { material.colorNode = eyes ? within : above; material.needsUpdate = true }
-  material.colorNode = above
   return material
 }

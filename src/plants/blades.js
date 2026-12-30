@@ -12,13 +12,13 @@ import { regrow } from '../world/burn.js'
 
 /* A blade of grass, for grass.js. From his eyes they have two sides and a rib, light comes through
    them, and one sees the wind come. `fine` is for the slender ones right in front of him. */
-export function bladeMaterial(slots, fine = false) {
+export function bladeMaterial(slots, {fine = false, eyes = fine} = {}) {
   const {night, dusk, dawn, rain, soaked, ambient, direct, toSun, cloudMap, gust, cloudLight, shadowAt, lampLight, flyLight, fireLight, gustAt} = skyLight(slots)
   const {clock, blastAge, blastLight, blastPush, burnAt, charred, fromBeam} = burning(slots), {closeTo, aside, against} = nearness(slots)
   const {trailAt, shakenAt} = trails(slots), {wornAt} = worn(slots)
   const time = live(slots.time,'float'), density = live(slots.density,'float'), sparse = live(slots.sparse,'float')
   const tint = centroid('vec3','tint'), blade = varyingProperty('vec3','blade')
-  const growing = eyes => Fn(() => {
+  const growing = Fn(() => {
     const spot = attribute('spot','vec4'), trait = attribute('trait','vec4'), stem = attribute('stem','vec4'), rank = attribute('rank','float')
     const c = cos(trait.x).toVar(), s = sin(trait.x).toVar()
     const turn = mat2(vec2(c,s),vec2(s.negate(),c)).toVar()
@@ -136,7 +136,7 @@ export function bladeMaterial(slots, fine = false) {
     })
     return p
   })()
-  const painted = eyes => Fn(() => {
+  const painted = Fn(() => {
     const color = max(tint,0).toVar()
     if (eyes) {
       clearOf(dithered())
@@ -146,10 +146,5 @@ export function bladeMaterial(slots, fine = false) {
     }
     return vec4(color,1)
   })()
-  const material = new NodeMaterial(), above = fine ? null : [growing(false),painted(false)], within = [growing(true),painted(true)]
-  Object.assign(material,field,{side:DoubleSide})
-  /* Whether somebody looks at it from among the grass; see inside.js. */
-  material.dress = eyes => { [material.positionNode,material.fragmentNode] = eyes ? within : above ?? within; material.needsUpdate = true }
-  material.dress(fine)
-  return material
+  return Object.assign(new NodeMaterial(),field,{side:DoubleSide,positionNode:growing,fragmentNode:painted})
 }

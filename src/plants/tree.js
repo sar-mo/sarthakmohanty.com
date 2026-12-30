@@ -167,8 +167,8 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     }
     limb([root(0),root(1/3),root(2/3),root(1)],[.2,.15,.1,.035],7,.1)
   }
-  const stirring = {value:0}, oaken = oakMaterials({...sky,...near,...uniforms,stirring},+tall)
-  for (const material of Object.values(oaken)) inside.wears(material)
+  const stirring = {value:0}, oaken = {}
+  for (const [name,make] of Object.entries(oakMaterials({...sky,...near,...uniforms,stirring},+tall))) oaken[name] = inside.wears(make)
   const bark = new THREE.Mesh(mergeGeometries(wood),oaken.bark)
   bark.castShadow = bark.receiveShadow = true
   bark.userData.round = true

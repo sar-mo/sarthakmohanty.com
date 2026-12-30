@@ -30,30 +30,28 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
   })()
   const ash = color => mix(color,vec3(.03,.024,.026),charring)
   // From within the bush: twigs give way, and nothing is drawn right at his eye.
-  function dressed(material, root, grown, tone) {
-    const place = eyes => Fn(() => {
+  function dressed(material, eyes, root, grown, tone) {
+    const place = near => Fn(() => {
       const p = grown().toVar()
-      if (eyes) p.addAssign(aside(root.xz,p,1.8).mul(.7))
+      if (near) p.addAssign(aside(root.xz,p,1.8).mul(.7))
       return p
     })()
-    const paint = eyes => Fn(() => { if (eyes) clearOf(dithered()); return ash(tone()) })()
-    const above = [place(false),paint(false)], within = [place(true),paint(true)]
+    material.positionNode = place(eyes)
+    material.colorNode = Fn(() => { if (eyes) clearOf(dithered()); return ash(tone()) })()
     material.receivedShadowPositionNode = upright()
     // Its shadow stays as it is seen from above. Only WebGPU asks for this one.
-    material.castShadowPositionNode = above[0]
-    material.dress = eyes => { [material.positionNode,material.colorNode] = eyes ? within : above; material.needsUpdate = true }
-    material.dress(false)
+    material.castShadowPositionNode = eyes ? place(false) : material.positionNode
     return material
   }
 
   /* ---- Leaves and stems ---- */
-  function leaves() {
+  function leaves(eyes) {
     const material = new MeshStandardNodeMaterial({side:DoubleSide,...solid}), joint = attribute('joint','vec3'), leafy = attribute('leafy','float'), leafiness = varyingProperty('float','leafiness')
     material.roughnessNode = mix(1,.4,leafiness.mul(charring.oneMinus()))
     // Lit from both sides alike; see flora.js.
     material.normalNode = normalViewGeometry
     material.emissiveNode = through(vec3(1.5,1.3,.4).mul(.8))
-    return dressed(material,joint,() => {
+    return dressed(material,eyes,joint,() => {
       const p = positionGeometry, fire = burnAt(joint.xz).toVar()
       charring.assign(charred(fire.x).mul(smoothstep(.12,.45,fire.y)))
       leafiness.assign(leafy)
@@ -102,13 +100,13 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
     const dx = petal(at.x.add(.08),at.y).sub(petal(at.x.sub(.08),at.y)).toVar(), dy = petal(at.x,at.y.add(.05)).sub(petal(at.x,max(0,at.y.sub(.05)))).toVar()
     return normalize(cross(dy,dx).add(vec3(0,1e-5,0)))
   },{kind:'vec2',at:'vec3',plain:'vec3',looks:'vec4',traits:'vec4',return:'vec3'})
-  function flowers() {
+  function flowers(eyes) {
     const material = new MeshStandardNodeMaterial({side:DoubleSide,...solid}), silk = varyingProperty('vec4','silk'), worn = varyingProperty('vec2','worn'), bead = property('float','bead')
     const kind = attribute('kind','vec2'), holder = attribute('holder','vec4'), turned = attribute('turned','vec4'), looks = attribute('looks','vec4'), traits = attribute('traits','vec4')
     const spun = v => v.add(cross(turned.xyz,cross(turned.xyz,v).add(turned.w.mul(v))).mul(2))
     material.roughnessNode = mix(.68,.12,bead)
     material.emissiveNode = through(silk.z.mul(vec3(1.25,.95,.8)))
-    return dressed(material,holder,() => {
+    return dressed(material,eyes,holder,() => {
       const at = positionGeometry, open = looks.x, wilt = looks.y, show = looks.z, q = at.toVar(), silken = vec4(0).toVar()
       If(kind.x.lessThan(.5),() => {
         q.assign(petalAt(at.x,at.y,at.z,kind.y,looks,traits))
@@ -158,5 +156,5 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
       return color
     })
   }
-  return [leaves(),flowers()]
+  return [leaves,flowers]
 }

@@ -16,7 +16,7 @@ import { risen } from './terrain.js'
  * The look of the ground, for ground.js: soil, sand, the bed of the water, the trail, scorch marks
  * and puddles.
  */
-export function soilMaterial(options, slots) {
+export function soilMaterial(options, slots, eyes) {
   const {night, rain, soaked, brim, cover, ambient, direct, toSun, cloudLight, shadowAt, lampLight, flyLight, fireLight} = skyLight(slots)
   const {clock, blastLight, singed, burnAt, charred, fromBeam} = burning(slots), {flood, seaward} = waves(slots), {lensTo, closeTo} = nearness(slots)
   const {hash, grain, piece, stony, strawy, leafy} = graining(slots), {wornAt} = worn(slots), {runoffAt} = running(slots)
@@ -44,7 +44,7 @@ export function soilMaterial(options, slots) {
     const luck = hash(home).toVar()
     return add(.3,mul(.62,luck)).add(mul(.75,smoothstep(.12,.62,length(p.sub(home).sub(.5).sub(mul(.62,vec2(hash(home.add(3.1)),hash(home.add(7.3))).sub(.5)))))))
   },{ p: 'vec2',return: 'float' })
-  const soil = (eyes, {foamSpot, foamOnSand, hearty, kept}) => Fn(() => {
+  const soil = ({foamSpot, foamOnSand, hearty, kept}) => Fn(() => {
     soilTone.assign(vec3(1))
     const p = field.xz.toVar()
     const n = grain(p.mul(1.3)).add(mul(.3,grain(p.mul(8)))).toVar()
@@ -284,20 +284,12 @@ export function soilMaterial(options, slots) {
     return vec4(soilTone,1)
   })()
   const material = new MeshStandardNodeMaterial(options)
-  let above, within, near = false
   material.roughness = 1
   material.emissiveNode = smolder
   // The final pass reads this to know where to put reflections.
   material.outputNode = vec4(output.rgb,wet.mul(under).oneMinus())
-  /* Whether somebody looks at it from among the grass; see inside.js. */
-  material.dress = eyes => { near = eyes; material.colorNode = eyes ? within : above; material.needsUpdate = true }
   /* Another foam; see foam.js. */
-  material.lather = name => {
-    const foam = foamOf(name,slots)
-    above = soil(false,foam)
-    within = soil(true,foam)
-    material.dress(near)
-  }
+  material.lather = name => { material.colorNode = soil(foamOf(name,slots)); material.needsUpdate = true }
   material.lather(foam.choice)
   return material
 }

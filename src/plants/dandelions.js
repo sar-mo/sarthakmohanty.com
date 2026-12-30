@@ -115,7 +115,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
   cloud.setAttribute('blown',blown)
   cloud.setAttribute('parted',parted)
   const [stemmed,topped,flown] = clockMaterials(uniforms,{stages,landing,breeze})
-  const stalkMesh = new THREE.Mesh(stalks,inside.wears(stemmed)), discPoints = new THREE.Points(discs,inside.wears(topped)), seedPoints = new THREE.Points(cloud,flown)
+  const stalkMesh = new THREE.Mesh(stalks,inside.wears(stemmed)), discPoints = new THREE.Points(discs,inside.wears(topped)), seedPoints = new THREE.Points(cloud,flown())
   scene.add(stalkMesh,discPoints,seedPoints)
   stalks.boundingSphere = discs.boundingSphere = new THREE.Sphere().setFromPoints(heads.map(({x,y,z}) => new THREE.Vector3(x,y,z)))
   stalks.boundingSphere.radius += 1.5

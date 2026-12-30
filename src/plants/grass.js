@@ -66,7 +66,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     density:{value:1}, sparse:{value:0}, time:{value:0}, trailMap:{value:trail.map}, wearMap:{value:trail.wear}
   }
   // The fine ones are slender, for in between.
-  const material = inside.wears(bladeMaterial(uniforms)), fine = inside.wears(bladeMaterial(uniforms,true),true)
+  const material = inside.wears(eyes => bladeMaterial(uniforms,{eyes})), fine = bladeMaterial(uniforms,{fine:true})
 
   // Sow a jittered grid, thinner on phones.
   const step = coarse ? .4 : .33

@@ -95,7 +95,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor
   }
-  const material = inside.wears(foam.wears(brineMaterial(laid,uniforms,scene,strip)))
+  const material = inside.wears(eyes => foam.wears(brineMaterial(laid,uniforms,scene,strip,eyes)))
 
   // Fine across the beach, coarse out at sea, and cut into lengths so that only
   // the stretch on screen is drawn.

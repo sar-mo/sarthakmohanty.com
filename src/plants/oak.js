@@ -13,7 +13,7 @@ export function oakMaterials(slots, tall) {
   const time = live(slots.time,'float'), stirring = live(slots.stirring,'float'), veil = live(slots.veil,'float'), rattle = live(slots.rattle,'float'), sway = live(slots.sway,'vec2'), lag = live(slots.lag,'vec2')
 
   /* ---- Bark: long plates with deep furrows between them, broken across here and there ---- */
-  function bark() {
+  function bark(eyes) {
     const material = new MeshStandardNodeMaterial({flatShading:true,roughness:1,...solid}), at = varying(attribute('rough','vec2'),'barkAt')
     const dice = p => fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545))
     // How high it is there, and which plate it is on.
@@ -31,7 +31,8 @@ export function oakMaterials(slots, tall) {
       p.xz.addAssign(sway.mul(high).mul(high))
       return p
     })()
-    const plain = vertexColor().rgb, plated = Fn(() => {
+    const plain = vertexColor().rgb
+    material.colorNode = eyes ? Fn(() => {
       const color = plain.toVar(), close = closeTo(positionWorld,2.5,9.5).toVar()
       If(close.greaterThan(.01),() => {
         const here = furrowed(at).toVar(), beside = furrowed(at.add(vec2(.16,0))).x, chipped = dice(floor(at.mul(vec2(5,13))))
@@ -41,30 +42,32 @@ export function oakMaterials(slots, tall) {
         color.assign(mix(color,mix(color.mul(vec3(.3,.27,.3)),plate,smoothstep(.1,.6,here.x)),close))
       })
       return color
-    })()
+    })() : plain
     material.receivedShadowPositionNode = upright()
-    return dressed(material,eyes => { material.colorNode = eyes ? plated : plain })
+    return material
   }
 
   /* ---- Leaves ---- */
   /* From close by it is an oak leaf: lobed, with a rib and veins, and the sun comes through it. `still` is what it keeps of its color. */
-  function veined(material, still) {
+  function veined(material, eyes, still = null) {
+    material.emissiveNode = still
+    if (!eyes) return material
     const at = varying(attribute('lies','vec2'),'leafAt')
-    const cut = Fn(() => {
+    material.colorNode = Fn(() => {
       clearOf(dithered())
       const t = at.y, rim = select(t.lessThan(.42),t.div(.42),t.oneMinus().div(.58)).toVar(), close = closeTo(positionWorld,3,9).toVar()
       If(abs(at.x).div(max(rim,.02)).greaterThan(mix(1.2,cos(t.mul(27)).mul(.27).add(.72),close)),() => { Discard() })
       const rib = smoothstep(.03,.09,abs(at.x)).oneMinus().toVar(), vein = smoothstep(.08,.22,abs(fract(t.mul(4.3).sub(abs(at.x).mul(.55))).sub(.5))).oneMinus()
       return materialColor.mul(close.mul(rib.mul(.3).add(vein.mul(.1).mul(rib.oneMinus())).add(select(at.x.greaterThan(0),.07,-.07))).add(1))
     })()
-    const shining = Fn(() => {
+    material.emissiveNode = Fn(() => {
       const looking = normalize(positionWorld.sub(cameraPosition)).toVar(), sunny = max(0,dot(looking,toSun)).toVar(), lit = mix(.35,1,cloudLight(positionWorld)).mul(cover.mul(.6).oneMinus())
       const through = diffuseColor.rgb.mul(direct).mul(lit).mul(smoothstep(-.1,.6,looking.y).mul(.32).add(sunny.mul(1.5).mul(sunny))).mul(closeTo(positionWorld,3,9).oneMinus().mul(.25).oneMinus())
       return still ? still.add(through) : through
     })()
-    return dressed(material,eyes => { material.colorNode = eyes ? cut : null; material.emissiveNode = eyes ? shining : still })
+    return material
   }
-  function leaves() {
+  function leaves(eyes) {
     const material = new MeshStandardNodeMaterial({side:DoubleSide,roughness:.85,...solid}), outward = attribute('outward','vec4'), trait = attribute('trait','vec2'), luck = outward.w
     const still = instanceMatrix.mul(vec4(positionGeometry.mul(smoothstep(luck.sub(.12),luck,veil).oneMinus()),1)).xyz
     material.positionNode = Fn(() => {
@@ -92,34 +95,29 @@ export function oakMaterials(slots, tall) {
     material.normalNode = normalViewGeometry
     material.receivedShadowPositionNode = upright(null,still)
     // Light comes through leaves.
-    return veined(material,diffuseColor.rgb.mul(diffuseColor.rgb).mul(mix(.42,.06,night)))
+    return veined(material,eyes,diffuseColor.rgb.mul(diffuseColor.rgb).mul(mix(.42,.06,night)))
   }
 
   /* ---- What grows in the shade ---- */
-  function swaying(material, amount) {
+  function swaying(material, eyes, amount) {
     const still = instanceMatrix.mul(vec4(positionGeometry,1)).xyz
-    const blown = eyes => Fn(() => {
+    material.positionNode = Fn(() => {
       const p = still.toVar(), bend = positionGeometry.y.mul(positionGeometry.y).mul(amount)
       p.addAssign(bend.mul(vec3(.94,-.1,-.34)).mul(sin(time.mul(1.4).add(p.x.mul(1.9)).add(p.z)).mul(.13).add(.1).add(gustAt(p.xz).mul(1.3))))
       if (eyes) p.addAssign(aside(instanceMatrix.element(3).xz,p,2))
       return p
     })()
-    const above = blown(false), within = blown(true)
     material.receivedShadowPositionNode = upright(null,still)
-    return dressed(material,eyes => { material.positionNode = eyes ? within : above })
-  }
-  /* Whether somebody looks at it from under the tree; see inside.js. */
-  function dressed(material, change) {
-    const before = material.dress
-    material.dress = eyes => { before?.(eyes); change(eyes); material.needsUpdate = true }
-    material.dress(false)
     return material
   }
-  const fallen = new MeshStandardNodeMaterial({side:DoubleSide,flatShading:true,...solid})
-  fallen.receivedShadowPositionNode = upright()
+  function fallen(eyes) {
+    const material = new MeshStandardNodeMaterial({side:DoubleSide,flatShading:true,...solid})
+    material.receivedShadowPositionNode = upright()
+    return veined(material,eyes)
+  }
   return {
-    bark:bark(), leaves:leaves(), fallen:veined(fallen),
-    fern:veined(swaying(new MeshStandardNodeMaterial({color:'#5f8a3a',side:DoubleSide,...solid}),.5)),
-    bells:swaying(new MeshStandardNodeMaterial({vertexColors:true,...solid}),1.1)
+    bark, leaves, fallen,
+    fern:eyes => veined(swaying(new MeshStandardNodeMaterial({color:'#5f8a3a',side:DoubleSide,...solid}),eyes,.5),eyes),
+    bells:eyes => swaying(new MeshStandardNodeMaterial({vertexColors:true,...solid}),eyes,1.1)
   }
 }

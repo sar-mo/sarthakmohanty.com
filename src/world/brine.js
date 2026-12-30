@@ -16,7 +16,7 @@ import { foam } from './foam.js'
 import { tide } from './terrain.js'
 
 /* The look of the sea, for sea.js. */
-export function brineMaterial(options, slots, scene, strip) {
+export function brineMaterial(options, slots, scene, strip, eyes) {
   const {night, dusk, dawn, shafts, rain, ambient, direct, toSun, cloudMap, shadowAt, cloudLight, gustAt, flyLight, lampLight, fireLight} = skyLight(slots)
   const {flood, seaward, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots), {chopAt, swellAt, strayAt, steepIn, steepAt} = swelling(slots), {skimAt} = heavens(slots)
   const {fogColor, fogDepth, fogged} = fogging(scene), seaTime = live(slots.seaTime,'float'), shoreMap = map(slots.shoreMap), printMap = map(slots.printMap)
@@ -80,7 +80,7 @@ export function brineMaterial(options, slots, scene, strip) {
     })
     beside.assign(high.yz)
   }
-  const water = (eyes, {foamSpot, foamOnSea, hearty}) => Fn(() => {
+  const water = ({foamSpot, foamOnSea, hearty}) => Fn(() => {
     const s = seaward(spot).toVar(), view = vec3(.2723,.5083,.8170).toVar()
     If(flat.not(),() => { view.assign(normalize(cameraPosition.sub(at))) })
     const edge = washAt(spot.y,seaTime).add(surgeAt(spot).y).toVar()
@@ -253,16 +253,8 @@ export function brineMaterial(options, slots, scene, strip) {
     cover.assign(max(cover,dab.mul(.96)))
     return vec4(fogged(vec4(color,1)).rgb.mul(cover),cover)
   })()
-  let far, within, near = false
-  /* Whether somebody looks at it from the beach; see inside.js. */
-  material.dress = eyes => { near = eyes; material.fragmentNode = eyes ? within : far; material.needsUpdate = true }
   /* Another foam; see foam.js. */
-  material.lather = name => {
-    const foam = foamOf(name,slots)
-    far = water(false,foam)
-    within = water(true,foam)
-    material.dress(near)
-  }
+  material.lather = name => { material.fragmentNode = water(foamOf(name,slots)); material.needsUpdate = true }
   material.lather(foam.choice)
   return material
 }

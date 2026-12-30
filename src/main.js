@@ -85,7 +85,7 @@ const coarse = matchMedia('(pointer: coarse)').matches
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 door.loaded('code')
-const scene = new THREE.Scene()
+const scene = inside.world = new THREE.Scene()
 const renderer = await renderers()
 // Asking each shader whether it is all right makes the page wait for the answer.
 renderer.debug.checkShaderErrors = import.meta.env.DEV

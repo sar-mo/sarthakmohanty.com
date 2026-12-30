@@ -3,6 +3,7 @@
  * with a part and without it, taking turns, and the difference is what that part costs. Parts hide
  * behind one another, so they need not add up. Only `#debug` asks for it.
  */
+import { inside } from '../drawing/inside.js'
 import { within } from '../drawing/ready.js'
 
 const times = 8, turns = 11
@@ -33,7 +34,7 @@ export async function prices({renderer, scene, post, draw, told}) {
       else list.forEach((thing,i) => { thing.layers.mask = masks[i] })
     }
   }
-  const render = renderer.render, [gather,compose,lens,soften] = post.materials.map(material => material.now ?? material)
+  const render = renderer.render, [gather,compose,lens,soften] = post.materials.map(inside.now)
   const without = skip => off => { renderer.render = off ? (what, eye) => { if (!skip(what,eye)) render.call(renderer,what,eye) } : render }
   parts.reflection = without((what, eye) => what === scene && !(eye.layers.mask&1))
   parts['glow, beams'] = without(what => what.material === gather || what.material === soften)

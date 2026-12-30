@@ -225,7 +225,7 @@ export function hibiscus(world) {
   // From within the bush: twigs give way, and nothing is drawn right at his eye.
 
   /* ---- Leaves and stems ---- */
-  const [leafing,flowering] = shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk}).map(material => inside.wears(material))
+  const [leafing,flowering] = shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk}).map(inside.wears)
   const bush = new THREE.Mesh(leaves,leafing)
   bush.customDepthMaterial = shade(leafing.castShadowPositionNode)
   bush.castShadow = bush.receiveShadow = true

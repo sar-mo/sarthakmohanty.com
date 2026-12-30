@@ -27,8 +27,8 @@ test('minutes of life', {concurrency:process.env.CI ? 2 : 5}, async t => {
     t.test('driven',async () => {
       const {seconds, errors} = await replay(site.origin,{seed:14,minutes:5,driven:true})
       assert.deepEqual(errors,[])
-      assert.ok(seconds.some(second => doing(second) === 'controlled'))
-      assert.ok(seconds.some(second => doing(second) !== 'controlled'),'never went back to his own life')
+      assert.ok(seconds.some(second => doing(second) === 'manual'))
+      assert.ok(seconds.some(second => doing(second) !== 'manual'),'never went back to his own life')
       assert.ok(seconds.some(second => +second.split(' ')[5] > .3),'the laser never charged')
     }),
     t.test('the same seed is the same life',async () => {

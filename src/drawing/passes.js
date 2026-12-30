@@ -1,5 +1,5 @@
 import { NodeMaterial } from 'three/webgpu'
-import { Break, Continue, Fn, If, Loop, abs, add, any, bool, clamp, cos, cross, distance, dot, equal, exp, float, floatBitsToUint, floor, fract, int, length, max, min, mix, mod, mul, normalize, not, positionGeometry, pow, reflect, sRGBTransferOETF, select, sin, smoothstep, sqrt, step, sub, uv, uvec4, vec2, vec3, vec4 } from 'three/tsl'
+import { Break, Continue, Fn, If, Loop, abs, add, any, clamp, cos, cross, distance, dot, equal, exp, float, floatBitsToUint, floor, fract, int, length, max, min, mix, mod, mul, normalize, not, positionGeometry, pow, reflect, sRGBTransferOETF, select, sin, smoothstep, sqrt, step, sub, uv, uvec4, vec2, vec3, vec4 } from 'three/tsl'
 import { aired, beams } from '../shading/air.js'
 import { bowed } from '../shading/bow.js'
 import { currents } from '../shading/current.js'
@@ -15,25 +15,15 @@ import { skyLight } from '../shading/sky.js'
  * have the numbers these read.
  */
 const at = uv()
-const pass = (draw, eyesToo) => {
-  const [above,within] = (eyesToo ? [false,true] : [false]).map(eyes => {
-    const material = new NodeMaterial()
-    return Object.assign(material,{fog:false,depthTest:false,depthWrite:false,vertexNode:vec4(positionGeometry.xy,0,1),fragmentNode:draw(eyes)})
-  })
-  // Twice: for whoever looks down from above there is much that need not be asked. One that is
-  // changed over would be built anew each time, so there are two, and `now` is the one to draw with.
-  if (eyesToo) Object.assign(above,{now:above,dress:eyes => { above.now = eyes ? within : above }})
-  return above
-}
+const pass = draw => Object.assign(new NodeMaterial(),{fog:false,depthTest:false,depthWrite:false,vertexNode:vec4(positionGeometry.xy,0,1),fragmentNode:draw()})
 // An ordered pattern hides the gaps between samples, and suits the pixels.
 const weave = Fn(([p]) => fract(mul(52.9829189,fract(dot(floor(p),vec2(.06711056,.00583715))))),{p:'vec2',return:'float'})
 // How far in it is, in metres. From one place, depth is not evenly spread.
 const measured = (range, eyeAt, lit) => d => lit(range.x.mul(range.y).div(range.y.sub(d.mul(range.y.sub(range.x)))),range.x.add(d.mul(range.y.sub(range.x))))
-const seeing = (eyes, eyeAt) => (a, b) => eyes ? select(eyeAt.w.greaterThan(.5),a,b) : b
 
 /* What gather and compose both know. */
 function common(slots, eyes) {
-  const sky = skyLight(slots), eyeAt = live(slots.eyeAt,'vec4'), lit = seeing(eyes,eyeAt)
+  const sky = skyLight(slots), eyeAt = live(slots.eyeAt,'vec4'), lit = (a, b) => eyes ? a : b
   const image = map(slots.image), depth = map(slots.depth), toWorld = live(slots.toWorld,'mat4'), toScreen = live(slots.toScreen,'mat4')
   const [view,sideways,upward,sunColor,haze] = [slots.view,slots.sideways,slots.upward,slots.sunColor,slots.haze].map(slot => live(slot,'vec3'))
   const texel = live(slots.texel,'vec2'), clock = live(slots.clock,'float'), focus = live(slots.focus,'float'), simple = live(slots.simple,'float')
@@ -60,7 +50,7 @@ function common(slots, eyes) {
   return {...sky, eyeAt, lit, eyes, image, depth, toWorld, toScreen, view, sideways, upward, sunColor, haze, texel, clock, focus, simple, worldAt, toEye, metres, seen}
 }
 
-export const gathering = coarse => slots => pass(eyes => {
+export const gathering = (coarse, eyes) => slots => pass(() => {
   const all = common(slots,eyes), {night, lamp, lampAt, lampTo, toSun, cloudMap, skyGap, shadowAt, lampLight, depth, view, sideways, upward, texel, clock, simple, worldAt, toEye, seen, lit} = all
   const beamsAt = eyes && beams(coarse ? 7 : 14,all), steps = coarse ? 6 : 10
   return Fn(() => {
@@ -113,7 +103,7 @@ export const gathering = coarse => slots => pass(eyes => {
     })
     return vec4(bright,shaft)
   })()
-},true)
+})
 
 export const softening = slots => pass(() => {
   const image = map(slots.image), along = live(slots.along,'vec2')
@@ -126,7 +116,7 @@ export const softening = slots => pass(() => {
   })()
 })
 
-export const composing = slots => pass(eyes => {
+export const composing = eyes => slots => pass(() => {
   // The bow and the glare are put in the place of these later on.
   const later = name => ({get value() { return slots[name].value }})
   const all = common(slots,eyes), {night, dusk, dawn, mist, rain, cover, ambient, direct, toSun, shafts, flies, cloudMap, cloudLight, gustAt, eyeAt, lit, image, depth, toScreen, view, sideways, upward, sunColor, haze, texel, clock, focus, worldAt, toEye, metres, seen} = all
@@ -136,7 +126,6 @@ export const composing = slots => pass(eyes => {
   const airOver = eyes && aired({...all,zenith})
   const glow = map(slots.glow), ownMap = map(slots.ownMap), aroundMap = map(slots.aroundMap), centre = live(slots.centre,'vec3'), glare = live(slots.glare,'vec3')
   const ownScreen = live(slots.ownScreen,'mat4'), aroundScreen = live(slots.aroundScreen,'mat4'), ownLevel = live(slots.ownLevel,'float'), ownHere = live(slots.ownHere,'float'), ownPart = live(slots.ownPart,'vec4')
-  const within = eyes ? eyeAt.w.greaterThan(.5) : bool(false)
   // Only the main function has the varyings in WebGPU, so where it is on the page is handed over.
   const mirror = Fn(([p,lie,slope,far,here]) => {
     const back = toEye(p).toVar()
@@ -150,15 +139,14 @@ export const composing = slots => pass(eyes => {
       sky.assign(mix(overheadAt(p.xz.add(normal.xz.mul(3)),haze),haze,.12).mul(mix(.85,1,cloudLight(p))))
       sky.addAssign(sunColor.mul(pow(max(0,dot(ray,normalize(toSun.mul(vec3(1,.8,1))))),40)).mul(mix(.6,1.4,shafts.mul(3))))
     }
-    if (eyes) If(within,() => {
+    if (eyes) {
       // From above, every line of sight is as steep as the next, and a pond would show one spot
       // of the sky. So the clouds lie on it as on a map.
       // Ground that is only damp shows no more than the color of it.
       const up_ = normalize(vec3(ray.x,abs(ray.y).add(.02),ray.z)).toVar()
       If(far.lessThan(2),() => { sky.assign(skimAt(up_,sunColor)) }).Else(() => { sky.assign(glimpseAt(up_,sunColor,haze,clock)) })
       sky.mulAssign(add(1,mul(.5,night)))
-    }).Else(fromAbove)
-    else fromAbove()
+    } else fromAbove()
     // The stars up there are finer than a pixel. These are not, and there are few of them.
     If(night.greaterThan(.4),() => {
       const q = lit(ray.xz.div(ray.y.add(.35)).mul(13),p.xz.sub(centre.xz.mul(.8)).mul(2.6).add(normal.xz.mul(2))).toVar(), cell = floor(q).toVar()
@@ -174,7 +162,7 @@ export const composing = slots => pass(eyes => {
       })
     })
     If(bow.y.greaterThan(.002),() => { sky.assign(bowOver(sky,p.add(ray.mul(30)),ray.negate(),30,ambient.mul(.55).add(direct.mul(.6)),clock)) })
-    if (eyes) If(within,() => {
+    if (eyes) {
       If(ownHere.lessThan(.004),() => vec4(sky,0))
       // Water that stands higher or lower than the one the picture was made for.
       const q = aroundScreen.mul(vec4(p.x,mul(2,ownLevel).sub(p.y),p.z,1)).toVar()
@@ -193,7 +181,7 @@ export const composing = slots => pass(eyes => {
       him.a.assign(clamp(him.a,0,1))
       // His glow has no edge, and lies over what is there already.
       return vec4(shown.mul(sub(1,him.a)).add(him.rgb.mul(mix(min(1,him.r.mul(1.4)),1,him.a))),him.a)
-    })
+    }
     // Whatever stands behind the water comes into it bit by bit. A blade of grass that is
     // only just hit is only just there, so nothing jumps when the wind moves it.
     const sum = vec3(0).toVar()
@@ -235,11 +223,11 @@ export const composing = slots => pass(eyes => {
     const here = seen(at).toVar()
     const color = here.rgb.toVar()
     const wet = sub(1,clamp(here.a,0,1)).toVar()
-    if (eyes) If(within,() => {
+    if (eyes) {
       // Of the open sea only the bed counts as being there, and further out not even that.
       const ray = toEye(worldAt(at,d)).negate().toVar()
       color.assign(hazed(color,ray,select(d.lessThan(.99999),metres(d),select(ray.y.lessThan(0),min(118,eyeAt.y.add(1).div(ray.y.negate())),0)),haze,sunColor))
-    })
+    }
     If(wet.greaterThan(.02),() => {
       const p = worldAt(at,d).toVar()
       // The sea has a sky of its own on it. Toward the mouth the stream hands over to that.
@@ -261,9 +249,7 @@ export const composing = slots => pass(eyes => {
       const much = max(add(.36,mul(.6,pow(across,1.25))),mul(.72,shown.a)).toVar()
       much.assign(mix(much,max(much,.8),night))
       // Seen from high up by day, there is mostly the bottom of it.
-      const byDay = () => { much.mulAssign(mix(.72,1,max(night,shown.a))) }
-      if (eyes) If(eyeAt.w.lessThan(.5),byDay)
-      else byDay()
+      if (!eyes) much.mulAssign(mix(.72,1,max(night,shown.a)))
       color.assign(mix(color,select(runs,shown.rgb.mul(vec3(.8,.98,.95)),shown.rgb),wet.mul(much)))
       // Waves are shaded like any surface: brighter toward the light.
       const facing = dot(slope,normalize(toSun.xz)).negate().toVar()
@@ -273,10 +259,8 @@ export const composing = slots => pass(eyes => {
       color.addAssign(dimples.z.mul(ambient.mul(.42).add(direct.mul(.2).mul(cloudLight(p)))))
     })
     if (eyes) {
-      If(within,() => {
-        const peak = max(color.r,max(color.g,color.b)).toVar(), over = max(0,peak.sub(.55)).toVar()
-        color.mulAssign(mix(1,add(.55,over.div(add(1,mul(2,over)))).div(max(peak,.55)),sub(1,smoothstep(1,2.2,metres(d)))))
-      })
+      const peak = max(color.r,max(color.g,color.b)).toVar(), over = max(0,peak.sub(.55)).toVar()
+      color.mulAssign(mix(1,add(.55,over.div(add(1,mul(2,over)))).div(max(peak,.55)),sub(1,smoothstep(1,2.2,metres(d)))))
       If(d.lessThan(.99999),() => {
         const p = worldAt(at,d).toVar()
         color.assign(airOver(color,p,toEye(p),distance(p,eyeAt.xyz)))
@@ -305,7 +289,7 @@ export const composing = slots => pass(eyes => {
     If(bow.y.greaterThan(.002),() => {
       const p = worldAt(at,d).toVar()
       color.assign(bowOver(color,p,toEye(p),lit(distance(p,eyeAt.xyz),99),ambient.mul(.55).add(direct.mul(.6)),clock))
-      if (eyes) If(within,() => { color.assign(bowRound(color,eyeAt.xyz,toEye(p).negate(),distance(p,eyeAt.xyz),ambient.mul(.55).add(direct.mul(.6)),clock)) })
+      if (eyes) color.assign(bowRound(color,eyeAt.xyz,toEye(p).negate(),distance(p,eyeAt.xyz),ambient.mul(.55).add(direct.mul(.6)),clock))
     })
     const light = see(glow,at).toVar()
     color.addAssign(light.rgb.mul(mix(.55,1.1,night)))
@@ -327,10 +311,10 @@ export const composing = slots => pass(eyes => {
     // How far out of focus it is goes along for the lens: by distance from the robot, and toward
     // the rim. Looking out of his own eyes all of it is sharp.
     const out2 = corner.mul(2).toVar()
-    const soft = lit(0,max(smoothstep(.62,1.25,length(out2.mul(vec2(.92,1)))),smoothstep(.04,.12,abs(d.sub(focus))).mul(.6))).toVar()
+    const soft = lit(0,max(smoothstep(.62,1.25,length(out2.mul(vec2(.92,1)))),smoothstep(.04,.12,abs(d.sub(focus))).mul(.6)))
     return vec4(color.add(weave(pixel.add(7)).sub(.5).mul(.004)),soft)
   })()
-},true)
+})
 
 export const lensing = coarse => slots => pass(() => {
   const image = map(slots.image), texel = live(slots.texel,'vec2'), simple = live(slots.simple,'float'), reach = coarse ? 4 : 5
@@ -385,7 +369,7 @@ export const developing = flash => slots => pass(() => {
 
 /* For sight.js. */
 export const asking = slots => pass(() => {
-  const asked = map(slots.asked), depth = map(slots.depth), eyeAt = live(slots.eyeAt,'vec4'), metres = measured(live(slots.range,'vec2'),eyeAt,seeing(true,eyeAt))
+  const asked = map(slots.asked), depth = map(slots.depth), eyeAt = live(slots.eyeAt,'vec4'), metres = measured(live(slots.range,'vec2'),eyeAt,(a, b) => select(eyeAt.w.greaterThan(.5),a,b))
   return Fn(() => {
     const here = fetch(asked,pixel.toIVec2()).toVar()
     const between = metres(here.z).sub(metres(see(depth,here.xy).r)).toVar()

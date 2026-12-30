@@ -3,7 +3,7 @@ import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { bare } from './kit.js'
 
-export function slimeNodes(how, lasts) {
+export function slimeNodes(how, lasts, eyes) {
   const {ambient, direct} = skyLight(how.uniforms), now = live(how.uniforms.now,'float')
   const material = bare(how), old = varyingProperty('float','old'), at = varyingProperty('vec3','at'), off = varyingProperty('float','off')
   material.vertexNode = Fn(() => {
@@ -14,7 +14,7 @@ export function slimeNodes(how, lasts) {
     off.assign(x)
     return select(age.greaterThan(1),vec4(2,2,2,1),cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(p,1)))
   })()
-  const painted = eyes => Fn(() => {
+  material.fragmentNode = Fn(() => {
     // It dries in patches, and what is left of it glints in patches too.
     const patchy = sin(at.x.mul(23).add(sin(at.z.mul(19)).mul(2))).mul(.5).add(.5).toVar()
     const left = smoothstep(patchy.mul(.4).add(.3),patchy.mul(.45).add(.55),old).oneMinus()
@@ -26,8 +26,5 @@ export function slimeNodes(how, lasts) {
     }
     return vec4(ambient.mul(1.1).add(direct.mul(.6)).mul(vec3(.86,.95,1.05)).mul(patchy.mul(.3).add(.85)),thin)
   })()
-  const above = painted(false), within = painted(true)
-  material.dress = eyes => { material.fragmentNode = eyes ? within : above; material.needsUpdate = true }
-  material.dress(false)
   return material
 }

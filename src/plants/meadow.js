@@ -22,10 +22,10 @@ export function meadow(scene, sky, burn) {
   const stones = new THREE.InstancedMesh(cobble(4,false),sky ? dampNodes(pebbly,sky,{dark:.64,gloss:.42}) : pebbly,290)
   const slots = {...sky,...near}, green = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}, leafy = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
   // The `fine` ones are those he stands among, better made. As many as there are in the thick of it.
-  const worn = (look, much, how) => inside.wears(skyward(look,much,slots,how),how.fine)
-  const stems = new THREE.InstancedMesh(stalk(),worn(green,1,{}),2500), fineStems = new THREE.InstancedMesh(fineStalk(),worn(green,1,{fine:true}),220)
+  const closely = (look, much, how) => skyward(look,much,slots,{...how,fine:true}), worn = (look, much, how) => inside.wears(eyes => skyward(look,much,slots,{...how,eyes}))
+  const stems = new THREE.InstancedMesh(stalk(),worn(green,1),2500), fineStems = new THREE.InstancedMesh(fineStalk(),closely(green,1),220)
   // Petals hold a little of the day's light after dark.
-  const petal = worn(leafy,.46,{glow:.13}), finePetal = worn(leafy,.46,{fine:true,glow:.13})
+  const petal = worn(leafy,.46,{glow:.13}), finePetal = closely(leafy,.46,{glow:.13})
   const blooms = kinds.map(kind => new THREE.InstancedMesh(kind.shape(),petal,1100))
   const picked = kinds.map(() => 0)
   const fine = [fineStems,...kinds.map(kind => new THREE.InstancedMesh(kind.fine(),finePetal,120))], whole = [stems,...blooms]
@@ -329,8 +329,8 @@ export function meadow(scene, sky, burn) {
     mesh.boundingSphere.radius += 1.4
   }
   scene.add(stones,...whole)
-  let rocky = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid})
-  if (sky) rocky = inside.wears(dampNodes(rocky,{...sky,...near},{dark:.62,gloss:.4,grained:true}))
+  const rock = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid})
+  const rocky = sky ? inside.wears(eyes => dampNodes(rock,{...sky,...near},{dark:.62,gloss:.4,eyes})) : rock
   const squares = new Map()
   for (const piece of pieces) {
     piece.computeBoundingBox()
