@@ -48,25 +48,10 @@ export const inside = {
       const passes = post.materials.filter(material => worn.has(material)).map(material => new THREE.Mesh(new THREE.PlaneGeometry(2,2),material))
       scene.traverse(thing => { if (thing.material && (worn.has(thing.material) || late.has(thing))) jobs.set([thing.material.uuid,!!thing.isInstancedMesh,!!thing.instanceColor,thing.receiveShadow].join(),thing) })
       // What is done to the whole picture has no light on it and no fog.
-      const bare = new THREE.Scene()
-      for (const thing of [...jobs.values(),...passes]) {
-        const {material} = thing, change = worn.has(material) && !on
-        if (change) dress(material,true)
-        renderer.setRenderTarget(post.frame)
-        // WebGPU has no list of them, and is done when it says so.
-        const done = renderer[renderer.info.programs ? 'compile' : 'compileAsync'](thing,camera,passes.includes(thing) ? bare : scene)
-        renderer.setRenderTarget(null)
-        if (!renderer.info.programs) await done
-        if (change) dress(material,false)
-        await new Promise(requestAnimationFrame)
-      }
-      const fresh = programs().filter(program => !known.has(program))
-      await within((async () => { while (!fresh.every(program => program.isReady())) await new Promise(done => setTimeout(done,20)) })(),20)
-      // A shader is only really finished the first time something is drawn with it, and what it
-      // draws has to be sent over first. So that is done too, one a frame, and painted over at once.
-      const lit = []
+      const bare = new THREE.Scene(), lit = []
       scene.traverse(thing => { if (thing.isLight) lit.push(thing) })
-      for (const thing of jobs.values()) {
+      // One thing by itself, the way it looks to him.
+      const draw = thing => {
         const {material, visible, frustumCulled} = thing, change = worn.has(material) && !on
         const {autoUpdate} = renderer.shadowMap, layers = camera.layers.mask, parents = []
         for (let up = thing.parent; up; up = up.parent) { parents.push([up,up.visible]); up.visible = true }
@@ -84,6 +69,42 @@ export const inside = {
         for (const [up,was] of parents) up.visible = was
         Object.assign(thing,{visible,frustumCulled})
         if (change) dress(material,false)
+      }
+      // Nothing may wait while a material looks the way it does to him: the page goes on drawing.
+      if (renderer.ahead) {
+        const waiting = [], small = new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:false})
+        for (const thing of jobs.values()) {
+          waiting.push(renderer.ahead(() => draw(thing)))
+          await new Promise(requestAnimationFrame)
+        }
+        waiting.push(renderer.ahead(() => {
+          for (const {material} of passes) {
+            const change = !on
+            if (change) dress(material,true)
+            post.parts.run(material,small)
+            if (change) dress(material,false)
+          }
+          renderer.setRenderTarget(null)
+        }))
+        await within(Promise.all(waiting),20)
+        small.dispose()
+      }
+      else for (const thing of [...jobs.values(),...passes]) {
+        const {material} = thing, change = worn.has(material) && !on
+        if (change) dress(material,true)
+        thing.material = material.now ?? material
+        renderer.setRenderTarget(post.frame)
+        renderer.compile(thing,camera,passes.includes(thing) ? bare : scene)
+        renderer.setRenderTarget(null)
+        if (change) dress(material,false)
+        await new Promise(requestAnimationFrame)
+      }
+      const fresh = programs().filter(program => !known.has(program))
+      await within((async () => { while (!fresh.every(program => program.isReady())) await new Promise(done => setTimeout(done,20)) })(),20)
+      // A shader is only really finished the first time something is drawn with it, and what it
+      // draws has to be sent over first. So that is done too, one a frame, and painted over at once.
+      for (const thing of jobs.values()) {
+        draw(thing)
         await new Promise(requestAnimationFrame)
       }
     })()

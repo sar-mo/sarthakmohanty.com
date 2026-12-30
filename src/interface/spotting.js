@@ -158,6 +158,7 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
     over.asking = true
     let animal = null
     try { if (found.length) animal = first(found,await sight.soon(found.map(({shape}) => shape))) }
+    catch {}
     finally { over.asking = false }
     Object.assign(over,{animal,at:{x,y}})
     canvas.style.cursor = animal ? 'pointer' : ''
