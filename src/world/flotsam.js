@@ -15,7 +15,7 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
   scene.add(mesh)
   const tint = new THREE.Color(), place = new THREE.Matrix4(), quaternion = new THREE.Quaternion(), size = new THREE.Vector3()
   const leaves = Array.from({length:count}, (_,i) => {
-    const leaf = {at:new THREE.Vector3(), turn:new THREE.Euler(0,0,0,'YXZ'), speed:new THREE.Vector3(), spin:0, size:between(.17,.27), phase:between(0,9), air:false, age:between(0,60), lasts:between(60,140)}
+    const leaf = {at:new THREE.Vector3(), turn:new THREE.Euler(0,0,0,'YXZ'), speed:new THREE.Vector3(), spin:0, size:between(.17,.27), phase:between(0,9), air:false, fading:0, age:between(0,60), lasts:between(60,140)}
     // Mostly in little gatherings, the way things wash up together.
     const z = -13+26*((i%5)+.5)/5+between(-2.2,2.2), s = i%3 ? between(-2.9,-.4) : between(.1,3.4)
     leaf.at.set(waterline(z)-s,0,z)
@@ -34,7 +34,7 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
       const i = next = (next+7)%count, leaf = leaves[i]
       leaf.at.copy(at)
       leaf.turn.copy(turn)
-      Object.assign(leaf,{size:wide, age:0, air:false, spin:between(-1,1)})
+      Object.assign(leaf,{size:wide, age:0, air:false, fading:0, spin:between(-1,1)})
       mesh.setColorAt(i,color)
       mesh.instanceColor.needsUpdate = true
       sea.push(at.x,at.z,.11,.6)
@@ -52,7 +52,7 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
       leaves.forEach((leaf,i) => {
         const {at,speed,turn} = leaf
         leaf.age += dt
-        const squall = gusts.blowing ? gusts.at(at) : 0
+        const squall = gusts.at(at)
         const ground = height(at.x,at.z), over = sea.water(at.x,at.z)
         if (leaf.air) {
           const t = leaf.age*2.6+leaf.phase
@@ -93,7 +93,7 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
           if (squall > .35 && Math.random() < dt*squall*(over > .012 ? .5 : 1.3)) throwUp(leaf,gusts.direction.x*4,between(.6,1.8),gusts.direction.z*4)
           // Far enough up the beach that nothing will come for it, or old: it
           // goes, and another drifts in from out at sea.
-          if (leaf.age > leaf.lasts || at.x > waterline(at.z)+7) leaf.fading = (leaf.fading ?? 0)+dt/2
+          if (leaf.age > leaf.lasts || at.x > waterline(at.z)+7) leaf.fading += dt/2
           if (leaf.fading >= 1) {
             leaf.fading = 0
             leaf.age = 0
@@ -102,7 +102,7 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
             at.y = height(at.x,at.z)+sea.water(at.x,at.z)
           }
         }
-        const full = leaf.size*Math.max(.0001,(1-(leaf.fading ?? 0))*Math.min(1,leaf.age*2+.2))
+        const full = leaf.size*Math.max(.0001,(1-leaf.fading)*Math.min(1,leaf.age*2+.2))
         mesh.setMatrixAt(i,place.compose(at,quaternion.setFromEuler(turn),size.setScalar(full)))
       })
       mesh.instanceMatrix.needsUpdate = true
