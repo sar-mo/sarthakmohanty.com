@@ -92,13 +92,6 @@ export function runoff() {
   const map = new THREE.DataTexture(data,columns,rows)
   map.magFilter = map.minFilter = THREE.LinearFilter
   map.needsUpdate = true
-  return {
-    map,
-    /* How deep in a hollow a spot is: 1 at the bottom of one, 0 on open ground. */
-    hollow(x, z) {
-      const i = Math.floor((x-west)/cell), j = Math.floor((z-north)/cell)
-      return i < 0 || j < 0 || i >= columns || j >= rows ? 0 : data[(j*columns+i)*4]/255
-    }
-  }
+  return map
 }
 

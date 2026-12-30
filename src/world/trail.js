@@ -107,10 +107,6 @@ export function trails() {
       }
       trodden = true
     },
-    wornAt(x, z) {
-      const i = Math.floor((x+size/2)/cell), j = Math.floor((z+size/2)/cell)
-      return i < 0 || j < 0 || i >= cells || j >= cells ? 0 : worn[j*cells+i]
-    },
     update(dt) {
       due += dt
       if ((healing += dt) > 2) {

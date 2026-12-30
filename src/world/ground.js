@@ -13,7 +13,7 @@ const tiles = 14
 
 /* The soil, the trail, scorch marks, and puddles. */
 export function ground(scene, burn, sky, shore, trail, drains, etched) {
-  const slots = {...burn.uniforms,...sky,...shore,...near,...foam.uniforms,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains.map}}
+  const slots = {...burn.uniforms,...sky,...shore,...near,...foam.uniforms,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains}}
   const laidWith = inside.wears(eyes => foam.wears(soilMaterial(open,slots,eyes)))
   const laying = lie(), all = []
   const lay = () => {
