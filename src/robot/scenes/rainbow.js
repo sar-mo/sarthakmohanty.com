@@ -10,8 +10,8 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
   const top = new THREE.Vector3(), foot = new THREE.Vector3(), before = new THREE.Vector3(), leg = new THREE.Vector3(), toe = new THREE.Vector3()
   return {
     rainbow:{
-      // It will not be there for long.
-      first:0, every:300, keen:9, far:16, hold:5,
+      // It will not be there for long, so hardly anything else counts.
+      first:0, every:300, keen:60, far:16, hold:5,
       find:() => bow?.ready && {at:bow.ends[1]},
       *act() {
         foot.copy(bow.ends[1])
