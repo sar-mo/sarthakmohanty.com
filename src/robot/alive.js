@@ -537,10 +537,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       inside = up !== null
       look.yaw.velocity = look.pitch.velocity = look.roll.velocity = 0
       const from = look.yaw.value
-      // The pointer has him at once. Turning to where he goes has a beginning and an end.
+      // From inside he is where the visitor looks at once. From outside a turn has a beginning
+      // and an end, and even after the pointer right round takes him more than two pictures.
       const way = target === null ? 0 : wrap(target-look.yaw.value)
-      if (quick > 20) swivel = way*(1-Math.exp(-quick*dt))/dt
-      else swivel += (way*quick-swivel)*(1-Math.exp(-30*dt))
+      if (inside) swivel = way*(1-Math.exp(-quick*dt))/dt
+      else swivel += (clamp(way*quick,-26,26)-swivel)*(1-Math.exp(-3.3*quick*dt))
       look.yaw.value += swivel*dt
       const settle = Math.exp(-22*dt)
       look.pitch.value = inside ? up+(look.pitch.value-up)*settle : look.pitch.value*settle
