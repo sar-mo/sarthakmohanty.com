@@ -37,7 +37,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
     const worm = {kind:'worm', at:new THREE.Vector3(0,-9,-99), hole:new THREE.Vector3(), size:.05, pace:0, state:'under', doing:'under', who:null, free:false,
       root, nodes, way:new Float32Array(steps*3), made:0, head:0, heading:0, wait:between(1,14), age:0, wave:between(0,6), long, shrink:1, tip:new THREE.Vector3(), side:new THREE.Vector3(1,0,0), swing:0,
       // Under the ground it is parked a long way off, and at first only its nose is out.
-      get shown() { return worm.state === 'out' && worm.age > 1.5 }}
+      get shown() { return worm.state === 'out' && worm.age > 1.5 },
+      startled(from, force) { if (force > .3 && worm.state === 'out') { worm.state = 'hide'; worm.free = false } }}
     life.add(worm)
     return worm
   })
@@ -156,7 +157,6 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
       worm.who = null
     },
     eat(worm) { worm.state = 'eaten'; worm.age = 0 },
-    scare(worm) { if (worm.state === 'out') { worm.state = 'hide'; worm.free = false } },
     update(dt) {
       // Feet coming down again and again, not too close, sound like rain.
       robot.feet.forEach((foot, i) => {

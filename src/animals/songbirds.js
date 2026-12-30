@@ -757,7 +757,7 @@ export function songbirds(world) {
       b.look = .2+between(0,1.05)**2
       b.tilt = chance(.28) ? between(-.6,.6) : 0
       b.nod = between(-.15,.18)
-      const other = chance(.5) ? null : chance(.45) ? b.mate.life : chance(.5) ? {at:robot.at} : life.near(b.at,7,null,b.life)
+      const other = chance(.5) ? null : chance(.45) ? b.mate.life : chance(.5) ? {at:robot.at} : life.near(b.at,7,null,b.life,({shown = true}) => shown)
       const want = other ? wrap(Math.atan2(other.at.x-b.at.x,other.at.z-b.at.z)-b.yaw) : between(-1.5,1.5)
       b.turn = clamp(want,-1.45,1.45)
       // To look further round it turns with a little hop.
@@ -1039,8 +1039,8 @@ export function songbirds(world) {
     if (b.step?.act !== 'fly' && courted(b)) attend(b)
     // Room for others on the ground.
     if (b.place?.kind === 'ground' && b.hop < 0 && (b.step?.act === 'wait' || b.step?.act === 'peck')) {
-      const other = life.near(at,.55,null,b.life)
-      if (other && other.kind !== 'worm' && other !== b.mate.life && (other.size ?? 0) > .12) { b.face = Math.atan2(at.x-other.at.x,at.z-other.at.z); b.steps.unshift({act:'hop',x:at.x+Math.sin(b.face)*.7,z:at.z+Math.cos(b.face)*.7}); leaveOff(b) }
+      const other = life.near(at,.55,null,b.life,one => one.size > .12 && one !== b.mate.life && one.kind !== 'butterfly' && one.kind !== 'firefly')
+      if (other) { b.face = Math.atan2(at.x-other.at.x,at.z-other.at.z); b.steps.unshift({act:'hop',x:at.x+Math.sin(b.face)*.7,z:at.z+Math.cos(b.face)*.7}); leaveOff(b) }
     }
     if (gull && robot.mind?.beside !== at && b.plan !== 'mob' && b.plan !== 'roost' && !b.worm && !b.body.holding && clock > (b.mobbed ?? 0)) { b.mobbed = clock+between(40,70); mob(b) }
   }

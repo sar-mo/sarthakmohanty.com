@@ -3,7 +3,7 @@ import { sand } from '../world/terrain.js'
 import { fleck, wallAt } from '../world/barrier.js'
 
 /* Everything a shot does to the world around it. */
-export function shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind}) {
+export function shot({camera, watcher, burn, sparks, flowers, edge, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind}) {
   // Where something is in the picture, in metres.
   const seen = (point, lift = .3) => {
     const [a,b,c,,d,e,f] = camera.matrixWorld.elements
@@ -34,8 +34,6 @@ export function shot({camera, watcher, burn, sparks, flowers, edge, flock, glowi
       edge.hit(barred.x,barred.y,barred.z,2.4)
       for (let i = 0; i < 26; i++) sparks.petal(barred.x,barred.y,barred.z,-direction.x*(1+Math.random()*4)+Math.random()*4-2,Math.random()*3.5,-direction.z*(1+Math.random()*4)+Math.random()*4-2,fleck)
     }
-    flock.startle(origin,direction,length)
-    glowing.startle(origin,direction,length)
     puddles.shock(origin,direction,length)
     // Everyone near the beam hears about it, wherever along it they are.
     life.shot(origin,direction,length)

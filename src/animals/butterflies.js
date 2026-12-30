@@ -59,7 +59,7 @@ body.computeVertexNormals()
  * along, sometimes leave for another patch, and spiral around each other when
  * they meet. The robot is only a large thing that might be coming this way.
  */
-export function butterflies(scene, flowers, obstacles, start, random = Math.random) {
+export function butterflies(scene, flowers, obstacles, start, life, random = Math.random) {
   seated(scene,flowers)
   const between = (a,b) => a + random()*(b-a)
   const pick = list => list[Math.floor(random()*list.length)]
@@ -302,6 +302,16 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
     }
   }
 
+  for (const fly of flock) life.add({kind:'butterfly', at:fly.position, size:.6, mind:fly,
+    measure:tell => zoo.measure({at:fly.position},tell),
+    get shown() { return fly.group.scale.x > .55 },
+    reply() { frighten(fly,fly.position,between(1.5,2.2)); return 1 },
+    // Everyone near a beam bolts, the nearest first. It takes little less to get one going.
+    startled(from, force, by) {
+      if (by === 'hello' || force < (by === 'shot' ? .86 : .3)) return
+      frighten(fly,from,by === 'shot' ? between(1.6,3) : between(1.1,1.8),flat(fly.position,from)*.045)
+    }})
+
   return {
     zoo,
     flock, update,
@@ -328,16 +338,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
       fly.seat = seat
     },
     /* Something jumped at this one. */
-    shoo(fly, from) { frighten(fly,from,between(1.5,2.2),0) },
-    /* A beam: everything near its path bolts, nearest first. */
-    startle(from, direction, length) {
-      for (const fly of flock) {
-        const along = clamp((fly.position.x-from.x)*direction.x+(fly.position.z-from.z)*direction.z,0,length)
-        target.set(from.x+direction.x*along,0,from.z+direction.z*along)
-        const distance = flat(fly.position,target)
-        if (distance < 8) frighten(fly,target,between(1.6,3),distance*.045)
-      }
-    }
+    shoo(fly, from) { frighten(fly,from,between(1.5,2.2),0) }
   }
 }
 

@@ -42,7 +42,7 @@ const body = joined([
  * a lamp that swells and dims like breathing, and the faintest thread of light
  * behind. When two circle each other the threads brighten and wind together.
  */
-export function fireflies(scene, sky, flock, coarse) {
+export function fireflies(scene, sky, flock, coarse, life) {
   const between = (a,b) => a+Math.random()*(b-a)
   const gold = new THREE.Color(1,.7,.22), lime = new THREE.Color(.74,.95,.26)
   const lit = tone => gold.clone().lerp(lime,tone*.8+.1)
@@ -102,25 +102,25 @@ export function fireflies(scene, sky, flock, coarse) {
     return smooth(t,0,.3)*(1-smooth(t,.45,.95))
   }
 
+  // The ones that were butterflies by day hear what those hear.
+  all.forEach((fly, i) => life.add({kind:'firefly', at:fly.position, size:.25, mind:fly,
+    // Every corner of it, three to a face, for whoever takes its picture.
+    measure(tell) {
+      bodies.getMatrixAt(i,stand)
+      for (const {attributes:{position}} of [body,lamp]) for (let i = 0; i < position.count; i++) tell(corner.fromBufferAttribute(position,i).applyMatrix4(stand))
+    },
+    get shown() { return points.visible && fly.glow >= .12 },
+    reply() { fly.push?.set(0,3,0); return 1 },
+    startled:fly.push && ((from, force, by) => {
+      const dx = fly.position.x-from.x, dz = fly.position.z-from.z, gap = Math.max(.2,Math.hypot(dx,dz))
+      const hard = by === 'hello' ? 0 : by === 'shot' ? 1-gap/5 : force-.25
+      if (hard > 0) fly.push.set(dx/gap,.6,dz/gap).multiplyScalar(6*hard)
+    })}))
+
   return {
     all, strays,
     get awake() { return points.visible },
-    /* Every corner of one of them, three to a face, for whoever takes its picture. */
-    measure(fly, tell) {
-      bodies.getMatrixAt(all.indexOf(fly),stand)
-      for (const {attributes:{position}} of [body,lamp]) for (let i = 0; i < position.count; i++) tell(corner.fromBufferAttribute(position,i).applyMatrix4(stand))
-    },
     scale,
-    /* Send nearby strays scattering. */
-    startle(from, direction, length) {
-      for (const fly of strays) {
-        const along = THREE.MathUtils.clamp((fly.position.x-from.x)*direction.x+(fly.position.z-from.z)*direction.z,0,length)
-        const dx = fly.position.x-from.x-direction.x*along
-        const dz = fly.position.z-from.z-direction.z*along
-        const gap = Math.max(.2,Math.hypot(dx,dz))
-        if (gap < 5) fly.push.set(dx/gap,.6,dz/gap).multiplyScalar(6*(1-gap/5))
-      }
-    },
     update(dt, time, focus, wind) {
       const night = sky.night.value
       const shown = smooth(night,.25,.85)*(1-.9*smooth(sky.rain.value,.03,.3))

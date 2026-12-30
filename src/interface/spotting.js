@@ -14,15 +14,9 @@ const patience = {first:6, next:11, again:2, lasts:2.4}
 // How much of it has to be in sight.
 const enough = .4
 
-export function spotting({eye, canvas, life, butterflies, glowing, wild, portraits, calm, away, click}) {
+export function spotting({eye, canvas, life, glowing, wild, portraits, calm, away, click}) {
   const finder = document.querySelector('#finder'), {sight} = portraits
   const point = new THREE.Vector3()
-  const insects = [
-    ...butterflies.flock.map(fly => ({kind:'butterfly', at:fly.position, size:.6, measure:tell => butterflies.zoo.measure({at:fly.position},tell),
-      get hidden() { return fly.group.scale.x < .55 }, touched:from => butterflies.shoo(fly,from)})),
-    ...glowing.all.map(fly => ({kind:'firefly', at:fly.position, size:.25, measure:tell => glowing.measure(fly,tell),
-      get hidden() { return !glowing.awake || fly.glow < .12 }, touched() { fly.push?.set(0,3,0) }}))
-  ]
   // Everybody there is to find.
   let all = [], known = -1
   function everybody() {
@@ -37,7 +31,6 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
       // It does something back, or at least looks up.
       touched(from) { if (!animal.reply?.()) animal.startled?.(from,.13,'hello') }
     }))
-    all.push(...insects)
     return all
   }
   const book = binding({calm})
