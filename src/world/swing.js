@@ -46,7 +46,7 @@ export function swing(zoo, tree) {
   const inverse = new THREE.Quaternion()
   const facing = new THREE.Matrix4()
   const down = new THREE.Vector3(0,-1,0)
-  const bark = {a:tree.base, b:tree.base.clone().setY(tree.base.y+2.2), r:tree.girth ?? .4}
+  const bark = {a:tree.base, b:tree.base.clone().setY(tree.base.y+2.2), r:tree.girth}
 
   function frame() {
     seat.copy(a.next).add(b.next).multiplyScalar(.5)

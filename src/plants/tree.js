@@ -12,7 +12,7 @@ import { oakMaterials } from './oak.js'
 
 const base = new THREE.Vector3(grove.x,height(grove.x,grove.z),grove.z)
 const girth = .5
-const tall = '4.4'
+const tall = 4.4
 // Layers of foliage at the ends of the limbs: center, spread, thickness, and
 // how far each has turned.
 export const pads = [
@@ -83,7 +83,7 @@ function toadstool() {
 }
 
 /* One old tree on its own small rise, with everything that lives beneath it. */
-export function tree(scene, sky, view, coarse, life, random = Math.random) {
+export function tree(scene, sky, view, coarse, life) {
   const fixed = diceOf(4021)
   const span = (a,b) => a+fixed()*(b-a)
   const group = new THREE.Group()
@@ -168,7 +168,7 @@ export function tree(scene, sky, view, coarse, life, random = Math.random) {
     limb([root(0),root(1/3),root(2/3),root(1)],[.2,.15,.1,.035],7,.1)
   }
   const stirring = {value:0}, oaken = {}
-  for (const [name,make] of Object.entries(oakMaterials({...sky,...near,...uniforms,stirring},+tall))) oaken[name] = inside.wears(make)
+  for (const [name,make] of Object.entries(oakMaterials({...sky,...near,...uniforms,stirring},tall))) oaken[name] = inside.wears(make)
   const bark = new THREE.Mesh(mergeGeometries(wood),oaken.bark)
   bark.castShadow = bark.receiveShadow = true
   bark.userData.round = true
@@ -343,7 +343,7 @@ export function tree(scene, sky, view, coarse, life, random = Math.random) {
   fallen.frustumCulled = false
   fallen.castShadow = fallen.receiveShadow = true
   scene.add(fallen)
-  const between = (a,b) => a+random()*(b-a)
+  const between = (a,b) => a+Math.random()*(b-a)
   const hidden = new THREE.Matrix4().makeScale(0,0,0)
   const quaternion = new THREE.Quaternion()
   const size = new THREE.Vector3()
@@ -365,7 +365,7 @@ export function tree(scene, sky, view, coarse, life, random = Math.random) {
     return leaf
   })
   let next = 0
-  function drop(x, y, z, vx = 0, vy = 0, vz = 0) {
+  function drop(x, y, z, vx, vy, vz) {
     next = (next+1)%(limit-carpet)
     const leaf = loose[carpet+next]
     if (leaf.stage === 'stuck') return
@@ -391,14 +391,14 @@ export function tree(scene, sky, view, coarse, life, random = Math.random) {
     state['v'+axis] += (speed*speed*(goal-state[axis])-2*damping*speed*state['v'+axis])*h
     state[axis] += state['v'+axis]*h
   }
-  const crown = base.clone().setY(base.y+4.4)
+  const crown = base.clone().setY(base.y+tall)
   const before = new THREE.Vector3()
-  const anyone = () => pads[Math.floor(random()*pads.length)]
+  const anyone = () => pads[Math.floor(Math.random()*pads.length)]
   let due = []
   let idle = 2
 
   const api = {
-    base, crown, girth, trunk:[bark], leaves, loose, group,
+    base, crown, girth, trunk:[bark], group,
     // For whoever eats them.
     toadstools:caps.map(([x,z],i) => ({x,z,get size() { return stand[i] }})),
     leaf:{geometry:single,material:fallen.material,tones},
@@ -432,7 +432,7 @@ export function tree(scene, sky, view, coarse, life, random = Math.random) {
     roof(x, z, margin = 0) { return pads.some(([a,,b,wide]) => Math.hypot(x-base.x-a,z-base.z-b) < wide*.95-margin) },
     /* Lets a drop go from somewhere along the edge of a layer of leaves. */
     drip(spot) {
-      const [x,y,z,wide] = anyone(), a = random()*2*Math.PI, r = wide*(.45+.5*random())
+      const [x,y,z,wide] = anyone(), a = Math.random()*2*Math.PI, r = wide*(.45+.5*Math.random())
       return spot.set(base.x+x+Math.cos(a)*r,base.y+y-.3,base.z+z+Math.sin(a)*r)
     },
     /* Those lying within reach of a touch hop aside. */
@@ -452,7 +452,7 @@ export function tree(scene, sky, view, coarse, life, random = Math.random) {
       }
     },
     get riders() { return loose.filter(leaf => leaf.stage === 'stuck').length },
-    update(dt, time, player, head, gusts, feet = [player]) {
+    update(dt, time, player, head, gusts, feet) {
       swell(dt)
       closer()
       uniforms.time.value = time
@@ -489,8 +489,8 @@ export function tree(scene, sky, view, coarse, life, random = Math.random) {
               const x = at.x-foot.x, z = at.z-foot.z, away = Math.hypot(x,z)
               if (away < d) { d = away || .01; dx = x; dz = z }
             }
-            if (stirring && d < .5 && random() < dt*pace*2.6) this.kicked?.(at),toss(leaf,dx/d*.8+(player.x-before.x)/dt*.45,between(.7,1.3+.35*pace),dz/d*.8+(player.z-before.z)/dt*.45)
-            else if (squall > .3 && random() < dt*squall*.8) toss(leaf,gusts.direction.x*4,between(.6,2),gusts.direction.z*4)
+            if (stirring && d < .5 && Math.random() < dt*pace*2.6) this.kicked?.(at),toss(leaf,dx/d*.8+(player.x-before.x)/dt*.45,between(.7,1.3+.35*pace),dz/d*.8+(player.z-before.z)/dt*.45)
+            else if (squall > .3 && Math.random() < dt*squall*.8) toss(leaf,gusts.direction.x*4,between(.6,2),gusts.direction.z*4)
           }
           if (leaf.keeps || leaf.stage !== 'rest') return
         }
@@ -527,7 +527,7 @@ export function tree(scene, sky, view, coarse, life, random = Math.random) {
             leaf.stage = 'rest'
             leaf.age = 0
             turn.set(-Math.PI/2+between(-.35,.35),between(0,6),between(-.35,.35))
-          } else if (head && !leaf.keeps && leaf.age > .3 && leaf.age !== .7 && speed.y < 0) {
+          } else if (!leaf.keeps && leaf.age > .3 && speed.y < 0) {
             head.worldToLocal(local.copy(at))
             if (local.y > .82 && local.y < 1.02 && Math.abs(local.x) < .4 && local.z > -.66 && local.z < .55 && this.riders < 5) {
               leaf.stage = 'stuck'

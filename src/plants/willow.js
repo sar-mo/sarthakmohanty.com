@@ -19,7 +19,7 @@ export function willowMaterial(slots, low) {
       look.x.assign(max(smoothstep(.1,.9,stage.z.sub(along.mul(.8))),stage.w))
     }).ElseIf(kind.greaterThan(1.5),() => {
       // Each waits its turn as a drooping bud, opens, and leaves a pod.
-      const f = along.sub(low).div(+(1-low).toFixed(2)), turn = stage.y.mul(1.7).sub(f).toVar()
+      const f = along.sub(low).div(1-low), turn = stage.y.mul(1.7).sub(f).toVar()
       const seen = smoothstep(along.mul(.75),along.mul(.75).add(.25),rise).toVar(), open = smoothstep(.04,.2,turn).mul(smoothstep(.72,.84,turn).oneMinus()).toVar()
       If(kind.lessThan(2.5),() => {
         const bud = smoothstep(.74,.84,turn).oneMinus(), out2 = normalize(positionGeometry.xz.add(1e-5)).toVar()
