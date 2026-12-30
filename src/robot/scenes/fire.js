@@ -32,7 +32,7 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
       body.height.velocity -= 2.6
       body.shift.velocity += .8
       for (let t = 0; t < .075;) t += yield
-      dab?.(sole,'path')
+      dab(sole,'path')
       for (let t = 0, wait = between(.05,.1); t < wait;) t += yield
     }
     return sole
@@ -49,7 +49,7 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
         // Only the first time is news.
         const caught = now.regret
         now.regret = false
-        say?.('startled',2)
+        say('startled',2)
         const sight = new THREE.Vector3(), middle = new THREE.Vector3().copy(ablaze()[0])
         const stare = flame => { intent.gaze = sight.copy(flame); sight.y += .4 }
         stare(middle)
@@ -170,10 +170,10 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
         intent.eye = 1.25
         yield* ease(.5,k => { intent.height = .15*k; intent.pitch = .24*k; intent.shift = -.1*k })
         yield* rest(.12)
-        say?.('relief')
+        say('relief')
         yield* ease(1.05,k => { intent.height = .15-.51*k; intent.pitch = .24-.56*k; intent.shift = -.1+.12*k; intent.lid = 1-.72*k; intent.eye = 1.25-.25*k })
         yield* rest(.75)
-        say?.('sorry',3)
+        say('sorry',3)
         // Lighter, now. Looks up at the rest of the day.
         intent.yaw = elsewhere()
         yield* ease(.55,k => { intent.height = -.36+.36*k; intent.pitch = -.32+.4*k; intent.lid = .28+.72*k; intent.shift = .02*(1-k) })

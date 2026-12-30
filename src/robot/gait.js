@@ -162,7 +162,7 @@ export function gait(scene, model, footing) {
     const radius = THREE.MathUtils.lerp(Math.max(pose.long ? .15 : .24, speed * lead * 1.9), .24 + .06 * rush, calm) + .2 * standing
     for (const leg of legs) {
       leg.target.copy(leg.rest).applyAxisAngle(up, heading).add(position)
-      footing?.(leg.target, position, pose.long)
+      footing(leg.target, position, pose.long)
       leg.target.y = height(leg.target.x, leg.target.z) + .185
       if (!initialized) {
         leg.ankle.position.copy(leg.target)
@@ -189,7 +189,7 @@ export function gait(scene, model, footing) {
       // Measured from where the foot should be right after landing, which has to be a spot it can have.
       const error = leg => {
         if (leg === paw) return 0
-        footing?.(slip.copy(leg.target).addScaledVector(velocity, lead), position, pose.long)
+        footing(slip.copy(leg.target).addScaledVector(velocity, lead), position, pose.long)
         return Math.hypot(slip.x - leg.ankle.position.x, slip.z - leg.ankle.position.z)
       }
       const off = legs.map(error)
@@ -208,7 +208,7 @@ export function gait(scene, model, footing) {
         for (const leg of stepping) {
           leg.start.copy(leg.ankle.position)
           leg.end.copy(leg.target).addScaledVector(velocity, swing + lead)
-          footing?.(leg.end, position, pose.long)
+          footing(leg.end, position, pose.long)
           leg.end.y = height(leg.end.x, leg.end.z) + .185
           leg.duration = swing
           leg.lift = THREE.MathUtils.lerp(.2 + .04 * rush, .25, calm)
@@ -227,12 +227,12 @@ export function gait(scene, model, footing) {
       // Still in the air, so there is time to change where it comes down.
       if (t < .8 && speed > .3) {
         slip.copy(leg.target).addScaledVector(velocity, leg.duration * (1 - t) + lead)
-        footing?.(slip, position, pose.long)
+        footing(slip, position, pose.long)
         leg.end.lerp(slip, 1 - Math.exp(-22 * dt))
         leg.end.y = height(leg.end.x, leg.end.z) + .185
       }
       foot.lerpVectors(leg.start, leg.end, t * t * (3 - 2 * t))
-      if (pose.long) footing?.aside?.(foot)
+      if (pose.long) footing.aside(foot)
       const from = Math.max(0, leg.start.y - height(leg.start.x, leg.start.z) - .185)
       foot.y = height(foot.x, foot.z) + .185 + from * (1 - t) ** 2
       // No higher than the leg can fold.
@@ -338,7 +338,7 @@ export function gait(scene, model, footing) {
       const knee = leg.shin.position.copy(hip).addScaledVector(axis, reach)
       const out = Math.sqrt(Math.max(0, upperLength ** 2 - reach ** 2))
       knee.addScaledVector(bend, out)
-      if (pose.long && footing?.aside) {
+      if (pose.long) {
         // Next to a trunk it bends the other way.
         footing.aside(slip.copy(knee))
         const turn = slip.sub(knee).projectOnPlane(axis).multiplyScalar(6)

@@ -23,10 +23,11 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
     }).filter(({stand}) => flat(stand,player) < 9 && free(stand,.02)).sort((a,b) => flat(a.stand,player)-flat(b.stand,player))[0]
   }
   function blooming() {
-    const bush = now.wild?.hibiscus, down = bush?.fallen?.[0]
-    if (!bush?.at) return null
+    const bush = now.wild?.hibiscus
+    if (!bush) return null
+    const [down] = bush.fallen
     return down && random() < .6 ? {at:down.at,near:1.45}
-      : {at:new THREE.Vector3(bush.at.x,bush.at.y+1.1,bush.at.z),near:(bush.radius ?? 1.3)+1.25}
+      : {at:new THREE.Vector3(bush.at.x,bush.at.y+1.1,bush.at.z),near:bush.radius+1.25}
   }
 
   return {
@@ -34,7 +35,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
     romp:{
       first:5, every:115, dry:true,
       after:{chase:1.5, sniff:1.4, mirror:1.5, dare:1.6, stomp:1.8, rainbow:1.8, hatch:1.5},
-      find:() => ({at:clearing, want:clocks?.ripeness > .55}),
+      find:() => ({at:clearing, want:clocks.ripeness > .55}),
       lure:({at}) => ({at, near:clearing.radius+1.2, over:above(at,1.3), look:above(at,.6)}),
       *act() {
         const {x,z,radius} = clearing
@@ -48,7 +49,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         }
         if (!edge(Math.atan2(player.x-x,player.z-z),radius+.5)) return
         // It has seen them, and it knows what they do.
-        say?.('happy',14)
+        say('happy',14)
         intent.gaze = middle
         intent.eye = 1.45
         perk(1.6)
@@ -108,7 +109,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         intent.shift = -.06
         intent.height = .06
         intent.eye = 1.6
-        say?.('happy')
+        say('happy')
         // Up they go, and its head goes up after them.
         yield* ease(.9,k => { intent.pitch = -.2+.6*k; intent.yaw = viewYaw+.45*k; intent.roll = .16*Math.sin(k*5) })
         intent.roll = 0
@@ -131,7 +132,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
       *act({pool}) {
         const {stand,toward,water} = pool
         // Something moved down there, as it was going by.
-        say?.('curious',14)
+        say('curious',14)
         intent.gaze = water
         intent.eye = 1.4
         intent.roll = either(.16)
@@ -159,7 +160,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         yield* rest(.35)
         intent.eye = 1.65
         yield* rest(.24)
-        say?.('startled')
+        say('startled')
         perk(3.6)
         body.shift.velocity -= 5
         jolt.x.velocity -= toward.x*4.5
@@ -181,9 +182,9 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         intent.paw = toe.copy(near)
         yield* rest(.35)
         yield* ease(.22,t => { toe.y = near.y-.36*t })
-        puddles?.push(toe.x,toe.z,.24,2.6)
-        puddles?.splash?.(toe.x,toe.z,12)
-        dab?.(toe)
+        puddles.push(toe.x,toe.z,.24,2.6)
+        puddles.splash(toe.x,toe.z,12)
+        dab(toe)
         // It broke.
         yield* rest(.12)
         intent.paw = null
@@ -194,7 +195,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         perk(2.4)
         yield* rest(.6)
         // Did you see that?
-        say?.('happy')
+        say('happy')
         intent.gaze = null
         intent.yaw = facing
         intent.pitch = .16
@@ -210,7 +211,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
     nap:{
       first:110, every:260, keen:.45, dry:true, hold:2, calm:true,
       after:{romp:.3, chase:.4, mirror:.4, bump:1.6, play:1.8, stack:1.5, dare:.3},
-      find:() => tree && {at:tree.base},
+      find:() => ({at:tree.base}),
       *act() {
         const {base} = tree
         const spot = new THREE.Vector3()
@@ -254,7 +255,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         // Long enough to be sure of it, and then something lands on its head.
         let fly = null, leaves = -1, woken = 9
         intent.asleep = true
-        say?.('sleepy',3)
+        say('sleepy',3)
         for (let t = 0; t < Math.min(woken,6);) {
           intent.height = -.75+.05*Math.sin(t*2.1)
           const before = t
@@ -324,7 +325,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
           intent.shift = .06
           yield* rest(.14)
         }
-        yield* inhale(new THREE.Vector3(at.x-player.x,0,at.z-player.z).normalize(),() => now.wild?.hibiscus?.tremble?.(player,1))
+        yield* inhale(new THREE.Vector3(at.x-player.x,0,at.z-player.z).normalize(),() => now.wild.hibiscus.tremble(player,1))
       }
     },
 
@@ -383,7 +384,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         intent.squint = true
         intent.height = -.36
         intent.roll = .24
-        say?.('startled')
+        say('startled')
         yield* rest(.45)
         // Turns to see whether anybody saw that.
         intent.squint = false

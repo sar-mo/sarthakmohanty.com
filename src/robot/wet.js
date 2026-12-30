@@ -25,7 +25,6 @@ export function soaking({weather, sparks, tree, sky}) {
       const rain = weather.rain.value
       const out = rain > .01 && !tree.roof(player.x,player.z)
       drench.value = Math.max(0,Math.min(1,drench.value+(out ? rain*dt/16 : -dt/95)-throwing*dt*.55))
-      if (!head) return
       if (throwing > 0) {
         spray += dt*150*throwing*Math.min(1,drench.value*1.6)
         for (; spray > 1; spray--) {

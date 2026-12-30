@@ -10,7 +10,7 @@ import { height } from '../world/terrain.js'
 export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   let steering = 0
   const free = (point, margin = 0) => roams(point) &&
-    obstacles.every(rock => rock === intent.past || rock.gap(point.x,point.z) > hull+margin) && !tree?.covers(point,.9)
+    obstacles.every(rock => rock === intent.past || rock.gap(point.x,point.z) > hull+margin) && !tree.covers(point,.9)
   // Whether most of him would show from the camera, looking past whatever is in between on a line
   // from the middle of him and from either side. A post does not hide him, and a low rock does not.
   const visible = point => {
@@ -29,7 +29,7 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   // The hibiscus is wider than the part of it he can bump into.
   const shaded = point => {
     const bush = now.wild?.hibiscus
-    if (!bush?.at) return false
+    if (!bush) return false
     const far = Math.hypot(view.x,view.z), dx = bush.at.x-point.x, dz = bush.at.z-point.z
     const along = (dx*view.x+dz*view.z)/far, across = (dx*view.z-dz*view.x)/far
     return along > 0 && along < 3.4 && Math.abs(across) < 1.9

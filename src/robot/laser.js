@@ -10,7 +10,7 @@ const up = new THREE.Vector3(0,1,0)
 const outward = new THREE.Vector3(0,0,1)
 const smooth = THREE.MathUtils.smoothstep
 
-export function laser(scene, targets = [], {onFire, dust, reach = () => 32, ground = () => -99, top = ground, calm} = {}) {
+export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) {
   const origin = new THREE.Vector3()
   const direction = new THREE.Vector3()
   const ray = new THREE.Raycaster()
@@ -207,7 +207,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
     // What goes up into the sky does nothing to the field beyond where it has left it.
     let low = length
     if (open) for (low = 0; low < length && origin.y+direction.y*low < ground(origin.x+direction.x*low,origin.z+direction.z*low)+4;) low += .5
-    onFire?.({origin,direction,length:low,hit:hit?.point ?? null, barred:barred ? end : null})
+    onFire({origin,direction,length:low,hit:hit?.point ?? null, barred:barred ? end : null})
   }
 
   function explode(point) {
@@ -251,7 +251,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
     const before = remaining
     remaining = Math.max(0,remaining-dt)
     if (before && !remaining) smoking = eye ? 0 : .7
-    if (head && !remaining) {
+    if (!remaining) {
       if (eye) origin.copy(eye.position)
       else {
         head.localToWorld(origin.set(0,.39,-.86))
@@ -265,9 +265,9 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       if (elapsed >= chargeTime) fire(eye)
     }
     const power = Math.min(1,elapsed/chargeTime)
-    charge.visible = Boolean(head && holding && !remaining)
+    charge.visible = holding && !remaining
     light.intensity = 0
-    if (head && !halo.material.map) halo.material.map = flare.material.map = head.children.find(child => child.isSprite)?.material.map
+    if (!halo.material.map) halo.material.map = flare.material.map = head.children.find(child => child.isSprite)?.material.map
     if (charge.visible) {
       // Swells, then draws in to a point just before it goes.
       const breath = power < .82 ? smooth(power,0,.82) : 1-.8*smooth(power,.82,1)
@@ -312,7 +312,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       // Slams open, settles, then pinches out to a thread.
       uniforms.width.value = (1+.85*Math.exp(-t*13))*(1-.96*smooth(t,.5,1))*(1+.07*Math.sin(t*90))
       const kick = .24*Math.exp(-t*4.5)*Math.min(1,t*30)
-      if (eye && !calm?.matches) {
+      if (eye && !calm.matches) {
         // Thrown back and up by it, and the view with him.
         eye.position.addScaledVector(direction,-kick*.9)
         eye.rotateX(kick*.2)
@@ -341,9 +341,9 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       through.quaternion.setFromUnitVectors(outward,direction)
       uniforms.span.value = length
     }
-    if (smoking > 0 && !remaining && head) {
+    if (smoking > 0 && !remaining) {
       smoking -= dt
-      if (Math.random() < dt*16) dust?.smoke(origin.x,origin.y,origin.z,.08+Math.random()*.08,.8)
+      if (Math.random() < dt*16) dust.smoke(origin.x,origin.y,origin.z,.08+Math.random()*.08,.8)
     }
 
     ringAge += dt

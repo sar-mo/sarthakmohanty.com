@@ -15,8 +15,8 @@ export function idling({before, between, blink, body, bow, either, elsewhere, fl
       *act() {
         const sights = [
           ...flock.flock.filter(fly => fly.state !== 'perch' && flat(fly.position,player) < 7).slice(0,2).map(fly => fly.position),
-          ...tree && flat(tree.crown,player) < 11 && flat(tree.crown,player) > 4.5 ? [tree.crown] : [],
-          ...pebbles?.placed() > 1 && flat(pebbles.pile,player) < 6 ? [pebbles.seat(pebbles.placed()-1,new THREE.Vector3())] : []
+          ...flat(tree.crown,player) < 11 && flat(tree.crown,player) > 4.5 ? [tree.crown] : [],
+          ...pebbles.placed() > 1 && flat(pebbles.pile,player) < 6 ? [pebbles.seat(pebbles.placed()-1,new THREE.Vector3())] : []
         ].filter(point => point !== seen).map(point => ({point,luck:random()})).sort((a,b) => a.luck-b.luck).slice(0,2)
         for (const {point} of sights) {
           seen = point
@@ -156,7 +156,7 @@ export function idling({before, between, blink, body, bow, either, elsewhere, fl
         intent.still = true
         intent.eye = 1.15
         while (now.taken) {
-          if (bow?.entered) { perk(2.2); body.eye.velocity += 22; now.wiggle = .7; say?.('happy') }
+          if (bow.entered) { perk(2.2); body.eye.velocity += 22; now.wiggle = .7; say('happy') }
           yield
         }
         return {name:'settle'}
@@ -165,7 +165,7 @@ export function idling({before, between, blink, body, bow, either, elsewhere, fl
 
     // Get low, lean into it, and watch it go over the grass.
     brace:{
-      hold:4, when:() => wind?.at(player) > .5,
+      hold:4, when:() => wind.at(player) > .5,
       *act() {
         const passing = new THREE.Vector3()
         intent.yaw = Math.atan2(wind.direction.x,wind.direction.z)

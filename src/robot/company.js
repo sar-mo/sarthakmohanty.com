@@ -26,7 +26,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
       body.lean.velocity -= 1.4
       jolt.x.velocity += either(1.2)
       yield* rest(.42)
-      dab?.(player,'path')
+      dab(player,'path')
       intent.height = -.2
       yield* rest(.18)
     } else if (kind === 'crab') {
@@ -39,12 +39,12 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
       intent.lean = .2; intent.height = -.3; intent.nod = -.3
       yield* rest(.35)
       intent.lean = -.12; intent.height = .1; intent.nod = .5
-      say?.('happy')
+      say('happy')
       for (let i = 0; i < 3; i++) { perk(.9); yield* rest(.17) }
       intent.nod = null
     } else if (kind === 'bird') {
       // Three notes, or something like them.
-      for (const tilt of [.2,-.2,.12]) { intent.roll = tilt; perk(1.1); say?.('happy'); yield* rest(.26) }
+      for (const tilt of [.2,-.2,.12]) { intent.roll = tilt; perk(1.1); say('happy'); yield* rest(.26) }
     } else {
       for (const nod of [.2,-.04,.2,-.04]) { intent.lean = nod; intent.height = -nod*1.6; yield* rest(.24) }
     }
@@ -79,7 +79,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
   // His head sticks out further than the rest of him, and the oak hangs low.
   function leafy(x, z, at) {
     const far = Math.hypot(at.x-x,at.z-z) || 1, out = 1.1/far
-    return !!tree && [0,out].some(k => tree.covers(leaf.set(x+(at.x-x)*k,0,z+(at.z-z)*k),1.1))
+    return [0,out].some(k => tree.covers(leaf.set(x+(at.x-x)*k,0,z+(at.z-z)*k),1.1))
   }
   const leaf = new THREE.Vector3()
   function stance(friend) {
@@ -136,7 +136,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     // It cannot help itself.
     intent.roll = 0
     intent.height = .05
-    say?.('happy')
+    say('happy')
     now.wiggle = .9
     perk(2.6)
     yield* rest(.45)
@@ -170,7 +170,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
       }
       if (!inSight(friend)) break
       // Delighted, every time.
-      say?.('happy')
+      say('happy')
       perk(1.8)
       now.wiggle = .7
       if (round < rounds-1) {

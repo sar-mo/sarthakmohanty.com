@@ -36,11 +36,8 @@ export function marks({flowers, trail, sparks, dust}) {
           if (d < .34) flower.nudge(dx/(d || 1)*(1-d/.34)*95*dt,dz/(d || 1)*(1-d/.34)*95*dt)
         }
       }
-      if (body) {
-        const {x,y,z} = body.list[0].position
-        const clear = y-belly-height(x,z)
-        if (clear < .42) trail.stamp(x,z,.8,Math.min(.9,(.42-clear)*3.2))
-      }
+      const {x,y,z} = body.list[0].position, clear = y-belly-height(x,z)
+      if (clear < .42) trail.stamp(x,z,.8,Math.min(.9,(.42-clear)*3.2))
       trail.update(dt)
     }
   }

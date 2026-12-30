@@ -13,7 +13,7 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
     stack:{
       first:14, every:105, keen:.8, dry:true, hold:2, close:1.2,
       after:{mirror:1.6, play:1.3},
-      find() { const stone = pebbles?.next(player); return stone && {at:stone.position, stone} },
+      find() { const stone = pebbles.next(player); return stone && {at:stone.position, stone} },
       *act({stone}) {
         const {pile} = pebbles
         // Every pause in here, well under half as long as it was first written.
@@ -220,7 +220,7 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
           intent.pitch = .2
           intent.eye = 1.4
           yield* beat(.7)
-          say?.('happy')
+          say('happy')
           now.wiggle = .6
           perk(1.8)
           yield* beat(1.3)

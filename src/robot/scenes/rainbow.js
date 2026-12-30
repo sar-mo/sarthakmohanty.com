@@ -12,7 +12,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
     rainbow:{
       // It will not be there for long, so hardly anything else counts.
       first:0, every:300, keen:60, far:16, hold:5,
-      find:() => bow?.ready && {at:bow.ends[1]},
+      find:() => bow.ready && {at:bow.ends[1]},
       *act() {
         foot.copy(bow.ends[1])
         // Up over his head, to wherever along it he follows it with his eyes.
@@ -28,7 +28,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
         intent.eye = 1.6
         perk(1.6)
         yield* rest(1.1)
-        say?.('curious')
+        say('curious')
         // Over there, to just short of it, on the far side if he can: then he looks out through it.
         before.copy(foot).addScaledVector(near,-1.7)
         if (!free(before,.1)) before.copy(foot).addScaledVector(near,1.7)
@@ -48,7 +48,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
         yield* travel(foot,1.1,.16,() => { intent.gaze = null; return !bow.there },4)
         intent.face = viewYaw
         perk(1.8)
-        say?.('happy')
+        say('happy')
         // It is on his legs, on one side and on the other.
         const way = either(1)
         for (const side of [way,-way]) {
@@ -116,7 +116,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
         yield* rest(1)
         intent.paw = null
         face(0)
-        say?.('curious')
+        say('curious')
         yield* rest(.8)
       }
     }

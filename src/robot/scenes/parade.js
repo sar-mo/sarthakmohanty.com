@@ -66,7 +66,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         intent.roll = either(.2)
         yield* act(rest(.6))
         intent.roll = 0
-        say?.('happy')
+        say('happy')
         now.wiggle = .7
         yield* act(rest(1.1))
         // That was nice. On with the day.
@@ -133,7 +133,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
           body.height.velocity += force
           yield* act(rest(.16))
           troop.copy('flap',.75)
-          say?.('happy')
+          say('happy')
           for (let t = 0; t < 1.1 && troop.mood !== 'scold';) { const dt = yield; t += dt; watch(dt) }
         }
         // Is anybody seeing this?
@@ -168,7 +168,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         intent.gaze = mother.at
         intent.lid = .6
         yield* act(rest(.4))
-        say?.('sorry')
+        say('sorry')
         for (let t = 0; t < 3 && troop.mood === 'scold';) { const dt = yield; t += dt; watch(dt) }
         // Off they go. All but one.
         intent.lid = 1
@@ -181,7 +181,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         intent.roll = .28
         yield* act(rest(.7))
         intent.roll = 0
-        say?.('happy')
+        say('happy')
         yield* act(rest(.9))
         // He watches it catch up, and finds he has picked something up from them.
         intent.height = .02
@@ -200,7 +200,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         }
         intent.roll = 0
         now.wiggle = .8
-        say?.('happy')
+        say('happy')
         perk(2)
         yield* rest(.8)
       }

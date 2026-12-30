@@ -26,7 +26,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
   // Nothing to see at night. How keen he is on it is up to `much`.
   function visiting(ready, much = () => 1) {
     const {young, nest} = birds() ?? {}, spot = young && ready(young) && stand()
-    return spot && {at:nest.at, with:young, spot, want:(sky?.night.value ?? 0) < .5 ? much() : 0}
+    return spot && {at:nest.at, with:young, spot, want:sky.night.value < .5 ? much() : 0}
   }
   // Over there, then up on tiptoe with his nose at the rim.
   function* peer(spot) {
@@ -98,7 +98,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
         intent.shift = -.24
         body.height.velocity -= 2.4
         intent.squint = true
-        say?.('startled')
+        say('startled')
         yield* rest(.5)
         intent.squint = false
         intent.still = false
@@ -118,7 +118,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
         intent.roll = 0
         young.play('peep')
         yield* rest(.45)
-        say?.('happy')
+        say('happy')
         perk(2.4)
         now.wiggle = .8
         yield* rest(.8)
@@ -141,7 +141,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
         intent.yaw = intent.face = viewYaw
         intent.pitch = .14
         yield* rest(.3)
-        say?.('happy')
+        say('happy')
         now.wiggle = 1
         perk(2.2)
         yield* rest(1)
@@ -159,7 +159,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
         intent.gaze = young.eye
         young.play('peep')
         yield* rest(.5)
-        say?.('happy')
+        say('happy')
         perk(1.6)
         yield* rest(.55)
         yield* visits%2 ? mimic(young) : landing(young)
@@ -196,7 +196,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
     // Oh no.
     intent.eye = 1.8
     intent.gaze = birds().nest.at
-    say?.('startled')
+    say('startled')
     yield* ease(.4,k => { intent.neck = .3; intent.shift = .2*k; intent.height = .1+.16*k })
     yield* until(() => young.up,1.8)
     // There it is.
@@ -206,7 +206,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
     perk(2.4)
     blink(true)
     yield* rest(.7)
-    say?.('happy')
+    say('happy')
     now.wiggle = .9
     intent.shift = .06
     perk(2)
@@ -277,7 +277,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
     yield* rest(.5)
     intent.squint = false
     intent.height = 0
-    say?.('happy')
+    say('happy')
     now.wiggle = 1
     perk(2.4)
     yield* rest(1)

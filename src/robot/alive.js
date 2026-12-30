@@ -24,7 +24,7 @@ import { spring } from './spring.js'
  * interrupted at any moment without a visible cut.
  */
 export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:standing, room, view, motion, pebbles, tree, swing, clocks,
-  puddles, sea, weather, soak, drips, bow, finds = [], say, dab, burst, jaw, wind, sky, random = Math.random,
+  puddles, sea, weather, soak, drips, bow, finds, say, dab, burst, jaw, wind, sky, random = Math.random,
   player}) {
   const between = (a,b) => a + random()*(b-a)
   const either = value => random() < .5 ? value : -value
@@ -53,10 +53,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
   // When he last did what, and how long ago that is.
   const last = {}
   const since = name => now.clock-(last[name] ?? -Infinity)
-  const raining = () => weather?.rain.value > .1
+  const raining = () => weather.rain.value > .1
   // Flames it has tried for and cannot get at, by the fire they were then.
   const beyond = new Map()
-  const ablaze = () => (blaze?.burning ?? []).filter(flame => beyond.get(flame) !== flame.seed)
+  const ablaze = () => blaze.burning.filter(flame => beyond.get(flame) !== flame.seed)
     .sort((a,b) => flat(a,player)-flat(b,player))
   let breath = 0
   // Shoved from outside, in whatever direction that was.
@@ -438,7 +438,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
       }
       collar.scale.y = raise + .16
       collar.position.y = seat.y - .1 + collar.scale.y/2
-      jaw?.update(dt)
+      jaw.update(dt)
 
       if (eyelid.age > .17 && eyelid.again) blink()
       eyelid.age += dt
@@ -451,7 +451,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
       const lid = droop*(eyelid.age < .17 ? 1 - .92*Math.sin(Math.PI*eyelid.age/.17) : 1)
       const bright = Math.max(.4,body.eye.step(dt,intent.eye+1.5*glare))
       eye.scale.y = lid
-      const dark = sky?.night.value ?? 0
+      const dark = sky.night.value
       eye.material.emissiveIntensity = lamp.emissive*bright*(1+.5*dark)
       this.lantern = lid*bright
       glow.material.opacity = Math.min(1,lamp.glow*(.35+.65*lid)*(.55+.45*bright))

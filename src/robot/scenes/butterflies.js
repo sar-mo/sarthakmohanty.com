@@ -11,7 +11,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
   const smelled = []
   // Those that can be run after, nearest first.
   const about = () => flock.flock
-    .filter(fly => fly.state !== 'dance' && !fly.fear && !fly.seat && !tree?.covers(fly.position,1.2) && flat(fly.position,player) < 6 && Math.hypot(fly.position.x,fly.position.z) < home-1)
+    .filter(fly => fly.state !== 'dance' && !fly.fear && !fly.seat && !tree.covers(fly.position,1.2) && flat(fly.position,player) < 6 && Math.hypot(fly.position.x,fly.position.z) < home-1)
     .sort((a,b) => flat(a.position,player)-flat(b.position,player))
   // On its way down to him.
   const landing = () => flock.flock.find(fly => fly.seat && (fly.state === 'perch' || fly.position.distanceTo(pivot) < 1.8))
@@ -31,7 +31,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
       },
       *act({fly, place, then}) {
         if (!flock.lead(fly,place.over,13)) return
-        say?.('curious',14)
+        say('curious',14)
         intent.gaze = fly.position
         intent.neck = .12
         intent.eye = 1.35
@@ -98,7 +98,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
           side = -side
         }
         if (!legs.length) return
-        say?.('happy',14)
+        say('happy',14)
         intent.gaze = fly.position
         intent.neck = .12
         intent.roll = either(.2)
@@ -190,7 +190,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
         intent.pitch = .26
         intent.eye = 1.6
         yield* rest(.9)
-        say?.('happy')
+        say('happy')
         // One way and then the other: it stays on.
         for (const tip of [.15,-.15]) {
           intent.roll = tip
@@ -254,7 +254,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
         yield* ease(.35,k => { intent.height = -.42*k; intent.shift = .38*k })
         for (let i = 0; i < 2; i++) {
           flower.nudge(-facing.x*1.5,-facing.z*1.5)
-          if (i) pollen?.puff(intent.gaze)
+          if (i) pollen.puff(intent.gaze)
           intent.shift = .46
           yield* rest(.16)
           intent.shift = .36

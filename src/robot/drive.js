@@ -16,7 +16,7 @@ const patience = 3.5
 // How far his lens is ahead of him, and how much room it needs round it.
 const nose = .95, slim = .25
 
-export function driving({player, facing, move, obstacles, overhead = [], edge, sparks, watcher, onCollide, onEdge}) {
+export function driving({player, facing, move, obstacles, overhead, edge, sparks, watcher, onCollide, onEdge}) {
   // How fast and which way, and how he stands. His mind and whoever has the controls both change
   // these, one at a time. `going` is how far he really got in the last frame, per second.
   const drive = new THREE.Vector3(), going = new THREE.Vector3(), motion = {velocity:drive, heading:facing}
@@ -156,7 +156,7 @@ export function driving({player, facing, move, obstacles, overhead = [], edge, s
     /* Weight: quick off the mark, a short slide to a stop, curves for corners. */
     /* `facing` is where he is looking and `up` how far up, if somebody looks along. His body comes round to it, or
        they would be looking at his back. */
-    update(dt, time, {driven, steering, direction, running, water, mind, facing = null, up = 0}) {
+    update(dt, time, {driven, steering, direction, running, water, mind, facing, up}) {
       stun = Math.max(0,stun-dt)
       if (driven) {
         // Gets up first if it was lying down.
@@ -195,8 +195,8 @@ export function driving({player, facing, move, obstacles, overhead = [], edge, s
     /* Takes the legs along to wherever he has got to. */
     walk(dt, legs, pose) {
       const steps = Math.ceil(dt * 120)
-      if (legs) for (let i = 1; i <= steps; i++) legs(dt / steps, sample.lerpVectors(previous, player, i / steps), motion.heading, pose)
-      legs?.report(dt)
+      for (let i = 1; i <= steps; i++) legs(dt / steps, sample.lerpVectors(previous, player, i / steps), motion.heading, pose)
+      legs.report(dt)
       going.subVectors(player,previous).divideScalar(dt)
       pacing += (player.distanceTo(previous)/dt-pacing)*(1-Math.exp(-10*dt))
       previous.copy(player)

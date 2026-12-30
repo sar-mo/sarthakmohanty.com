@@ -11,7 +11,7 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
   function* shake() {
     const yaw = look.yaw.value
     // It takes longer if he really is one.
-    const long = .85+.5*Math.min(1,(soak?.value ?? 0)*1.5)
+    const long = .85+.5*Math.min(1,soak.value*1.5)
     intent.still = false
     intent.height = -.1
     intent.pitch = 0
@@ -20,9 +20,9 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
       intent.yaw = yaw+.42*Math.sin(t*27)
       intent.roll = .34*Math.sin(t*27+1)
       const before = t
-      soak?.shake(1)
+      soak.shake(1)
       t += yield
-      if (before < .3 && t >= .3) tree?.shed()
+      if (before < .3 && t >= .3) tree.shed()
     }
     intent.yaw = yaw
     intent.roll = 0
@@ -49,7 +49,7 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
     yield* rest(.09)
     const spot = new THREE.Vector3(player.x+way.x*1.55,0,player.z+way.z*1.55)
     spot.y = height(spot.x,spot.z)+.55
-    burst?.(spot,way)
+    burst(spot,way)
     then?.()
     for (const fly of flock.flock) if (flat(fly.position,spot) < 3.5) flock.shoo(fly,player)
     jolt.x.velocity -= way.x*4
@@ -91,7 +91,7 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
       intent.pitch = -.12
       const spot = new THREE.Vector3(player.x+way.x*1.7,0,player.z+way.z*1.7)
       spot.y = height(spot.x,spot.z)+.75
-      pollen?.puff(spot)
+      pollen.puff(spot)
       for (let t = 0, stir = 0; t < .85;) {
         intent.shift = .34
         intent.squint = true
@@ -112,7 +112,7 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
       // Look at that.
       intent.roll = 0
       intent.yaw = yaw+wrap(viewYaw-yaw)*.6
-      say?.('happy')
+      say('happy')
       perk(1.6)
       now.wiggle = .5
       yield* rest(.5)
@@ -125,7 +125,7 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
       intent.shift = -.04
       intent.squint = true
       yield* ease(.5,k => { intent.height = -.2+.28*k; intent.pitch = .3*k; intent.yaw = yaw+(turned-yaw)*k })
-      say?.('happy')
+      say('happy')
       for (let t = 0; t < 1.25 || fly?.seat && t < 4;) {
         const k = Math.min(1,t/.3)
         intent.roll = .32*k*Math.sin(t*5.2)

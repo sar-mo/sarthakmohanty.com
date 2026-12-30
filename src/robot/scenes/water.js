@@ -18,7 +18,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
       first:16, every:135, far:9,
       after:{romp:2, comb:1.5, stomp:.4, blossom:1.5},
       // Not from the far side of the meadow: that is all walk and no sea.
-      find() { const z = clamp(player.z,...open); return sea && {at:new THREE.Vector3(waterline(z)+3.6,0,z), want:player.x < 3} },
+      find() { const z = clamp(player.z,...open); return {at:new THREE.Vector3(waterline(z)+3.6,0,z), want:player.x < 3} },
       lure:({at}) => ({at, near:4, over:above({x:at.x+1,z:at.z},1.6), look:above({x:at.x-4,z:at.z},.4)}),
       *act() {
         // Not where the hibiscus stands between him and us, going in or coming out.
@@ -56,7 +56,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
           if (i > 1 && comes() < .35) break
           if (i === 4) {
             intent.pitch = .14
-            say?.('happy')
+            say('happy')
             now.wiggle = .6
             perk(1.8)
             yield* rest(.5)
@@ -71,7 +71,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
           yield* ease(.13,t => { toe.y = from-.2*t })
           sea.push(toe.x,toe.z,.2,2.2)
           sea.drops(toe.x,toe.z,18,1.3,2.8)
-          dab?.(toe)
+          dab(toe)
           intent.paw = null
           intent.eye = 1.3
           perk(1.1)
@@ -85,7 +85,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
           intent.eye = 1.7
           intent.height = .12
           intent.shift = -.2
-          say?.('startled')
+          say('startled')
           perk(2.6)
           yield* rest(.35)
           intent.gaze = null
@@ -112,11 +112,11 @@ export function water({above, before, before_, between, blink, dab, during, ease
       first:0, every:80, keen:.8, close:1.24,
       after:{dare:1.8, blossom:1.5},
       find() {
-        const [find] = finds.filter(find => !found.includes(find) && sea?.water(find.at.x,find.at.z) < .05).sort((a,b) => flat(a.at,player)-flat(b.at,player))
+        const [find] = finds.filter(find => !found.includes(find) && sea.water(find.at.x,find.at.z) < .05).sort((a,b) => flat(a.at,player)-flat(b.at,player))
         return find && {at:find.at, find, want:player.x < -8}
       },
       *act({find}) {
-        say?.('curious',14)
+        say('curious',14)
         // Not the same one again until he has been to most of the others.
         found.push(find)
         if (found.length > finds.length-2) found.shift()
@@ -162,7 +162,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
           intent.paw = toe
           yield* rest(i ? .16 : .4)
           yield* ease(.12,t => { toe.y = look.y+.4-.38*t })
-          dab?.(toe,'sand')
+          dab(toe,'sand')
           find.tap?.(way.x,way.z,i ? 4.5 : 1.6)
         }
         intent.paw = null
@@ -172,7 +172,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
         intent.height = .1
         intent.lean = -.1
         perk(2.8)
-        if (find.tap) say?.('startled')
+        if (find.tap) say('startled')
         // Half a step back from it, to be on the safe side.
         yield* during(rest(.5),() => { intent.goal = spot.set(stand.x-way.x*.4,0,stand.z-way.z*.4); intent.speed = 2.4; intent.reach = .05 })
         intent.goal = null
@@ -185,7 +185,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
         intent.neck = 0
         intent.height = -.04
         yield* rest(.35)
-        say?.('happy')
+        say('happy')
         now.wiggle = .7
         perk(1.8)
         yield* rest(.65)
@@ -229,10 +229,10 @@ export function water({above, before, before_, between, blink, dab, during, ease
           yield* rest(.3)
           const from = toe.y
           yield* ease(.16,k => { toe.y = from-.74*k; intent.roll = -.42*side*k; intent.height = -.12-.2*k })
-          puddles?.push(toe.x,toe.z,.24,2.6)
-          puddles?.splash?.(toe.x,toe.z,34)
-          dab?.(toe)
-          say?.('startled')
+          puddles.push(toe.x,toe.z,.24,2.6)
+          puddles.splash(toe.x,toe.z,34)
+          dab(toe)
+          say('startled')
           jolt.x.velocity += either(1.6)
           intent.eye = 1.7
           intent.paw = null

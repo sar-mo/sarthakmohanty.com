@@ -12,7 +12,7 @@ export function oak({above, beneath, blink, body, either, free, intent, jolt, no
     bump:{
       first:14, every:120,
       after:{play:1.6, nap:.3, company:.4, hatch:0, chick:0, shelter:.2},
-      find:() => tree && {at:tree.base},
+      find:() => ({at:tree.base}),
       lure:beneath,
       *act() {
         const {base,crown} = tree
@@ -43,7 +43,7 @@ export function oak({above, beneath, blink, body, either, free, intent, jolt, no
         intent.yaw = intent.face
         intent.fuss = true
         // After rain it is not only leaves that come down.
-        const full = weather?.crown > .12, under = new THREE.Vector3()
+        const full = weather.crown > .12, under = new THREE.Vector3()
         const knocks = 2
         for (let i = 0; i < knocks; i++) {
           intent.pitch = -.22
@@ -94,7 +94,7 @@ export function oak({above, beneath, blink, body, either, free, intent, jolt, no
     play:{
       first:22, every:130,
       after:{bump:2.4, nap:1.5, hatch:.4, chick:.8},
-      find:() => swing && {at:swing.rest},
+      find:() => ({at:swing.rest}),
       lure:({at}) => ({at, near:2.7, over:above(at,1.8), look:swing.seat}),
       *act() {
         const {way,seat,rest:still} = swing

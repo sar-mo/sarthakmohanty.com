@@ -16,7 +16,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
     const lands = drips.over(top(side),rise)
     for (let t = 0; t < lands;) { act(t); t += yield }
     drips.burst(top(side),7)
-    dab?.(player)
+    dab(player)
     soak.douse(.06)
   }
   // A puddle big enough to be worth it, with nothing between it and the viewer.
@@ -55,7 +55,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
     yield* rest(.07)
     puddles.push(at.x,at.z,.24+.12*force,2+3.4*force)
     puddles.heave(at.x,at.z,force)
-    dab?.(at)
+    dab(at)
     intent.neck = 0
     intent.squint = false
   }
@@ -75,7 +75,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
     drop:{
       hold:3, close:1.24,
       // Which shower he has already been surprised by.
-      when:() => weather?.phase === 'gathering' && felt !== weather.count && weather.age > 10,
+      when:() => weather.phase === 'gathering' && felt !== weather.count && weather.age > 10,
       *act() {
         felt = weather.count
         const side = either(1)
@@ -105,7 +105,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         intent.height = -.2
         intent.neck = 0
         jolt.z.velocity -= .9
-        say?.('startled')
+        say('startled')
         yield* rest(.32)
         for (const roll of [.24,-.24,.16]) { intent.roll = roll; yield* rest(.09) }
         intent.roll = 0
@@ -119,7 +119,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         const hard = weather.kind === 'downpour'
         const next = hard && flat(tree.base,player) < 17 && roof() ? 'shelter' : wade() && 'stomp'
         if (hard) { intent.height = -.12; intent.eye = 1.6; perk(1.4) }
-        else { say?.('happy'); perk(2); now.wiggle = .6 }
+        else { say('happy'); perk(2); now.wiggle = .6 }
         yield* rest(.35)
         return next && {name:next}
       }
@@ -156,7 +156,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         yield* ease(.16,k => { toe.y = high-.17*k })
         puddles.push(toe.x,toe.z,.14,1.4)
         puddles.splash(toe.x,toe.z,5)
-        dab?.(toe)
+        dab(toe)
         yield* rest(.12)
         intent.paw = null
         intent.eye = 1.6
@@ -172,7 +172,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
           intent.eye = 1.3+.4*force
           perk(1.2)
           intent.pitch = .1
-          say?.('happy')
+          say('happy')
           yield* rest(.4)
           intent.pitch = -.18
         }
@@ -198,7 +198,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         intent.squint = true
         intent.pitch = -.24
         intent.height = -.34
-        say?.('startled')
+        say('startled')
         yield* rest(.7)
         // One eye open.
         intent.squint = false
@@ -211,7 +211,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         yield* rest(.25)
         yield* shake()
         intent.pitch = .1
-        say?.('happy')
+        say('happy')
         now.wiggle = .7
         perk(2.2)
         yield* rest(.5)
@@ -222,7 +222,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
     shelter:{
       // From under the tree there is more to see: all the rain he is not in.
       first:0, every:200, keen:4, far:14, close:.85,
-      find() { const stand = tree && roof(); return stand && {at:tree.base, stand, want:raining() && weather.pouring && weather.age < 24} },
+      find() { const stand = roof(); return stand && {at:tree.base, stand, want:raining() && weather.pouring && weather.age < 24} },
       lure:beneath,
       *act({stand}) {
         intent.squint = true
@@ -248,7 +248,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         intent.neck = .1
         intent.lid = .55
         intent.roll = .12*side
-        say?.('happy')
+        say('happy')
         now.wiggle = .5
         yield* rest(.6)
         for (let t = 0; t < 1.5;) { intent.roll = .13*side*Math.cos(t*4.2); intent.height = .03*Math.sin(t*8.4); t += yield }
@@ -266,7 +266,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         intent.height = -.34
         intent.eye = 1.9
         intent.pitch = 0
-        say?.('startled')
+        say('startled')
         yield* rest(.6)
         yield* ease(.5,k => { intent.pitch = .54*k; intent.height = -.34+.2*k })
         yield* rest(.5)
@@ -287,7 +287,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         const falls = drips.over(paw,2.6)
         yield* rest(falls)
         drips.burst(paw,6)
-        dab?.(paw)
+        dab(paw)
         intent.gaze = null
         for (let i = 0; i < 4; i++) { paw.y += i%2 ? -.09 : .09; yield* rest(.07) }
         intent.paw = null
