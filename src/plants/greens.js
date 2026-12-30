@@ -14,15 +14,15 @@ export function greenMaterial(slots, pushers, {fine = false, eyes = fine}) {
   const {dusk, dawn, rain, soaked, direct, toSun, cloudMap, gust, cloudLight, shadowAt, gustAt} = skyLight(slots)
   const {clock, burnAt, charred, pushAt} = burning(slots), {closeTo, aside, against} = nearness(slots), {trailAt} = trails(slots)
   const time = live(slots.time,'float'), rest = live(slots.rest,'float'), leans = many(slots.leans,'vec4'), push = many(slots.push,'vec4')
-  const charring = varyingProperty('float','charring'), through = varyingProperty('vec3','through'), tier = varyingProperty('float','tier'), dyed = varyingProperty('vec3','dyed')
+  const charring = varyingProperty('float','charring'), through = varyingProperty('vec3','through'), tier = varyingProperty('float','tier')
   const color = property('vec3','leafColor')
   const standing = Fn(() => {
-    const place = fine ? matrixOf('place') : null, dye = fine ? attribute('toned','vec4') : null
+    const place = fine ? matrixOf('place') : null
     const root = fine ? vec4(place.element(3).xyz,attribute('sway_','float')).toVar() : attribute('root','vec4')
-    const trait = fine ? vec2(attribute('thin','float'),dye.w).toVar() : attribute('trait','vec2')
+    const trait = fine ? vec2(attribute('thin','float'),attribute('which','float')).toVar() : attribute('trait','vec2')
     const p = (fine ? place.mul(vec4(positionGeometry,1)).xyz : positionGeometry).toVar()
     const shut = fine ? mat3(place).mul(attribute('shut','vec3')) : attribute('shut','vec3')
-    if (fine) { normalLocal.assign(normalize(mat3(place).mul(normalGeometry))); dyed.assign(dye.rgb) }
+    if (fine) normalLocal.assign(normalize(mat3(place).mul(normalGeometry)))
     // One gives way to the other a pixel at a time.
     const twin = fine ? float(1) : step(1.5,trait.x).toVar(), lucent = (fine ? trait.x : trait.x.sub(twin.mul(2))).toVar()
     if (eyes) tier.assign(twin.mul(closeTo(root.xyz,5,6.6)))
@@ -74,8 +74,7 @@ export function greenMaterial(slots, pushers, {fine = false, eyes = fine}) {
   })()
   const painted = Fn(() => {
     if (eyes) givesWay(dithered(),tier,fine)
-    const own = vertexColor().rgb
-    color.assign(mix((fine ? own.mul(dyed) : own).mul(mix(vec3(1),vec3(.8,.86,.82),soaked)),vec3(.03,.024,.026),charring))
+    color.assign(mix(vertexColor().rgb.mul(mix(vec3(1),vec3(.8,.86,.82),soaked)),vec3(.03,.024,.026),charring))
     return color
   })()
   const material = new MeshStandardNodeMaterial({side:DoubleSide,...solid})

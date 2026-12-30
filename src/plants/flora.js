@@ -32,9 +32,8 @@ export function flora(scene, burn, sky, trail) {
   // `fine` ones are drawn one by one, and only for whoever stands beside them. See closeup() below.
   const material = inside.wears(eyes => greenMaterial(slots,pushers,{eyes})), closely = greenMaterial(slots,pushers,{fine:true})
   const spot = new THREE.Matrix4(), turn = new THREE.Matrix3(), quarter = new THREE.Quaternion(), angles = new THREE.Euler(0,0,0,'YXZ')
-  const point = new THREE.Vector3(), scale = new THREE.Vector3(), tint = new THREE.Color()
+  const point = new THREE.Vector3(), scale = new THREE.Vector3()
   const stalks = []
-  let counted = 0
 
   /*
    * A stalk that things can land on, brush past or sniff. It has the same calls
@@ -78,9 +77,10 @@ export function flora(scene, burn, sky, trail) {
     for (const name of ['position','normal','color','shut','thin']) geometry.setAttribute(name,shape.attributes[name])
     geometry.setAttribute('sway_',shape.attributes.sway)
     geometry.setIndex(shape.index)
-    const place = new THREE.InstancedBufferAttribute(new Float32Array(crowd*16),16), toned = new THREE.InstancedBufferAttribute(new Float32Array(crowd*4),4)
+    // Where each one is, and which stalk, if it moves by itself.
+    const place = new THREE.InstancedBufferAttribute(new Float32Array(crowd*16),16), which = new THREE.InstancedBufferAttribute(new Float32Array(crowd),1)
     geometry.setAttribute('place',place)
-    geometry.setAttribute('toned',toned)
+    geometry.setAttribute('which',which)
     geometry.instanceCount = 0
     const mesh = new THREE.Mesh(geometry,closely), spots = []
     mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false
@@ -90,31 +90,28 @@ export function flora(scene, burn, sky, trail) {
       let count = 0
       if (nearing.on) for (const spot of spots) if (count < crowd && Math.hypot(spot.x-x,spot.z-z) < 7) {
         spot.matrix.toArray(place.array,count*16)
-        spot.color.toArray(toned.array,count*4)
-        toned.array[count++*4+3] = spot.live
+        which.array[count++] = spot.live
       }
       mesh.visible = count > 0
       if (count === geometry.instanceCount && !count) return
       geometry.instanceCount = count
-      place.needsUpdate = toned.needsUpdate = true
+      place.needsUpdate = which.needsUpdate = true
     }}
   }
   const looked = new THREE.Vector2(1e9,0)
 
   const api = {
-    material, stalks, push,
     /*
-     * Stand a plant somewhere: {x, z, y?, size?, spin?, tilt?, tall?, color?}.
-     * color multiplies its own. Nothing shows until settle(). With `tip`, a
-     * point on the plant, it moves by itself and add() gives back its stalk.
+     * Stand a plant somewhere: {x, z, y?, size?, spin?, tilt?, tall?}. Nothing
+     * shows until settle(). With `tip`, a point on the plant, it moves by itself
+     * and add() gives back its stalk.
      */
-    add(geometry, {x, z, y = height(x,z), size = 1, tall = 1, spin = 0, tilt = 0, color, tip}) {
+    add(geometry, {x, z, y = height(x,z), size = 1, tall = 1, spin = 0, tilt = 0, tip}) {
       const key = Math.floor(x/side)+','+Math.floor(z/side)
       let square = squares.get(key)
       if (!square) squares.set(key,square = {position:[],normal:[],color:[],root:[],shut:[],trait:[],index:[]})
       spot.compose(point.set(x,y,z),quarter.setFromEuler(angles.set(tilt,spin,0)),scale.set(size,size*tall,size))
       turn.getNormalMatrix(spot)
-      if (color) tint.set(color); else tint.setRGB(1,1,1)
       const {position,normal,color:own,sway,shut,thin} = geometry.attributes, first = square.position.length/3
       let live = 0, made
       if (tip && stalks.length < most) {
@@ -127,8 +124,8 @@ export function flora(scene, burn, sky, trail) {
         square.position.push(point.x,point.y,point.z)
         point.fromBufferAttribute(normal,i).applyMatrix3(turn).normalize()
         square.normal.push(point.x,point.y,point.z)
-        square.color.push((own ? own.getX(i) : 1)*tint.r,(own ? own.getY(i) : 1)*tint.g,(own ? own.getZ(i) : 1)*tint.b)
-        square.root.push(x,y,z,sway ? sway.getX(i) : 0)
+        square.color.push(own.getX(i),own.getY(i),own.getZ(i))
+        square.root.push(x,y,z,sway.getX(i))
         const a = shut ? shut.getX(i) : 0, b = shut ? shut.getY(i) : 0, c = shut ? shut.getZ(i) : 0
         square.shut.push(m[0]*a+m[4]*b+m[8]*c,m[1]*a+m[5]*b+m[9]*c,m[2]*a+m[6]*b+m[10]*c)
         square.trait.push((thin ? thin.getX(i) : 0)+(geometry.userData.fine ? 2 : 0),live)
@@ -136,9 +133,8 @@ export function flora(scene, burn, sky, trail) {
       const {fine} = geometry.userData
       if (fine) {
         if (!closeups.has(geometry)) closeups.set(geometry,closeup(fine))
-        closeups.get(geometry).spots.push({x,z,matrix:spot.clone(),color:tint.clone(),live})
+        closeups.get(geometry).spots.push({x,z,matrix:spot.clone(),live})
       }
-      counted += position.count
       if (geometry.index) for (const i of geometry.index.array) square.index.push(first+i)
       else for (let i = 0; i < position.count; i++) square.index.push(first+i)
       return made
@@ -154,9 +150,8 @@ export function flora(scene, burn, sky, trail) {
       rows(scene,squares,material,{room:.5})
       squares.clear()
     },
-    update(now, dt = 0, world) {
+    update(now, dt, {wind, robot}) {
       time.value = now
-      if (!world) return
       const eye = near.lensAt.value
       if (!nearing.on) { if (looked.x < 1e8) { looked.x = 1e9; closeups.forEach(kind => kind.gather(eye)) } }
       else if (Math.hypot(eye.x-looked.x,eye.z-looked.y) > .25) { looked.set(eye.x,eye.z); closeups.forEach(kind => kind.gather(eye)) }
@@ -164,11 +159,8 @@ export function flora(scene, burn, sky, trail) {
       const dim = Math.min(1,sky.night.value*1.5+sky.dusk.value*.55+sky.dawn.value*.35)
       rest.value += THREE.MathUtils.clamp(dim-rest.value,-.12*dt,.12*dt)
       if (now < 8) rest.value = dim
-      const {wind, robot} = world
-      const way = wind?.direction ?? still
-      for (const one of stalks) one.update(Math.min(dt,.033),now,wind?.at(one) ?? 0,way)
-      if (!robot) return
-      const {at} = robot, pace = robot.pace ?? 0
+      for (const one of stalks) one.update(Math.min(dt,.033),now,wind.at(one),wind.direction)
+      const {at, pace} = robot
       const [body,wake] = push
       body.x = at.x; body.y = at.z; body.z = 1.55; body.w = .85
       // What it has just passed through goes on shaking for a while.
@@ -183,12 +175,10 @@ export function flora(scene, burn, sky, trail) {
       }
     },
     /* How far the flowers have closed: 0 by day, 1 at night. */
-    get rest() { return rest.value },
-    get vertices() { return counted }
+    get rest() { return rest.value }
   }
   return api
 }
-const still = {x:.94,z:-.34}
 
 /* Several shapes into one, each with its own colour and stiffness. */
 export function gathered(parts) {
