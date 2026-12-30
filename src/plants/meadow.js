@@ -11,8 +11,9 @@ import { boulderSpots, cobble, hewn } from './boulders.js'
 import { fineStalk, poppy, skyward, stalk, susan, tulip } from './blooms.js'
 import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
-import { parted } from '../drawing/plots.js'
-import { either, made } from '../nodes/trial.js'
+import { skyward as openly } from '../shading/skyward.js'
+import { either } from '../nodes/trial.js'
+import { dampNodes } from '../nodes/damp.js'
 
 export function meadow(scene, sky) {
   let seed = 35
@@ -49,16 +50,14 @@ export function meadow(scene, sky) {
     mesh.frustumCulled = mesh.visible = false
     inside.brings(scene,mesh)
   }
-  // Where each of them went once the field was parted into squares.
-  const homes = []
   const copied = new THREE.Matrix4(), dyed = new THREE.Color(), looked = new THREE.Vector2(1e9,0)
   // Where a stem or bloom appears in the close view, or -1 if it does not.
   const nearby = whole.map(mesh => new Int16Array(mesh.instanceMatrix.count).fill(-1))
   // A bent stem should not send the whole field back to the graphics card.
-  // Keep one span per buffer, including any changes still waiting off screen.
+  // Changes close to each other go together, including any still waiting off screen.
   function changed(attribute, first, count = 1) {
     const start = first*attribute.itemSize, length = count*attribute.itemSize
-    const span = attribute.updateRanges[0]
+    const span = attribute.updateRanges.find(span => start < span.start+span.count+1000 && start+length+1000 > span.start)
     if (span) {
       const end = Math.max(span.start+span.count,start+length)
       span.start = Math.min(span.start,start)
@@ -242,10 +241,8 @@ export function meadow(scene, sky) {
         stems.setColorAt(index,tone.set('#ffffff').lerp(ash,burnt))
         petals.setColorAt(slot,tone.copy(petal).lerp(ash,burnt))
         for (const [which,id] of bloomer.slots) {
-          const [part,at] = homes[which][id]
-          copy(which,id,part,at)
-          changed(part.instanceMatrix,at)
-          changed(part.instanceColor,at)
+          changed(whole[which].instanceMatrix,id)
+          changed(whole[which].instanceColor,id)
         }
         // Wind is in the shader. Only a bent or burnt flower changes here.
         if (nearing.on) for (const [which,id] of bloomer.slots) {
@@ -348,13 +345,14 @@ export function meadow(scene, sky) {
   }
   stems.count = Math.min(index,2500)
   blooms.forEach((mesh,i) => { mesh.count = Math.min(picked[i],1100) })
-  // Most of the field is always out of the picture.
-  scene.add(...parted(stones,30).parts)
-  whole.forEach((mesh,i) => {
-    const {parts, homes:places} = parted(mesh,30,1.4)
-    homes[i] = places
-    scene.add(...parts)
-  })
+  // Each kind in one go. Parted into squares there would be five times as many things to draw,
+  // for hardly fewer corners: most of the squares have some of the picture in them.
+  for (const mesh of [stones,...whole]) {
+    mesh.matrixAutoUpdate = false
+    mesh.computeBoundingSphere()
+    mesh.boundingSphere.radius += 1.4
+  }
+  scene.add(stones,...whole)
   let rocky = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid})
   if (sky) {
     damp(rocky,sky,{dark:.62,gloss:.4}); grained(rocky)

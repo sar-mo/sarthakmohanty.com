@@ -88,7 +88,7 @@ Phones should hold 60 frames a second. Measured in December 2026, in the meadow 
 - A phone that is kept busy gets hot, however smooth it looks. So on a touch screen there are never more than some 60 pictures a second, even if it could show 120, and shadows and what stands about in the water are drawn every other time (`post.js`, `twin.js`).
 - What only his eyes need is built in the background as soon as `#debug` is open (`inside.js`).
 - Many of one thing are one instanced draw. Small moving parts go through `zoo.js`, small plants through `flora.js`, and the clear part of small wings through `gauze.js`.
-- Only what is in the picture is drawn. Anything spread over the whole field is parted into squares (`plots.js`), and grass beds, animals and ground tiles are looked at one by one.
+- Only what is in the picture is drawn. Grass beds, animals and ground tiles are looked at one by one. But every thing drawn costs a few microseconds of thinking, and several times that on a phone: some thousand corners too many cost less than one more thing. That is why the flowers of the meadow are not parted into squares.
 - Grass beds and ground tiles in a row share a buffer, and the first one draws the rest of its row (`join` in `grass.js`). So `visible` on one of them says nothing about whether it is seen.
 - The picture is small, about 420 pixels across, so a triangle far off is less than a pixel. Far grass and far ground have simpler shapes (`grass.js`, `ground.js`).
 - What never changes is worked out once and kept in a texture: what the ground is made of, and its noise (`etched.js`). The sea keeps how steep it is beside how high (`ocean.js`).
