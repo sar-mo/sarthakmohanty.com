@@ -37,35 +37,26 @@ export function barrier(scene, sky) {
     const bend = 1.15*THREE.MathUtils.smoothstep(s+step/2,.9,5)
     profile.push([r-Math.sin(bend)*step,y+Math.cos(bend)*step,s+step])
   }
-  for (let i = 0; i <= across; i++) {
-    const angle = i/across*2*Math.PI, c = Math.cos(angle), n = Math.sin(angle), wall = wallAt(c,n)
-    const far = i === across ? around : along(c,n)
-    for (let j = 0; j <= tall; j++) {
-      const [r,h,s] = profile[j]
-      position.push(c*(wall+r),surface(c*wall,n*wall)+h,n*(wall+r))
-      place.push(far,s,0)
-      if (i < across && j < tall) {
-        const a = i*(tall+1)+j, b = a+tall+1
-        index.push(a,b,a+1,b,b+1,a+1)
+  // Rows of corners side by side, all the way round. corner() says how far out one is, how high, and how far along its row.
+  const band = (rows, flat, corner) => {
+    const first = position.length/3
+    for (let i = 0; i <= across; i++) {
+      const angle = i/across*2*Math.PI, c = Math.cos(angle), n = Math.sin(angle), wall = wallAt(c,n)
+      const far = i === across ? around : along(c,n)
+      for (let j = 0; j <= rows; j++) {
+        const [out,y,s] = corner(j,c,n,wall)
+        position.push(c*(wall+out),y,n*(wall+out))
+        place.push(far,s,flat)
+        if (i < across && j < rows) {
+          const a = first+i*(rows+1)+j, b = a+rows+1
+          index.push(a,b,a+1,b,b+1,a+1)
+        }
       }
     }
   }
+  band(tall,0,(j,c,n,wall) => { const [r,h,s] = profile[j]; return [r,surface(c*wall,n*wall)+h,s] })
   // And the same cells running through the grass on both sides.
-  const first = position.length/3
-  for (let i = 0; i <= across; i++) {
-    const angle = i/across*2*Math.PI, c = Math.cos(angle), n = Math.sin(angle), wall = wallAt(c,n)
-    const far = i === across ? around : along(c,n)
-    for (let j = 0; j <= deep; j++) {
-      const s = (j/deep*2-1)*wide
-      const x = c*(wall+s), z = n*(wall+s)
-      position.push(x,surface(x,z)+.34,z)
-      place.push(far,s,1)
-      if (i < across && j < deep) {
-        const a = first+i*(deep+1)+j, b = a+deep+1
-        index.push(a,b,a+1,b,b+1,a+1)
-      }
-    }
-  }
+  band(deep,1,(j,c,n,wall) => { const s = (j/deep*2-1)*wide; return [s,surface(c*(wall+s),n*(wall+s))+.34,s] })
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
   geometry.setAttribute('place',new THREE.Float32BufferAttribute(place,3))
