@@ -15,7 +15,7 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   const visible = point => obstacles.every(({center,radius}) => {
     const along = (center.x-point.x)*view.x + (center.z-point.z)*view.z
     const across = (center.x-point.x)*view.z - (center.z-point.z)*view.x
-    return along < 0 || along > 3.2 || Math.abs(across) > radius - .1
+    return along < 0 || along > 3.2 || Math.abs(across) > radius+.36
   }) && !shaded(point)
   // The hibiscus is wider than the part of it he can bump into.
   const shaded = point => {

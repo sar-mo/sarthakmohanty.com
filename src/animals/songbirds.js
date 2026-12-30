@@ -151,7 +151,7 @@ export function songbirds(world) {
   function tops() {
     const rocks = scene.getObjectByName('rocks')
     if (!rocks) return
-    const spots = [...obstacles.filter(o => o.radius > .7).map(o => ({x:o.center.x,y:0,z:o.center.z,o})),
+    const spots = [...obstacles.filter(o => o.radius > .24).map(o => ({x:o.center.x,y:0,z:o.center.z,o})),
       ...boulders.filter(({r}) => r > .42).map(({x,z}) => ({x,y:0,z}))]
     const high = extent(rocks,spots,east,south,up)
     spots.forEach(({x,z,o}, i) => {

@@ -92,7 +92,7 @@ export function rockCollision(rocks) {
     }
     return {center,far,edge,crest}
   })
-  const obstacles = outlines.map(({center,far,edge,crest}) => ({center, radius:far+.46, crest, gap(x, z, normal) {
+  const obstacles = outlines.map(({center,far,edge,crest}) => ({center, radius:far, crest, gap(x, z, normal) {
     // Most rocks are nowhere near.
     const rough = Math.hypot(x-center.x,z-center.z)-far
     if (rough > 1.3) { normal?.set(1,0,0); return rough }

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { height, path, cairn } from './terrain.js'
-import { post } from './solids.js'
+import { post, roomAt } from './solids.js'
 
 const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const drag = 1.9
@@ -19,7 +19,7 @@ export function pebbles(zoo, obstacles, random = Math.random) {
   const pull = new THREE.Vector3()
   const vertical = new THREE.Vector3(0,1,0)
   const shape = new THREE.DodecahedronGeometry(1)
-  const open = point => obstacles.every(rock => flat(rock.center,point) > rock.radius+1.3)
+  const open = point => roomAt(obstacles,point.x,point.z,1.3)
   const stones = ['#b9b2ab','#d9cfbb','#a9a6b2','#cbb79c','#e2dccf','#d2c3a6'].map((color,i) => {
     const mesh = zoo.add(zoo.part(shape,color))
     // Largest first, so the tower tapers.
@@ -111,10 +111,9 @@ export function pebbles(zoo, obstacles, random = Math.random) {
         }
         if (speed > .02) {
           position.addScaledVector(velocity,dt)
-          for (const {center,radius} of obstacles) {
-            const gap = flat(center,position)-(radius-.3)
+          for (const thing of obstacles) {
+            const gap = thing.gap(position.x,position.z,axis)-stone.radius*.8
             if (gap > 0) continue
-            axis.set(position.x-center.x,0,position.z-center.z).normalize()
             position.addScaledVector(axis,-gap)
             const into = velocity.dot(axis)
             if (into < 0) velocity.addScaledVector(axis,-1.5*into)
