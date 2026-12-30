@@ -256,7 +256,7 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
       // The final pass reads this to know where to put reflections.
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet*under;')
   }
-  const laidWith = either('ground',soil,() => inside.wears(soilMaterial(open,{...burn.uniforms,...sky,...shore,...near,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains.map}})))
+  window.soils = {old:soil,make:() => inside.wears(foam.wears(soilMaterial(open,{...burn.uniforms,...sky,...shore,...near,...foam.uniforms,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains.map}})))}
   // Only for whoever looks out of his eyes.
   const far = new THREE.Mesh(beyond(56),laidWith)
   far.rotation.x = -Math.PI/2

@@ -1,7 +1,7 @@
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { Fn, If, Loop, abs, add, all, atan, clamp, cos, dot, exp, float, floor, fract, length, lessThan, mat2, max, min, mix, mul, normalize, output, positionGeometry, pow, property, select, sin, smoothstep, step, sub, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { burning } from '../shading/burn.js'
-import { foamOnSand } from '../shading/foam.js'
+import { froth as foamOf } from '../shading/froth.js'
 import { graining } from '../shading/grain.js'
 import { bankAt, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt, offshore } from '../shading/land.js'
 import { inStrip, onStrip, running, worn } from '../shading/marks.js'
@@ -9,11 +9,12 @@ import { nearness } from '../shading/near.js'
 import { map, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { waves } from '../shading/waves.js'
+import { foam } from './foam.js'
 
 /*
  * The ground once more, in the shading language that both WebGL and WebGPU can be made from. A
  * trial: ground.js still has the one in GLSL, and only `?tsl` lays this one. `?tsl=ab` lays the old
- * one and leaves both in `soils`, to compare. Same sums, same order. Only knows the usual foam.
+ * one and leaves both in `soils`, to compare. Same sums, same order.
  */
 export function soilMaterial(options, slots) {
   const {night, rain, soaked, brim, cover, ambient, direct, toSun, cloudLight, shadowAt, lampLight, flyLight, fireLight} = skyLight(slots)
@@ -39,7 +40,7 @@ export function soilMaterial(options, slots) {
     const luck = hash(home).toVar()
     return add(.3,mul(.62,luck)).add(mul(.75,smoothstep(.12,.62,length(p.sub(home).sub(.5).sub(mul(.62,vec2(hash(home.add(3.1)),hash(home.add(7.3))).sub(.5)))))))
   },{ p: 'vec2',return: 'float' })
-  const soil = eyes => Fn(() => {
+  const soil = (eyes, {foamSpot, foamOnSand, hearty, kept}) => Fn(() => {
     soilTone.assign(vec3(1))
     const p = field.xz.toVar()
     const n = grain(p.mul(1.3)).add(mul(.3,grain(p.mul(8)))).toVar()
@@ -100,7 +101,7 @@ export function soilMaterial(options, slots) {
       If(inStrip(q),() => {
         const memory = see(shoreMap,q).toVar()
         damp.assign(memory.w)
-        froth.assign(memory.z)
+        froth.assign(kept ? 1 : memory.z)
         const e = vec2(.045).toVar()
         const marked = see(printMap,q).xy.toVar()
         const print = marked.x.toVar()
@@ -212,7 +213,7 @@ export function soilMaterial(options, slots) {
     })
     soilTone.assign(mix(soilTone,vec3(.075,.062,.045),min(wet,puddle).mul(.4)))
     If(froth.greaterThan(.02).and(seaward(p).lessThan(.3)),() => {
-      const raft = foamOnSand(p,froth).toVar()
+      const raft = (hearty ? foamOnSand(p,froth,foamSpot(p).sub(vec2(come,0))) : foamOnSand(p,froth)).toVar()
       soilTone.assign(mix(soilTone,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x))
     })
     If(puddle.mul(wet).mul(fire.w).greaterThan(.01),() => {
@@ -241,13 +242,21 @@ export function soilMaterial(options, slots) {
     })
     return vec4(soilTone,1)
   })()
-  const material = new MeshStandardNodeMaterial(options), above = soil(false), within = soil(true)
+  const material = new MeshStandardNodeMaterial(options)
+  let above, within, near = false
   material.roughness = 1
   material.emissiveNode = smolder
   // The final pass reads this to know where to put reflections.
   material.outputNode = vec4(output.rgb,wet.mul(under).oneMinus())
   /* Whether somebody looks at it from among the grass; see inside.js. */
-  material.dress = eyes => { material.colorNode = eyes ? within : above; material.needsUpdate = true }
-  material.dress(false)
+  material.dress = eyes => { near = eyes; material.colorNode = eyes ? within : above; material.needsUpdate = true }
+  /* Another foam; see foam.js. */
+  material.lather = name => {
+    const foam = foamOf(name,slots)
+    above = soil(false,foam)
+    within = soil(true,foam)
+    material.dress(near)
+  }
+  material.lather(foam.choice)
   return material
 }

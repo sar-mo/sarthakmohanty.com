@@ -164,7 +164,13 @@ export function stream(scene, sky, clock, stones, sparks) {
       }`
   })
   foam.wears(material)
-  const mesh = new THREE.Mesh(geometry,either('stream',material,old => brookMaterial(laid,old.uniforms,scene)))
+  const mesh = new THREE.Mesh(geometry,material)
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    window.brook = {old:material,neu:foam.wears(brookMaterial(laid,material.uniforms,scene))}
+    if (!trial) mesh.material = window.brook.neu
+  }
   scene.add(mesh)
 
   // Drops jump from the foot of the big ones while somebody is near enough to see them.

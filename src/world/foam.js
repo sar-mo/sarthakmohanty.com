@@ -109,7 +109,7 @@ export const foam = {
     uniforms.foamMap.value = living?.map ?? null
     uniforms.brookFoam.value = living?.runs ?? null
     lay()
-    for (const material of worn) { material.defines.FOAM = foam.names.indexOf(name); material.needsUpdate = true }
+    for (const material of worn) if (material.lather) material.lather(name); else { material.defines.FOAM = foam.names.indexOf(name); material.needsUpdate = true }
   },
   /* Everything a living foam may want to know about. */
   meet(all) {
@@ -128,9 +128,11 @@ export const foam = {
     living.brook(renderer,dt,focus,reach)
     uniforms.brookFoam.value = living.runs ?? null
   },
-  /* For a material with `#include <foam>` in it, so that it changes along with the choice. */
+  /* For a material with `#include <foam>` in it, so that it changes along with the choice.
+     One made of nodes has a `lather` instead, which makes it again with the foams of shading/froth.js. */
   wears(material) {
     worn.add(material)
+    if (material.lather) return material
     material.defines = {...material.defines,FOAM:foam.names.indexOf(chosen)}
     return material
   }

@@ -1,9 +1,10 @@
 import { NodeMaterial } from 'three/webgpu'
-import { Discard, Fn, If, Loop, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, floor, length, mat2, max, min, mix, normalize, positionGeometry, pow, reflect, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Discard, Fn, If, Loop, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, floor, fwidth, length, mat2, max, min, mix, normalize, positionGeometry, pow, reflect, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { field } from '../drawing/stencil.js'
 import { dimplesAt } from '../shading/drops.js'
-import { dice, foamOnSea } from '../shading/foam.js'
+import { dice } from '../shading/foam.js'
 import { flat, fogging } from '../shading/fog.js'
+import { froth as foamOf } from '../shading/froth.js'
 import { heavens } from '../shading/heavens.js'
 import { bankAt, shoreline } from '../shading/land.js'
 import { inStrip, onStrip } from '../shading/marks.js'
@@ -11,13 +12,14 @@ import { swelling } from '../shading/ocean.js'
 import { live, map, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { waves } from '../shading/waves.js'
+import { foam } from './foam.js'
 import { tide } from './terrain.js'
 
-/* The sea that sea.js draws, made of nodes. Change both. Only knows the usual foam. */
+/* The sea that sea.js draws, made of nodes. Change both. */
 export function brineMaterial(options, slots, scene, strip) {
   const {night, dusk, dawn, shafts, rain, ambient, direct, toSun, cloudMap, shadowAt, cloudLight, gustAt, flyLight, lampLight, fireLight} = skyLight(slots)
   const {flood, seaward, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots), {chopAt, swellAt, steepIn, steepAt} = swelling(slots), {skimAt} = heavens(slots)
-  const {fogColor, fogDepth, fogged} = fogging(scene), seaTime = live(slots.seaTime,'float'), shoreMap = map(slots.shoreMap)
+  const {fogColor, fogDepth, fogged} = fogging(scene), seaTime = live(slots.seaTime,'float'), shoreMap = map(slots.shoreMap), printMap = map(slots.printMap)
   const spot = varyingProperty('vec2','spot'), at = varyingProperty('vec3','at'), deep = varyingProperty('float','deep')
   const sunny = normalize(toSun.xz.add(.001))
   const material = new NodeMaterial()
@@ -77,7 +79,7 @@ export function brineMaterial(options, slots, scene, strip) {
     })
     beside.assign(high.yz)
   }
-  const water = eyes => Fn(() => {
+  const water = (eyes, {foamSpot, foamOnSea, hearty}) => Fn(() => {
     const s = seaward(spot).toVar(), view = vec3(.2723,.5083,.8170).toVar()
     If(flat.not(),() => { view.assign(normalize(cameraPosition.sub(at))) })
     const edge = washAt(spot.y,seaTime).add(surgeAt(spot).y).toVar()
@@ -195,7 +197,25 @@ export function brineMaterial(options, slots, scene, strip) {
     glint.mulAssign(glint)
 
     // Foam rides on top, sliding up the sand with the sheet it lies on.
-    const froth = memory.z, raft = foamOnSea(spot,s,edge,froth,crest,seaTime,sunny).toVar(), dab = raft.x, tone = raft.y
+    const froth = memory.z.toVar(), place = vec2(spot).toVar(), raft = vec4(0).toVar(), form = float(.8).toVar()
+    if (hearty) {
+      place.assign(foamSpot(spot))
+      const ride = vec2(place).toVar(), brink = smoothstep(.04,.14,roller.y.negate()).mul(smoothstep(.09,.2,roller.x))
+      If(within,() => {
+        const there = onStrip(place).toVar()
+        froth.assign(see(shoreMap,there).z)
+        ride.x.subAssign(see(printMap,there).y)
+      })
+      form.assign(min(0,roller.y).mul(1.5).add(.82).add(min(.2,max(0,roller.x.sub(.25))).mul(.5)))
+      raft.assign(foamOnSea(place,s,edge,froth,crest,seaTime,sunny,ride,form,brink))
+    } else raft.assign(vec4(foamOnSea(place,s,edge,froth,crest,seaTime,sunny),0))
+    const dab = raft.x, tone = raft.y
+    if (hearty) {
+      // Too far off to draw one by one, they run together into a paler sea and do not flicker.
+      const grain = smoothstep(.05,.22,length(fwidth(spot))).toVar()
+      dab.assign(mix(dab,smoothstep(.1,.9,raft.w).mul(.75),grain))
+      tone.assign(mix(tone,form,grain))
+    }
     // It stands up out of the water, and shades what is just in front of it.
     const ahead = float(0).toVar()
     If(within,() => { ahead.assign(see(shoreMap,q.sub(vec2(.16/(strip.to-strip.from),0))).z) })
@@ -207,7 +227,7 @@ export function brineMaterial(options, slots, scene, strip) {
     color.addAssign(mix(direct,vec3(1,.31,.05),dusk).mul(glint.mul(mix(mix(15,8,dusk),3.5,night)).add(shimmer.mul(.22))).mul(dab.oneMinus()))
 
     color.addAssign(color.mul(2.1).add(.02).mul(vec3(.75,.85,.2)).mul(flyLight(at)))
-    color.addAssign(color.mul(1.6).add(.03).mul(vec3(1,.62,.34)).mul(lampLight(at)).mul(dab.add(1.4)))
+    color.addAssign(color.mul(1.6).add(.03).mul(vec3(1,.62,.34)).mul(lampLight(at)).mul(hearty ? dab.mul(-.8).add(1.4) : dab.add(1.4)))
     color.addAssign(color.add(.03).mul(vec3(1,.4,.12)).mul(fireLight(at)).mul(mix(.8,1.6,night)))
     // On the darkest nights something in the water answers a footstep.
     color.addAssign(vec3(.05,.55,.6).mul(night).mul(smoothstep(.012,.12,abs(memory.x))).mul(.55))
@@ -217,9 +237,16 @@ export function brineMaterial(options, slots, scene, strip) {
     cover.assign(max(cover,dab.mul(.96)))
     return vec4(fogged(vec4(color,1)).rgb.mul(cover),cover)
   })()
-  const far = water(false), within = water(true)
+  let far, within, near = false
   /* Whether somebody looks at it from the beach; see inside.js. */
-  material.dress = eyes => { material.fragmentNode = eyes ? within : far; material.needsUpdate = true }
-  material.dress(false)
+  material.dress = eyes => { near = eyes; material.fragmentNode = eyes ? within : far; material.needsUpdate = true }
+  /* Another foam; see foam.js. */
+  material.lather = name => {
+    const foam = foamOf(name,slots)
+    far = water(false,foam)
+    within = water(true,foam)
+    material.dress(near)
+  }
+  material.lather(foam.choice)
   return material
 }

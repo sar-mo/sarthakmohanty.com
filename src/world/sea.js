@@ -540,7 +540,12 @@ export function sea(scene, sky, shore, sparks, coarse) {
   })
 
   inside.wears(foam.wears(material))
-  material = either('sea',material,() => inside.wears(brineMaterial(laid,uniforms,scene,strip)))
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    window.brine = {old:material,neu:inside.wears(foam.wears(brineMaterial(laid,uniforms,scene,strip)))}
+    if (!trial) material = window.brine.neu
+  }
 
   // Fine across the beach, coarse out at sea, and cut into lengths so that only
   // the stretch on screen is drawn.
