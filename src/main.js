@@ -355,6 +355,8 @@ function frame(now) {
   puddles.update(dt,time,robot.pacing)
   brook.update(dt,focus,sea,puddles)
   moon.update(dt)
+  // With his back to it nobody sees what the open water does.
+  sea.seen = !eyes.on || player.x <= -8 || coastSeen(eyes.camera)
   sea.update(dt,player,walk?.yaw ?? 0)
   buried.update(dt,time)
   drops.update(time,focus)
@@ -423,7 +425,7 @@ function frame(now) {
   // round, as long as he is not leaving footprints in it.
   if (eyes.on ? player.x < 6 : sea.always || player.x < -4) {
     ebb += dt
-    if (ebb > (eyes.on && player.x > -8 && !coastSeen(eyes.camera) ? .12 : coarse ? .03 : 0)) {
+    if (ebb > (!sea.seen ? .12 : coarse ? .03 : 0)) {
       const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1
       shore.render(renderer,ebb,focus.z,reach)
       foam.render(renderer,ebb,focus,reach)

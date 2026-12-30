@@ -640,7 +640,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       if (!near) return
       time += dt
       shore.uniforms.seaTime.value = time
-      swell.update(time)
+      if (this.seen) swell.update(time)
       surge.update(dt,time)
       const {n,force} = breaking(player.z,time)
       if (n !== count) { if (count !== null) this.broke?.(force,{x:waterline(player.z)-2.4,y:tide+flood.value,z:player.z}); count = n }
