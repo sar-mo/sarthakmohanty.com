@@ -1,4 +1,4 @@
-import { flood, height, seaward, shoreline, tide } from './terrain.js'
+import { flood, height, seaward, shoreline, smooth, tide } from './terrain.js'
 
 /*
  * When each wave reaches the beach, and how far up it runs. The shaders draw
@@ -14,7 +14,6 @@ export const period = 6.2
 export const strip = {from:-10.4, to:18, along:48}
 
 const clamp = (v, a, b) => Math.max(a,Math.min(b,v))
-const smooth = (a, b, v) => { v = clamp((v-a)/(b-a),0,1); return v*v*(3-2*v) }
 const fract = v => v-Math.floor(v)
 
 // A number of its own for each wave. Kept to small sums, so that the graphics

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { smooth } from './terrain.js'
 
 const size = 98
 const cells = 836
@@ -6,7 +7,6 @@ export const burnt = {size,cells}
 // Not before the last flame is out and its coals are cold; see flames.js.
 export const regrow = {start:16.5, end:22.5}
 
-const smooth = (a,b,x) => { x = Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*(3-2*x) }
 // How burnt something is, by seconds since the fire reached it.
 const charred = age => smooth(0,.3,age)*(1-smooth(regrow.start,regrow.end,age))
 

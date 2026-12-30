@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { facets } from '../drawing/facets.js'
-import { smooth, spoke, soot } from './crops.js'
+import { smooth } from '../world/terrain.js'
+import { spoke, soot } from './crops.js'
 import { keep, recall } from '../keep.js'
 
 const {sin, cos, PI, min, max, abs} = Math

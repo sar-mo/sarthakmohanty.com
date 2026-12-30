@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { facets } from '../drawing/facets.js'
+import { smooth } from '../world/terrain.js'
 
 const {sin, cos, PI, hypot, min, max, abs, exp} = Math
-export const smooth = (a, b, x) => { x = max(0,min(1,(x-a)/(b-a))); return x*x*(3-2*x) }
 // Out from the middle of a plant, up, and across, for one direction.
 export const spoke = angle => { const c = cos(angle), s = sin(angle); return (r, y, w = 0) => [c*r-s*w,y,s*r+c*w] }
 export const soot = new THREE.Color('#1c1719')

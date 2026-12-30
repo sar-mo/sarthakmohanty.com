@@ -1,7 +1,8 @@
 // The mesh, grass, and feet sample the same trail.
 export const path = z => .85*Math.sin(z*.36) + .3*Math.sin(z*.83)
 
-const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
+/* From 0 at a to 1 at b, gently at both ends. */
+export const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 const bell = (x, middle, wide) => Math.exp(-(((x-middle)/wide)**2))
 
 // The hill runs down to the coast in the west instead of ending in a cliff.

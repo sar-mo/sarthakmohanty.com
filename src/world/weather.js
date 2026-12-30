@@ -1,4 +1,5 @@
 import { Vector4 } from 'three'
+import { smooth } from './terrain.js'
 
 /*
  * Showers. The clouds and the rain keep to themselves, so the sun can shine through
@@ -19,7 +20,6 @@ const kinds = {
 const fair = new Vector4(.42,0,0,0), parting = new Vector4(.8,.5,.06,.6), leaving = new Vector4(.85,.4,0,.35)
 const gathers = 15, clears = 20
 const clamp = (v, a = 0, b = 1) => Math.max(a,Math.min(b,v))
-const smooth = (a, b, v) => { v = clamp((v-a)/(b-a)); return v*v*(3-2*v) }
 
 export function showers(sky, gusts) {
   const {rain, soaked, brim, cover} = sky, between = (a, b) => a+Math.random()*(b-a)

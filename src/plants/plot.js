@@ -1,11 +1,10 @@
-import { height, ledgeFoot } from '../world/terrain.js'
+import { height, ledgeFoot, smooth } from '../world/terrain.js'
 
 /*
  * The lie of the old vegetable garden, shared by whoever lives there: the fence,
  * the rows, the scarecrow, the web, and the burrows in the bank to the north.
  */
 export const plot = {x:17, z:7.4, wide:7.2, deep:4.8, turn:-.1}
-const smooth = (a, b, x) => { x = Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*(3-2*x) }
 const c = Math.cos(plot.turn), s = Math.sin(plot.turn)
 // From along and across the plot to a place in the world.
 export const inPlot = (u, v) => { const x = plot.x+u*c+v*s, z = plot.z-u*s+v*c; return {x,z,y:height(x,z)} }
