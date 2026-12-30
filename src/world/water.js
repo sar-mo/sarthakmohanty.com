@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { depthAt, pools, pond, run, stepped, surface, wet as wetness } from './terrain.js'
 import { pressed, splashing } from './splash.js'
+import { picture } from '../drawing/picture.js'
 
 export const columns = 104
 export const rows = 68
@@ -17,6 +18,7 @@ export const waters = [...pools.map(pool => ({...pool,cell:.045})),{...pond,stre
  * Each puddle, and each stretch of the stream, is a small sheet of simulated water. Things push it, and the
  * waves spread, cross, and die out by themselves. They run quick over deep water and
  * slow over shallow, so toward an edge they bunch up and swing round to face it.
+ * A sheet that is not in the picture lies still, and nothing stirs it.
  */
 export function water(sky, sparks, stones) {
   const count = columns*rows
@@ -40,7 +42,9 @@ export function water(sky, sparks, stones) {
     // Most of the sheet is dry land. Only what lies between these, row by row, is worth a look.
     const first = new Uint8Array(rows).fill(columns), last = new Uint8Array(rows)
     for (let j = 1; j < rows-1; j++) for (let i = 1; i < columns-1; i++) if (keep[j*columns+i] > .8) { first[j] = Math.min(first[j],i); last[j] = i }
-    return {pool,index,keep,pull,first,last,level:new Float32Array(count),rise:new Float32Array(count),active:0}
+    // A little larger than it is, so that it moves by the time it comes in.
+    const box = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(pool.x,0,pool.z),new THREE.Vector3(columns*cell+2,6,rows*cell+2))
+    return {pool,index,box,keep,pull,first,last,level:new Float32Array(count),rise:new Float32Array(count),active:0,seen:true}
   })
   const rolling = new Map(stones.map(stone => [stone,{wet:null,at:stone.position.clone()}]))
   const pale = new THREE.Color()
@@ -58,6 +62,7 @@ export function water(sky, sparks, stones) {
     radius = Math.max(.075,radius*(.6+1.7*deep))
     force *= .4+2.4*Math.min(.3,deep)
     for (const sheet of sheets) {
+      if (!sheet.seen) continue
       const {pool,rise,first,last} = sheet, {cell} = pool
       const cx = (x-pool.x)/cell+columns/2-.5
       const cz = (z-pool.z)/cell+rows/2-.5
@@ -230,8 +235,9 @@ export function water(sky, sparks, stones) {
       spare -= steps
       let changed = false
       for (const sheet of sheets) {
+        sheet.seen = picture.meets(sheet.box)
         if (sheet.active <= 0) continue
-        sheet.active -= dt
+        sheet.active = sheet.seen ? sheet.active-dt : 0
         if (sheet.active <= 0) { sheet.level.fill(0); sheet.rise.fill(0) }
         for (let n = 0; n < steps; n++) step(sheet)
         // Ease to flat at the end so it never snaps.
