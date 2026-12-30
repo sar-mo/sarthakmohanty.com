@@ -5,7 +5,7 @@ import { height } from '../../world/terrain.js'
 /*
  * In between things, and what he makes of the visitor.
  */
-export function idling({attention, before, between, blink, cursor, ease, either, elsewhere, flock, free, intent,
+export function idling({before, between, blink, ease, either, elsewhere, flock, free, intent,
   look, now, pebbles, perk, player, random, rest, travel, tree, viewYaw, wind}) {
   return {
     // Look around, at things rather than at nothing.
@@ -124,68 +124,6 @@ export function idling({attention, before, between, blink, cursor, ease, either,
       intent.pitch = .5
       perk(1)
       yield* rest(.7)
-    },
-
-    // The cursor supplies the gaze; this is the posture that goes with it.
-    *watch() {
-      perk(1.2)
-      intent.neck = .11
-      intent.eye = 1.35
-      let cock = .5
-      while (attention.on) {
-        const near = cursor.distance < .6
-        intent.shift = near ? -.06 : .17
-        intent.height = near ? -.1 : 0
-        intent.fuss = true
-        if (intent.face === null || Math.abs(wrap(look.yaw.value-intent.face)) > .5) intent.face = look.yaw.value
-        const dt = yield
-        cock -= dt
-        if (cock < 0) {
-          // Tip one way, then usually the other, craning a little each time.
-          intent.roll = random() < .25 ? 0 : -Math.sign(intent.roll || random()-.5)*between(.2,.36)
-          intent.neck = between(.06,.2)
-          cock = between(.55,1.25)
-        }
-      }
-      yield* rest(.25)
-    },
-
-    // The cursor stopped moving. Deflate, look elsewhere, shake it off.
-    *shrug() {
-      intent.yaw = look.yaw.value
-      intent.pitch = -.3
-      intent.height = -.12
-      yield* rest(.45)
-      blink()
-      intent.yaw = look.yaw.value + either(between(.8,1.3))
-      intent.pitch = 0
-      yield* rest(.65)
-      intent.height = 0
-      now.wiggle = .4
-      yield* rest(.5)
-    },
-
-    // Seen enough of it, however much it still moves. The lid comes down, a
-    // sigh, one last look over its shoulder, and off to do something better.
-    *bored() {
-      const yaw = intent.yaw = look.yaw.value
-      const side = either(1)
-      intent.pitch = .05
-      yield* ease(.25,k => { intent.lid = 1-.5*k })
-      yield* rest(.2)
-      yield* ease(.4,k => { intent.height = -.13*k; intent.pitch = .05-.25*k })
-      blink()
-      intent.yaw = yaw+side*1.5
-      intent.face = intent.yaw
-      intent.fuss = true
-      intent.pitch = 0
-      yield* rest(.4)
-      intent.yaw = yaw+side*.7
-      yield* rest(.3)
-      intent.yaw = yaw+side*1.7
-      intent.lid = 1
-      intent.height = 0
-      yield* rest(.15)
     },
 
     // Get low, lean into it, and watch it go over the grass.

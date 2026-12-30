@@ -3,15 +3,14 @@ import { lens } from './lens.js'
 import { thumbs } from './thumbs.js'
 
 /*
- * Keys, mouse and fingers, turned into where to go, where to aim, and what the
- * robot can see of the cursor.
+ * Keys, mouse and fingers, turned into where to go and where to aim.
  */
 const steering = ['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']
 
 export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, touched}) {
-  const {camera, offset, view} = watcher
+  const {camera, offset} = watcher
   const keys = new Set(), direction = new THREE.Vector3(), touch = new THREE.Vector2(), pointer = new THREE.Vector2()
-  const pivot = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3()
+  const pivot = new THREE.Vector3()
   const course = Math.atan2(offset.x,offset.z)
   // How far the beam would tip up, where he is aiming now.
   let tip = 0
@@ -30,28 +29,12 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     eyes.toward(x,y,far)
     looked = 0
   }
-  // The point floats a little in front of the robot, toward the viewer, so looking
-  // at it also shows its face.
-  const cursor = {point:new THREE.Vector3(), distance:Infinity, still:Infinity, travel:0, present:false}
-  const cursorPixel = new THREE.Vector2()
-
-  function sight(event) {
-    if (gripped()) return
-    if (cursor.present) {
-      cursor.travel += Math.hypot(event.clientX-cursorPixel.x,event.clientY-cursorPixel.y) * 2 * camera.top / innerHeight
-    }
-    cursorPixel.set(event.clientX,event.clientY)
-    cursor.present = true
-    cursor.still = 0
-  }
   function track(event) {
     if (gripped()) return
     pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2)
     aiming = event.pointerType !== 'touch'
     aimed = 0
   }
-  window.addEventListener('pointermove', event => { if (event.pointerType !== 'touch') sight(event) })
-  document.documentElement.addEventListener('pointerleave', () => { cursor.present = false })
   const glance = lens(canvas,{coarse, asleep:() => door.open || busy()})
   const thumb = thumbs(canvas,{
     push(x,y) { touch.set(x,y) },
@@ -158,7 +141,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   }
 
   return {
-    cursor, glance, thumb, direction,
+    glance, thumb, direction,
     get running() { return keys.has('shift') },
     get firing() { return clicking && !(eyes.on && press?.age < short) || !!thumb.aim && !door.open },
     /* Whether a finger has asked for him, by resting on somewhere. A mouse button alone
@@ -183,20 +166,6 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
       direction.applyAxisAngle(camera.up,eyes.on ? eyes.look.yaw : course).clampLength(0,1)
       if (door.open) direction.set(0,0,0)
       return direction.lengthSq() > .001
-    },
-    /* Works out where the cursor is, as seen from the robot's head. */
-    locate(dt, head) {
-      cursor.still += dt
-      if (!cursor.present) return
-      head.localToWorld(pivot.set(0,.39,0))
-      cursor.point.copy(pivot)
-      pivot.project(camera)
-      const x = (cursorPixel.x / innerWidth * 2 - 1 - pivot.x) * camera.right / camera.zoom
-      const y = (1 - cursorPixel.y / innerHeight * 2 - pivot.y) * camera.top / camera.zoom
-      cursor.distance = Math.hypot(x,y)
-      right.setFromMatrixColumn(camera.matrixWorld,0)
-      up.setFromMatrixColumn(camera.matrixWorld,1)
-      cursor.point.addScaledVector(right,x).addScaledVector(up,y).addScaledVector(view,1.9)
     },
     /* Turns the head: after the mouse while that is in use, else the way it goes. */
     aim(dt, {head, mind, drive, fire, firing}) {

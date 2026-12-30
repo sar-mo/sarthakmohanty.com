@@ -165,7 +165,7 @@ const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks,
 post.glare = fire.glare
 const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer,post),calm)
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y,finger) => spots.touch(x,y,focus,finger), touched:(x,y) => touched(x,y)})
-const {cursor, glance, direction} = controls
+const {glance, direction} = controls
 const touched = poking({eye:() => eyes.on ? eyes.camera : camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const portrait = portraits({renderer, scene, post, scales:[sparks.scale,glowing.scale,drops.scale], night:light.uniforms.night})
 const spots = spotting({eye:() => eyes.on ? eyes.camera : camera, canvas:renderer.domElement, life, butterflies:flock, glowing, wild:() => wild, portraits:portrait, calm,
@@ -210,11 +210,11 @@ const arrival = loadRobot().then(made => {
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({
-    robot:him, head, jaw, player, cursor, view, yaw:robot.heading, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle],
+    robot:him, head, jaw, player, view, yaw:robot.heading, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle],
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {foam, spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, cursor, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
+  if (import.meta.env.DEV) window.robot = {foam, spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
@@ -327,11 +327,9 @@ function frame(now) {
   const taken = robot.taken(dt,steering || controls.calling,firing,eyes.on) || panel.still
   if (taken !== driven) document.body.classList.toggle('driven',driven = taken)
   if (mind) {
-    if (!driven) controls.locate(dt,head)
     mind.sill = eyes.on ? eyes.sill : null
     mind.update(dt,driven,fire.charge)
     panel.perform()
-    cursor.travel = 0
     if (!driven && !fire.locked) robot.roam(dt,mind)
   }
   robot.update(dt,time,{driven, steering:steering && !fire.locked, direction, running:controls.running, water:sea.water(player.x,player.z), mind, facing:eyes.on ? eyes.facing : null})

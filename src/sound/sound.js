@@ -11,7 +11,7 @@ import { flood, stepped, tread as height, reclaimed, sand, seaward, shade, tide,
 // How loud everything is together.
 const volume = 1
 // What it says when it takes to something.
-const moods = {watch:'curious', follow:'curious', romp:'happy', chase:'happy', guilt:'startled', mirror:'curious', comb:'curious'}
+const moods = {follow:'curious', romp:'happy', chase:'happy', guilt:'startled', mirror:'curious', comb:'curious'}
 
 export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clocks, puddles, sea}) {
   const button = document.querySelector('#sound')

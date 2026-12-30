@@ -26,7 +26,7 @@ import { spring } from './spring.js'
  */
 export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, view, yaw, pebbles, tree, swing, clocks,
   puddles, sea, weather, soak, drips, bow, finds = [], say, dab, burst, jaw, wind, sky, random = Math.random,
-  player, cursor}) {
+  player}) {
   const between = (a,b) => a + random()*(b-a)
   const either = value => random() < .5 ? value : -value
   const viewYaw = Math.atan2(-view.x,-view.z)
@@ -47,7 +47,6 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const atop = (target, x, y, z) => sill ? sill(target) : head.localToWorld(target.set(x,y,z))
   const perch = target => atop(target,-.1,.95,-.25)
   const fixation = {yaw, pitch:0}
-  const attention = {on:false, near:0, away:0, called:0, patience:4, familiarity:0, travel:0, limit:3, bored:0}
   const last = {}
   let regret = null
   // Flames it has tried for and cannot get at, by the fire they were then.
@@ -111,9 +110,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     weather, soak, drips, bow, head,
     blaze, burst, clocks, dab, flock, flowers, obstacles, pebbles, pollen, puddles, random, say, sea, swing, tree, view, wind,
     // The two in it.
-    player, cursor,
+    player,
     // Him: what he means to do, and how he is held.
-    now, intent, last, attention, look, body, pose, velocity, jolt, jaw, pivot, perch, atop, smelled, beyond,
+    now, intent, last, look, body, pose, velocity, jolt, jaw, pivot, perch, atop, smelled, beyond,
     // Small things to say.
     between, either, viewYaw, elsewhere, ablaze, perk, blink
   }
@@ -127,7 +126,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   }
 
   // These do not count as having done something.
-  const quietly = ['drop','stroll','scan','pause','follow','watch','shrug','bored','settle','brace','home','greet']
+  const quietly = ['drop','stroll','scan','pause','follow','settle','brace','home','greet']
 
   // Nothing short of a fire gets him away from these.
   const engrossed = ['hatch','chick','parade','rainbow']
@@ -219,7 +218,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     if (rests < 1 && spell <= 0 || sum < (rests < 1 ? .03 : .0015)) {
       const far = Object.entries(things).filter(([name,thing]) => thing && name !== 'chase' && name !== lately && thing.want > .3 && flat(thing.at,player) > 3)
         .sort((a,b) => b[1].want*(.6+random()*.4)-a[1].want*(.6+random()*.4))[0]
-      const ways = ['scan','stroll'].filter(name => since(name) > 8 && !(name !== 'stroll' && since('bored') < 6))
+      const ways = ['scan','stroll'].filter(name => since(name) > 8)
       const quiet = sum < .05 && rests < 1 ? 'stroll' : ways[Math.floor(random()*ways.length)] ?? 'stroll'
       // Now and then it takes two of these before it finds something.
       rests++
@@ -285,64 +284,17 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
   const visitor = () => flock.flock.find(fly => fly.seat && (fly.state === 'perch' || fly.position.distanceTo(pivot) < 1.8))
 
-  function notice(dt) {
-    attention.familiarity = Math.max(0,attention.familiarity + (attention.on ? dt : -dt*1.3))
-    attention.travel += cursor.travel
-    // Only something right beside its head is worth dropping everything for.
-    attention.called = Math.max(0,attention.called-dt)
-    const near = cursor.present && cursor.distance < (attention.on ? 2.5 : 1.7) || attention.called > 0
-    if (attention.bored > 0) {
-      // Not again. Forgotten sooner if the cursor leaves it alone.
-      attention.bored -= near && cursor.still < 1 ? dt : dt*2.5
-      if (attention.bored <= 0) attention.travel = 0
-      return
-    }
-    if (!attention.on) {
-      // Left in peace for a while, it is as curious as ever.
-      attention.fresh = near ? 0 : (attention.fresh ?? 0)+dt
-      if (attention.fresh > 6) attention.limit = 3
-      // Once bored by it, it finishes what it is doing before looking again.
-      const free = attention.limit === 3 || !current || ['scan','stroll','pause'].includes(current.name)
-      if (near && free && cursor.still < .15 && attention.travel > .5) attention.near += dt
-      else attention.near = 0
-      if (attention.near > .07) {
-        attention.on = true
-        attention.away = 0
-        attention.patience = between(2,3)
-      }
-      return
-    }
-    if (attention.familiarity > attention.limit && !attention.called) {
-      attention.on = false
-      attention.near = attention.familiarity = 0
-      attention.bored = between(26,38)
-      // The second time takes less.
-      attention.limit = between(1.6,2.2)
-      if (!current || current.name === 'watch') start('bored')
-      return
-    }
-    attention.away = near ? 0 : attention.away + dt
-    if (attention.away > .7) {
-      attention.on = false
-    } else if (cursor.still > attention.patience) {
-      attention.on = false
-      attention.travel = 0
-      if (!current || current.name === 'watch') start('shrug')
-    }
-    if (!attention.on) attention.near = 0
-  }
-
   function gaze(dt) {
     let yaw = intent.yaw ?? look.yaw.value
     let pitch = intent.pitch ?? 0
     let slack = .05
-    const point = attention.on ? cursor.point : intent.gaze
+    const point = intent.gaze
     if (point) {
       const dx = point.x-pivot.x
       const dz = point.z-pivot.z
       yaw = Math.atan2(-dx,-dz)
       pitch = Math.atan2(point.y-pivot.y,Math.max(.25,Math.hypot(dx,dz)))
-      slack = attention.on ? .025 : .1
+      slack = .1
     } else if (intent.yaw === null && velocity.length() > .4) {
       // Watch where it is going, with the odd sideways glance.
       glance.timer -= dt
@@ -353,7 +305,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       yaw = Math.atan2(-velocity.x,-velocity.z) + glance.yaw
       pitch = glance.pitch
     } else if (intent.yaw === null) yaw = fixation.yaw
-    if (intent.nod !== null && !attention.on) pitch = intent.nod
+    if (intent.nod !== null) pitch = intent.nod
     pitch = clamp(pitch,-.55,.56)
     // Eyes move in jumps: hold a fixation until the target drifts off it.
     const jump = Math.hypot(wrap(yaw-fixation.yaw),pitch-fixation.pitch)
@@ -392,7 +344,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   let quiet = 0
 
   return {
-    pose, velocity, attention, play:start, reflecting,
+    pose, velocity, play:start, reflecting,
     /* A place to land, once it has been standing still for a moment. */
     get seat() { return !controlled && now.clock < now.hosting ? perch : quiet > 1.2 && (current?.name === 'guest' || now.clock-(last.guest ?? -99) > 45) ? perch : null },
     heading:yaw,
@@ -429,8 +381,6 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         current = null
         relax()
         now.wiggle = 0
-        attention.on = false
-        attention.familiarity = attention.bored = 0
         if (taken) {
           // Someone has the controls.
           perk(1.2)
@@ -449,26 +399,19 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
         // Driven into the end of the rainbow, he cannot help showing that he likes it.
         if (bow?.entered) { perk(2.2); body.eye.velocity += 22; now.wiggle = .7; say?.('happy') }
       } else {
-        // Too ashamed, or too windswept, to be distracted by a cursor.
-        const busy = current?.name === 'guilt' || engrossed.includes(current?.name) || current?.name === 'brace' && !attention.called
-        if (busy) attention.on = false
-        else notice(dt)
         // Nothing is more important than being on fire: whatever it is doing,
         // and however often it is interrupted, it goes back until all are out.
         if (current?.name !== 'guilt' && ablaze().length) {
-          attention.on = false
           start('guilt',!!regret)
           regret = null
         } else if (wind?.at(player) > .5 && !['brace','guilt',...engrossed].includes(current?.name)) {
-          attention.on = false
           // Blown off something it had barely begun: it will want to try again.
           if (current && now.clock-last[current.name] < 8) delete last[current.name]
           start('brace')
-        } else if (weather?.phase === 'gathering' && weather.age > (['scan','stroll','pause',undefined].includes(current?.name) ? 9 : 11) && now.felt !== weather.count && !attention.on && !['guilt','brace','watch',...engrossed].includes(current?.name)) {
+        } else if (weather?.phase === 'gathering' && weather.age > (['scan','stroll','pause',undefined].includes(current?.name) ? 9 : 11) && now.felt !== weather.count && !['guilt','brace',...engrossed].includes(current?.name)) {
           now.felt = weather.count
           start('drop')
-        } else if (attention.on && current?.name !== 'watch') start('watch')
-        else if (!['guest','nap','stack','brace',...engrossed].includes(current?.name) && !attention.on && now.clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
+        } else if (!['guest','nap','stack','brace',...engrossed].includes(current?.name) && now.clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
         else if (!current) {
           // The first thing it does is notice the visitor.
           if (last.greet === undefined) start('greet')
@@ -477,7 +420,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
           // A moment to itself before the next thing.
           const on = now.next
           // Straight on to the next thing while it is in the mood.
-          breath = on || current.name === 'bored' ? .05 : spell > 0 ? between(.12,.45) : between(.6,1.4)
+          breath = on ? .05 : spell > 0 ? between(.12,.45) : between(.6,1.4)
           current = null
           if (on) { relax(); start(on.name,on.with) }
           else
@@ -504,7 +447,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
       // The chassis shares part of the head's pitch, so the neck never folds.
       const nod = controlled && !inside ? 0 : clamp(intent.lean - look.pitch.value*.38,-.28,.34)
-      const calmly = !controlled && !attention.on && ['scan','pause','greet','guest','settle','nap'].includes(current?.name)
+      const calmly = !controlled && ['scan','pause','greet','guest','settle','nap'].includes(current?.name)
       quiet = calmly && velocity.length() < .05 ? quiet+dt : 0
       // Creep toward whatever the chin is meant to reach.
       if (intent.grip && !controlled) {
@@ -537,7 +480,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       pose.shift.set(x,0,z).multiplyScalar(body.shift.value)
       pose.shift.x += clamp(jolt.x.step(dt,0),-.34,.34)
       pose.shift.z += clamp(jolt.z.step(dt,0),-.34,.34)
-      pose.paw = controlled || attention.on && current?.name !== 'watch' ? null : intent.paw
+      pose.paw = controlled ? null : intent.paw
       // Lean off the foot that is about to leave the ground.
       if (pose.paw) {
         desired.set(pose.paw.x-player.x,0,pose.paw.z-player.z).normalize()
@@ -646,20 +589,14 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       whip.rotation.z = whipZ.step(dt,clamp(side*.075 - look.yaw.velocity*.035,-.6,.6))
     },
 
-    /* Coming in gets its attention, whatever it was doing. */
+    /* Whoever comes in is greeted, whatever he was doing. */
     poke() {
       if (controlled) return
       // It heard you, but there is a fire.
       if (ablaze().length) { body.eye.velocity += 12; return }
-      attention.on = true
-      attention.away = 0
-      attention.familiarity = attention.bored = 0
-      attention.limit = 3
-      attention.called = 2.2
-      attention.patience = between(3,4.5)
       body.eye.velocity += 18
       perk(1)
-      start('watch')
+      start('greet')
     }
   }
 }
