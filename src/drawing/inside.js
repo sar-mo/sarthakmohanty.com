@@ -51,7 +51,7 @@ export const inside = {
   /* Builds it all, a little at a time and only while it is `quiet`, so that everything goes on as it
      was. Once somebody waits for it `now`, it hurries. `last` tries the whole picture once. */
   build({renderer, scene, camera, post, quiet, paint, last, now}) {
-    hurried ||= now
+    hurried = now ?? hurried
     return built ??= (async () => {
       // Between two pieces the page gets its turn, and a longer one if they are `heavy` and nobody waits.
       const turn = async heavy => {

@@ -29,7 +29,7 @@ export function eyes(scene, above, shutters, calm) {
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
   const steps = []
-  let shut = 0, wish = false, changing = false, closing = false, light = 1, before = null
+  let shut = 0, wish = false, changing = false, closing = false, waiting = false, back = null, light = 1, before = null
   // The ground around him, without its small bumps.
   const floor = ({x,z}) => (height(x-.8,z)+height(x+.8,z)+height(x,z-.8)+height(x,z+.8))/4
   const easing = (rate, dt) => 1-Math.exp(-rate*dt)
@@ -80,23 +80,26 @@ export function eyes(scene, above, shutters, calm) {
     })
   }
 
-  /* Until all is there the world just goes on as it was. Then the lids close and open in one go, and
-     whoever thinks better of it before that stays where they are. */
+  /* The lids close over it at once. If not all is there yet they stay shut, and say how far it is.
+     Whoever thinks better of it meanwhile is let out again. */
   async function change() {
     changing = true
     shutters.lay(light)
+    closing = true
+    await shutters.close(light)
+    closing = false
     if (wish) {
-      await api.prepare(true).catch(() => {})
-      await api.drawn(1)
+      const made = api.prepare(true).catch(() => {})
+      waiting = api.made() < 1
+      if (waiting) await Promise.race([made,new Promise(done => { back = done })])
+      waiting = false
+      shutters.say(null)
+      // The rest of it can take its time again.
+      if (!wish) api.prepare(false).catch(() => {})
     }
-    if (wish !== on) {
-      closing = true
-      await shutters.close(light)
-      api.on = wish
-      await api.drawn(1)
-      shutters.open()
-      closing = false
-    }
+    api.on = wish
+    await api.drawn(1)
+    shutters.open()
     changing = false
     if (wish !== on) change()
   }
@@ -118,12 +121,13 @@ export function eyes(scene, above, shutters, calm) {
     /* In or out with his lids closing over the change. */
     enter(value) {
       wish = value
+      if (!wish) back?.()
       if (!changing && wish !== on) change()
     },
-    /* Whether his lids are on their way down, or shut. */
+    /* Whether his lids are on their way down. */
     get closing() { return closing },
-    /* Whether somebody waits to be let in. */
-    get awaited() { return wish && !on && !closing },
+    /* Whether somebody waits behind them, and sees nothing else. */
+    get waiting() { return waiting },
     /* Puts the camera where he would look from, to try it out, and says which way that is. */
     borrow(head) {
       head.localToWorld(camera.position.copy(lens))
@@ -133,8 +137,9 @@ export function eyes(scene, above, shutters, calm) {
       camera.updateMatrixWorld()
       return turned.setFromRotationMatrix(head.matrixWorld,'YXZ').y
     },
-    /* Whatever has to be there before he can look out. `now` if somebody is waiting for it. */
+    /* Whatever has to be there before he can look out, `now` if somebody is waiting for it, and how much of it is. */
     prepare:async now => {},
+    made:() => 1,
     /* Once this many more pictures are drawn, and really there. */
     drawn:async count => {},
     /* Which way he looks, over the ground. Walking on means that way. */
@@ -281,6 +286,8 @@ export function eyes(scene, above, shutters, calm) {
     /* His lids, last of all. */
     over(dt, {time, asleep, light:much}) {
       light = much
+      // The last tenth is one look at all of it, and done at once.
+      if (waiting) shutters.say(api.made()/.9)
       // He blinks, but nobody notices their own. Only sleep closes them, all but a slit that goes
       // with his breath.
       const goal = asleep ? .9+.035*Math.sin(time*1.4) : 0

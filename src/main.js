@@ -454,7 +454,7 @@ function frame(now) {
   }
   foam.brook(renderer,dt,focus,eyes.on ? 16 : camera.right/Math.min(1,glance.zoom)+3)
   spots.update(dt)
-  draw()
+  if (!eyes.waiting) draw()
   eyes.over(dt,{time, asleep:!!mind?.asleep, light:1-.6*light.night})
   drawn?.()
   // The first few pictures are still for the graphics card to catch its breath.
@@ -481,6 +481,7 @@ eyes.prepare = now => inside.build({renderer,scene,camera:eyes.camera,post,now,q
   near(null)
   draw()
 }})
+eyes.made = () => inside.ready
 eyes.drawn = async count => {
   while (count--) await new Promise(done => { drawn = done })
   await within(finished(renderer),4)
