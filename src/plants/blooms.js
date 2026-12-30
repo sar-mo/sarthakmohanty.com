@@ -63,15 +63,13 @@ function heart(sides, wide, low, high, paint) {
   }
   return {position,color,index}
 }
-// Named, so that whoever wants to sit on one can tell which it is.
-function joined(name, ...parts) {
+function joined(...parts) {
   const position = [], color = [], index = []
   for (const part of parts) {
     const from = position.length/3
     position.push(...part.position); color.push(...part.color); index.push(...part.index.map(i => i+from))
   }
   const shape = new THREE.BufferGeometry()
-  shape.name = name
   shape.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
   shape.setAttribute('color',new THREE.Float32BufferAttribute(color,3))
   // Whatever is not a petal has a colour of its own, and does not take the flower's.
@@ -81,14 +79,15 @@ function joined(name, ...parts) {
 const plain = part => ({...part,plain:true}), turns = (n, make) => Array.from({length:n},(_,i) => make(i,i*2.4,Math.sqrt((i+.5)/n)))
 
 /* `wide` is how big it grows, `nod` how far it hangs over, and `bud` how many in ten are
-   not open yet, and how narrow and tall those are. */
+   not open yet, and how narrow and tall those are. Whoever sits on one sits `sit` above the foot
+   of its petals, and no further out than the second: both as shares of its size. */
 export const poppy = {
-  wide:.155, nod:.55, bud:[2,.42,1.5],
-  shape:() => joined('poppy',
+  wide:.155, nod:.55, bud:[2,.42,1.5], sit:[.2,.3],
+  shape:() => joined(
     petals(4,[[.08,-.18,.1],[.62,.0,.62],[.98,.42,.44]],[[.3,.16,.2],[.92,.82,.8],[1.12,1.1,1.1]]),
     heart(5,.24,-.05,.2,[.09,.07,.12])),
   // Four of silk, two over two, creased like something that was folded up small.
-  fine:() => joined('poppy',
+  fine:() => joined(
     broad(4,6,5,(u,v,k) => {
       const crease = .035*Math.sin(u*9+k*2)*v+.03*Math.sin(u*17+k)*v*v, half = .1+.68*Math.sin(Math.min(1,v*1.25)*1.35)*(1-.22*v*v)
       return [.06+(.95-.16*u*u+.05*Math.sin(u*8+k*3))*v,-.18+.12*v+.5*v*v*(.8+.2*(k%2))+crease+.14*u*u*v-(k%2 ? .05 : 0),u*half]
@@ -102,11 +101,11 @@ export const poppy = {
   )
 }
 export const susan = {
-  wide:.17, nod:.42, bud:[1,.55,1.2],
-  shape:() => joined('susan',
+  wide:.17, nod:.42, bud:[1,.55,1.2], sit:[.38,.34],
+  shape:() => joined(
     petals(8,[[.2,.12,.12],[.68,.1,.2],[1,-.16,0]],[[.72,.5,.4],[1,.98,.95],[1.1,1.08,1]]),
     heart(6,.33,.04,.46,[.24,.13,.16])),
-  fine:() => joined('susan',
+  fine:() => joined(
     ...[0,.5].map(row => broad(row ? 6 : 8,4,4,(u,v,k) => {
       const luck = Math.sin(k*5.1+row*9), half = .06+.2*Math.sin(Math.min(1,v*1.18+.08)*2.55)
       return [.2+(.8+.08*luck-.07*Math.cos(u*6.28))*v-(row ? .02 : 0),.11+.08*v-(.3+.1*luck)*v*v-(row ? .035 : 0)+.022*Math.cos(u*6.28)*v,u*half]
@@ -116,13 +115,13 @@ export const susan = {
     plain(pegs(turns(22,(i,a) => [a,[.3,.06],[.345,.12+.03*(i%2)]]),.022,[.3,.16,.06],[.72,.44,.1])))
 }
 export const tulip = {
-  wide:.13, nod:.3, bud:[3,.66,1.1],
-  shape:() => joined('tulip',
+  wide:.13, nod:.3, bud:[3,.66,1.1], sit:[.98,.3],
+  shape:() => joined(
     petals(3,[[.12,-.4,.26],[.72,.12,.6],[.86,1.12,0]],[[.86,.9,.62],[1,1,.96],[1.06,1.04,.98]]),
     petals(3,[[.12,-.4,.26],[.6,.2,.56],[.6,1.0,0]],[[.8,.84,.56],[.93,.92,.84],[.98,.95,.86]],.5),
     heart(3,.24,.1,.5,[.95,.68,.2])),
   // Three inside three, each with a rib and a tip that leans out.
-  fine:() => joined('tulip',
+  fine:() => joined(
     ...[0,.5].map(row => broad(3,6,6,(u,v,k) => {
       const half = (row ? .55 : .6)*Math.pow(Math.sin(Math.min(1,.12+v*.88)*2.75),.75)*(v > .97 ? .12 : 1), round = 1-.3*u*u*Math.sin(v*3.1)
       return [(.12+.56*Math.sin(Math.min(1,v*1.3)*1.57)+(row ? -.04 : .22*v*v*v))*round,-.4+(1.46+.06*Math.sin(k*4))*v-.03*Math.cos(u*3.14)*v,u*half]
@@ -171,7 +170,7 @@ export function fineStalk() {
       if (j && k > -1) { const d = at+j*3+k+1; index.push(d-4,d-3,d-1,d-1,d-3,d) }
     }
   }
-  const shape = joined('stalk',part)
+  const shape = joined(part)
   shape.setAttribute('normal',new THREE.Float32BufferAttribute(position.map((_,i) => i%3 === 1 ? 1 : 0),3))
   return shape
 }

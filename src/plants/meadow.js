@@ -155,7 +155,7 @@ export function meadow(scene, sky, burn) {
   const tip = new THREE.Vector3(), vertical = new THREE.Vector3(0,1,0), turn = new THREE.Quaternion()
   // Each flower can bend from its root, burn, and grow back.
   function flower(index,x,y,z,length,color,size,kind) {
-    const {wide,nod,bud:[few,narrow,tall]} = kinds[kind], petals = blooms[kind], slot = picked[kind]++
+    const {wide,nod,bud:[few,narrow,tall],sit:[high,out]} = kinds[kind], petals = blooms[kind], slot = picked[kind]++
     // No two hold their heads alike. They turn to the light, and to whoever is looking.
     const luck = n => { const v = Math.sin(index*n+x*7.3+z*3.1)*43758.5453; return v-Math.floor(v) }
     const shut = luck(5.13)*10 < few, big = wide*size*(.72+.52*luck(2.71)), hang = nod*(.45+.9*luck(9.37)), way = .32+3.4*(luck(3.33)-.5)
@@ -183,6 +183,15 @@ export function meadow(scene, sky, burn) {
     }
     const bloomer = {
       x, y, z, length, color, top, health:1, slots:[[0,index],[kind+1,slot]],
+      // Not a bud, which has nowhere to sit.
+      open:!shut,
+      /* The middle of the bloom as it hangs at that moment, or towards one side of it, and which way is up there. */
+      seat(into, up, dx = 0, dz = 0) {
+        petals.getMatrixAt(slot,copied)
+        const e = copied.elements
+        up?.set(e[4],e[5],e[6]).normalize()
+        return into.set(dx*out,high,dz*out).applyMatrix4(copied)
+      },
       nudge(dx,dz) {
         velocity.x += dx
         velocity.z += dz

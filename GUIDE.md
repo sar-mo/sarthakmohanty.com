@@ -33,7 +33,7 @@ So a new plant that asks these needs nobody to know about it.
    - `free`: whether it is worth walking over to. Only the animal knows, so nobody guesses from outside.
    - `reply()`: does something back, and says for how many seconds. 0 if it would rather not.
    - `visited(near)`: told again and again while he comes over and stays.
-5. To stand on a flower of the meadow, ask it for its `seat()` (`plants/seats.js`): every bloom is another size and hangs its own way.
+5. To stand on a flower of the meadow, ask it for its `seat()` (`plants/meadow.js`): every bloom is another size and hangs its own way.
 6. Two animals never share a perch or a puddle: `life.claim()` and `life.leave()`.
 
 ## Adding something for him to do

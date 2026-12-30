@@ -1,4 +1,3 @@
-import { seated } from '../plants/seats.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { nearing } from '../plants/near.js'
@@ -57,7 +56,6 @@ body.computeVertexNormals()
  * they meet. The robot is only a large thing that might be coming this way.
  */
 export function butterflies(scene, flowers, obstacles, start, life) {
-  seated(scene,flowers)
   const between = (a,b) => a + Math.random()*(b-a)
   const pick = list => list[Math.floor(Math.random()*list.length)]
   const target = new THREE.Vector3()
