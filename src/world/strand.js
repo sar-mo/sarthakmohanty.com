@@ -114,7 +114,7 @@ function remembering(slots, {strip, cell, wide, tall}, {hearty, kept}) {
     // Two places side by side go nearly as far as each other, or what lies there is pulled askew.
     const beyond = vec2(0,.45/(strip.along*2))
     come.assign(mix(come,travelled(from,beyond).add(travelled(from,beyond.negate())).mul(.5),select(covered,min(.3,dt.mul(5)).mul(smoothstep(.05,.3,over)),0)))
-    // Evened out, or strokes and lines laid by it would swell and close into rings.
+    // Evened out, or any pattern laid by it would swell and close into rings.
     const wide_ = across.mul(4), long = along_.mul(4)
     come.assign(mix(come,travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),min(.2,dt.mul(6)).mul(smoothstep(.3,1,over))))
     come.mulAssign(exp(dt.negate().mul(sub(1,smoothstep(0,.06,foam)).mul(2.5).add(.1).add(mul(.9,smoothstep(.8,1,foam)).mul(smoothstep(1,2,s))))))

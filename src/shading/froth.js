@@ -5,7 +5,6 @@ import * as paper from './foams/paper.js'
 import * as rafts from './foams/rafts.js'
 import { ribbons } from './foams/ribbons.js'
 import { skin } from './foams/skin.js'
-import * as strokes from './foams/strokes.js'
 
 /*
  * How each of the foams of world/foam.js is drawn. All have the four functions that are named there. A
@@ -14,7 +13,7 @@ import * as strokes from './foams/strokes.js'
  * themselves. A foam with a life of its own is a function
  * of the slots it reads (foamMap, brookFoam) that gives the same four, and says `kept`.
  */
-const foams = {current, blocks, net, paper, rafts, ribbons, skin, strokes}
+const foams = {current, blocks, net, paper, rafts, ribbons, skin}
 
 /* The one in use, for whoever draws foam. Asked again each time the material is made. */
 export const froth = (name, slots) => {

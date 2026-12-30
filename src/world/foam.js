@@ -20,7 +20,7 @@ import { skin } from './foams/skin.js'
 // `hearty` ones are carried along whole by the water, see shading/foams/hearty.js. The last three have
 // a life of their own on it.
 const hearty = {hearty:true}
-export const foams = {current:{}, paper:hearty, net:hearty, blocks:hearty, strokes:hearty, skin, ribbons, rafts}
+export const foams = {current:{}, paper:hearty, net:hearty, blocks:hearty, skin, ribbons, rafts}
 
 // What the living ones keep, for whoever draws the sea, the sand and the stream.
 const uniforms = {foamMap:{value:null}, brookFoam:{value:null}}
