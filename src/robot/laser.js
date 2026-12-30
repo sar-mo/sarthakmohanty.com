@@ -468,6 +468,8 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       if (mark.userData.age.value >= 4) {
         scene.remove(mark)
         mark.geometry.dispose()
+        // The material stays, and with it what WebGPU keeps for each thing it has drawn with it.
+        mark.dispatchEvent({type:'dispose'})
         if (mark.material !== marked) mark.material.dispose()
         marks.splice(i,1)
       }
