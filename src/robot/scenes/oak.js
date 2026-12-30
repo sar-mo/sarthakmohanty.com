@@ -5,8 +5,8 @@ import { hull } from '../../world/solids.js'
 /*
  * The oak, and the swing that hangs from it.
  */
-export function oak({above, around, beneath, blink, body, either, free, front, intent, jolt, now, perk, drips, pivot, player, random, rest, shake, soak, swing,
-  travel, tree, view, viewYaw, weather}) {
+export function oak({above, around, beneath, blink, body, both, either, free, front, intent, jolt, now, perk, drips, pivot, place, player, random, rest, shake, soak, swing,
+  travel, tree, viewYaw, weather}) {
   return {
     // Shake something loose.
     bump:{
@@ -15,20 +15,11 @@ export function oak({above, around, beneath, blink, body, either, free, front, i
       find:() => ({at:tree.base}),
       lure:beneath,
       *act() {
-        const {base,crown} = tree
-        const reach = tree.obstacle.radius+hull+.06
-        const facing = new THREE.Vector3()
-        const stand = new THREE.Vector3()
-        let best = Infinity
-        for (const side of [-1,1]) for (const turn of [1.35,1.55,1.75]) {
-          const angle = front+side*turn
-          const goal = new THREE.Vector3(base.x-Math.sin(angle)*reach,0,base.z-Math.cos(angle)*reach)
-          // On the right the low branches hang between him and us.
-          const right = (goal.x-base.x)*view.z-(goal.z-base.z)*view.x
-          const cost = flat(goal,player)+(right > 0 ? 20 : 0)
-          if (cost < best && free(goal,.05)) { best = cost; stand.copy(goal); facing.set(Math.sin(angle),0,Math.cos(angle)) }
-        }
-        if (best === Infinity) return
+        const {base,crown} = tree, reach = tree.obstacle.radius+hull+.06
+        // On the right the low branches hang between him and us.
+        const stand = place(base,both([1.35,1.55,1.75]),[-reach],(spot,turn) => flat(spot,player)+(turn < 0 ? 20 : 0),spot => free(spot,.05))
+        if (!stand) return
+        const facing = new THREE.Vector3(base.x-stand.x,0,base.z-stand.z).normalize()
         intent.gaze = crown
         intent.roll = either(.16)
         yield* rest(.25)
