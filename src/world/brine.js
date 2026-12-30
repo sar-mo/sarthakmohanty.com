@@ -49,7 +49,7 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
     // Longer across than they are deep, so what they throw back is a dash.
     const p = vec2(spot.x.mul(.55),spot.y).toVar()
     const a = p.mul(.47).add(vec2(seaTime.mul(.045),seaTime.mul(.02))), b = mat2(vec2(.6,.8),vec2(-.8,.6)).mul(p).mul(.31).sub(vec2(seaTime.mul(.027),seaTime.mul(-.038)))
-    return steepIn(a).xy.mul(.47*.07).add(mat2(vec2(.6,-.8),vec2(.8,.6)).mul(steepIn(b).xy).mul(.31*.1))
+    return steepIn(a).mul(.47*.07).add(mat2(vec2(.6,-.8),vec2(.8,.6)).mul(steepIn(b)).mul(.31*.1))
   },{p:'vec2',return:'vec2'})
   const water = ({foamSpot, foamOnSea, hearty}) => Fn(() => {
     const s = seaward(spot).toVar(), view = vec3(.2723,.5083,.8170).toVar()
@@ -65,9 +65,9 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
     const middle = vec2(row.add(.5).mul(.15).sub(sin(spot.y.mul(.5)).mul(.25)),cell.y.add(.5).sub(slip).mul(.62))
     const stroke = mix(spot,middle,.45).toVar()
 
-    // Slope and foam of the whole surface, open sea and breakers together.
+    // The slope of the whole surface, open sea and breakers together.
     const slope = vec2(0).toVar()
-    If(open.greaterThan(.004),() => { slope.assign(steepAt(stroke.add(stray.xy.mul(3.5))).xy.mul(.62).mul(open)) })
+    If(open.greaterThan(.004),() => { slope.assign(steepAt(stroke.add(stray.xy.mul(3.5))).mul(.62).mul(open)) })
     // The front of a breaker bends across the strokes, and so do the edges of
     // a gap shot in one. Read at the stroke they would come out as steps.
     const by = mix(stroke,spot,.8).toVar(), off = seaward(by).toVar(), crest = wavesAt(off,by,seaTime).toVar(), here = crest.x

@@ -5,7 +5,7 @@ const size = 64
 const bits = 6
 // One square of open water, in units. It repeats, so it is laid over itself
 // again at another scale and angle to hide the seams.
-export const patch = 23
+const patch = 23
 const gravity = 5
 
 /*
@@ -63,7 +63,6 @@ export function ocean(random) {
   // Two real fields ride in one transform: height with one push, the other push
   // on its own.
   const field = Array.from({length:4}, () => new Float32Array(count))
-  const foam = new Float32Array(count)
   const texture = () => {
     const map = new THREE.DataTexture(new Uint16Array(count*4),size,size,THREE.RGBAFormat,THREE.HalfFloatType)
     map.wrapS = map.wrapT = THREE.RepeatWrapping
@@ -104,20 +103,13 @@ export function ocean(random) {
     }
     transform(a,b)
     transform(c,d)
-    const data = maps[into].image.data, steep = slopes[into].image.data, near = patch/size
-    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-      const k = j*size+i, r = j*size+(i+1&63), l = j*size+(i+63&63), u = (j+1&63)*size+i, n = (j+63&63)*size+i
-      // Where the push folds the surface over itself, it breaks.
-      const fold = 1+1.5*((b[r]-b[l])+(c[u]-c[n]))/(2*near)
-      foam[k] = Math.max(foam[k]*.955-.006,Math.min(1,(.62-fold)*2.2))
-      data[k*4] = half(a[k]); data[k*4+1] = half(b[k]); data[k*4+2] = half(c[k]); data[k*4+3] = half(Math.max(0,foam[k]))
-    }
+    const data = maps[into].image.data, steep = slopes[into].image.data
+    for (let k = 0; k < count; k++) { data[k*4] = half(a[k]); data[k*4+1] = half(b[k]); data[k*4+2] = half(c[k]) }
     // Worked out here for each of 4096 spots, or every pixel would have to look all round itself.
     for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
       const row = j*size, k = row+i
       steep[k*4] = half((8*(a[row+(i+1&63)]-a[row+(i+63&63)])-a[row+(i+2&63)]+a[row+(i+62&63)])/12)
       steep[k*4+1] = half((8*(a[(j+1&63)*size+i]-a[(j+63&63)*size+i])-a[(j+2&63)*size+i]+a[(j+62&63)*size+i])/12)
-      steep[k*4+2] = data[k*4+3]
     }
     maps[into].needsUpdate = slopes[into].needsUpdate = true
   }
@@ -131,7 +123,7 @@ export function ocean(random) {
     /* Leaves it to the graphics card from now on, if that can. It starts afresh. */
     hand(renderer) {
       if (!renderer.isWebGPURenderer) return
-      ;({maps,slopes,draw} = heaving(renderer,{size,bits,patch,scale,seed,speed,kx,kz}))
+      ;({maps,slopes,draw} = heaving(renderer,{size,bits,scale,seed,speed,kx,kz}))
       now = next = 0
       draw(0,0)
       draw(beat,1)

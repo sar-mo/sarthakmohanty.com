@@ -1,5 +1,5 @@
 import { HalfFloatType, LinearFilter, RepeatWrapping, StorageTexture } from 'three/webgpu'
-import { Fn, If, cos, globalId, instancedArray, int, invocationLocalIndex, ivec2, max, min, sin, sub, textureStore, uint, uniform, vec4, workgroupArray, workgroupBarrier, workgroupId } from 'three/tsl'
+import { Fn, If, cos, globalId, instancedArray, int, invocationLocalIndex, ivec2, sin, textureStore, uint, uniform, vec4, workgroupArray, workgroupBarrier, workgroupId } from 'three/tsl'
 
 /*
  * The open water of ocean.js, worked out by the graphics card where that can work without drawing.
@@ -7,14 +7,14 @@ import { Fn, If, cos, globalId, instancedArray, int, invocationLocalIndex, ivec2
  * transform at once here, two in each half of a vec4: height and the push along x, the push along z
  * and nothing.
  */
-export function heaving(renderer, {size, bits, patch, scale, seed, speed, kx, kz}) {
+export function heaving(renderer, {size, bits, scale, seed, speed, kx, kz}) {
   const count = size*size, waves = new Float32Array(count*4), ways = new Float32Array(count*2)
   for (let k = 0; k < count; k++) {
     const l = Math.hypot(kx[k],kz[k]) || 1
     waves.set([seed[k*2],seed[k*2+1],speed[k],0],k*4)
     ways.set([kx[k]/l,kz[k]/l],k*2)
   }
-  const wave = instancedArray(waves,'vec4'), way = instancedArray(ways,'vec2'), field = instancedArray(count,'vec4'), foam = instancedArray(count,'float')
+  const wave = instancedArray(waves,'vec4'), way = instancedArray(ways,'vec2'), field = instancedArray(count,'vec4')
   const time = uniform(0)
   const pages = [0,1].map(() => [0,1].map(() => {
     const map = new StorageTexture(size,size)
@@ -58,14 +58,9 @@ export function heaving(renderer, {size, bits, patch, scale, seed, speed, kx, kz
   const lay = pages.map(([lies,steep]) => Fn(() => {
     const i = int(globalId.x), j = int(globalId.y), k = globalId.y.mul(size).add(globalId.x).toVar(), at = ivec2(globalId.xy)
     const f = (x, y) => field.element(uint(j.add(y).bitAnd(size-1).mul(size).add(i.add(x).bitAnd(size-1))))
-    // Where the push folds the surface over itself, it breaks.
-    const fold = f(1,0).y.sub(f(-1,0).y).add(f(0,1).z.sub(f(0,-1).z)).mul(1.5).div(2*patch/size).add(1)
-    const left = max(foam.element(k).mul(.955).sub(.006),min(1,sub(.62,fold).mul(2.2))).toVar()
-    foam.element(k).assign(left)
-    const white = max(0,left).toVar()
     const steepness = (x, y) => f(x,y).x.sub(f(-x,-y).x).mul(8).sub(f(x*2,y*2).x).add(f(-x*2,-y*2).x).div(12)
-    textureStore(lies,at,vec4(field.element(k).xyz,white)).toWriteOnly()
-    textureStore(steep,at,vec4(steepness(1,0),steepness(0,1),white,0)).toWriteOnly()
+    textureStore(lies,at,vec4(field.element(k).xyz,0)).toWriteOnly()
+    textureStore(steep,at,vec4(steepness(1,0),steepness(0,1),0,0)).toWriteOnly()
   })().computeKernel([8,8]))
   return {
     maps:pages.map(([lies]) => lies), slopes:pages.map(([,steep]) => steep),
