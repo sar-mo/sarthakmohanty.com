@@ -88,6 +88,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   let hush = 0
   let glance = {yaw:0, pitch:-.08, timer:0}
   let controlled = false
+  // How fast his head is coming round, for whoever has the controls.
+  let swivel = 0
   // Whoever has the controls is looking out from inside, and nods his head for him.
   let inside = false
 
@@ -315,7 +317,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       fixation.pitch = pitch
     }
     const rate = intent.slow ? .28 : 1
-    look.yaw.step(dt,look.yaw.value+wrap(fixation.yaw-look.yaw.value),rate)
+    // All the way round takes him longer than a glance, or it would be over in four pictures.
+    look.yaw.step(dt,look.yaw.value+clamp(wrap(fixation.yaw-look.yaw.value),-1.1,1.1),rate)
     look.pitch.step(dt,fixation.pitch,rate)
     look.roll.step(dt,intent.roll)
   }
@@ -377,6 +380,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
 
       if (taken !== controlled || now.clock === dt) {
         controlled = taken
+        // His head goes on the way it was turning.
+        if (taken) swivel = look.yaw.velocity
+        else look.yaw.velocity = swivel
         current?.run.return()
         current = null
         relax()
@@ -531,7 +537,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       inside = up !== null
       look.yaw.velocity = look.pitch.velocity = look.roll.velocity = 0
       const from = look.yaw.value
-      if (target !== null) look.yaw.value += wrap(target-look.yaw.value)*(1-Math.exp(-quick*dt))
+      // The pointer has him at once. Turning to where he goes has a beginning and an end.
+      const way = target === null ? 0 : wrap(target-look.yaw.value)
+      if (quick > 20) swivel = way*(1-Math.exp(-quick*dt))/dt
+      else swivel += (way*quick-swivel)*(1-Math.exp(-30*dt))
+      look.yaw.value += swivel*dt
       const settle = Math.exp(-22*dt)
       look.pitch.value = inside ? up+(look.pitch.value-up)*settle : look.pitch.value*settle
       // Tips into a turn.
