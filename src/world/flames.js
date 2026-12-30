@@ -13,10 +13,9 @@ const cools = 5
  * burns itself out in a few seconds. A few flames take hold and keep going
  * until a foot comes down on them, or they run out of things to burn.
  */
-export function flames(scene, sparks, random = Math.random, sky = {}) {
-  const between = (a,b) => a+random()*(b-a)
+export function flames(scene, sparks, sky) {
+  const between = (a,b) => a+Math.random()*(b-a)
   const time = {value:0}
-  const night = sky.night ?? {value:0}
   const place = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4)
   const trait = new THREE.InstancedBufferAttribute(new Float32Array(limit*2),2)
   // How big its bed of coals is, how hot, and how much is still above ground.
@@ -64,7 +63,7 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
     }
   }
   const fire = put(instanced(points,[['luck',luck,4],['coat',coat,1]],index),fireNodes({...veiling, side:THREE.DoubleSide,
-    uniforms:{time, night}}),2)
+    uniforms:{time, night:sky.night}}),2)
   fire.onBeforeRender = (renderer, scene, camera) => toward.setFromMatrixColumn(camera.matrixWorld,2)
 
   // What it burns: charred lumps and sticks with the heat still showing in the
@@ -76,8 +75,7 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
     const solidShape = stick ? new THREE.CylinderGeometry(.022,.034,.34+.2*fixed(),5) : new THREE.DodecahedronGeometry(.055+.05*fixed(),0)
     const flat = solidShape.index ? solidShape.toNonIndexed() : solidShape
     const angle = fixed()*6.283, away = stick ? .1+.1*fixed() : Math.sqrt(fixed())*.36
-    turn.set(stick ? 1.15+.3*fixed() : fixed()*6,stick ? -angle+1.57 : fixed()*6,stick ? 0 : fixed()*6,'YXZ')
-    if (stick) turn.y = angle
+    turn.set(stick ? 1.15+.3*fixed() : fixed()*6,stick ? angle : fixed()*6,stick ? 0 : fixed()*6,'YXZ')
     flat.scale(1,stick ? 1 : .75,1)
     flat.computeVertexNormals()
     const first = lumps.length/3, own = fixed()
@@ -93,23 +91,22 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
   const coals = put(instanced(lumps,[['normal',normal,3],['warm',warm,1]],order),coalNodes({...solid, uniforms:{time, ...sky}}),0)
   coals.geometry.setAttribute('bed',bed)
 
-  const cards = (low, material) => put(instanced([-1,low,0, 1,low,0, 1,1,0, -1,1,0],[],[0,1,2,0,2,3]),shineNodes({uniforms:{time}, side:THREE.DoubleSide, ...material}),1)
   // What it throws on the grass around it.
-  const glow = cards(-1,{...glowing, depthTest:false})
+  const glow = put(instanced([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0],[],[0,1,2,0,2,3]),shineNodes({uniforms:{time}, side:THREE.DoubleSide, ...glowing, depthTest:false}),1)
 
-  const pool = Array.from({length:limit}, (_,i) => ({x:0, y:0, z:0, age:0, wait:0, lasts:0, size:0, seed:i*.37%1, out:9, burning:false, holds:false, due:0}))
+  // Out, and long cold.
+  const pool = Array.from({length:limit}, () => ({burning:false, out:9}))
   const mist = new THREE.Color()
   let next = 0
   let power = 0
   const lent = new THREE.Vector3(), spot = new THREE.Vector3()
-  const mixed = THREE.MathUtils.lerp
   function kindle(x, z, size, wait, holds) {
     if (sand(x,z) > .4) return false
     if (wet(x,z) < 1.15) return false
     // Never put out one that has taken hold just to make room.
     for (let i = 0; i < limit && pool[next%limit].burning && pool[next%limit].holds; i++) next++
     const flame = pool[next++%limit]
-    Object.assign(flame,{x, y:height(x,z), z, size, wait, holds, lasts:holds ? between(9,11) : between(1.1,2.4)+size*between(1,4.5), age:0, out:0, burning:true, due:0, seed:random(), beaten:false, under:false})
+    Object.assign(flame,{x, y:height(x,z), z, size, wait, holds, lasts:holds ? between(9,11) : between(1.1,2.4)+size*between(1,4.5), age:0, out:0, burning:true, due:0, seed:Math.random(), beaten:false, under:false})
     return true
   }
 
@@ -118,11 +115,11 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
     /* Lend a real light to whichever fire is nearest, for the robot and rocks. */
     lend(light, near) {
       let best = null, most = .02
-      for (const at of sky.fires?.value ?? []) {
+      for (const at of sky.fires.value) {
         const worth = at.w/(1+(at.x-near.x)**2+(at.z-near.z)**2)
         if (worth > most) { most = worth; best = at }
       }
-      const wanted = best ? best.w*mixed(5,9,night.value) : 0
+      const wanted = best ? best.w*THREE.MathUtils.lerp(5,9,sky.night.value) : 0
       if (best) lent.lerp(spot.set(best.x,best.y+.35,best.z),power > .3 ? .12 : 1)
       power += (wanted-power)*.15
       if (power < .02 || light.intensity > power) return
@@ -137,14 +134,14 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
       for (let i = 0; i < 3; i++) kindle(x+Math.sin(turn+i*2.1)*(i ? .42 : .2),z+Math.cos(turn+i*2.1)*(i ? .42 : .2),[1,.8,.62][i],.35+i*.22,true)
     },
     /* Set light to everything under a beam, sooner near the robot. */
-    trail(beam, open = () => true) {
+    trail(beam, open) {
       let reach = Math.min(beam.length,15)
       // Nothing catches where it has climbed too high to scorch.
       for (let s = 0; s < reach; s += .5) if (beam.over(s) > 3) reach = s
       // It takes hold in two to four places, somewhere different every time.
       const most = Math.min(reach-.7,7.5)
       let along = between(1.5,Math.max(1.6,most-2.4))
-      const holds = 2+Math.floor(random()*2.6)
+      const holds = 2+Math.floor(Math.random()*2.6)
       let i = 0
       for (let tries = 0; i < holds && tries < 14; tries++) {
         const {x,z} = beam.at(Math.min(along,most),between(-.25,.25))
@@ -157,9 +154,9 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
         if (open(x,z) && kindle(x,z,.9,.4,true)) i++
       }
       // And flickers along the rest, in uneven clumps.
-      for (let s = between(.9,1.4); s < reach; s += random() < .3 ? between(.7,1.4) : between(.1,.4)) {
+      for (let s = between(.9,1.4); s < reach; s += Math.random() < .3 ? between(.7,1.4) : between(.1,.4)) {
         const {x,z} = beam.at(s,between(-.34,.34))
-        if (open(x,z)) kindle(x,z,between(.2,.42)+.4*random()**3,between(.05,.55)+s*.035,false)
+        if (open(x,z)) kindle(x,z,between(.2,.42)+.4*Math.random()**3,between(.05,.55)+s*.035,false)
       }
     },
     update(dt, clock, feet) {
@@ -207,8 +204,8 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
         flame.due -= dt
         if (flame.due < 0 && flame.holds && (flame.burning || flame.out < 3.2)) {
           flame.due = flame.burning ? between(.16,.4) : .2+flame.out*.25
-          if (flame.burning && random() < .6) sparks.ember(flame.x+between(-.15,.15),flame.y+between(.3,.8)*flame.size,flame.z,between(-.3,.4),between(.9,2),between(-.2,.2))
-          else if (random() < .3) sparks.petal?.(flame.x,flame.y+.5*flame.size,flame.z,between(-.2,.5),between(.7,1.4),between(-.3,.3),ash,between(.025,.045))
+          if (flame.burning && Math.random() < .6) sparks.ember(flame.x+between(-.15,.15),flame.y+between(.3,.8)*flame.size,flame.z,between(-.3,.4),between(.9,2),between(-.2,.2))
+          else if (Math.random() < .3) sparks.petal(flame.x,flame.y+.5*flame.size,flame.z,between(-.2,.5),between(.7,1.4),between(-.3,.3),ash,between(.025,.045))
           else sparks.smoke(flame.x+between(-.06,.06),flame.y+(flame.burning ? 1.05*flame.size : .1),flame.z,between(.09,.17),between(.8,1.2))
         }
         // Up quickly, down slowly, and gone at once under a foot.
@@ -233,17 +230,15 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
       }
       // Only the brightest few light the field. Taking the next one's share
       // off each keeps the change from one to another out of sight.
-      const lit = sky.fires?.value
-      if (lit) {
-        shown.sort((a,b) => b.shine-a.shine)
-        const spare = shown[lit.length]?.shine ?? 0
-        lit.forEach((light,i) => {
-          const flame = shown[i]
-          if (!flame) return light.set(0,-50,0,0)
-          const flicker = .84+.1*Math.sin(clock*13+flame.seed*40)+.06*Math.sin(clock*23.7+flame.seed*90)
-          light.set(flame.x,flame.y+.3*flame.size,flame.z,Math.max(0,flame.shine-spare)*flicker)
-        })
-      }
+      const lit = sky.fires.value
+      shown.sort((a,b) => b.shine-a.shine)
+      const spare = shown[lit.length]?.shine ?? 0
+      lit.forEach((light,i) => {
+        const flame = shown[i]
+        if (!flame) return light.set(0,-50,0,0)
+        const flicker = .84+.1*Math.sin(clock*13+flame.seed*40)+.06*Math.sin(clock*23.7+flame.seed*90)
+        light.set(flame.x,flame.y+.3*flame.size,flame.z,Math.max(0,flame.shine-spare)*flicker)
+      })
       fire.visible = coals.visible = glow.visible = count > 0
       if (!count) return
       place.needsUpdate = trait.needsUpdate = bed.needsUpdate = true
