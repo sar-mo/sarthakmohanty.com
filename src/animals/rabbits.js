@@ -168,8 +168,10 @@ export function rabbits(world) {
       doing:'listen',age:0,left:1+i,food:0,land:0,since:9,span:0,air:false,u:0,hidden:false,
       hungry:.3+i*.5,trust:0,alarm:0,panic:false,listen:0,turn:0,rest:0,retry:0,guest:0,crop:null,
       from:new THREE.Vector3(),to:new THREE.Vector3(),goal:null,next:'',think:0,leap:false,
-      // A jump for joy, sideways and twisted. It is the way they laugh.
+      // Seen from his own height they are further off than they look from above, and so is he for them.
+      bears:pace => 1.48+(nearing.on ? 1.1 : 0)+.32*(1-i)+Math.min(pace,3)*.9-.5*b.trust,
       visited() { b.guest = 1 },
+      // A jump for joy, sideways and twisted. It is the way they laugh.
       reply() {
         if (!b.game) return 0
         for (let i = 0; i < 12; i++) {
@@ -396,15 +398,14 @@ export function rabbits(world) {
     const d = away(b.at,robot.at)
     if (d < 5 && robot.pace < .2) b.trust = Math.min(1,b.trust+.001)
     if (b.hidden || b.panic || b.doing === 'dive') return
-    // Seen from his own height they are further off than they look from above, and so is he for them.
-    const wary = nearing.on ? 1.1 : 0, danger = 1.48+wary+.32*(1-b.i)+Math.min(robot.pace,3)*.9-.5*b.trust
+    const danger = b.bears(robot.pace)
     if (d < danger || life.weather.rain.value > .45) b.alarm = 1
     // Up on its haunches first, to see who that is.
-    if (wary && d < danger+3 && robot.pace > .35 && !b.crop && !b.food && b.guest <= 0 && !b.air && ['graze','wash','rest','stretch'].includes(b.doing)) {
+    if (nearing.on && d < danger+3 && robot.pace > .35 && !b.crop && !b.food && b.guest <= 0 && !b.air && ['graze','wash','rest','stretch'].includes(b.doing)) {
       b.heading = Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)
       wait(b,'listen',Math.random() < .5 ? 'stand' : 'sit',between(1.4,2.6))
     }
-    if (d < 5+wary*3 && robot.pace > .35) b.turn = wrap(Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)-b.yaw)
+    if (d < (nearing.on ? 8.3 : 5) && robot.pace > .35) b.turn = wrap(Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)-b.yaw)
     else if (b.listen < 0) { b.listen = between(.3,1.1); b.turn = between(-.52,.52) }
   }
   function live(b,dt,time) {

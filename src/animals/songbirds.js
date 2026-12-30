@@ -243,7 +243,10 @@ export function songbirds(world) {
       const to = b.plan === 'answer' ? null : lookout(b), up = to ? airtime(b.at.distanceTo(to.at(spot))) : 0
       call(b,'answer',[...(to ? [fly(to)] : []),{act:'sing',n:1,soon:true},{act:'wait',time:between(5,6.5),up:true}])
       return up+2.4
-    }, startled(from, force, by) {
+    },
+    // From below he may come nearer.
+    bears:pace => (.85+(nearing.on ? .7 : 0)+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(b.at.y-height(robot.at.x,robot.at.z) > 2.2 ? .35 : 1)/Math.sqrt(b.bold),
+    startled(from, force, by) {
       if (by === b.life || by === b.mate?.life && force < .3 && b.flying) return
       b.alert = Math.max(b.alert,1.2)
       if (by === 'hello') return
@@ -1022,7 +1025,7 @@ export function songbirds(world) {
     b.nerve = Math.max(0,b.nerve-every/22)
     // It gets used to a robot that means no harm.
     if (d < 5 && pace < 1 && !b.nerve) { trust = Math.min(1,trust+every*.0009); if (chance(.01)) keep('trust',+trust.toFixed(3)) }
-    const above = at.y-height(robot.at.x,robot.at.z), comfort = (.85+(nearing.on ? .7 : 0)+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(above > 2.2 ? .35 : 1)/Math.sqrt(b.bold)
+    const comfort = b.life.bears(pace)
     const riding = b.place?.key === 'robot'
     if (b.flying) return
     if (riding ? pace > .12 || robot.driven || still < 1 : d < comfort) { b.threat = robot.at; flush(b); return }

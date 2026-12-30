@@ -71,6 +71,7 @@ export function gulls(world, beach) {
       crowded(other) { if (me.doing !== 'argue' && !me.flying) start(argue(other)) },
       get game() { return me.here && !me.flying && !me.asleep && me.fear <= .5 && ['stand','rest','preen','stretch','call','forage','paddle','float'].includes(me.doing) },
       get free() { return me.game && me.doing !== 'call' },
+      bears:pace => (1.7+1.15*Math.min(2.4,pace))/bold*(1-.4*me.calm),
       visited(near) {
         guest = 1
         if (near && (me.doing === 'forage' || me.doing === 'paddle')) start(stand())
@@ -702,7 +703,7 @@ export function gulls(world, beach) {
       if (d < 7) me.calm = clamp(me.calm+dt*(pace < .3 ? 1/40 : -pace/14),0,1)
       if (me.flying) return
       if (kind === 'robot') { if (!robot.asleep) flush(robot.at); return }
-      const care = (1.7+1.15*Math.min(2.4,pace))/bold*(1-.4*me.calm)
+      const care = me.bears(pace)
       if (d < care) return flush(robot.at)
       // Not yet worth flying for. It walks off, with an eye on him.
       if (d < care+1.1 && pace > .2 && kind === 'sand' && !goal && me.doing !== 'pinched') {

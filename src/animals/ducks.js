@@ -847,6 +847,7 @@ export function ducks(world) {
   // Somebody is on his way over. No going anywhere, and no sitting down, just now.
   let guest = -9
   const visited = () => { guest = clock+1 }
+  const bears = pace => lerp(3,.95,tame)+pace*(1-.45*tame)
   function reply() {
     if (!game() || troop.on) return 0
     plan(doIt('flap',1.3),doIt('wag',.8),doIt('peer',1,1.6))
@@ -884,7 +885,7 @@ export function ducks(world) {
     const pace = robot.pace ?? 0
     // The faster he comes the sooner they go, tame or not.
     const bolt = 1.5+.4*Math.min(pace,6.5)
-    const keepOff = (lerp(3,.95,tame)+pace*(1-.45*tame))*(heedless ? .55 : clock-(mother.passed ?? -99) < 25 ? .75 : 1)
+    const keepOff = bears(pace)*(heedless ? .55 : clock-(mother.passed ?? -99) < 25 ? .75 : 1)
     if (mother.mood === 'calm' && near < keepOff) {
       danger.x = robot.at.x; danger.z = robot.at.z
       if (pace > 1.5 && near < bolt) flee()
@@ -1256,7 +1257,7 @@ export function ducks(world) {
     b.at.y = support(b,b.at.x,b.at.z,b.kind.tall)
     b.gust = 0
     for (const leg of b.legs) leg.at.set(b.at.x,ground(b,b.at.x,b.at.z),b.at.z)
-    b.life = life.add({mind:family,kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,visited,reply,
+    b.life = life.add({mind:family,kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,bears,visited,reply,
       get game() { return game() && (!b.young || b.mode === 'near') },
       get free() { return this.game && !this.asleep && (b.young || !['travelling','resting','sleeping'].includes(mother.doing)) },
       get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood }})

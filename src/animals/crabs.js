@@ -109,6 +109,8 @@ export function crabs(world, beach) {
       get game() { return me.doing === 'out' && last !== 'home' && !me.foe && !depth && sunk < .1 && water(at.x,at.z) < .005 },
       // A crab with a gull over it is about to be somewhere else.
       get free() { return me.game && !life.near(at,4.5,['gull']) },
+      // On its own the robot comes more gently than when it is being driven.
+      bears:(pace, more = 1) => (1.15+(robot.driven ? 1.25 : .5)*Math.min(2.2,pace))*more/bold*(1-.55*me.calm)+.5,
       visited(near) {
         guest = 1
         if (near && !watching && (me.game || me.doing === 'dig' && !depth && sunk < .1)) start(attend())
@@ -435,10 +437,9 @@ export function crabs(world, beach) {
     }
 
     /* ---- What it is afraid of, and what it wants ---- */
-    // On its own the robot comes more gently than when it is being driven.
     function danger(more) {
-      const here = me.out ? at : home, care = (1.15+(robot.driven ? 1.25 : .5)*Math.min(2.2,robot.pace ?? 0))*more/bold*(1-.55*me.calm)+.5
-      if (away(robot.at,here.x,here.z) < care) return true
+      const here = me.out ? at : home
+      if (away(robot.at,here.x,here.z) < me.bears(robot.pace,more)) return true
       for (const gull of beach.gulls) {
         if (!gull.here) continue
         const d = away(gull.at,here.x,here.z)
