@@ -15,7 +15,7 @@ const patience = 3.5
 // How far his lens is ahead of him, and how much closer than his body it may come to anything.
 const nose = .95, slim = .55
 
-export function driving({player, facing, move, obstacles, ignore, edge, sparks, watcher, onCollide, onEdge}) {
+export function driving({player, facing, move, obstacles, overhead = [], ignore, edge, sparks, watcher, onCollide, onEdge}) {
   // Speed and direction, and how far he got in the last frame, per second.
   const drive = new THREE.Vector3(), going = new THREE.Vector3()
   const way = new THREE.Vector3(), sample = new THREE.Vector3(), rebound = new THREE.Vector3(), previous = player.clone()
@@ -29,6 +29,7 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
   const tip = new THREE.Vector3(), away = new THREE.Vector3(), side = new THREE.Vector3(), here = new THREE.Vector3()
   // Whether something kept him from going where he wanted, a moment ago.
   let blocked = false
+  const about = [obstacles,overhead], standing = [obstacles], hanging = [overhead]
   let stun = 0, pressing = 0, ripple = 0, struckAt = -9
 
   // It has a speed and a course, and the keys change both. Corners are curves
@@ -60,29 +61,33 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
       *(1-clamp(climb*.75,-.1,.42))*(1-.6*smoothstep(depthAt(player.x,player.z),.03,.6))
   }
   /* How much room there is round a spot this high up. Below nothing, something is in the way. */
-  function room(x, z, y, normal) {
+  function room(x, z, y, normal, lists = about) {
     let least = Infinity
     butted = null
-    for (const thing of obstacles) {
+    for (const list of lists) for (const thing of list) {
       // What is lower than his chin goes by underneath.
       if (thing.crest < y-.4) continue
-      const gap = thing.gap(x,z,side)+(thing.berth ?? slim)
+      const gap = thing.gap(x,z,side,y)+(thing.berth ?? slim)
       if (gap < least) { least = gap; butted = thing; normal?.copy(side) }
     }
     return least
   }
   /* His head is as solid as the rest of him, and a long way out in front. What it meets pushes all
      of him back, so next to a tree he steps aside as he turns. Returns what it was. */
-  function butt(facing, dt) {
+  function butt(facing, up, dt) {
     let met = null, beyond = 0
+    const raised = Math.max(0,up), reach = nose*Math.cos(raised)
     here.copy(player)
     for (let pass = 0; pass < 6; pass++) {
       tip.set(player.x-Math.sin(facing)*nose,0,player.z-Math.cos(facing)*nose)
       const out = Math.hypot(tip.x,tip.z), past = out-wallAt(tip.x,tip.z)+.5
       if (past > 0) { beyond = Math.max(beyond,past); player.addScaledVector(tip,-past/out) }
-      const gap = room(tip.x,tip.z,height(player.x,player.z)+1.5,away)
+      const gap = room(tip.x,tip.z,height(player.x,player.z)+1.5,away,standing)
       if (gap < 0) { met = butted; player.addScaledVector(away,-gap) }
-      if (gap > -.001 && past < .001) break
+      // Looking up, it is higher and not so far out: under a bough.
+      const bough = room(player.x-Math.sin(facing)*reach,player.z-Math.cos(facing)*reach,height(player.x,player.z)+1.8+.7*Math.sin(raised),away,hanging)
+      if (bough < 0) { met = butted; player.addScaledVector(away,-bough) }
+      if (gap > -.001 && bough > -.001 && past < .001) break
       move(player,away.set(0,0,0),0)
     }
     // Out of a tight corner in a step or two, and never all at once.
@@ -150,9 +155,9 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
       heading = mind.heading
     },
     /* Weight: quick off the mark, a short slide to a stop, curves for corners. */
-    /* `facing` is where he is looking, if somebody looks along. His body comes round to it, or
+    /* `facing` is where he is looking and `up` how far up, if somebody looks along. His body comes round to it, or
        they would be looking at his back. */
-    update(dt, time, {driven, steering, direction, running, water, mind, facing = null}) {
+    update(dt, time, {driven, steering, direction, running, water, mind, facing = null, up = 0}) {
       stun = Math.max(0,stun-dt)
       if (driven) {
         // Gets up first if it was lying down.
@@ -165,7 +170,7 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
         if (speed > .03) {
           sample.copy(player)
           pressed = move(player,way.copy(drive).divideScalar(speed),speed*dt)
-          if (inside) pressed = Math.max(pressed,butt(facing,dt))
+          if (inside) pressed = Math.max(pressed,butt(facing,up,dt))
           if (steering) butted?.shove?.(direction,dt)
           // Whatever it ran into takes that part of its speed.
           sample.subVectors(player,sample).divideScalar(dt)
@@ -176,7 +181,7 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
         } else {
           drive.set(0,0,0)
           blocked = false
-          if (inside) butt(facing,dt)
+          if (inside) butt(facing,up,dt)
         }
         const outward = (direction.x*player.x+direction.z*player.z)/Math.max(1,Math.hypot(player.x,player.z))
         lean(steering && pressed > 0 ? outward*7 : 0,dt,time)

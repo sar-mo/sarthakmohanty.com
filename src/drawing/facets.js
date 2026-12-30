@@ -93,3 +93,18 @@ export function facets(dice = Math.random) {
   }
   return api
 }
+
+/* The same thing with a back to its first `count` corners, for whoever can come round behind it.
+   `through` is how much brighter the back is, for a leaf with the light behind it. */
+export function backed(shape, count, through = 1) {
+  const whole = new THREE.BufferGeometry()
+  for (const [name,{array,itemSize:wide}] of Object.entries(shape.attributes)) {
+    const list = Array.from(array), much = name === 'normal' ? -1 : name === 'color' ? through : 1
+    for (let i = 0; i < count; i++) {
+      const from = i-i%3+[0,2,1][i%3]
+      for (let k = 0; k < wide; k++) list.push(array[from*wide+k]*much)
+    }
+    whole.setAttribute(name,new THREE.Float32BufferAttribute(list,wide))
+  }
+  return whole
+}

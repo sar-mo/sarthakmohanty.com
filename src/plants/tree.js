@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { flood, height, grove, shade, tide } from '../world/terrain.js'
-import { post } from './meadow.js'
+import { beam, post } from './meadow.js'
 import { solid } from '../drawing/stencil.js'
 import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
@@ -93,10 +93,16 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
 
   // Bark: swept along a curve, ridged, and tinted by where each part sits.
   const wood = []
+  // Those that hang low enough for a head to meet.
+  const boughs = []
   const barks = ['#5d463e','#86695a','#a98b76','#7d8450'].map(tone => new THREE.Color(tone))
   const tint = new THREE.Color()
   function limb(points, radii, sides = 8, ridge = .13) {
     const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
+    if (sides === 8) for (let i = 1; i < points.length; i++) {
+      const [from,to] = curve.points.slice(i-1,i+1)
+      if (Math.min(from.y,to.y) < 3) boughs.push(beam(from.clone().add(base),to.clone().add(base),radii[i-1]))
+    }
     const rings = Math.max(6,Math.round(curve.getLength()*5))
     const frames = curve.computeFrenetFrames(rings,false)
     const position = [], color = [], index = [], rough = []
@@ -394,7 +400,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     // For whoever eats them.
     toadstools:caps.map(([x,z,size]) => ({x,z,size})),
     leaf:{geometry:single,material:fallen.material,tones},
-    obstacle:post(base,girth+.98),
+    obstacle:post(base,girth+.98), boughs,
     /* Would the canopy hide something standing here? */
     covers(point, margin = 0) {
       local.set(point.x,height(point.x,point.z)+1,point.z).sub(crown)

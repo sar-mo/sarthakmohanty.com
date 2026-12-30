@@ -8,6 +8,8 @@ import { spring } from '../robot/spring.js'
  * at his lens, and what happens to him is felt in it: his steps, a knock, his lids.
  */
 const lens = new THREE.Vector3(0,.39,-.9)
+// How near the middle of a leg he may come: half its width, and what the picture needs.
+const shank = .58
 const {smoothstep} = THREE.MathUtils
 
 export function eyes(scene, above, shutters, calm) {
@@ -23,6 +25,8 @@ export function eyes(scene, above, shutters, calm) {
   let sent = null, peering = 0, peered = 0
   // How much further up his neck goes to see into something.
   let craned = 0
+  // How far he leans out of the way of his own legs.
+  const lean = new THREE.Vector3(), leg = new THREE.Vector3(), past = new THREE.Vector3()
   // How high the ground is under him, and how fast it goes down.
   let stood = 0, falling = 0
   // A step, or a bump: down, forward and a nod, each on a soft spring.
@@ -71,7 +75,8 @@ export function eyes(scene, above, shutters, calm) {
   // throws its shadow, and still shows in the water, so it is only left out for this one camera.
   function unseen(head) {
     known = true
-    head.traverse(part => {
+    // His neck and the cable are on his back, right behind him when he looks round.
+    for (const own of [head,...head.parent.children.filter(part => part.userData.neck)]) own.traverse(part => {
       if (!part.isMesh && !part.isSprite || part.userData.held) return
       let count = 0
       // WebGPU's renderer leaves it out by this.
@@ -189,7 +194,7 @@ export function eyes(scene, above, shutters, calm) {
     /* `at` is where he stands, `driven` whether the visitor turns his head, and `room` how
        much space there is round a spot. `down` is where a scene has him look, if it matters, `crane`
        how much further his neck goes, and `shaking` whether he is at it like a wet dog. */
-    update(dt, time, {head, at, driven, feet, pace, going, room, down = null, crane = 0, shaking = false}) {
+    update(dt, time, {head, at, driven, feet, knees, pace, going, room, down = null, crane = 0, shaking = false}) {
       const body = head.parent
       clear()
       if (sent && driven) {
@@ -261,12 +266,24 @@ export function eyes(scene, above, shutters, calm) {
       camera.position.z += Math.cos(yaw)*behind*over
       camera.position.y += .55*over
 
+      // His knees come up as high as his eye. When he turns quicker than his legs do, or they stand
+      // uphill of him, he looks past them, and rather over them than round them.
+      past.copy(camera.position)
+      for (let pass = 0; pass < 2; pass++) knees.forEach((knee,i) => {
+        leg.subVectors(feet[i],knee)
+        const t = clamp(to.subVectors(past,knee).dot(leg)/leg.lengthSq(),0,1), near = shank*(1-.4*t)-to.addScaledVector(leg,-t).length()
+        if (near > 0) past.addScaledVector(to.setY(Math.max(to.y,0)+.25).normalize(),near)
+      })
+      past.sub(camera.position)
+      lean.lerp(past,easing(past.lengthSq() > lean.lengthSq() ? 18 : 4,dt))
+      camera.position.add(lean)
+
       // Whatever he does with his head, it is never inside anything: his neck gives way.
       let back = 0
       neck.y = camera.position.y
       for (; back < .9; back += .1) {
         to.lerpVectors(camera.position,neck,back)
-        if (room(to.x,to.z,to.y) > -.2) break
+        if (room(to.x,to.z,to.y) > -.1) break
       }
       drawn += (back-drawn)*easing(back > drawn ? 28 : 5,dt)
       if (drawn > .01) camera.position.lerp(neck,drawn)

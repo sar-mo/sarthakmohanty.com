@@ -369,6 +369,17 @@ export const post = (center, radius, crest) => ({center, radius, crest, gap(x, z
   return d-radius
 }})
 
+/* Something long up in the air, thick as `radius`: only a head at that height, `y`, meets it. */
+export const beam = (from, to, radius) => {
+  const along = to.clone().sub(from), center = from.clone().addScaledVector(along,.5), long = along.lengthSq() || 1
+  return {center, gap(x, z, normal, y) {
+    const t = THREE.MathUtils.clamp(((x-from.x)*along.x+(y-from.y)*along.y+(z-from.z)*along.z)/long,0,1)
+    const dx = x-from.x-along.x*t, dz = z-from.z-along.z*t, d = Math.hypot(dx,dz) || .001
+    normal?.set(dx/d,0,dz/d)
+    return Math.hypot(d,y-from.y-along.y*t)-radius-hull
+  }}
+}
+
 // The outline of a rock seen from above, as a counterclockwise loop.
 function outline(points) {
   points.sort((a,b) => a[0]-b[0] || a[1]-b[1])
@@ -448,7 +459,7 @@ export function rockCollision(rocks) {
   }
   /* Draw a foothold in toward the body until it is clear of the rocks. */
   const lumps = []
-  function footing(foot, body) {
+  function footing(foot, body, inside) {
     // Over the ford it reaches for a stone, if there is one near enough.
     if (foot.z > 13 && Math.abs(foot.x) < 3) {
       let best = null, near = .66
@@ -479,6 +490,14 @@ export function rockCollision(rocks) {
         foot.x += (body.x-foot.x)*t
         foot.z += (body.z-foot.z)*t
       }
+    }
+    // Whoever looks down along his legs sees what they stand in, so there they keep out of the
+    // rest as well: the trunk, posts, the boat and the smaller stones. Straight off it and no
+    // further than that, or his knee comes up before his eye.
+    if (inside) for (const thing of obstacles.slice(outlines.length)) {
+      if (Math.hypot(foot.x-thing.center.x,foot.z-thing.center.z) > (thing.radius ?? 9)+.5) continue
+      const short = .24-hull-thing.gap(foot.x,foot.z,normal)
+      if (short > 0) foot.addScaledVector(normal,Math.min(short,.5))
     }
   }
   return {move, obstacles, footing, lumps}

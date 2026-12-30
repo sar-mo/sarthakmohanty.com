@@ -27,6 +27,7 @@ export function cable(robot, head) {
   const mesh = new THREE.Mesh(shape,red)
   mesh.castShadow = true
   mesh.frustumCulled = false
+  mesh.userData.neck = true
   robot.add(mesh)
   // Where it goes into the head.
   const socket = new THREE.Mesh(new THREE.CylinderGeometry(.062,.07,.05,8).rotateZ(Math.PI/2),new THREE.MeshStandardMaterial({color:0x403754,roughness:.7,...solid}))

@@ -338,6 +338,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const whipZ = spring(0,3.4,.13)
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(.17,.2,1,8),new THREE.MeshStandardMaterial({color:0x403754,roughness:.7,...solid}))
   collar.castShadow = true
+  collar.userData.neck = true
   robot.add(collar)
   const seat = head.position.clone()
   const aim = new THREE.Quaternion()

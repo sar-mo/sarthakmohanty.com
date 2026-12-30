@@ -18,6 +18,13 @@ export const nearing = {
   // What he sees through just now, if anybody is looking.
   camera:null,
   get on() { return near.lensTo.value.z > .5 },
+  /* How far his eye is from there. */
+  far(at) { return this.on ? ahead.subVectors(at,this.camera.position).length() : Infinity },
+  /* Right before his eye there is nothing to see of a small flier but wing, so it goes round. */
+  round(at, velocity, dt) {
+    const far = this.far(at)
+    if (far < 1.1) velocity.addScaledVector(ahead,(1.1-far)*34*dt/Math.max(.1,far))
+  },
   look(camera, dt) {
     this.camera = camera
     inside.on = !!camera

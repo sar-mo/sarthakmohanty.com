@@ -1,14 +1,15 @@
-import { Continue, Discard, Fn, If, Loop, abs, attribute, cameraProjectionMatrix, dot, exp, float, floor, fract, length, max, min, mix, mod, modelViewMatrix, positionGeometry, select, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Continue, Discard, Fn, If, Loop, abs, attribute, cameraPosition, cameraProjectionMatrix, distance, dot, exp, float, floor, fract, length, max, min, mix, mod, modelViewMatrix, positionGeometry, select, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { live, many } from '../shading/read.js'
 import { bare } from './kit.js'
 
 export function wallNodes(how, {slots, around, pitch, wide}) {
   const {uniforms} = how, clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float'), shown = live(uniforms.shown,'float'), near = live(uniforms.near,'vec3'), hits = many(uniforms.hits,'vec4')
-  const material = bare(how), at = varyingProperty('vec3','at')
+  const material = bare(how), at = varyingProperty('vec3','at'), away = varyingProperty('float','away')
   const hash = p => fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545))
   const from = (p, q) => length(vec2(mod(p.x.sub(q.x).add(around*.5),around).sub(around*.5),p.y.sub(q.y)))
   material.vertexNode = Fn(() => {
     at.assign(attribute('place','vec3'))
+    away.assign(distance(positionGeometry,cameraPosition))
     return cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionGeometry,1))
   })()
   material.fragmentNode = Fn(() => {
@@ -42,6 +43,8 @@ export function wallNodes(how, {slots, around, pitch, wide}) {
     strength.mulAssign(select(flat,
       smoothstep(.6,wide,abs(at.y)).oneMinus().mul(.62),
       smoothstep(2.4,6.4,at.y).oneMinus().mul(1.25).mul(exp(max(0,at.y).mul(-4.5)).mul(.9).add(1))))
+    // Right at his eye it would be all there is to see.
+    strength.mulAssign(mix(select(flat,.12,.4),1,smoothstep(.6,4,away)))
     const cool = mix(vec3(.42,.72,1),vec3(.7,.58,1),sin(cell.x.mul(.55).add(cell.y.mul(.9)).add(clock.mul(.4))).mul(.5).add(.5))
     const color = mix(cool,vec3(1,.97,.95),min(1,spark.add(lit.mul(line).mul(.55))))
     strength.assign(min(1.15,strength))

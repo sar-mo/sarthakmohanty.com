@@ -12,8 +12,8 @@ export function puffNodes(how) {
     turn.assign(fract(width.mul(7)))
     tint.assign(attribute('shade','vec4'))
     const at = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionGeometry,1)).toVar()
-    // From above w is 1.
-    const size = width.mul(scale).div(at.w).toVar()
+    // From above w is 1. Right at somebody's eye it would only be a blot.
+    const size = width.mul(scale).div(at.w).mul(select(level,1,smoothstep(.15,.7,at.w))).toVar()
     pointSize.assign(size)
     soft.assign(step(5,size))
     return at

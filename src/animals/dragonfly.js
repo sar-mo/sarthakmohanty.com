@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { nearing } from '../plants/near.js'
 import { depthAt, height, pond, surface } from '../world/terrain.js'
 import { dragonflyShapes } from './tinyshapes.js'
 
@@ -105,6 +106,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     // Straight at it, and stops dead.
     push.setLength(Math.min(far*(still ? 5 : 7),state === 'land' ? Math.max(.4,far*2.4) : 5))
     velocity.lerp(push,1-Math.exp(-(still ? 8 : 11)*dt)).addScaledVector(wind.direction,wind.at(at)*2*dt)
+    nearing.round(at,velocity,dt)
     at.addScaledVector(velocity,dt)
     at.y = Math.max(at.y,surface(at.x,at.z)+.08)
     const fast = Math.hypot(velocity.x,velocity.z)

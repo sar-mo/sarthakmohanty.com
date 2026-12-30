@@ -3,7 +3,7 @@ import { height } from '../world/terrain.js'
 import { plot, posts, webSpan, scarecrow as stand, inPlot, inRow, dugTo } from './plot.js'
 import { charred } from '../world/burn.js'
 import { post } from './meadow.js'
-import { facets } from '../drawing/facets.js'
+import { facets, backed } from '../drawing/facets.js'
 import { smooth, spoke, soot, vegetables } from './crops.js'
 import { nearing } from './near.js'
 import { strawman } from './scarecrow.js'
@@ -235,6 +235,8 @@ export function garden(world) {
     return made.done()
   }
   const whorls = [whorl(0),whorl(1),whorl(2)]
+  // From above nobody sees a leaf from behind, but he does. Nine leaves of two faces come first.
+  const round = whorls.map(shape => backed(shape,54,2.2))
   // The growing end swings round and round, feeling for something to hold.
   const feeler = shape().paint('#a8c86a').beam([[0,0,0],[.02,.1,.01],[.07,.19,.02],[.13,.24,0]],[.014,.012,.01,.006],{sides:3}).done()
   const vines = new THREE.Group()
@@ -242,12 +244,12 @@ export function garden(world) {
   const beans = Array.from({length:5},(_,i) => {
     const turns = []
     for (let k = 0; k < 6; k++) {
-      const node = zoo.part(whorls[(k*2+i)%3]), t = (k+.6)/6.4
+      const kind = (k*2+i)%3, node = zoo.part(whorls[kind]), t = (k+.6)/6.4
       node.position.fromArray(tip(t,i))
       node.rotation.y = i*1.3+k*2.2
       node.visible = false
       vines.add(node)
-      turns.push({node,t,size:1.6-.6*t,turn:node.rotation.y})
+      turns.push({node,kind,t,size:1.6-.6*t,turn:node.rotation.y})
     }
     const end = zoo.part(feeler)
     vines.add(end)
@@ -406,6 +408,7 @@ export function garden(world) {
         among = nearing.on
         patch.closer(among)
         for (const {whole} of seedheads) whole.visible = among
+        for (const {turns} of beans) for (const {node,kind} of turns) node.shape((among ? round : whorls)[kind])
       }
       slow += dt
       if (slow > .25) { think(slow); slow = 0 }

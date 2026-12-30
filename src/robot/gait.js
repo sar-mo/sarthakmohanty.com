@@ -142,7 +142,7 @@ export function gait(scene, model, footing) {
     const radius = THREE.MathUtils.lerp(Math.max(pose.long ? .15 : .24, speed * lead * 1.9), .24 + .06 * rush, calm) + .2 * standing
     for (const leg of legs) {
       leg.target.copy(leg.rest).applyAxisAngle(up, heading).add(position)
-      footing?.(leg.target, position)
+      footing?.(leg.target, position, pose.long)
       leg.target.y = height(leg.target.x, leg.target.z) + .185
       if (!initialized) {
         leg.ankle.position.copy(leg.target)
@@ -187,7 +187,7 @@ export function gait(scene, model, footing) {
         for (const leg of stepping) {
           leg.start.copy(leg.ankle.position)
           leg.end.copy(leg.target).addScaledVector(velocity, swing + lead)
-          footing?.(leg.end, position)
+          footing?.(leg.end, position, pose.long)
           leg.end.y = height(leg.end.x, leg.end.z) + .185
           leg.duration = swing
           leg.lift = THREE.MathUtils.lerp(.2 + .04 * rush, .25, calm)
@@ -205,7 +205,7 @@ export function gait(scene, model, footing) {
       // Still in the air, so there is time to change where it comes down.
       if (t < .8 && speed > .3) {
         slip.copy(leg.target).addScaledVector(velocity, leg.duration * (1 - t) + lead)
-        footing?.(slip, position)
+        footing?.(slip, position, pose.long)
         leg.end.lerp(slip, 1 - Math.exp(-22 * dt))
         leg.end.y = height(leg.end.x, leg.end.z) + .185
       }

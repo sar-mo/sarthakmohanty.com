@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { recall, keep } from '../keep.js'
 import { skin } from './finch.js'
+import { beam } from '../plants/meadow.js'
 
 /*
  * The nest, at the end of a low bare limb that reaches out from under the leaves, just
@@ -34,6 +35,8 @@ function bent(round, away, thick, links = 4) {
 
 export function nest({zoo, oak}) {
   const root = new THREE.Group(), cup = new THREE.Group()
+  const middle = fork.clone().add(oak.base)
+  oak.boughs.push(beam(middle,middle,.34))
   root.add(cup)
   cup.scale.setScalar(scale)
   const stick = bent(1.9,.2,.017), straw = bent(2.5,.19,.013,5), spar = bent(.35,1.3,.018,2)

@@ -175,7 +175,7 @@ const spots = spotting({eye:() => eyes.on ? eyes.camera : camera, canvas:rendere
   away:() => door.open, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
-  player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, ignore:plank.core, edge, sparks, watcher,
+  player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, overhead:oak.boughs, ignore:plank.core, edge, sparks, watcher,
   onEdge(point) { mind.bonk(point); eyes.knock(direction.x,direction.z,1); listen.say('startled',player,4) },
   onCollide(thing, force) {
     eyes.knock(direction.x,direction.z,force)
@@ -341,7 +341,7 @@ function frame(now) {
     panel.perform()
     if (!driven && !fire.locked) robot.roam(dt,mind)
   }
-  robot.update(dt,time,{driven, steering:steering && !fire.locked, direction, running:controls.running, water:sea.water(player.x,player.z), mind, facing:eyes.on ? eyes.facing : null})
+  robot.update(dt,time,{driven, steering:steering && !fire.locked, direction, running:controls.running, water:sea.water(player.x,player.z), mind, facing:eyes.on ? eyes.facing : null, up:eyes.look.pitch})
   robot.walk(dt,walk,mind?.pose)
 
   // The world, and what he does to it.
@@ -409,7 +409,7 @@ function frame(now) {
     const down = mind.peering ? -1.12 : null
     // And his nose only comes up to the rim of the nest.
     const crane = ['hatch','chick'].includes(mind.activity) && robot.pacing < .6 ? .45 : 0
-    eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, down, crane, shaking:wetness.shaking})
+    eyes.update(dt,time,{head, at:player, driven, feet:feet(), knees:walk.knees, pace:robot.pacing, going:robot.going, room:robot.room, down, crane, shaking:wetness.shaking})
   }
   nearing.look(eyes.on && !eyes.drowsy && head ? eyes.camera : null,dt)
   fit(eyes.on && head ? eyes.camera.position : null)

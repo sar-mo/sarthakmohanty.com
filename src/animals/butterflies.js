@@ -1,6 +1,7 @@
 import { seated } from '../plants/seats.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { nearing } from '../plants/near.js'
 import { height } from '../world/terrain.js'
 import { menagerie } from './zoo.js'
 import { wingNodes } from '../nodes/butterflies.js'
@@ -179,7 +180,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
         position.lerp(target,1-Math.exp(-16*dt))
         fly.group.rotation.set(.12+1.75*fly.hidden,fly.yaw+.25*Math.sin(time*.5+fly.seed)*(1-fly.hidden),.12*fly.hidden*Math.sin(time*5+fly.seed),'YXZ')
         // A slow approach is tolerated; a charging robot is not.
-        const flushed = fly.seat && robot.rain > .12 ? true : fly.guide || fly.seat ? robot.speed > .4 : distance < 1 || robot.speed > 1.3 && distance < 2.2 || !alive(fly.flower)
+        const flushed = fly.seat && robot.rain > .12 ? true : fly.guide || fly.seat ? robot.speed > .4 : distance < 1 || robot.speed > 1.3 && distance < 2.2 || nearing.far(position) < .9 || !alive(fly.flower)
         if (flushed) frighten(fly,robot.position,.9)
         if (scared || flushed || fly.timer <= 0) {
           depart(fly,fly.guide ? null : robot)
@@ -265,6 +266,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
         }
         velocity.lerp(drift,1-Math.exp(-(scared ? 9 : 5)*dt))
       }
+      if (!fly.seat) nearing.round(position,velocity,dt)
       const blown = robot.wind?.at(position) ?? 0
       if (blown > .1) velocity.addScaledVector(robot.wind.direction,blown*16*dt)
       position.addScaledVector(velocity,dt)
