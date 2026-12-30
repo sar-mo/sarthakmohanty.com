@@ -3,6 +3,7 @@ import { bank, breadth, coastShader, falls, floodShader, heading, level, run, st
 import { off, wake, wakes } from './streambed.js'
 import { foam } from './foam.js'
 import { skyShader } from './sky.js'
+import { brookMaterial } from './brook.js'
 
 // The surface is laid on in short strokes that lie along the current and go with it, and
 // each is one colour, the way the sea is painted. Small folds run through them.
@@ -67,11 +68,14 @@ export function stream(scene, sky, clock, stones, sparks) {
   geometry.setAttribute('course',new THREE.Float32BufferAttribute(course,2))
   geometry.setIndex(index)
   const bores = Array.from({length:3}, () => new THREE.Vector2(-99,0))
-  const material = new THREE.ShaderMaterial({
-    uniforms:{...sky,...foam.uniforms,clock,bores:{value:bores},wakeMap:{value:wakes([...stones,...steps])},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)}, fog:true, transparent:true,
+  const laid = {
+    transparent:true,
     // How solid the water looks is also how much of the sky it shows.
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor
+  }
+  const material = new THREE.ShaderMaterial({
+    uniforms:{...sky,...foam.uniforms,clock,bores:{value:bores},wakeMap:{value:wakes([...stones,...steps])},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)}, fog:true, ...laid,
     vertexShader:`
       #include <fog_pars_vertex>
       attribute vec2 course;
@@ -160,6 +164,12 @@ export function stream(scene, sky, clock, stones, sparks) {
   })
   foam.wears(material)
   const mesh = new THREE.Mesh(geometry,material)
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    window.brook = {old:material,neu:brookMaterial(laid,material.uniforms,scene)}
+    if (!trial) mesh.material = window.brook.neu
+  }
   scene.add(mesh)
 
   // Drops jump from the foot of the big ones while somebody is near enough to see them.
