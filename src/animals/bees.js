@@ -36,7 +36,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
     root.visible = false
     zoo.add(root)
     wings.forEach((wing,k) => gauze.hang(root,wing,parts.clear[k],'#dcd8e4'))
-    const bee = {kind:'bee', at:root.position, size:.25, root, body, wings, loads, speed:new THREE.Vector3(), state:'nest', timer:between(1,6)+i*between(6,14),
+    const bee = {kind:'bee', at:root.position, size:.25, root, body, wings, loads, speed:new THREE.Vector3(), slip:new THREE.Vector3(), state:'nest', timer:between(1,6)+i*between(6,14),
       goal:null, been:[], load:0, dusted:-1, weight:0, tired:Math.random()*.4, bold:Math.random(), haste:between(.8,1.25), way:new THREE.Quaternion(), yaw:0, beat:i*2, seed:i*7.3,
       h:0, nose:-1, plan:[], fooled:0, effort:0, loop:0, dozy:false, asleep:false, doing:'home',
       // Deep in a flower there is nothing to see of it, nor once that has shut.
@@ -185,12 +185,16 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
         const plan = bee.dozy ? [[.72,1]] : place.climb ? [[.35,between(1,3)],[.7,between(1,3)],[1,between(1,2)]] : place.meadow ? [[1,between(4,10)]]
           : [[.1,between(3,7)],[.5,between(1,2)],[.85,between(1,3)]]
         Object.assign(bee,{state:'feed',doing:'feed',plan,timer:0,weight:place.climb ? .5 : 1,h:place.climb ? 0 : .78})
+        // The last bit is a touchdown and not a jump.
+        bee.slip.subVectors(bee.at,goal)
         return
       }
       // Comes at it from in front, and round the bush rather than through it.
       goal.addScaledVector(axis,clamp((far-.12)*.45,0,.45))
       const dx = bee.at.x-at.x, dz = bee.at.z-at.z, d = Math.hypot(dx,dz) || 1
-      if (far > .8 && d < radius+.7) { goal.x += dx/d*.9; goal.z += dz/d*.9; goal.y += .3 }
+      // Less so the nearer it is, or it would be kept off a flower right in front of it for good.
+      const round = d < radius+.7 ? clamp(far-.8,0,1) : 0
+      goal.x += dx/d*.9*round; goal.z += dz/d*.9*round; goal.y += .3*round
       fly(bee,dt,time,clamp(far*2.2,.26,2.3*bee.haste),far < .25)
     },
     feed(bee, dt, time) {
@@ -212,7 +216,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
       }
       // Every trip through the anthers leaves it yellower.
       if (bee.h > .4 && !bee.asleep) bee.load = Math.min(1,bee.load+dt*.035*bee.haste)
-      place.seat(bee.h,bee.at)
+      place.seat(bee.h,bee.at).add(bee.slip.multiplyScalar(Math.exp(-12*dt)))
       if (place.climb) along(step.set(.12*Math.cos(bee.seed),1,.12*Math.sin(bee.seed)).normalize(),up.set(.35,0,.94))
       else if (place.meadow) along(step.set(Math.cos(bee.seed+time*.5),0,Math.sin(bee.seed+time*.5)).addScaledVector(place.lie,-step.dot(place.lie)).normalize(),place.lie)
       // Head first down the throat, and round again to come out.
