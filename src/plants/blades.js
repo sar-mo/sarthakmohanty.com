@@ -14,7 +14,7 @@ import { regrow } from '../world/burn.js'
    them, and one sees the wind come. `fine` is for the slender ones right in front of him. */
 export function bladeMaterial(slots, {fine = false, eyes = fine} = {}) {
   const {night, dusk, dawn, rain, soaked, ambient, direct, toSun, cloudMap, gust, cloudLight, shadowAt, lampLight, flyLight, fireLight, gustAt} = skyLight(slots)
-  const {clock, blastAge, blastLight, blastPush, burnAt, charred, fromBeam} = burning(slots), {closeTo, aside, against} = nearness(slots)
+  const {clock, blastLight, burnAt, charred, fromBeam, pushAt} = burning(slots), {closeTo, aside, against} = nearness(slots)
   const {trailAt, shakenAt} = trails(slots), {wornAt} = worn(slots)
   const time = live(slots.time,'float'), density = live(slots.density,'float'), sparse = live(slots.sparse,'float')
   const tint = centroid('vec3','tint'), blade = varyingProperty('vec3','blade')
@@ -81,11 +81,9 @@ export function bladeMaterial(slots, {fine = false, eyes = fine} = {}) {
       })
       if (eyes) p.addAssign(aside(root.xz,p,1.7).mul(t))
       // The shot's pressure wave rolls outward and flattens the field.
-      const shot = fromBeam(root.xz).toVar(), beam = shot.z
-      // A fingertip sends out the same ring as a shot does, only smaller and slower.
-      const blastWave = blastPush.mul(exp(abs(beam.sub(blastAge.mul(mix(4.5,10,step(.9,blastPush))))).negate().mul(mix(2.2,.9,step(.9,blastPush))))).mul(exp(blastAge.negate().mul(2.6))).toVar()
-      p.xz.addAssign(shot.xy.mul(weight).mul(blastWave).mul(2.1))
-      p.y.subAssign(weight.mul(blastWave).mul(.55))
+      const shot = pushAt(root.xz).toVar(), beam = fromBeam(root.xz).z.toVar()
+      p.xz.addAssign(shot.xy.mul(weight).mul(2.1))
+      p.y.subAssign(weight.mul(shot.z).mul(.55))
 
       // Dark at the root, warmer toward the tip, drier in some patches.
       const dry = trait.y

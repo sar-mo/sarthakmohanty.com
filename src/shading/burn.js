@@ -1,4 +1,4 @@
-import { Fn, If, abs, clamp, dot, float, ivec2, length, max, select, smoothstep, sub, vec2, vec3 } from 'three/tsl'
+import { Fn, If, abs, clamp, dot, exp, float, ivec2, length, max, mix, select, smoothstep, step, sub, vec2, vec3 } from 'three/tsl'
 import { fetch, kept, live, map } from './read.js'
 import { burnt, regrow } from '../world/burn.js'
 
@@ -24,5 +24,12 @@ export const burning = kept(['scorch','clock','singed','blast','blastAge','blast
     const l = length(d).toVar()
     return vec3(d.div(max(l,.01)),l)
   },{p: 'vec2',return: 'vec3'})
-  return {scorch, clock, singed, blast, blastAge, blastLight, blastPush, burnAt, charred, fromBeam}
+  // The wave of air that rolls out from a shot: which way it pushes, and how hard. A fingertip
+  // sends out the same one, only smaller and slower.
+  const pushAt = Fn(([p]) => {
+    const beam = fromBeam(p).toVar(), shot = step(.9,blastPush)
+    const front = exp(abs(beam.z.sub(blastAge.mul(mix(4.5,10,shot)))).negate().mul(mix(2.2,.9,shot)))
+    return vec3(beam.xy,1).mul(blastPush.mul(front).mul(exp(blastAge.negate().mul(2.6))))
+  },{p: 'vec2',return: 'vec3'})
+  return {scorch, clock, singed, blast, blastAge, blastLight, blastPush, burnAt, charred, fromBeam, pushAt}
 })
