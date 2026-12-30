@@ -4,6 +4,7 @@ import { Fn, pointUV, positionLocal, screenSize, shadow, varyingProperty, vec2, 
 import { tabled as listed, wide } from './nodes.js'
 import { casting } from '../shading/read.js'
 import { byHand, shadowType } from './shadows.js'
+import { quicken } from './quick.js'
 
 /*
  * Trial: the same world drawn by WebGPU, with `?webgpu`, or by the same renderer over WebGL, with
@@ -128,20 +129,20 @@ export async function webgpu(over) {
   }
 
   const left = window.left = new Map(), draw = renderer.renderObject
-  renderer.renderObject = function (object, scene, ...more) {
+  renderer.renderObject = function (object, scene, camera, geometry, material, group, lights, clipping, pass) {
     const before = casting.on
     casting.on = !!scene.overrideMaterial?.isShadowPassMaterial
-    show.call(this,object,scene,...more)
+    show.call(this,object,scene,camera,geometry,material,group,lights,clipping,pass)
     casting.on = before
   }
-  function show(object, scene, camera, geometry, material, group, ...more) {
+  function show(object, scene, camera, geometry, material, group, lights, clipping, pass) {
     if (foreign(material)) { if (!left.has(material)) left.set(material,object); return }
     // Shadows are cast from where a thing stands still, unless it has a material of its own for that.
     if (casting.on && !material.castShadowPositionNode && material.positionNode && !object.customDepthMaterial) material.castShadowPositionNode = positionLocal
-    if (!object.isPoints) return draw.call(this,object,scene,camera,geometry,material,group,...more)
+    if (!object.isPoints) return draw.call(this,object,scene,camera,geometry,material,group,lights,clipping,pass)
     const stand = square(object)
     object.onBeforeRender(this,scene,camera,geometry,material,group)
-    if (stand.geometry.instanceCount) draw.call(this,stand,scene,camera,stand.geometry,widen(material),group,...more)
+    if (stand.geometry.instanceCount) draw.call(this,stand,scene,camera,stand.geometry,widen(material),group,lights,clipping,pass)
   }
 
   // Three settles by the camera of that moment which way one looks at things. The same shader is for both ways.
@@ -170,30 +171,17 @@ export async function webgpu(over) {
     }
     return builder
   }
-  if (!over) further(backend)
-
-  // Whatever `draw` draws with is asked for all at once and built beside each other, and the page goes
-  // on meanwhile. What is not there yet is left out of the picture. `compileAsync` would only see to
-  // what is in the picture, and not to its shadows or to what is done to it afterwards.
-  const pipelines = renderer._pipelines, get = pipelines.getForRender
-  // Three throws away what nothing uses just then, and going into his eyes and out again would build it anew
-  // each time. There are only so many: they go by their text.
-  pipelines._releasePipeline = pipelines._releaseProgram = () => {}
-  let coming = null
-  pipelines.getForRender = function (thing, promises = coming) { return get.call(this,thing,promises) }
-  renderer.ahead = draw => {
-    const waiting = coming = []
-    try { draw() } finally { coming = null }
-    return Promise.all(waiting).then(() => { for (const one of pipelines.caches.values()) if (renderer.backend.get(one).error) leave() })
-  }
+  const begins = over ? () => nowhere : further(backend)
+  quicken(renderer,begins)
   return renderer
 }
 
 /* Beds of grass and tiles of ground lie one after the other in the same list. WebGPU does not allow a
    thing to begin that far into it. It wants to be told from which one on to draw, and then all of them
    share one pipeline. */
+const nowhere = [0,0]
 function further(backend) {
-  const {attributeUtils, draw} = backend, layout = attributeUtils.getVertexBufferLayout, begins = new WeakMap(), nowhere = [0,0]
+  const {attributeUtils, draw} = backend, layout = attributeUtils.getVertexBufferLayout, begins = new WeakMap()
   attributeUtils.getVertexBufferLayout = function (thing) {
     const buffers = layout.call(this,thing), begin = [0,0]
     for (const {attributes, arrayStride, stepMode} of buffers) for (const part of attributes) if (part.offset >= arrayStride) {
@@ -204,9 +192,12 @@ function further(backend) {
     return buffers
   }
   let [vertex, instance] = nowhere
+  const beginOf = thing => {
+    if (!begins.has(thing.geometry)) attributeUtils.getVertexBufferLayout(thing)
+    return begins.get(thing.geometry)
+  }
   backend.draw = function (thing, info) {
-    if (!begins.has(thing.geometry)) attributeUtils.getVertexBufferLayout(thing);
-    [vertex,instance] = begins.get(thing.geometry)
+    [vertex,instance] = beginOf(thing)
     draw.call(this,thing,info);
     [vertex,instance] = nowhere
   }
@@ -214,4 +205,5 @@ function further(backend) {
     const {drawIndexed} = prototype
     prototype.drawIndexed = function (count, instances, first, base = 0, from = 0) { drawIndexed.call(this,count,instances,first,base+vertex,from+instance) }
   }
+  return beginOf
 }
