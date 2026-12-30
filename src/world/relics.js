@@ -416,7 +416,6 @@ export function relics(scene, sky, coarse) {
         mesh.setColorAt(i,tint.set(pick(colors)).multiplyScalar(span(.9,1.08)))
       }
       mesh.receiveShadow = true
-      mesh.frustumCulled = false
       group.add(mesh)
     }
     // Mostly stone, now and then a bit of green or blue glass worn smooth.
@@ -485,7 +484,9 @@ export function relics(scene, sky, coarse) {
       mesh.setColorAt(i,tint.setScalar(span(.82,1.08)))
     })
     mesh.receiveShadow = true
-    mesh.frustumCulled = false
+    mesh.computeBoundingSphere()
+    // Room for a gale to lay it over.
+    mesh.boundingSphere.radius += 1.5
     group.add(mesh)
   }
 
