@@ -25,8 +25,10 @@ noShade.needsUpdate = true
 // WebGPU would think it has as many samples as whatever is being drawn just then.
 new RenderTarget(1,1,{depthTexture:noShade})
 // Never merged: two that are both empty when the shader is built would stay one picture for good.
-export const map = once(slot => tied(uniformTexture(none),slot,none))
-export const shadeMap = once(slot => tied(texture(noShade),slot,noShade))
+export const map = once(slot => Object.assign(tied(uniformTexture(none),slot,none),{slot}))
+/* While the shadows themselves are drawn there is none to look at, and WebGPU will not have it. */
+export const casting = {on:false}
+export const shadeMap = once(slot => tied(texture(noShade),{get value() { return casting.on ? null : slot.value }},noShade))
 export const many = once((slot, type) => uniformArray(slot.value,slot.value[0].isColor ? 'color' : type).setGroup(renderGroup))
 /* What `make` gives back for these slots, made only once for the same ones. */
 export const kept = (names, make) => {

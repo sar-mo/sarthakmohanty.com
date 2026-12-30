@@ -118,6 +118,11 @@ function sparing(corner, pixel) {
   return [corner,pixel]
 }
 
+class Asked {
+  constructor(ask) { this.ask = ask }
+  get value() { return this.ask() }
+}
+
 export class Nodes extends WebGLNodesHandler {
   picture = 1
   seen = null
@@ -196,10 +201,10 @@ export class Nodes extends WebGLNodesHandler {
     }
     const known = this.programCache.get(material)?.has(program)
     super.onUpdateProgram(material,program,kept)
-    if (!known) this.sort(material,program,this.programCache.get(material).get(program))
+    if (!known) this.sort(material,program,this.programCache.get(material).get(program),kept)
   }
   /* What of it is the same for the whole picture, what for the material, and what for each thing. */
-  sort(material, program, one) {
+  sort(material, program, one, kept) {
     const {uniforms, updateNodes} = one, {map} = program.getUniforms(), {gl} = this.renderer.backend, {vertex, fragment} = material._latestBuilder.uniforms
     const numbers = [...vertex,...fragment].filter(number), used = numbers.filter(({name}) => map[name] && uniforms[name])
     const read = new Set(used.map(({node}) => node)), maps = updateNodes.concat([...vertex,...fragment].map(({node}) => node)).filter(node => node.isTextureNode)
@@ -212,16 +217,19 @@ export class Nodes extends WebGLNodesHandler {
     const still = wanted.filter(node => node.updateType !== 'object' || node.object || ofPicture(node))
     one.shared = still.map(node => { if (!this.shared.has(node)) this.shared.set(node,{node,picture:0}); return this.shared.get(node) })
     one.each = wanted.filter(node => !ofMaterial.includes(node) && !still.includes(node))
-    const each = []
-    for (const {name, node} of used) {
-      const from = ofMaterial.find(from => from.node === node)
+    // To the renderer a node is a large thing to look into, so it gets something small that asks.
+    // What `live` and `map` read is there already, the way it is for GLSL.
+    for (const name in uniforms) {
+      let node = uniforms[name]
+      if (!node.isNode) continue
+      while (node.referenceNode) node = node.referenceNode
       // All materials have the same node for their color, so each is asked itself.
-      if (from) uniforms[name] = {get value() { return from.getValueFromReference(material) }}
-      // And what `live` reads is there already, the way it is for GLSL.
-      else if (node.slot) uniforms[name] = node.slot
-      else if (node.own || one.each.includes(node)) each.push([map[name],node])
+      const from = ofMaterial.find(from => from.node === node)
+      uniforms[name] = node.slot ?? new Asked(from ? () => from.getValueFromReference(material) : () => node.value)
     }
+    const each = used.filter(({node}) => node.own || one.each.includes(node)).map(({name, node}) => [map[name],node])
     if (!each.length) return
+    kept.uniformsList = one.uniformsList = one.uniformsList.filter(slot => !each.some(([own]) => own === slot))
     // Three asks how many buffers there are once the program is in use and just before it draws:
     // the one moment to send what is different for every single thing.
     material.uniformsGroups = one.uniformsGroups = {forEach() {},get length() {
