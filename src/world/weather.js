@@ -1,3 +1,5 @@
+import { Vector4 } from 'three'
+
 /*
  * Showers. The clouds and the rain keep to themselves, so the sun can shine through
  * a shower and a grey minute can come to nothing. What has fallen is counted three
@@ -7,15 +9,15 @@
  * minute more, with a last few falling through them.
  */
 const kinds = {
-  drizzle:{hard:.34, cover:.6, lasts:34, over:[.2,.12,1,.15], rays:0},
-  sunshower:{hard:.55, cover:.3, lasts:34, over:[.5,.84,0,.6], away:[.5,.9,0,.75], rays:1},
-  shower:{hard:.72, cover:.72, lasts:38, over:[.5,.8,.2,.9], rays:0},
-  downpour:{hard:1, cover:1, lasts:42, over:[.35,1,.3,1], rays:0}
+  drizzle:{hard:.34, cover:.6, lasts:34, over:new Vector4(.2,.12,1,.15), rays:0},
+  sunshower:{hard:.55, cover:.3, lasts:34, over:new Vector4(.5,.84,0,.6), away:new Vector4(.5,.9,0,.75), rays:1},
+  shower:{hard:.72, cover:.72, lasts:38, over:new Vector4(.5,.8,.2,.9), rays:0},
+  downpour:{hard:1, cover:1, lasts:42, over:new Vector4(.35,1,.3,1), rays:0}
 }
 // `over` is what there is to see up there: heaps, heavy cloud, a thin sheet, and rain hanging
 // from it further off, and `away` the same on the far side from the sea. It goes from one to the next by itself, in the west before the east.
-const fair = [.42,0,0,0], parting = [.8,.5,.06,.6], leaving = [.85,.4,0,.35]
-export const gathers = 15, clears = 20
+const fair = new Vector4(.42,0,0,0), parting = new Vector4(.8,.5,.06,.6), leaving = new Vector4(.85,.4,0,.35)
+const gathers = 15, clears = 20
 const clamp = (v, a = 0, b = 1) => Math.max(a,Math.min(b,v))
 const smooth = (a, b, v) => { v = clamp((v-a)/(b-a)); return v*v*(3-2*v) }
 
@@ -24,12 +26,6 @@ export function showers(sky, gusts, random = Math.random) {
   // One visit in five has a shower almost at once. The rest have to wait for theirs.
   let wait = random() < .2 ? between(35,100) : between(240,480)
   let phase = 'clear', kind = null, age = 0, crown = 0, fine = 0, sprinkling = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
-  function drift(side, wanted, amount) {
-    side.x += (wanted[0]-side.x)*amount
-    side.y += (wanted[1]-side.y)*amount
-    side.z += (wanted[2]-side.z)*amount
-    side.w += (wanted[3]-side.w)*amount
-  }
   function overhead(dt) {
     const split = phase === 'raining' && age > parts && age < parts+9
     const easing = phase === 'clearing'
@@ -40,11 +36,13 @@ export function showers(sky, gusts, random = Math.random) {
     const [west,east] = sky.skies.value, shine = goal === fair ? 0 : split || easing || goal === leaving ? .8 : kinds[kind].rays
     // Rain has to have a cloud to come out of, so it does not dawdle on the way in.
     const pace = goal === fair ? 9 : phase === 'gathering' ? 5.5 : 4.5
-    drift(west,goal,1-Math.exp(-dt/pace))
-    drift(east,goal === kinds[kind]?.over && kinds[kind].away || goal,1-Math.exp(-dt/(pace*1.7)))
+    west.lerp(goal,1-Math.exp(-dt/pace))
+    east.lerp(goal === kinds[kind]?.over && kinds[kind].away || goal,1-Math.exp(-dt/(pace*1.7)))
     sky.rays.value.x += (shine-sky.rays.value.x)*(1-Math.exp(-dt/4))
   }
   const set = next => { phase = next; age = 0 }
+  /* It goes on from as hard and as grey as it is. */
+  const clear = () => { from = rain.value; veil = cover.value; set('clearing') }
   return {
     rain, wet:soaked, brim, cover,
     /* 'clear', 'gathering', 'raining' or 'clearing', and how long it has been that. */
@@ -79,7 +77,7 @@ export function showers(sky, gusts, random = Math.random) {
     /* Lets up early. */
     stop() {
       sprinkling = 0
-      if (phase === 'gathering' || phase === 'raining') { from = rain.value; veil = cover.value; set('clearing') }
+      if (phase === 'gathering' || phase === 'raining') clear()
     },
     update(dt) {
       age += dt
@@ -99,7 +97,7 @@ export function showers(sky, gusts, random = Math.random) {
           const surge = 1-.2*(.5+.5*Math.sin(age*.55+count))
           rain.value = .06+(hard*surge-.06)*smooth(0,5,age)
           cover.value = thick*(1-.88*smooth(parts,parts+3,age)*(1-smooth(parts+8,parts+12,age)))
-          if (age > lasts) { from = rain.value; veil = cover.value; set('clearing') }
+          if (age > lasts) clear()
         } else {
           // With the sun out it thins slowly, down to the last few drops.
           rain.value = from*(1-smooth(0,kind === 'sunshower' ? 16 : 8,age))**1.6
