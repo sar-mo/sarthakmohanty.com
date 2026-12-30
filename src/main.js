@@ -77,7 +77,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 door.loaded('code')
 const scene = new THREE.Scene()
-const renderer = new THREE.WebGLRenderer({antialias:false})
+// The world has its own depth. What reaches the page is one flat picture, and needs none.
+const renderer = new THREE.WebGLRenderer({antialias:false,depth:false})
 // Asking each shader whether it is all right makes the page wait for the answer.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = true
