@@ -3,7 +3,7 @@ import { NodeMaterial, WebGPURenderer } from 'three/webgpu'
 import { Fn, pointUV, positionLocal, screenSize, shadow, varyingProperty, vec2, vertexIndex } from 'three/tsl'
 import { wide } from './nodes.js'
 import { casting } from '../shading/read.js'
-import { shadowType } from './shadows.js'
+import { byHand, shadowType } from './shadows.js'
 
 /*
  * Trial: the same world drawn by WebGPU, with `?webgpu`, or by the same renderer over WebGL, with
@@ -90,6 +90,13 @@ export async function webgpu(asked) {
   renderer.shine = (scene, light) => {
     sun = light
     sun.shadow.shadowNode = shade = shadow(sun)
+    // Three wants the card to compare. Where we do that ourselves, see shadows.js, WebGL then draws nothing at all.
+    const make = shade.setupRenderTarget
+    if (byHand) shade.setupRenderTarget = function (...all) {
+      const made = make.apply(this,all)
+      made.depthTexture.compareFunction = null
+      return made
+    }
     // Whoever wants to know before the scene is drawn only means pictures, and here shadows count as one.
     let told = scene.onBeforeRender
     const early = !asked.get('webgpu').includes('late')
