@@ -4,10 +4,10 @@ import { GLSLNodeBuilder, InterpolationSamplingMode, InterpolationSamplingType, 
 import { instanceColor, mat3, normalLocal, positionLocal, property, transformNormal } from 'three/tsl'
 
 /*
- * What lets the WebGL renderer draw materials made of nodes, by three, with four things put right:
+ * What lets the WebGL renderer draw materials made of nodes, by three, with five things put right:
  * batches can be drawn, instanced meshes may share their geometry and their material, points have
- * a size, and what is the same for a whole picture is sent once for it instead of once for every
- * thing in it.
+ * a size, what is the same for a whole picture is sent once for it instead of once for every
+ * thing in it, and shaders can be built ahead of time.
  */
 // An attribute the mesh has, and not its geometry. The renderer looks for these two by name.
 class Held extends Node {
@@ -83,6 +83,7 @@ export function tabled(shader) {
 export class Nodes extends WebGLNodesHandler {
   picture = 1
   seen = null
+  built = new WeakMap()
   constructor() {
     super()
     const each = this.onBeforeRenderCallback, handler = this
@@ -126,8 +127,21 @@ export class Nodes extends WebGLNodesHandler {
     if (builder.bufferAttributes.length) this.updateGeometryAttributes(builder,object.geometry)
     Object.assign(nodeFrame,{material,object})
     material._latestBuilder = builder
+    const {programs} = renderer.properties.get(material)
+    if (!this.built.has(programs)) this.built.set(programs,[])
+    this.built.get(programs).push({builder,uniforms:parameters.uniforms})
     material.addEventListener('dispose',this.onDisposeMaterialCallback)
     this.updateNodes(builder.updateNodes)
+  }
+  // Three takes it that what is drawn first was also built last. What is only built, to have it ready,
+  // would then be drawn with the numbers of another. Programs are kept in the order they were built in.
+  onUpdateProgram(material, program, kept) {
+    if (!this.programCache.get(material)?.has(program)) {
+      const {builder, uniforms} = this.built.get(kept.programs)[[...kept.programs.values()].indexOf(program)]
+      material._latestBuilder = builder
+      kept.uniforms = uniforms
+    }
+    super.onUpdateProgram(material,program,kept)
   }
   collectUniformsGroups(builder) {
     const groups = super.collectUniformsGroups(builder)
