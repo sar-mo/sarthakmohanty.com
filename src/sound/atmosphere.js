@@ -182,7 +182,7 @@ export function atmosphere(ctx, out) {
       [2850,5,.024,.72,.8,.6],
       [4020,4,.031,.61,.42,.15]
     ].map(([pitch,pulses,step,gap,loud,side]) => ({
-      sound:chirp(buffer(1,pulses*step+.02),rate,pitch,pulses,step), gap, loud, at:pan(side,field), next:0, until:0, bout:1
+      sound:chirp(buffer(1,pulses*step+.02),rate,pitch,pulses,step), gap, loud, at:pan(side,field), next:0, until:0
     }))
     return (now,{night,rain},late) => {
       const here = ease(.45,.85,night)*(1-ease(.05,.35,rain))
@@ -339,7 +339,7 @@ export function atmosphere(ctx, out) {
         voice.stop(start+length+2.6)
         return voice
       })
-      const one = {swell,voices}
+      const one = {voices}
       voices[0].onended = () => {
         for (const node of [...voices,swell]) node.disconnect()
         pads = pads.filter(other => other !== one)

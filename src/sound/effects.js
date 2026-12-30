@@ -64,14 +64,6 @@ function scatter(data, rate, {count, from = 0, over, lean = 1, pitch, decay, lev
 /* Rough rise and long fall, for things that brush past. */
 const pass = peak => x => x<peak ? ease(x/peak) : (1-ease((x-peak)/(1-peak)))**1.6
 
-const hush = x => Math.sin(Math.PI*x**.6)**2
-function pad(data, rate, size = 1, level = 1) {
-  const k = size*between(.94,1.06)
-  ring(data,rate,{pitch:215*k,to:140*k,bend:.018,decay:.023,attack:.006,level})
-  ring(data,rate,{pitch:410*k,to:320*k,bend:.012,decay:.01,attack:.004,level:.22*level})
-  ring(data,rate,{at:.014,pitch:690*k,decay:.012,attack:.004,level:.07*level})
-}
-
 /* One soft contact: noise between two pitches, up at once and gone. Each edge
    is rolled off twice, so that nothing in it rings or hisses. */
 function tread(data, rate, {at = 0, low, high, rise, decay, level}) {
