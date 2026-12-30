@@ -61,8 +61,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
             perk(1.8)
             yield* rest(.5)
           }
-          before_(toe,side)
-          intent.paw = toe
+          intent.paw = before_(toe,side)
           intent.roll = .2*side
           intent.pitch = -.14
           intent.height = -.04

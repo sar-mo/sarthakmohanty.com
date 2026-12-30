@@ -1,11 +1,9 @@
-import * as THREE from 'three'
-import { height } from '../world/terrain.js'
 import { flat, wrap } from './range.js'
 
 /*
  * Things that come over him: a shake, a sneeze, a good long sniff.
  */
-export function fits({between, blink, body, burst, ease, either, flock, flowers, intent, jolt, last, look, now,
+export function fits({above, between, blink, body, burst, ease, either, flock, flowers, intent, jolt, last, look, now,
   perch, perk, player, pollen, random, rest, say, soak, tree, viewYaw}) {
   // Like a wet dog.
   function* shake() {
@@ -47,8 +45,7 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
     intent.height = -.26
     body.lean.velocity += 3.4
     yield* rest(.09)
-    const spot = new THREE.Vector3(player.x+way.x*1.55,0,player.z+way.z*1.55)
-    spot.y = height(spot.x,spot.z)+.55
+    const spot = above({x:player.x+way.x*1.55,z:player.z+way.z*1.55},.55)
     burst(spot,way)
     then?.()
     for (const fly of flock.flock) if (flat(fly.position,spot) < 3.5) flock.shoo(fly,player)
@@ -89,8 +86,7 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
       yield* rest(.42)
       intent.height = -.2
       intent.pitch = -.12
-      const spot = new THREE.Vector3(player.x+way.x*1.7,0,player.z+way.z*1.7)
-      spot.y = height(spot.x,spot.z)+.75
+      const spot = above({x:player.x+way.x*1.7,z:player.z+way.z*1.7},.75)
       pollen.puff(spot)
       for (let t = 0, stir = 0; t < .85;) {
         intent.shift = .34

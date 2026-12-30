@@ -148,8 +148,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
         if (near) flock.shoo(fly,player)
         const swipe = new THREE.Vector3()
         for (let t = 0; t < .6;) {
-          before(1.25,.34*Math.cos(t*10),1.15+.34*Math.sin(t*10),swipe)
-          intent.paw = swipe
+          intent.paw = before(1.25,.34*Math.cos(t*10),1.15+.34*Math.sin(t*10),swipe)
           t += yield
         }
         intent.paw = null

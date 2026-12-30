@@ -1,12 +1,12 @@
 import * as THREE from 'three'
-import { height, pools } from '../../world/terrain.js'
+import { pools } from '../../world/terrain.js'
 import { flat, wrap } from '../range.js'
 
 /*
  * What rain does to him. The first drop is news. After that he either goes looking for
  * puddles or for a roof, and neither turns out quite as he had it planned.
  */
-export function rain({before_, beneath, blink, body, dab, drips, ease, either, free, head, intent, jolt, now,
+export function rain({above, before_, beneath, blink, body, dab, drips, ease, either, free, head, intent, jolt, now,
   perk, player, puddles, raining, rest, say, shake, soak, towards, travel, tree, view, viewYaw, visible, weather}) {
   let felt = 0
   const crown = new THREE.Vector3()
@@ -132,7 +132,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
       find() { const found = wade(); return found && {...found, want:raining() ? 3 : weather.brim.value > .35 ? .8 : 0} },
       *act({pool, at}) {
         const toe = new THREE.Vector3(), edge = new THREE.Vector3()
-        const water = new THREE.Vector3(pool.x,height(pool.x,pool.z)+.1,pool.z)
+        const water = above(pool,.1)
         // From behind it, so that it lies between him and the viewer.
         const from = towards(pool), front = Math.atan2(view.x,view.z)
         const turn = wrap(from-front), angle = front+Math.sign(turn || 1)*Math.min(2.7,Math.max(1.5,Math.abs(turn)))
@@ -149,8 +149,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         intent.roll = 0
         const side = either(1)
         // Tap. Rings go out over it. He watches them go.
-        before_(toe,side)
-        intent.paw = toe
+        intent.paw = before_(toe,side)
         yield* rest(.32)
         const high = toe.y
         yield* ease(.16,k => { toe.y = high-.17*k })
@@ -181,7 +180,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         intent.pitch = .12
         intent.roll = .16*side
         now.wiggle = .9
-        intent.frame = {at:new THREE.Vector3(player.x,height(player.x,player.z)+1.6,player.z), close:1.5, share:1}
+        intent.frame = {at:above(player,1.6), close:1.5, share:1}
         yield* rest(.65)
         intent.roll = 0
         intent.fuss = true
@@ -255,7 +254,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         intent.lid = .3
         intent.roll = 0
         // Nobody told the tree. The viewer had better come closer for this.
-        intent.frame = {at:new THREE.Vector3(player.x,height(player.x,player.z)+2.2,player.z), close:1.55, share:1}
+        intent.frame = {at:above(player,2.2), close:1.55, share:1}
         yield* rest(.5)
         yield* plop(0,2.4)
         drips.burst(top(),12)
@@ -280,9 +279,7 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
         yield* rest(.4)
         // Has it stopped? A foot goes out to see.
         const paw = new THREE.Vector3()
-        before_(paw,-side)
-        intent.paw = paw
-        intent.gaze = paw
+        intent.gaze = intent.paw = before_(paw,-side)
         yield* rest(.55)
         const falls = drips.over(paw,2.6)
         yield* rest(falls)

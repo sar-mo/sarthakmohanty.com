@@ -69,9 +69,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
             face(0,-.1)
             yield* spend(.5)
             const side = either(1)
-            before_(toe,side)
-            intent.paw = toe
-            intent.gaze = toe
+            intent.gaze = intent.paw = before_(toe,side)
             intent.roll = -.12*side
             yield* spend(between(1.8,2.6))
             intent.paw = null
@@ -111,8 +109,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
         Object.assign(intent,{height:0, lid:1, roll:0, paw:null})
         blink(true)
         for (const side of [1,-.8]) { face(side); yield* rest(.8) }
-        before_(toe,way)
-        intent.gaze = intent.paw = toe
+        intent.gaze = intent.paw = before_(toe,way)
         yield* rest(1)
         intent.paw = null
         face(0)

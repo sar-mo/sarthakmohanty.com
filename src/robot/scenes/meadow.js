@@ -40,7 +40,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
       *act() {
         const {x,z,radius} = clearing
         const spot = new THREE.Vector3()
-        const middle = new THREE.Vector3(x,height(x,z)+.6,z)
+        const middle = above(clearing,.6)
         const front = Math.atan2(view.x,view.z)
         const at = (angle,away) => spot.set(x+Math.sin(angle)*away,0,z+Math.cos(angle)*away)
         const edge = (angle, away) => {
