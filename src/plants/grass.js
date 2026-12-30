@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { height, cairn, pools, bank, run, reclaimed, sand, verge, glade, shade } from '../world/terrain.js'
 import { near } from './near.js'
 import { inside } from '../drawing/inside.js'
@@ -58,8 +59,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   // The same blades for far off, where each is a pixel wide: straight, and a little broader for it.
   const straight = tuft(blades,[0,1],1.3,() => (again = (Math.imul(again,1664525)+1013904223) >>> 0)/4294967296)
   // For between those, right in front of him.
-  let own = 88
-  const slender = tuft(15,[0,.3,.58,.82,1],.42,() => (own = own*16807%2147483647)/2147483647)
+  const slender = tuft(15,[0,.3,.58,.82,1],.42,diceOf(88))
 
   const uniforms = {
     ...burn.uniforms, ...sky, ...near,

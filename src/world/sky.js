@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { shading } from '../drawing/rows.js'
 import { hours } from './hours.js'
 import { brim } from './terrain.js'
@@ -30,8 +31,7 @@ const looks = {
 function clouds() {
   const size = 128
   const data = new Uint8Array(size*size*4)
-  let seed = 9
-  const random = () => (seed = seed*16807%2147483647)/2147483647
+  const random = diceOf(9)
   const layers = [4,8,16,32].map(cells => ({cells,values:Array.from({length:cells*cells},random)}))
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     let value = 0

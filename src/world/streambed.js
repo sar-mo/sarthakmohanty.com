@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { along, bank, breadth, falls, heading, height, level, run, surface } from './terrain.js'
 
 /*
@@ -14,8 +15,7 @@ export function off(x, side) {
 }
 
 export function streambed() {
-  let seed = 7219
-  const dice = () => (seed = seed*16807%2147483647)/2147483647
+  const dice = diceOf(7219)
   const small = [], rocks = []
   const lay = (x, side, r, sunk = .2, flat = .62) => {
     const at = off(x,side)

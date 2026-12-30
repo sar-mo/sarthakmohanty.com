@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { height } from '../world/terrain.js'
 import { plot, posts, webSpan, scarecrow as stand, inPlot, inRow, dugTo } from './plot.js'
 import { post, wall } from '../world/solids.js'
@@ -16,8 +17,7 @@ const {sin, cos, PI, hypot, min, max, abs, exp} = Math
  */
 export function garden(world) {
   const {flora, zoo, wind, robot, burn, life, coarse, say, obstacles} = world
-  let seed = 90210
-  const dice = () => (seed = seed*16807%2147483647)/2147483647
+  const dice = diceOf(90210)
   const between = (a, b) => a+(b-a)*dice()
   const shape = () => facets(dice)
 

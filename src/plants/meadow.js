@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { diceOf } from '../random.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet } from '../world/terrain.js'
 import { post } from '../world/solids.js'
 import { streambed } from '../world/streambed.js'
@@ -14,8 +15,7 @@ import { dampNodes } from '../nodes/damp.js'
 import { skyward } from '../shading/skyward.js'
 
 export function meadow(scene, sky, burn) {
-  let seed = 35
-  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const random = diceOf(35)
   const transform = new THREE.Object3D()
   const palette = ['#fbf0cf', '#f4b94e', '#e98468'], kinds = [tulip,susan,poppy]
   const pebbly = new THREE.MeshStandardMaterial({flatShading:true})
@@ -111,8 +111,7 @@ export function meadow(scene, sky, burn) {
     [-3.7,1.7,1.3,.7,.8,amber,30],[-9.6,-16.4,2,.9,.2,coral,36],[5,-16.8,2.2,.9,-.2,cream,54]
   ]
   // These keep their own dice, so nothing nearer in moves.
-  let roll = 4177
-  const dice = () => (roll = roll*16807%2147483647)/2147483647
+  const dice = diceOf(4177)
   // Not in the tree's shade, in water, in the sand, or in the garden.
   const free = (x, z) => shade(x,z) < .3 && wet(x,z) > 1.25 && bank(x,z) > .3 && sand(x,z) < .15 && within(x,z) < -.15 && cropped(x,z) < .1 && Math.abs(x-path(z)) > 1.75 &&
     boulderSpots.every(([a,b,r]) => Math.hypot(x-a,z-b) > r*1.05)

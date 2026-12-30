@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { bank, deep, flood, height, levelAt, offshore, seaward, shoreline, tide, waterline } from './terrain.js'
 import { breaker, breaking, wash as washed, water as standing, strip } from './shore.js'
 import { ocean } from './ocean.js'
@@ -79,8 +80,7 @@ export function coast(coarse) {
 
 /* The water itself, and everything that gets wet in it. */
 export function sea(scene, sky, shore, sparks, coarse, renderer) {
-  let seed = 9091
-  const swell = ocean(() => (seed = seed*16807%2147483647)/2147483647,renderer)
+  const swell = ocean(diceOf(9091),renderer)
   const uniforms = {
     ...sky, ...shore.uniforms, ...swell.uniforms, ...foam.uniforms
   }

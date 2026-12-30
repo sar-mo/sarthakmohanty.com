@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { height, clearing, surface, wet } from '../world/terrain.js'
 import { boulderSpots } from './boulders.js'
 import { inside } from '../drawing/inside.js'
@@ -19,8 +20,7 @@ const clumps = [[.1,.1,.8,34],[-1.55,-.75,.5,17],[1.5,-.55,.45,15],[-.75,1.3,.45
 
 /* Where each one stands. Always the same, so the patch keeps its shape. */
 function planted(amount) {
-  let roll = 9173
-  const dice = () => (roll = roll*16807%2147483647)/2147483647
+  const dice = diceOf(9173)
   const heads = []
   for (let i = 0; i < 4000 && heads.length < amount; i++) {
     let pick = dice()*100, x, z, thick = 0

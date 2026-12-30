@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { solid } from '../drawing/stencil.js'
 import { joined } from '../drawing/joined.js'
 import { rows } from '../drawing/rows.js'
@@ -26,8 +27,7 @@ const patches = [[13,-54,60,4,0],[36,-55,50,4,2],[57,-41,70,5,1],[60,-13,50,4,0]
 const petals = ['#fbf0cf','#f4b94e','#e98468']
 
 export function afar(land, lie, lawn, coarse) {
-  let seed = 5113
-  const random = () => (seed = seed*16807%2147483647)/2147483647
+  const random = diceOf(5113)
   const span = (a, b) => a+(b-a)*random()
   // Somewhere around a spot, thickest in the middle of it.
   const around = (x, z, wide) => { const a = random()*6.283, r = wide*Math.sqrt(random())*(.5+.5*random()); return [x+Math.cos(a)*r,z+Math.sin(a)*r] }

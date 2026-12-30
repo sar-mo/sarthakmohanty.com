@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { diceOf } from '../random.js'
 import { flood, height, grove, shade, tide } from '../world/terrain.js'
 import { bough, post } from '../world/solids.js'
 import { solid } from '../drawing/stencil.js'
@@ -83,8 +84,7 @@ function toadstool() {
 
 /* One old tree on its own small rise, with everything that lives beneath it. */
 export function tree(scene, sky, view, coarse, life, random = Math.random) {
-  let seed = 4021
-  const fixed = () => (seed = seed*16807%2147483647)/2147483647
+  const fixed = diceOf(4021)
   const span = (a,b) => a+fixed()*(b-a)
   const group = new THREE.Group()
   group.position.copy(base)

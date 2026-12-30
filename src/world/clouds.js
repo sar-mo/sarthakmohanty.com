@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 
 /*
  * Two sheets of painted cloud, made once. `heaps` is how fair-weather cloud looks from the
@@ -8,10 +9,6 @@ import * as THREE from 'three'
  * cloud swell or shrink by moving that line. g and b are which way the lump faces.
  */
 const clamp = (v, a = 0, b = 1) => Math.max(a,Math.min(b,v))
-
-function dice(seed) {
-  return () => (seed = seed*16807%2147483647)/2147483647
-}
 
 /* Every lump is x, y, r and how far forward it stands. `whole`, if there is one, says which
    way the cloud faces at a place if it were only one big lump, and how high up in it that is. */
@@ -94,7 +91,7 @@ export const base = .1
 export const banks = [[.44,9,.1,.12],[.27,11,.4,0],[.2,17,.9,-.05],[.125,19,1.1,.08],[.085,25,1.5,0],[.052,26,1.7,0],[.024,31,2,.02]]
 
 function heaps() {
-  const size = 256, random = dice(77), w = size*4, h = size*2, data = new Uint8Array(w*h*4)
+  const size = 256, random = diceOf(77), w = size*4, h = size*2, data = new Uint8Array(w*h*4)
   const between = (a, b) => a+random()*(b-a)
   // [width, height, where it is highest, a second top], in squares. Towers, loaves and scraps.
   const shapes = [[.94,.42,-.3,.4],[.92,.62,.16,-.5],[.96,.27,.35,-.4],[.76,.5,-.15,.6],[.96,.34,-.5,.35],[.7,.22,.1,-.6],[.94,.5,.4,-.3],[.5,.2,-.2,.5]]
@@ -132,7 +129,7 @@ function heaps() {
 }
 
 function bellies() {
-  const w = 256, h = 256, random = dice(311), lumps = [], high = new Float32Array(w*h)
+  const w = 256, h = 256, random = diceOf(311), lumps = [], high = new Float32Array(w*h)
   const between = (a, b) => a+random()*(b-a)
   for (let c = 0; c < 15; c++) {
     const mx = random()*w, my = random()*h, size = between(13,34), turn = random()*3.14
@@ -170,7 +167,7 @@ function bellies() {
  * into nothing behind. Large ones in r, and small ones in g.
  */
 function billows() {
-  const w = 256, h = 256, random = dice(58), data = new Uint8Array(w*h*4).fill(90)
+  const w = 256, h = 256, random = diceOf(58), data = new Uint8Array(w*h*4).fill(90)
   const between = (a, b) => a+random()*(b-a)
   for (const [channel,rows,across] of [[0,7,5],[1,15,11]]) {
     const all = [], tall = h/rows

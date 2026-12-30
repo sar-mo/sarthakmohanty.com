@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { diceOf } from '../random.js'
 import { height, sand, shoreline, tide } from './terrain.js'
 import { roomAt, post } from './solids.js'
 import { solid, field } from '../drawing/stencil.js'
@@ -24,8 +25,7 @@ const chain = (...list) => list.reduce((a,b) => a.clone().multiply(b))
 
 /* The few things left on the beach by the tide, and by people. */
 export function relics(scene, sky, coarse) {
-  let seed = 9041
-  const random = () => (seed = seed*16807%2147483647)/2147483647
+  const random = diceOf(9041)
   const span = (a, b) => a+random()*(b-a)
   const pick = list => list[Math.floor(random()*list.length)]
   const group = new THREE.Group()

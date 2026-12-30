@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { finerDice } from '../random.js'
 import { height, sand } from '../world/terrain.js'
 import { post } from '../world/solids.js'
 import { regrow } from '../world/burn.js'
@@ -16,18 +17,13 @@ const {clamp, smoothstep:smooth, lerp} = THREE.MathUtils
 const tau = 2*Math.PI
 const between = (a, b) => a+Math.random()*(b-a)
 
-// The same bush on every visit.
-function dice(seed) {
-  return () => { seed = seed+0x6d2b79f5|0; let t = Math.imul(seed^seed>>>15,1|seed); t = t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296 }
-}
-
 /*
  * One flower, from bud to rag. Petals are given as (across, along, which) and
  * the graphics card rolls them up or lays them open; the rest are plain shapes.
  */
 function bloom() {
   const position = [], normal = [], kind = [], color = [], index = []
-  const tone = new THREE.Color(), random = dice(5)
+  const tone = new THREE.Color(), random = finerDice(5)
   const vertex = (x, y, z, [nx,ny,nz], part, frill, tint) => {
     position.push(x,y,z); normal.push(nx,ny,nz); kind.push(part,frill); tone.set(tint); color.push(tone.r,tone.g,tone.b)
     return position.length/3-1
@@ -204,7 +200,8 @@ export function hibiscus(world) {
   const {scene, burn, life, sky, coarse, robot, sea, sparks, wind} = world
   // Asked of the light itself: nobody has told the animals the time yet.
   life.now.hour = world.light?.hour ?? life.now.hour
-  const random = dice(20)
+  // The same bush on every visit.
+  const random = finerDice(20)
   const ground = height(spot.x,spot.z)
   const at = new THREE.Vector3(spot.x,ground,spot.z)
   const sites = sited(random)

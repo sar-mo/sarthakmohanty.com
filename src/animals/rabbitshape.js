@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { height } from '../world/terrain.js'
 
 const {PI} = Math
@@ -136,7 +137,7 @@ export const poses = {
  * has been kicked out over the years. The stones round it are set by rabbits().
  */
 export function warren(at, seed, size = 1) {
-  const random = () => (seed = seed*16807%2147483647)/2147483647
+  const random = diceOf(seed)
   const on = (x, z, tall) => new THREE.Vector3(x*size,height(at.x+x*size,at.z+z*size)-at.y+tall*size,z*size)
   const v = (x, y, z) => new THREE.Vector3(x*size,y*size,z*size)
   const shape = facets(), steps = 8, soil = ['#8f7350','#9a7d59','#836847','#a1855f']

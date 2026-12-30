@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { height } from '../world/terrain.js'
 import { shaded, skin } from './finch.js'
 import { between } from './shellwork.js'
@@ -22,8 +23,7 @@ const front = .32
 const long = .062, wide = .047, sides = 10
 function half(sign) {
   const position = [], color = [], tone = new THREE.Color()
-  let seed = 11
-  const dice = () => (seed = seed*16807%2147483647)/2147483647
+  const dice = diceOf(11)
   const point = (i, j, k = 1) => {
     // Up from the tear to the end of it. Every other point of the tear stands higher.
     const a = j/sides*2*Math.PI, up = i === 0 ? (j%2 ? .3 : -.12) : [0,.62,.9,1][i]*sign

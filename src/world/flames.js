@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { height, sand, wet } from './terrain.js'
 import { glowing, solid, veiling } from '../drawing/stencil.js'
 import { coalNodes, fireNodes, shineNodes } from '../nodes/flames.js'
@@ -43,8 +44,7 @@ export function flames(scene, sparks, sky) {
     scene.add(mesh)
     return mesh
   }
-  let seed = 911
-  const fixed = () => (seed = seed*16807%2147483647)/2147483647
+  const fixed = diceOf(911)
 
   const layers = [[0,18],[1,17],[2,12],[3,6]]
   const points = [], luck = [], coat = [], index = []

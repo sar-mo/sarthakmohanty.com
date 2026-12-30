@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { diceOf } from '../random.js'
 import { bounds, cairn, clearing, height, verge } from '../world/terrain.js'
 import { roomAt } from '../world/solids.js'
 import { burrows, within } from './plot.js'
@@ -229,7 +230,7 @@ export function slab(random, light, dark, flat = .3) {
  * place you remember.
  */
 export function planter(world, seed) {
-  const random = () => (seed = seed*16807%2147483647)/2147483647
+  const random = diceOf(seed)
   const span = (a, b) => a+random()*(b-a)
   const pick = list => list[Math.floor(random()*list.length)]
   const dry = (x, z) => roomAt(world.obstacles,x,z,.06)
