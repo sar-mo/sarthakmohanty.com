@@ -1,7 +1,7 @@
 import { DoubleSide, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh } from 'three'
 import { NodeMaterial, WebGPURenderer } from 'three/webgpu'
 import { Fn, pointUV, positionLocal, screenSize, shadow, varyingProperty, vec2, vertexIndex } from 'three/tsl'
-import { wide } from './nodes.js'
+import { tabled as listed, wide } from './nodes.js'
 import { casting } from '../shading/read.js'
 import { byHand, shadowType } from './shadows.js'
 
@@ -157,7 +157,7 @@ export async function webgpu(asked) {
     builder.build = function (...how) {
       const built = build.apply(this,how)
       if (!this.vertexShader) return built
-      if (!over) for (const stage of ['vertexShader','fragmentShader']) this[stage] = this[stage].replace(reserved,'$&_')
+      for (const stage of ['vertexShader','fragmentShader']) this[stage] = over ? listed(this[stage]) : this[stage].replace(reserved,'$&_')
       if (!over && !asked.get('webgpu').includes('loose')) for (const stage of ['vertexShader','fragmentShader']) this[stage] = tabled(this[stage])
       const matrix = this.vertexShader.match(/\w+\.cameraProjectionMatrix/)?.[0] ?? 'cameraProjectionMatrix'
       this.vertexShader = this.vertexShader.replace(/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => over ? `${to}${matrix}[ 2 ][ 3 ] == 0. ? vec3( 0., 0., 1. ) : ${sum};` : `${to}select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. );`)
