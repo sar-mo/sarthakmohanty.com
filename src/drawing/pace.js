@@ -3,7 +3,7 @@
  * a trial: if frames do not get faster, something else is setting the pace (a
  * battery saver, say), so the detail goes back and stays.
  */
-export function pace(apply, slowest = 26, steps = 2) {
+export function pace(apply, slowest) {
   const spell = 100
   let level = 0
   let before = 0
@@ -30,7 +30,7 @@ export function pace(apply, slowest = 26, steps = 2) {
         before = 0
       }
       if (mean > 1/slowest) {
-        if (level === steps) { done = true; return }
+        if (level === 2) { done = true; return }
         before = mean
         // Let the change finish fading in before judging it.
         skip = Math.ceil(5/mean)

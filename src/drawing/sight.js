@@ -22,7 +22,7 @@ export function sight({renderer, post}) {
      face, and then those of what is clear and hides nothing. Null if it is not all there. */
   function outline(measure, camera, x = 0, y = 0) {
     const {width, height} = post.frame
-    let left = 1e9, right = -1e9, top = 1e9, bottom = -1e9, deep = 0, out = false, n = 0
+    let left = 1e9, right = -1e9, top = 1e9, bottom = -1e9, deep = 0, out = false
     spots.length = 0
     const reach = corner => {
       point.copy(corner).project(camera)
@@ -33,13 +33,13 @@ export function sight({renderer, post}) {
       top = Math.min(top,py); bottom = Math.max(bottom,py)
       return {x:px,y:py,z:far}
     }
-    measure(corner => { const at = reach(corner); spots.push(at); deep += at.z; n++ })
-    if (!n || out) return null
-    const low = {left,top}, step = Math.max(1,(right-left)/(cells-1),(bottom-top)/(cells-1))
-    const first = {x:Math.floor(low.left)+.5, y:Math.floor(low.top)+.5}
+    measure(corner => { const at = reach(corner); spots.push(at); deep += at.z })
+    if (!spots.length || out) return null
+    const step = Math.max(1,(right-left)/(cells-1),(bottom-top)/(cells-1))
+    const first = {x:Math.floor(left)+.5, y:Math.floor(top)+.5}
     measure(null,reach)
     grid.fill(2)
-    for (let i = 0; i+2 < n; i += 3) {
+    for (let i = 0; i+2 < spots.length; i += 3) {
       const a = spots[i], b = spots[i+1], c = spots[i+2], area = (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)
       if (Math.abs(area) < 1e-6) continue
       const across = [a.x,b.x,c.x].map(v => (v-first.x)/step), down = [a.y,b.y,c.y].map(v => (v-first.y)/step)
@@ -64,7 +64,7 @@ export function sight({renderer, post}) {
       near = Math.min(near,Math.hypot(pageX(px)-x,pageY(py)-y))
       count++
     }
-    return count && {left:pageX(left), right:pageX(right), top:pageY(bottom), bottom:pageY(top), deep:deep/n, near, filled, count}
+    return count && {left:pageX(left), right:pageX(right), top:pageY(bottom), bottom:pageY(top), deep:deep/spots.length, near, filled, count}
   }
   return {
     most, material, outline,

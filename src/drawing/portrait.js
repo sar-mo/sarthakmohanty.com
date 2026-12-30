@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { ours, suit } from './depth.js'
 import { sight } from './sight.js'
 import { developing } from './passes.js'
 
@@ -13,7 +12,7 @@ export const across = 240, down = 180
 const flash = 1.35
 
 export function portraits({renderer, scene, post, scales, night}) {
-  const {shared, gather, soften, compose, run} = post.parts
+  const {shared, compose, through, bloom, run} = post.parts
   const target = (part, options = {}) => new THREE.WebGLRenderTarget(across/part,down/part,{type:THREE.HalfFloatType,depthBuffer:false,...options})
   const frame = target(1,{depthBuffer:true,stencilBuffer:true,samples:post.frame.samples,storeMultisampledDepthBuffer:post.frame.storeMultisampledDepthBuffer,storeMultisampledColorBuffer:false,storeMultisampledStencilBuffer:false}), finished = target(1), glows = [target(2),target(2)]
   frame.depthTexture = new THREE.DepthTexture(across,down,THREE.UnsignedInt248Type)
@@ -38,19 +37,11 @@ export function portraits({renderer, scene, post, scales, night}) {
     })
     const {x:dx, y:dy} = shared.texel.value, shadows = renderer.shadowMap.autoUpdate
     shared.texel.value.set(1/across,1/down)
-    suit(camera,renderer)
-    ours(shared.toScreen.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
-    shared.toWorld.value.copy(shared.toScreen.value).invert()
+    through(camera)
     renderer.shadowMap.autoUpdate = false
     renderer.setRenderTarget(frame)
     renderer.render(scene,camera)
-    run(gather,glows[0])
-    const {along, image} = soften.slots
-    for (const reach of [1,2,3.5]) for (const [from,to,rx,ry] of [[0,1,reach*2/across,0],[1,0,0,reach*2/down]]) {
-      image.value = glows[from].texture
-      along.value.set(rx,ry)
-      run(soften,glows[to])
-    }
+    bloom(glows,[1,2,3.5])
     run(compose,finished)
     run(develop,paper)
     const dots = new Uint8Array(across*down*4), drawn = renderer.readRenderTargetPixelsAsync(paper,0,0,across,down,dots)

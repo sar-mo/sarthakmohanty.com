@@ -130,7 +130,7 @@ export function ocean(random) {
     uniforms,
     /* Leaves it to the graphics card from now on, if that can. It starts afresh. */
     hand(renderer) {
-      if (!renderer.backend?.isWebGPUBackend) return
+      if (!renderer.isWebGPURenderer) return
       ;({maps,slopes,draw} = heaving(renderer,{size,bits,patch,scale,seed,speed,kx,kz}))
       now = next = 0
       draw(0,0)

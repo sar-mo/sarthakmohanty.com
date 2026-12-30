@@ -168,12 +168,12 @@ class Nodes extends WebGLNodesHandler {
   // Three takes it that what is drawn first was also built last. What is only built, to have it ready,
   // would then be drawn with the numbers of another. Programs are kept in the order they were built in.
   onUpdateProgram(material, program, kept) {
-    if (!this.programCache.get(material)?.has(program)) {
+    const known = this.programCache.get(material)?.has(program)
+    if (!known) {
       const {builder, uniforms} = this.built.get(kept.programs)[[...kept.programs.values()].indexOf(program)]
       material._latestBuilder = builder
       kept.uniforms = uniforms
     }
-    const known = this.programCache.get(material)?.has(program)
     super.onUpdateProgram(material,program,kept)
     if (!known) this.sort(material,program,this.programCache.get(material).get(program),kept)
   }

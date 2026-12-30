@@ -19,7 +19,7 @@ const pass = draw => Object.assign(new NodeMaterial(),{fog:false,depthTest:false
 // An ordered pattern hides the gaps between samples, and suits the pixels.
 const weave = Fn(([p]) => fract(mul(52.9829189,fract(dot(floor(p),vec2(.06711056,.00583715))))),{p:'vec2',return:'float'})
 // How far in it is, in metres. From one place, depth is not evenly spread.
-const measured = (range, eyeAt, lit) => d => lit(range.x.mul(range.y).div(range.y.sub(d.mul(range.y.sub(range.x)))),range.x.add(d.mul(range.y.sub(range.x))))
+const measured = (range, lit) => d => lit(range.x.mul(range.y).div(range.y.sub(d.mul(range.y.sub(range.x)))),range.x.add(d.mul(range.y.sub(range.x))))
 
 /* What gather and compose both know. */
 function common(slots, eyes) {
@@ -32,7 +32,7 @@ function common(slots, eyes) {
     return p.xyz.div(p.w)
   },{uv_:'vec2',d:'float',return:'vec3'})
   const toEye = p => lit(normalize(eyeAt.xyz.sub(p)),view)
-  const metres = measured(live(slots.range,'vec2'),eyeAt,lit)
+  const metres = measured(live(slots.range,'vec2'),lit)
   const endless = c => any(equal(floatBitsToUint(c).bitAnd(uvec4(0x7f800000)),uvec4(0x7f800000)))
   // Close to him, the edge of something seen from the side can come out darker than black: a color
   // carried on past where it ends. That leaves a black speck too, or a blue one.
@@ -119,7 +119,7 @@ export const softening = slots => pass(() => {
 export const composing = eyes => slots => pass(() => {
   // The bow and the glare are put in the place of these later on.
   const later = name => ({get value() { return slots[name].value }})
-  const all = common(slots,eyes), {night, dusk, dawn, mist, rain, cover, ambient, direct, toSun, shafts, flies, cloudMap, cloudLight, gustAt, eyeAt, lit, image, depth, toScreen, view, sideways, upward, sunColor, haze, texel, clock, focus, worldAt, toEye, metres, seen} = all
+  const all = common(slots,eyes), {night, dawn, mist, rain, cover, ambient, direct, toSun, shafts, flies, cloudMap, cloudLight, gustAt, eyeAt, lit, image, depth, toScreen, view, sideways, upward, sunColor, haze, texel, clock, focus, worldAt, toEye, metres, seen} = all
   const sky_ = heavens(slots), {zenith, starDice, glimpseAt, skimAt, overheadAt, hazed} = sky_
   const {slopeAt} = rippled(slots), {strokeAt, currentAt} = currents(slots)
   const {bow, bowOver, bowRound, bowMist} = bowed({bow:later('bow'),bowWay:later('bowWay'),bowAt:later('bowAt'),bowEnds:later('bowEnds')},all)
@@ -135,18 +135,17 @@ export const composing = eyes => slots => pass(() => {
     const normal = normalize(vec3(stir.x.mul(ruffle).mul(4),1,stir.y.mul(ruffle).mul(4)).sub(vec3(slope.x,0,slope.y).mul(.75))).toVar()
     const ray = reflect(back.negate(),normal).toVar()
     const sky = vec3(0).toVar()
-    const fromAbove = () => {
-      sky.assign(mix(overheadAt(p.xz.add(normal.xz.mul(3)),haze),haze,.12).mul(mix(.85,1,cloudLight(p))))
-      sky.addAssign(sunColor.mul(pow(max(0,dot(ray,normalize(toSun.mul(vec3(1,.8,1))))),40)).mul(mix(.6,1.4,shafts.mul(3))))
-    }
     if (eyes) {
-      // From above, every line of sight is as steep as the next, and a pond would show one spot
-      // of the sky. So the clouds lie on it as on a map.
       // Ground that is only damp shows no more than the color of it.
       const up_ = normalize(vec3(ray.x,abs(ray.y).add(.02),ray.z)).toVar()
       If(far.lessThan(2),() => { sky.assign(skimAt(up_,sunColor)) }).Else(() => { sky.assign(glimpseAt(up_,sunColor,haze,clock)) })
       sky.mulAssign(add(1,mul(.5,night)))
-    } else fromAbove()
+    } else {
+      // From above, every line of sight is as steep as the next, and a pond would show one spot
+      // of the sky. So the clouds lie on it as on a map.
+      sky.assign(mix(overheadAt(p.xz.add(normal.xz.mul(3)),haze),haze,.12).mul(mix(.85,1,cloudLight(p))))
+      sky.addAssign(sunColor.mul(pow(max(0,dot(ray,normalize(toSun.mul(vec3(1,.8,1))))),40)).mul(mix(.6,1.4,shafts.mul(3))))
+    }
     // The stars up there are finer than a pixel. These are not, and there are few of them.
     If(night.greaterThan(.4),() => {
       const q = lit(ray.xz.div(ray.y.add(.35)).mul(13),p.xz.sub(centre.xz.mul(.8)).mul(2.6).add(normal.xz.mul(2))).toVar(), cell = floor(q).toVar()
@@ -369,7 +368,7 @@ export const developing = flash => slots => pass(() => {
 
 /* For sight.js. */
 export const asking = slots => pass(() => {
-  const asked = map(slots.asked), depth = map(slots.depth), eyeAt = live(slots.eyeAt,'vec4'), metres = measured(live(slots.range,'vec2'),eyeAt,(a, b) => select(eyeAt.w.greaterThan(.5),a,b))
+  const asked = map(slots.asked), depth = map(slots.depth), eyeAt = live(slots.eyeAt,'vec4'), metres = measured(live(slots.range,'vec2'),(a, b) => select(eyeAt.w.greaterThan(.5),a,b))
   return Fn(() => {
     const here = fetch(asked,pixel.toIVec2()).toVar()
     const between = metres(here.z).sub(metres(see(depth,here.xy).r)).toVar()

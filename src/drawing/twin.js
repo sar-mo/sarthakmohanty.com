@@ -16,8 +16,8 @@ const lean = .42
  * whenever there is water for him to be in. From his eyes the rocks and trees are too,
  * for the most of them that is seen in a puddle is above the edge of the picture.
  */
-export function twin(renderer, scene, coarse) {
-  const target = (w, h) => new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:coarse && !renderer.backend?.isWebGPUBackend ? 2 : 4,resolveDepthBuffer:false,storeMultisampledDepthBuffer:false,storeMultisampledColorBuffer:false})
+export function twin(renderer, scene, coarse, samples) {
+  const target = (w, h) => new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples,resolveDepthBuffer:false,storeMultisampledDepthBuffer:false,storeMultisampledColorBuffer:false})
   const small = target(208,208), full = target(4,4), around = target(4,4)
   const inside = new THREE.PerspectiveCamera(), above = new THREE.OrthographicCamera(-1.9,1.9,1.9,-1.9,1,40)
   const ahead = new THREE.Vector3(), up = new THREE.Vector3(), to = new THREE.Vector3(), eyeAt = new THREE.Vector3()

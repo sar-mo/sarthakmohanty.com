@@ -94,7 +94,7 @@ export function intro({calm, enter}) {
       if (!open) left = Math.min(1,left+dt/seconds)
       away = 1-smooth(left)
       const wide = innerWidth > innerHeight*1.05
-      return {away, x:0, y:away*(wide ? .02 : .1), zoom:1-away*.09}
+      return {away, y:away*(wide ? .02 : .1), zoom:1-away*.09}
     }
   }
 }

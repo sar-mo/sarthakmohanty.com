@@ -21,7 +21,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   frame.depthTexture = new THREE.DepthTexture(4,4,THREE.UnsignedInt248Type)
   frame.depthTexture.format = THREE.DepthStencilFormat
   // WebGPU has four or none.
-  const real = !!renderer.backend?.isWebGPUBackend
+  const real = !!renderer.isWebGPURenderer
   frame.samples = coarse && !real ? 2 : 4
   // Only the finished depth is read. A phone would otherwise write all of its samples to memory for nothing.
   // But WebGPU has no finished depth, and reads the samples themselves.
@@ -45,7 +45,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   const gather = inside.wears(eyes => pass(gathering(coarse,eyes),shared))
   const soften = pass(softening,{image:{value:null},along:{value:new THREE.Vector2()}})
 
-  const own = twin(renderer,scene,coarse), close = coarse && patched(renderer,sun)
+  const own = twin(renderer,scene,coarse,frame.samples), close = coarse && patched(renderer,sun)
   const composed = {...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()},glare:{value:new THREE.Vector3()}}
   const compose = inside.wears(eyes => pass(composing(eyes),composed))
 
@@ -71,16 +71,31 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     renderer.setRenderTarget(into)
     renderer.render(quad,flat)
   }
+  /* Everything that goes by where one looks from. */
+  function through(camera) {
+    suit(camera,renderer)
+    ours(shared.toScreen.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
+    shared.toWorld.value.copy(shared.toScreen.value).invert()
+  }
+  /* What is bright, spread a little further each time. */
+  function bloom(glows, reaches) {
+    const {along, image} = soften.slots, {width, height} = glows[0]
+    run(gather,glows[0])
+    for (const reach of reaches) for (const [from,to,x,y] of [[0,1,reach/width,0],[1,0,0,reach/height]]) {
+      image.value = glows[from].texture
+      along.value.set(x,y)
+      run(soften,glows[to])
+    }
+  }
 
   return {
     simplify(amount) { shared.simple.value = amount },
     // The pieces it is made of, for a picture of another size: see portrait.js.
-    parts:{shared,gather,soften,compose,run},
+    parts:{shared,compose,through,bloom,run},
     own, frame, materials:[gather,compose,lens,soften], last:enlarge,
     set waves(value) { compose.slots.waves.value = value },
     set bow({light, way, at, stands}) { Object.assign(compose.slots,{bow:light, bowWay:way, bowAt:at, bowEnds:stands}) },
     set glare(value) { compose.slots.glare.value = value },
-    steady:true,
     /* The picture has a spare pixel on every side to slide into. */
     get size() { return `${frame.width}×${frame.height}` },
     resize(width, height, across, down) {
@@ -100,7 +115,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       shared.clock.value = time
       shared.centre.value.copy(focus)
       const slide = enlarge.slots.slide.value.set(0,0)
-      if (this.steady && !eye) {
+      if (!eye) {
         const pixel = (camera.top-camera.bottom)/camera.zoom/frame.height
         camera.updateMatrixWorld()
         camera.matrixWorld.extractBasis(right,up,ahead)
@@ -116,9 +131,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       if (eye) shared.simple.value = 1
       shared.eyeAt.value.setFromMatrixPosition(seen.matrixWorld).w = eye ? 1 : 0
       shared.range.value.set(seen.near,seen.far)
-      suit(seen,renderer)
-      ours(shared.toScreen.value.multiplyMatrices(seen.projectionMatrix,seen.matrixWorldInverse),seen)
-      shared.toWorld.value.copy(shared.toScreen.value).invert()
+      through(seen)
       seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
       shared.focus.value = (camera.position.clone().sub(focus).dot(shared.view.value)-camera.near)/(camera.far-camera.near)
       const shadows = renderer.shadowMap.autoUpdate
@@ -137,16 +150,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       renderer.render(scene,seen)
       scene.matrixWorldAutoUpdate = true
       renderer.shadowMap.autoUpdate = false
-      run(gather,glows[0])
-      const {along,image} = soften.slots
-      for (const reach of [1,1.8]) {
-        image.value = glows[0].texture
-        along.value.set(reach/glows[0].width,0)
-        run(soften,glows[1])
-        image.value = glows[1].texture
-        along.value.set(0,reach/glows[0].height)
-        run(soften,glows[0])
-      }
+      bloom(glows,[1,1.8])
       run(compose,finished)
       if (!eye) run(lens,focused)
       enlarge.slots.image.value = (eye ? finished : focused).texture

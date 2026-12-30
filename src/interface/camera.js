@@ -82,10 +82,7 @@ export function watcher({scene, renderer, calm}) {
       focus.lerp(goal,1 - Math.exp(-follow*dt))
       camera.position.copy(focus).add(offset).add(kick)
       // On the doorstep the robot stands aside for the words.
-      if (framing.away) {
-        camera.position.addScaledVector(along(0),-2*framing.x*camera.right/framing.zoom)
-        camera.position.addScaledVector(along(1),-2*framing.y*camera.top/framing.zoom)
-      }
+      if (framing.away) camera.position.addScaledVector(along(1),-2*framing.y*camera.top/framing.zoom)
       kick.multiplyScalar(Math.exp(-9*dt))
       shake = Math.max(0,shake-dt*1.9)
       if (shake) {

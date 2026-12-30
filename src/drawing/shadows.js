@@ -6,7 +6,7 @@ import { mend } from './mend.js'
  * shadow depths, which puts the whole field in the dark. On touch screens the
  * depths are read as plain numbers and compared here instead.
  */
-export const byHand = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+export const byHand = matchMedia('(pointer: coarse)').matches
 
 // The four nearest depths, blended, for the same soft edge as the built-in way.
 const compare = `

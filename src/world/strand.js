@@ -131,7 +131,7 @@ const ready = map => { map.type = HalfFloatType; map.minFilter = map.magFilter =
    are the newest. */
 export function strand(renderer, slots, sizes) {
   const sums = () => remembering(slots,sizes,foam.kind)
-  const pages = (renderer.backend?.isWebGPUBackend ? byComputing : byDrawing)(renderer,sums,sizes.wide,sizes.tall)
+  const pages = (renderer.isWebGPURenderer ? byComputing : byDrawing)(renderer,sums,sizes.wide,sizes.tall)
   foam.wears(pages)
   return pages
 }

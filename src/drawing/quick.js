@@ -21,7 +21,7 @@ const plain = Object3D.prototype.onBeforeRender
 export function quicken(renderer, begins) {
   if (REVISION !== made) return console.error(`quick.js knows three 0.${made}, not 0.${REVISION}, so drawing is slower than it has to be.`)
   const {_nodes:nodes, _bindings:bindings, _geometries:geometries, _pipelines:pipelines, _objects:objects, _attributes:attributes, backend} = renderer
-  const over = !backend.isWebGPUBackend, frame = nodes.nodeFrame, slow = renderer._renderObjectDirect
+  const frame = nodes.nodeFrame, slow = renderer._renderObjectDirect
 
   // The same words get the same number, so something that changes and changes back is known again.
   const numbers = new Map(), number = words => { if (!numbers.has(words)) numbers.set(words,numbers.size); return numbers.get(words) }
@@ -140,7 +140,7 @@ export function quicken(renderer, begins) {
     const {utils} = backend, {contextNode} = renderer
     const again = pass.id === frame.renderId && pass.context === context
     Object.assign(pass,{id:frame.renderId,context,lights,card:backend.get(context),drawn:again ? pass.drawn : 0})
-    const formats = over ? [] : [utils.getSampleCountRenderContext(context),utils.getCurrentColorSpace(context),utils.getCurrentColorFormats(context),utils.getCurrentDepthStencilFormat(context)]
+    const formats = [utils.getSampleCountRenderContext(context),utils.getCurrentColorSpace(context),utils.getCurrentColorFormats(context),utils.getCurrentDepthStencilFormat(context)]
     pass.turn = number(['pass',nodes.getCacheKey(scene,lights),contextNode.id,contextNode.version,renderer.shadowMap.type,...formats].join())
     pass.shelf = shelves.get(context)
     if (!pass.shelf) shelves.set(context,pass.shelf = {things:new WeakMap(),row:[]})
@@ -180,7 +180,7 @@ export function quicken(renderer, begins) {
       else known.shared.push(sharedOf(group))
     }
     // What the card is told to draw it. Whatever is out of the ordinary three tells it.
-    known.usual = !over && !object.isBatchedMesh && !object.occlusionTest && material.blending !== CustomBlending && !geometry.indirect
+    known.usual = !object.isBatchedMesh && !object.occlusionTest && material.blending !== CustomBlending && !geometry.indirect
     known.pipe = backend.get(thing.pipeline)
     known.sets = known.groups.map(group => backend.get(group))
     known.shapes = thing.getVertexBuffers()

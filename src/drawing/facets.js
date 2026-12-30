@@ -9,12 +9,12 @@ const a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(),
 export function facets(dice = Math.random) {
   const position = [], normal = [], color = [], sway = []
   const tones = [new THREE.Color(),new THREE.Color(),new THREE.Color()]
-  let hue = ['#ffffff'], bend = 0, lift = 0, uneven = 0
+  let hue = '#ffffff', bend = 0, lift = 0, uneven = 0
   const api = {
     /* What the next faces are like. bend is their sway, negative for wood;
        lift turns their light upward; uneven varies them a little. */
     paint(colour, {sway = bend, up = 0, vary = 0} = {}) {
-      hue = [colour]; bend = sway; lift = up; uneven = vary
+      hue = colour; bend = sway; lift = up; uneven = vary
       return api
     },
     /* One triangle. `from` is a point it must face away from. */
@@ -25,7 +25,7 @@ export function facets(dice = Math.random) {
         if (n.dot(out) < 0) { [q,r] = [r,q]; n.negate(); if (colors) colors = [colors[0],colors[2],colors[1]] }
       }
       const shade = 1+uneven*(dice()*2-1)
-      tones.forEach((tone,i) => tone.set(colors ? colors[i] : hue[0]).multiplyScalar(shade))
+      tones.forEach((tone,i) => tone.set(colors ? colors[i] : hue).multiplyScalar(shade))
       const put = (list,order,flip) => {
         const y = lift && n.y*flip < 0 ? -flip : flip
         out.copy(n).multiplyScalar(y)

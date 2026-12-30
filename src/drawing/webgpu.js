@@ -3,7 +3,7 @@ import { NodeMaterial, WebGPURenderer } from 'three/webgpu'
 import { Fn, pointUV, positionLocal, screenSize, shadow, varyingProperty, vec2, vertexIndex } from 'three/tsl'
 import { wide } from './nodes.js'
 import { casting } from '../shading/read.js'
-import { byHand, shadowType } from './shadows.js'
+import { byHand } from './shadows.js'
 import { quicken } from './quick.js'
 import { mend } from './mend.js'
 
@@ -60,8 +60,6 @@ export async function webgpu() {
   const renderer = new WebGPURenderer({antialias:false,depth:false})
   // Our own last pass turns the colors into what a screen wants.
   renderer.outputColorSpace = LinearSRGBColorSpace
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = shadowType
   // The first few say it all.
   const wrong = window.wrong = []
   await renderer.init()
@@ -78,7 +76,7 @@ export async function webgpu() {
   }
   const lost = renderer.onDeviceLost
   renderer.onDeviceLost = info => { lost.call(renderer,info); leave() }
-  if (renderer.backend.device) renderer.backend.device.onuncapturederror = ({error}) => { if (error instanceof GPUOutOfMemoryError) leave(); if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
+  renderer.backend.device.onuncapturederror = ({error}) => { if (error instanceof GPUOutOfMemoryError) leave(); if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
 
   // Like the other renderer: into `given`, from the bottom row up.
   const read = renderer.readRenderTargetPixelsAsync
@@ -208,9 +206,7 @@ function further(backend) {
     draw.call(this,thing,info);
     [vertex,instance] = nowhere
   }
-  for (const {prototype} of [GPURenderPassEncoder,GPURenderBundleEncoder]) {
-    const {drawIndexed} = prototype
-    prototype.drawIndexed = function (count, instances, first, base = 0, from = 0) { drawIndexed.call(this,count,instances,first,base+vertex,from+instance) }
-  }
+  const {prototype} = GPURenderPassEncoder, {drawIndexed} = prototype
+  prototype.drawIndexed = function (count, instances, first, base = 0, from = 0) { drawIndexed.call(this,count,instances,first,base+vertex,from+instance) }
   return beginOf
 }

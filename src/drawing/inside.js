@@ -136,28 +136,28 @@ export const inside = {
         await within(Promise.all(all),20)
       } else {
         const {programs} = renderer.info, known = new Set(programs), bare = new THREE.Scene()
-        const compile = (thing, camera, scene, into) => {
+        const compile = (thing, scene, into) => {
           renderer.setRenderTarget(into)
           renderer.compile(thing,camera,scene)
           renderer.setRenderTarget(null)
         }
         for (const thing of views.values()) {
-          dressed(thing,() => compile(thing,camera,scene,post.frame))
+          dressed(thing,() => compile(thing,scene,post.frame))
           await turn()
         }
         // Mostly the same ones again for the water, but not all of them.
         for (const [i,thing] of [...waters.values()].entries()) {
-          dressed(thing,() => compile(thing,camera,scene,post.own.around))
+          dressed(thing,() => compile(thing,scene,post.own.around))
           if (i%4 === 3) await turn()
         }
         // What is done to the whole picture has no light on it and no fog.
         for (const material of passes) {
-          compile(new THREE.Mesh(new THREE.PlaneGeometry(2,2),toHim(material)),camera,bare,post.frame)
+          compile(new THREE.Mesh(new THREE.PlaneGeometry(2,2),toHim(material)),bare,post.frame)
           await turn()
         }
         for (const {shade} of more) if (shade) {
           // There is no fog in a shadow.
-          compile(shade,camera,Object.create(scene,{fog:{value:null}}),post.frame)
+          compile(shade,Object.create(scene,{fog:{value:null}}),post.frame)
           await turn()
         }
         const fresh = programs.filter(program => !known.has(program)), asked = performance.now()

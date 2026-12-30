@@ -135,8 +135,8 @@ obstacles.push(plank.core,...buried.obstacles,...large)
 door.loaded('place',0.8)
 await breath()
 const player = new THREE.Vector3(0,0,4)
-focus.copy(player).setY(height(player.x,player.z) + .82)
-const flock = butterflies(scene,flowers,obstacles,new THREE.Vector3(0,0,4),life)
+watcher.settle(player,height(player.x,player.z))
+const flock = butterflies(scene,flowers,obstacles,player,life)
 const glowing = fireflies(scene,light.uniforms,flock.flock,coarse,life)
 const dust = pollen(scene)
 const sparks = embers(scene)
@@ -245,7 +245,7 @@ function nameToggle() {
 }
 toggle.addEventListener('click', () => { light.toggle(); nameToggle(); toggle.blur(); listen.dusk(light.dark) })
 nameToggle()
-const panel = panels({eyes, prepare:() => { if (shown > 3) eyes.prepare().catch(() => {}) }, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, gusts, edge, toggle, resize, mind:() => mind,
+const panel = panels({eyes, prepare:() => { if (shown > 3) eyes.prepare().catch(() => {}) }, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, gusts, edge, resize, mind:() => mind,
   // Nothing else goes on meanwhile, or it would be measured too, and the detail would go down.
   async measure(told) {
     if (shown < 4) throw new Error('still loading')
@@ -303,9 +303,9 @@ function eyeAt() {
   const eye = at(0,0), side = at(-.2465,0), low = at(0,-.2465)
   return {...eye, across:{x:side.x-eye.x, y:side.y-eye.y}, down:{x:low.x-eye.x, y:low.y-eye.y}}
 }
-// How long the shore has been waiting for its turn.
 const paint = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, dim:eyes.drowsy})
 const draw = () => coming ? coming.draw(paint) : paint()
+// How long the shore has been waiting for its turn.
 let ebb = 0
 // As much of the coast as can still be made out through his eye.
 const strand = new THREE.Box3()

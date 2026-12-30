@@ -13,7 +13,7 @@ async function strong() {
 }
 
 /* Whether it is WebGPU that draws. */
-export let onGPU = false
+let onGPU = false
 const plain = () => import('./webgl.js').then(({webgl}) => webgl)
 async function choose() {
   onGPU = !new URLSearchParams(location.search).has('webgl') && await strong()
@@ -28,7 +28,6 @@ export async function renderers() {
   // It may promise much and then not start.
   try { return await make() } catch (error) {
     console.error(error)
-    onGPU = false
     return (await plain())()
   }
 }
