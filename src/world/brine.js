@@ -3,7 +3,7 @@ import { Discard, Fn, If, abs, attribute, cameraPosition, cameraProjectionMatrix
 import { field } from '../drawing/stencil.js'
 import { dice, soft } from '../shading/dice.js'
 import { dimplesAt } from '../shading/drops.js'
-import { foamOnSea } from '../shading/foam.js'
+import { apart, drawnOut, foamOnSea } from '../shading/foam.js'
 import { flat, fogging } from '../shading/fog.js'
 import { heavens } from '../shading/heavens.js'
 import { bankAt } from '../shading/land.js'
@@ -186,7 +186,7 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
 
     // Foam rides on top, sliding up the sand with the sheet it lies on.
     const froth = memory.z.toVar(), ride = vec2(spot).toVar(), air = float(0).toVar(), drawn = float(0).toVar()
-    If(within,() => { const {y, z, w} = see(printMap,q).toVar(); ride.x.subAssign(y); air.assign(z); drawn.assign(w) })
+    If(within,() => { const {y, z, w} = see(printMap,q).toVar(); ride.subAssign(vec2(y,w)); air.assign(z); drawn.assign(drawnOut(y,see(printMap,q.sub(vec2(apart/(strip.to-strip.from),0))).y)) })
     const form = min(0,roller.y).mul(1.5).add(.82).add(min(.2,max(0,roller.x.sub(.25))).mul(.5)).toVar()
     const raft = foamOnSea(spot,s,edge,froth,air,crest,seaTime,ride,form,drawn).toVar(), dab = raft.x, tone = raft.y
     // Too far off to draw one by one, they run together into a paler sea and do not flicker.

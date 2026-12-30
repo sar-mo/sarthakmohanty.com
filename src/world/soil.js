@@ -1,7 +1,7 @@
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { Fn, If, Loop, abs, add, all, atan, clamp, cos, dot, exp, float, floor, fract, length, lessThan, mat2, max, min, mix, mul, normalize, output, positionGeometry, pow, property, sin, smoothstep, step, sub, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { burning } from '../shading/burn.js'
-import { foamOnSand } from '../shading/foam.js'
+import { apart, drawnOut, foamOnSand } from '../shading/foam.js'
 import { graining } from '../shading/grain.js'
 import { bankAt, edge as reach, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt, offshore } from '../shading/land.js'
 import { inStrip, onStrip, running, worn } from '../shading/marks.js'
@@ -45,7 +45,7 @@ export function soilMaterial(options, slots, eyes) {
     // Each kind of ground is only worked out where some of it shows.
     const sandy = bed.x.toVar(), side = bed.y.toVar()
     const froth = float(0).toVar()
-    const come = float(0).toVar(), drawn = float(0).toVar()
+    const come = vec2(0).toVar(), drawn = float(0).toVar()
     const damp = float(0).toVar()
     const bare = float(1).toVar()
     const cover_ = float(0).toVar()
@@ -112,8 +112,8 @@ export function soilMaterial(options, slots, eyes) {
         const e = vec2(.045).toVar()
         const marked = see(printMap,q).toVar()
         const print = marked.x.toVar()
-        come.assign(marked.y)
-        drawn.assign(marked.w)
+        come.assign(marked.yw)
+        If(froth.greaterThan(.02),() => { drawn.assign(drawnOut(marked.y,see(printMap,onStrip(p.add(vec2(apart,0)))).y)) })
         const lean = vec2(see(printMap,onStrip(p.add(vec2(e.x,0)))).x.sub(print),see(printMap,onStrip(p.add(vec2(0,e.y)))).x.sub(print)).toVar()
         grit.mulAssign(clamp(sub(1,dot(lean,normalize(toSun.xz.add(vec2(.0001)))).mul(mix(.75,.35,night))).add(min(print,0).mul(.2)),.5,1.35))
       })
@@ -229,7 +229,7 @@ export function soilMaterial(options, slots, eyes) {
     soilTone.assign(mix(soilTone,vec3(.075,.062,.045),min(wet,puddle).mul(.4)))
     // What the wash leaves behind on the sand.
     If(froth.greaterThan(.02).and(seaward(p).lessThan(.3)),() => {
-      const raft = foamOnSand(p.sub(vec2(come,0)),froth,drawn).toVar()
+      const raft = foamOnSand(p.sub(come),froth,drawn).toVar()
       soilTone.assign(mix(soilTone,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x))
     })
     If(puddle.mul(wet).mul(fire.w).greaterThan(.01),() => {

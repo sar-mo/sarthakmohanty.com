@@ -1,5 +1,5 @@
 import { Color, HalfFloatType, LinearFilter, Mesh, NoBlending, NodeMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, StorageTexture } from 'three/webgpu'
-import { Continue, Fn, If, Loop, abs, clamp, cos, dot, exp, globalId, ivec2, length, mat2, max, min, mix, mul, outputStruct, positionGeometry, select, sin, smoothstep, step, struct, sub, texture, textureStore, uint, uniform, uv, vec2, vec4 } from 'three/tsl'
+import { Continue, Fn, If, Loop, abs, clamp, cos, dot, exp, float, globalId, ivec2, length, mat2, max, min, mix, mul, outputStruct, positionGeometry, select, sin, smoothstep, step, struct, sub, texture, textureStore, uint, uniform, uv, vec2, vec4 } from 'three/tsl'
 import { soft } from '../shading/dice.js'
 import { tongues } from '../shading/foam.js'
 import { shoreline } from '../shading/land.js'
@@ -41,7 +41,17 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const closing = clamp(move.mul(pull(s.add(.12)).sub(pull(s.sub(.12)))).div(.24),-.7,1.5).mul(select(covered,1,0)).toVar()
     drag.addAssign(mul(.5,smoothstep(.1,.35,wave.x)).mul(smoothstep(-.4,1.8,s)))
     const here = see(was,at).toVar()
-    const from = at.add(vec2(drag.mul(dt).div(span),0)).toVar()
+    // It goes sideways too: off the tongues of the wash into the hollows between them, away from a wave that
+    // comes at a slant, and round and round where it is stirred, which winds the foam into hooks and curls.
+    const aside = float(0).toVar()
+    If(covered.and(s.lessThan(6)),() => {
+      const stirred = min(1,see(marks,at).z.add(abs(move).mul(.35))).toVar()
+      const a = z.mul(3.1).add(sin(x.mul(1.7).add(seaTime.mul(.3))).mul(.9)).toVar(), c = x.mul(3.4).add(sin(z.mul(1.3).sub(seaTime.mul(.23))).mul(1.1)).toVar()
+      drag.subAssign(sin(a).mul(cos(c)).mul(stirred).mul(.45))
+      aside.assign(cos(a).mul(sin(c)).mul(stirred).mul(.45).sub(clamp(surgeSlope(place).y,-.6,.6)))
+      aside.addAssign(edge.sub(washAt(z.add(.3),seaTime).add(surgeAt(place.add(vec2(0,.3))).y)).mul(1.6).mul(sub(1,smoothstep(.4,1.8,s))))
+    })
+    const from = at.add(vec2(drag.mul(dt).div(span),aside.mul(dt).div(-2*strip.along))).toVar()
     const foam = see(was,from).z.toVar()
     // It spreads a little as it goes, more along the beach than across it.
     const beside = see(was,from.add(across)).z.add(see(was,from.sub(across)).z).toVar(), along = see(was,from.add(along_)).z.add(see(was,from.sub(along_)).z).toVar()
@@ -69,15 +79,17 @@ function remembering(slots, {strip, cell, wide, tall}) {
     wet.assign(max(wet,smoothstep(-1.4,.9,b).mul(.5)))
 
     // Thick foam falls in on itself soon, and what is left of it holds on. Some patches go long before others.
-    const going = mix(.07,.75,smoothstep(.42,.8,foam)).mul(soft(vec2(x.sub(see(marks,from).y),z).mul(vec2(.8,.55))).mul(1.7).add(.35))
-    foam.assign(max(0,min(1,foam.mul(exp(dt.mul(closing.mul(.6).sub(select(covered,going,.5)))))).sub(dt.mul(.05))))
+    const going = mix(.07,.75,smoothstep(.42,.8,foam)).mul(soft(vec2(x.sub(see(marks,from).y),z).mul(vec2(.8,.55))).mul(1.7).add(.35)).toVar()
+    // Here and there it holds on to the sand: it stays as the last thin water runs out from under it, and
+    // lies there until the next wave. Everywhere else it sinks in at once.
+    const holds = smoothstep(.4,.6,soft(place.mul(vec2(1.1,.8)).add(7))).toVar()
+    going.mulAssign(sub(1,holds.mul(.85).mul(sub(1,smoothstep(.2,1.1,over)))))
+    foam.assign(max(0,min(1,foam.mul(exp(dt.mul(closing.mul(.6).sub(select(covered,going,mix(.95,.12,holds))))))).sub(dt.mul(.05))))
     // A wave that goes over takes air down with it, which comes up for a while after it has gone by.
     const air = see(marks,from).z.mul(exp(dt.mul(-1.1))).toVar()
     // Squeezed together, by a wave that meets one running back or catches up with one, it boils up again.
     air.assign(min(1,air.add(max(0,closing).mul(foam).mul(dt).mul(1.4))))
     foam.addAssign(air.mul(dt).mul(.5).mul(sub(1,foam)))
-    // Running back draws it out, and running up pushes it together again.
-    const drawn = clamp(see(marks,from).w.add(select(covered,max(0,move.negate()).mul(1.1).sub(max(0,move).mul(.8)).sub(.12),0).mul(sub(1,smoothstep(1.6,3.4,s))).mul(dt)),0,1).toVar()
     const patchy = mul(.5,sin(z.mul(1.3).add(wave.z.mul(9)).add(mul(.8,sin(z.mul(.53)))))).mul(sin(z.mul(.71).sub(wave.z.mul(5)))).add(.5).toVar()
     const broken = sub(1,smoothstep(1.7,3.3,s)).mul(smoothstep(.05,.4,wave.z)).mul(smoothstep(0,.12,wave.y)).mul(exp(wave.y.negate().mul(1.5))).toVar()
     foam.assign(max(foam,broken.mul(mix(.5,1,patchy)).mul(select(covered,1,0))))
@@ -86,7 +98,6 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const falling = smoothstep(-.015,.015,wave.x.sub(mix(.17,.37,smoothstep(1.6,4.4,s.add(patchy))))).mul(smoothstep(.1,.5,s)).toVar()
     foam.assign(max(foam,falling))
     air.assign(max(air,falling))
-    drawn.mulAssign(sub(1,falling))
     foam.assign(max(foam,smoothstep(.8,1.5,steep).mul(smoothstep(.1,.25,surge.x)).mul(smoothstep(0,.6,s)).mul(mix(.25,.6,patchy))))
     const front = select(covered,exp(over.negate().mul(2.6)),0).toVar()
     foam.assign(max(foam,front.mul(select(move.greaterThan(0),mix(.62,1,patchy).mul(smoothstep(.1,.7,move)),0))))
@@ -121,17 +132,17 @@ function remembering(slots, {strip, cell, wide, tall}) {
     })
     // How far the water here has come. It is forgotten where nobody would see: where there is no foam,
     // or nothing but foam. At the front it is asked of the water just behind, never of the dry sand.
-    const travelled = (...to) => see(marks,to.reduce((sum, one) => sum.add(one))).y
-    const behind = vec2(max(from.x,at.x.add(1.5/wide).sub(s.add(before).div(span))),at.y)
-    const come = select(covered,travelled(select(s.add(before).lessThan(cell*1.5),behind,from)).add(drag.mul(dt)),travelled(at)).toVar()
-    // Two places side by side go nearly as far as each other, or what lies there is pulled askew.
+    const travelled = (...to) => see(marks,to.reduce((sum, one) => sum.add(one))).yw
+    const behind = vec2(max(from.x,at.x.add(1.5/wide).sub(s.add(before).div(span))),from.y)
+    const come = select(covered,travelled(select(s.add(before).lessThan(cell*1.5),behind,from)).add(vec2(drag,aside).mul(dt)),travelled(at)).toVar()
+    // Two places side by side go nearly as far down the beach as each other, or what lies there is pulled askew.
     const beyond = vec2(0,.45/(strip.along*2))
-    come.assign(mix(come,travelled(from,beyond).add(travelled(from,beyond.negate())).mul(.5),select(covered,min(.6,dt.mul(24)),0)))
+    come.x.assign(mix(come.x,travelled(from,beyond).x.add(travelled(from,beyond.negate()).x).mul(.5),select(covered,min(.6,dt.mul(24)),0)))
     // Evened out, or any pattern laid by it would swell and close into rings.
     const wide_ = across.mul(4), long = along_.mul(4)
-    come.assign(mix(come,travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),min(.2,dt.mul(6)).mul(smoothstep(.3,1,over))))
+    come.assign(mix(come,travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),min(.2,dt.mul(6)).mul(smoothstep(.3,1,over)).mul(vec2(1,.35))))
     come.mulAssign(exp(dt.negate().mul(sub(1,smoothstep(0,.06,foam)).mul(2.5).add(.1).add(mul(.9,smoothstep(.8,1,foam)).mul(smoothstep(1,2,s))))))
-    return [vec4(level,rise,foam,wet),vec4(print,come,air,drawn)]
+    return [vec4(level,rise,foam,wet),vec4(print,come.x,air,come.y)]
   }
 }
 

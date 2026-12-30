@@ -54,7 +54,7 @@ const threads = Fn(([at, amount, air, form, drawn, time]) => {
   // What is only a hair wide is gone.
   web.subAssign(smoothstep(.45,.75,worn).mul(.09))
   // Drawn out, it parts lengthways.
-  web.subAssign(smoothstep(.42,.72,soft(vec2(p.x.mul(.4),p.y.mul(2.7)).add(90))).mul(drawn).mul(.75))
+  web.subAssign(smoothstep(.42,.72,soft(vec2(p.x.mul(.4),p.y.mul(2.7)).add(90))).mul(drawn).mul(.5))
   If(web.lessThan(0),() => { return vec3(0,0,select(web.greaterThan(-.16),worn.mul(.6).oneMinus().mul(.2),0)) })
   // Where it is thick the holes have sides to them, and it is painted along the wave in long strokes.
   const side = select(web.lessThan(.1).and(worn.lessThan(.55)),.4,0), stroke = soft(at.mul(vec2(3.4,.8)).add(20)).mul(.65).add(soft(at.mul(vec2(8,2.1)).add(50)).mul(.35)).sub(.5)
@@ -65,6 +65,11 @@ const threads = Fn(([at, amount, air, form, drawn, time]) => {
   })
   return vec3(1,tones(light),0)
 },{at:'vec2',amount:'float',air:'float',form:'float',drawn:'float',time:'float',return:'vec3'})
+
+// How far it is drawn out: `come` is how far the water here has come up the beach, and `higher` how far it
+// has so much further up. What has gone back less than what lies below it is stretched.
+export const apart = .3
+export const drawnOut = (come, higher) => smoothstep(.12,.6,higher.sub(come).div(apart))
 
 // The front of anything that runs forward is a row of round tongues, some ahead of others. How far
 // back from the furthest any of it can be the edge is here, from 0 to 1.
