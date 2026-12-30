@@ -24,7 +24,7 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
       }
       return false
     }
-    return [-.4,0,.4].filter(side => obstacles.some(thing => hides(thing,side))).length < 2 && !shaded(point)
+    return [-.4,0,.4].filter(side => !obstacles.every(thing => !hides(thing,side))).length < 2 && !shaded(point)
   }
   // The hibiscus is wider than the part of it he can bump into.
   const shaded = point => {

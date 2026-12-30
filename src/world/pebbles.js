@@ -54,7 +54,7 @@ export function pebbles(zoo, obstacles, random = Math.random) {
   const api = {
     stones, pile, placed, seat,
     /* For anyone who can choose where to walk. */
-    room:post(pile,.25),
+    room:post(pile,.25,pile.y+.8),
     /* The next one the tower needs, if it is close enough to bother with. */
     next(point) {
       // Each size has its place, so a gap has to be filled in order.
