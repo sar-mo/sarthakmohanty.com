@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { picture } from '../drawing/picture.js'
 import { grown } from './zoo.js'
 
 /*
@@ -37,10 +38,10 @@ export function gauze(scene, most = 40, vertices = 600) {
       }
     },
     /* After the zoo, which works out where they all are. */
-    update(focus, reach) {
+    update() {
       mesh.visible = false
       for (const {root,joint,pane,id} of panes) {
-        const on = root.visible && joint.visible && Math.abs(root.position.x-focus.x) < reach && Math.abs(root.position.z-focus.z) < reach*1.7
+        const on = root.visible && joint.visible && picture.sees(root.position)
         if (mesh.getVisibleAt(id) !== on) mesh.setVisibleAt(id,on)
         if (!on) continue
         mesh.setMatrixAt(id,grown.of(pane,root.position))

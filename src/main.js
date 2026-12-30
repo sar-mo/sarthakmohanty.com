@@ -27,6 +27,7 @@ import { dandelions } from './plants/dandelions.js'
 import { grass } from './plants/grass.js'
 import { meadow, post as roundPost, rockCollision } from './plants/meadow.js'
 import { nearing } from './plants/near.js'
+import { picture } from './drawing/picture.js'
 import { pads, tree } from './plants/tree.js'
 import { alive } from './robot/alive.js'
 import { cable } from './robot/cable.js'
@@ -317,15 +318,15 @@ function eyeAt() {
   return {...eye, across:{x:side.x-eye.x, y:side.y-eye.y}, down:{x:low.x-eye.x, y:low.y-eye.y}}
 }
 // How long the shore has been waiting for its turn.
-const picture = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, dim:eyes.drowsy})
-const draw = () => coming ? coming.draw(picture) : picture()
+const paint = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, dim:eyes.drowsy})
+const draw = () => coming ? coming.draw(paint) : paint()
 let ebb = 0
 // The whole coast near him, and whether any of it is in front of his eyes.
-const strand = new THREE.Box3(), inFront = new THREE.Frustum(), through = new THREE.Matrix4()
-function coastSeen({projectionMatrix, matrixWorldInverse}, reach = 34) {
+const strand = new THREE.Box3()
+function coastSeen(reach = 34) {
   strand.min.set(-26-reach,-2,focus.z-reach)
   strand.max.set(-8,3,focus.z+reach)
-  return inFront.setFromProjectionMatrix(through.multiplyMatrices(projectionMatrix,matrixWorldInverse)).intersectsBox(strand)
+  return picture.meets(strand)
 }
 function frame(now) {
   // Some phones ask for 120 pictures a second, and get hot in the hand making them.
@@ -387,10 +388,8 @@ function frame(now) {
   burn.uniforms.blastAge.value += dt
   sparks.update(dt)
   bendFlowers(dt)
-  const wide = eyes.on ? 60 : camera.right/Math.min(1,glance.zoom)*1.1+3
-  loose.update(focus,wide)
   grown.size = coming?.size ?? 1
-  wild?.update(dt,time,focus,wide,eyes.on ? 45 : 0)
+  wild?.update(dt,time,eyes.on ? 45 : 0)
   dust.update(dt)
 
   // Where it is all seen from.
@@ -421,6 +420,9 @@ function frame(now) {
   }
   nearing.look(eyes.on && !eyes.drowsy && head ? eyes.camera : null,dt)
   fit(eyes.on && head ? eyes.camera.position : null)
+  picture.look(eyes.on && head ? eyes.camera : camera)
+  loose.update()
+  wild?.show()
   fire.update(dt,head,firing && driven,eyes.on ? eyes.camera : null)
   // The hum of it winding up lifts every head for a moment before the shot.
   if (fire.charge > .3 && !hummed && !fire.locked) { hummed = true; life.startle(player,9,'hum',.42) }
@@ -445,14 +447,14 @@ function frame(now) {
     setTimeout(listen.prepare,100)
   }
   // With his back to all of it nobody sees what the open water does.
-  if (eyes.on ? player.x <= -8 || coastSeen(eyes.camera,600) : sea.always || player.x < -4) sea.roll()
+  if (eyes.on ? player.x <= -8 || coastSeen(600) : sea.always || player.x < -4) sea.roll()
   // How much of the coast the camera takes in, looking down it at a slant. What the water does to
   // the sand is too fine to see from the far side of the meadow, and a phone works it out some
   // 30 times a second. With his back to it, a few times a second keeps it going until he turns
   // round, as long as he is not leaving footprints in it.
   if (eyes.on ? player.x < 6 : sea.always || player.x < -4) {
     ebb += dt
-    if (ebb > (eyes.on && player.x > -8 && !coastSeen(eyes.camera) ? .12 : coarse ? .03 : 0)) {
+    if (ebb > (eyes.on && player.x > -8 && !coastSeen() ? .12 : coarse ? .03 : 0)) {
       const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1
       shore.render(renderer,ebb,focus.z,reach)
       foam.render(renderer,ebb,focus,reach)

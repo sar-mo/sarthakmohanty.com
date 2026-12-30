@@ -287,7 +287,7 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
         }
       }
     }
-    zoo.update(robot.position,22)
+    zoo.update()
   }
 
   // Already out there when you arrive, going about it all over the field.
