@@ -82,7 +82,7 @@ function toadstool() {
 }
 
 /* One old tree on its own small rise, with everything that lives beneath it. */
-export function tree(scene, sky, view, coarse, random = Math.random) {
+export function tree(scene, sky, view, coarse, life, random = Math.random) {
   let seed = 4021
   const fixed = () => (seed = seed*16807%2147483647)/2147483647
   const span = (a,b) => a+fixed()*(b-a)
@@ -410,12 +410,13 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     },
     /* Where the wood that was at this height has swayed to. */
     shift(y, target) { return target.set(trunk.x,0,trunk.y).multiplyScalar((Math.max(0,y)/tall)**2) },
-    /* Something hit the trunk. */
+    /* Something hit the trunk. Whoever sits in it or near it feels that. */
     bump(x, z, force = 1) {
       trunk.vx += x*force*1.05
       trunk.vy += z*force*1.05
       uniforms.rattle.value = Math.min(1,force*.8)
       for (let i = 0; i < 44*force; i++) due.push({wait:between(.05,1.3)**1.4,pad:anyone()})
+      life.startle(base,1+6*force,'thump',.15+.6*Math.min(1,force))
       this.shaken?.(force)
     },
     /* Let one go directly above a spot. */

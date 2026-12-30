@@ -48,7 +48,6 @@ export function poking({burn, flowers, clocks, flock, life, oak, plank, puddles,
     if (before(oak.crown) && past(oak.crown) < 2.1 && (inside || at.z < oak.base.z+1.5)) {
       // Up in the leaves, and a few come down.
       oak.bump(way.x*.4,way.z*.4,.16)
-      life.startle(oak.base,2.5,null,.3)
       return off(oak.crown)
     }
     if (inside && far > reach) return met

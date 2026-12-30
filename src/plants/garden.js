@@ -318,6 +318,7 @@ export function garden(world) {
       const {at} = scarecrow, side = way.x*(from.z-at.z)-way.z*(from.x-at.x)
       scarecrow.knock((side < 0 ? -1 : 1)*(3+7*force))
       say?.creak?.(at)
+      life?.startle(at,3+5*force,'thump',.3+.6*force)
       return true
     }})
   obstacles.push(scarecrow.obstacle)

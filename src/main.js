@@ -113,7 +113,7 @@ door.loaded('place',0.3)
 await breath()
 const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms,burn)
 const {move, obstacles, footing} = rockCollision(rocks)
-const oak = tree(scene,light.uniforms,view,coarse)
+const oak = tree(scene,light.uniforms,view,coarse,life)
 obstacles.push(oak.obstacle)
 // Dead things that move are drawn the way animals are, all in one go.
 const loose = menagerie(scene,{parts:11,vertices:1100,material:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,...solid})})
@@ -181,9 +181,10 @@ const robot = driving({
   onEdge(point) { mind.bonk(point); eyes.knock(direction.x,direction.z,1); listen.say('startled',player,4) },
   onCollide(thing, force) {
     eyes.knock(direction.x,direction.z,force)
-    if (!thing.bumped?.(direction,force,player)) listen.knock(force,thing.center)
-    // Everyone nearby feels it, and whoever is sitting up there more than most.
-    life.startle(thing.center,3+5*force,'thump',.3+.6*force)
+    if (!thing.bumped?.(direction,force,player)) {
+      listen.knock(force,thing.center)
+      life.startle(thing.center,3+5*force,'thump',.3+.6*force)
+    }
     if (force > .5) watcher.jolt(.22*force,direction.x*.08,direction.z*.08)
   }
 })
@@ -344,7 +345,7 @@ function frame(now) {
   flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 ? null : mind.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
   blow(dt)
   strokes.update(dt,time,focus,gusts)
-  if (driven && robot.pacing > 1.5) for (const foot of feet()) stones.disturb(foot,.38,direction.x,direction.z,3)
+  if (robot.pacing > 1.5) for (const foot of feet()) stones.disturb(foot,.38,robot.going.x/robot.pacing,robot.going.z/robot.pacing,3)
   stones.update(dt)
   if (gusts.blowing && stones.placed() > 3 && gusts.at(stones.pile) > .8 && Math.random() < dt*.5) stones.topple()
   clocks.update(dt,time,feet(),robot.going,gusts)
@@ -426,7 +427,7 @@ function frame(now) {
   // the sand is too fine to see from the far side of the meadow, and a phone works it out some
   // 30 times a second. With his back to it, a few times a second keeps it going until he turns
   // round, as long as he is not leaving footprints in it.
-  if (player.x < (eyes.on ? 6 : -4) || sea.seen && !eyes.on) {
+  if (eyes.on ? player.x < 6 : sea.seen) {
     ebb += dt
     if (ebb > (eyes.on && player.x > -8 && !coastNear() ? .12 : coarse ? .03 : 0)) {
       const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1

@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { bank, flood, grove, height, path, pools, reclaimed, run, sand, shade, surface, tide, tread, verge, wet } from '../world/terrain.js'
 import { cropped, posts, within } from '../plants/plot.js'
-import { boulders } from '../plants/meadow.js'
 import { roomAt } from '../world/solids.js'
 import { nearing } from '../plants/near.js'
 import { recall, keep } from '../keep.js'
@@ -74,10 +73,12 @@ const braced = {pitch:.7, crouch:.45, nod:.35, tail:-.35, fan:.4}
 // Too busy for company: startled, bathing, or with something in the beak.
 const occupied = new Set(['fly','call','guard','alarm','bathe','shake','give','tug','weave','mould','brood','flee'])
 
+const aloft = new Set(['fly','call','drop'])
+
 export function songbirds(world) {
   const {zoo, oak, life, robot, puddles, sparks, sky, plank, scene, obstacles, wind, camera, view} = world
   const home = nest(world), bugs = worms(world)
-  const sway = new THREE.Vector3(), spot = new THREE.Vector3(), ahead = new THREE.Vector3(), beak = new THREE.Vector3()
+  const sway = new THREE.Vector3(), spot = new THREE.Vector3(), held = new THREE.Vector3(), ahead = new THREE.Vector3(), beak = new THREE.Vector3()
   const water = new THREE.Color(), east = new THREE.Vector3(1,0,0), south = new THREE.Vector3(0,0,1), up = new THREE.Vector3(0,1,0)
   let trust = recall('trust',0), clock = 0, still = 0, gull = null
 
@@ -151,13 +152,12 @@ export function songbirds(world) {
   function tops() {
     const rocks = scene.getObjectByName('rocks')
     if (!rocks) return
-    const spots = [...obstacles.filter(o => o.radius > .24).map(o => ({x:o.center.x,y:0,z:o.center.z,o})),
-      ...boulders.filter(({r}) => r > .42).map(({x,z}) => ({x,y:0,z}))]
+    const spots = obstacles.map(o => ({x:o.center.x,y:0,z:o.center.z,o}))
     const high = extent(rocks,spots,east,south,up)
     spots.forEach(({x,z,o}, i) => {
       const y = high[i]
       if (y < height(x,z)+.3) return
-      if (o) o.top = y
+      o.top = y
       places.push({key:'rock'+i, kind:'rock', at:out => out.set(x,y,z)})
     })
   }
@@ -365,8 +365,7 @@ export function songbirds(world) {
         if (s.air) return true
         land(b,s.to)
         return true
-      },
-      end(b) { b.flying = false }
+      }
     },
     hop:{
       start(b, s) { b.hop = -1; b.rest = between(0,.15); b.n = s.max ?? 14 },
@@ -747,6 +746,7 @@ export function songbirds(world) {
     b.wide = 0
     b.up = 0
     b.on = to
+    b.flying = false
     if (to.spur) to.spur.fall += 1.1
     to.sit?.(.3,b.at.x > b.from.x ? .7 : -.7,.2)
     if (to.kind === 'swing') plank.nudge(.42)
@@ -762,7 +762,7 @@ export function songbirds(world) {
       b.look = .2+between(0,1.05)**2
       b.tilt = chance(.28) ? between(-.6,.6) : 0
       b.nod = between(-.15,.18)
-      const other = chance(.5) ? null : chance(.45) ? b.mate.life : chance(.5) ? {at:robot.at} : life.near(b.at,7,null,b.life,({shown = true}) => shown)
+      const other = chance(.5) ? null : chance(.45) ? b.mate.life : chance(.5) ? {at:robot.at} : life.near(b.at,7,null,b.life)
       const want = other ? wrap(Math.atan2(other.at.x-b.at.x,other.at.z-b.at.z)-b.yaw) : between(-1.5,1.5)
       b.turn = clamp(want,-1.45,1.45)
       // To look further round it turns with a little hop.
@@ -1040,7 +1040,6 @@ export function songbirds(world) {
         if (way) { b.alert = Math.min(b.alert,.8); b.steps.unshift(way); leaveOff(b) }
       }
     }
-    if (oak.shift(4.4,sway).length() > .5 && b.place?.high) { b.threat = {x:oak.base.x,z:oak.base.z}; flush(b); return }
     if (b.step?.act !== 'fly' && courted(b)) attend(b)
     // Room for others on the ground.
     if (b.place?.kind === 'ground' && b.hop < 0 && (b.step?.act === 'wait' || b.step?.act === 'peck')) {
@@ -1060,6 +1059,8 @@ export function songbirds(world) {
     if (!b.step) {
       if (!b.steps.length) decide(b)
       b.step = b.steps.shift()
+      // Whatever it wants to do next, if it is still in the air it has to come down first.
+      if (b.flying && b.step && !aloft.has(b.step.act)) { b.steps.unshift(b.step); b.step = {act:'fly',pick:() => perch(b) ?? cup} }
       b.age = 0
       b.step && acts[b.step.act].start?.(b,b.step)
     }
@@ -1072,11 +1073,11 @@ export function songbirds(world) {
     // Whatever it sits on carries it along.
     const {on, body} = b
     if (!b.flying && on && on.kind !== 'ground') {
-      spot.copy(b.at)
+      held.copy(b.at)
       on.at(b.at)
-      // It rides out a gentle rocking, but not a shove.
-      if (on.kind === 'swing' || on.kind === 'scarecrow') {
-        b.ride += (spot.distanceTo(b.at)/dt-b.ride)*(1-Math.exp(-8*dt))
+      // It rides out a gentle rocking, but not a shove. On his head it goes by whether he keeps still.
+      if (on.kind !== 'robot') {
+        b.ride += (held.distanceTo(b.at)/dt-b.ride)*(1-Math.exp(-8*dt))
         if (b.ride > .9 && !b.flee) { b.flee = .05; b.threat = {x:b.at.x,z:b.at.z} }
       }
     } else b.ride = 0
