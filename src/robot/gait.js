@@ -177,7 +177,7 @@ export function gait(scene, model, footing) {
     } else if (!wanted && paw) {
       paw.start.copy(paw.ankle.position)
       paw.end.copy(paw.target)
-      paw.duration = pose.hasty ? .1 : calm ? .2 : .12
+      paw.duration = calm ? .2 : .12
       paw.lift = .08
       paw.progress = 0
       paw = null

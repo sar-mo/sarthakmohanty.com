@@ -67,13 +67,13 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
   // What a noseful of flower does to it. Mostly it is simply lovely; sometimes it
   // blows on them to see them move; and once in a while it gets up its nose.
   let whiff = 0
-  // Until when it is keeping its head still for somebody.
+  // It keeps its head still for somebody, for as long as it is at this.
   function invite(range) {
     if (now.clock-(last.guest ?? -99) < 80) return null
     let best = null
     for (const fly of flock.flock) if (fly.state !== 'dance' && !fly.fear && !fly.guide && flat(fly.position,player) < range && (!best || flat(fly.position,player) < flat(best.position,player))) best = fly
     if (!best) return null
-    now.hosting = now.clock+9
+    intent.welcome = true
     flock.visit(best,perch)
     return best
   }

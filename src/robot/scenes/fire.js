@@ -6,7 +6,7 @@ import { hull, roomAt } from '../../world/solids.js'
  * He has set the grass on fire again.
  */
 export function fire({ablaze, between, beyond, blink, body, dab, during, ease, either, elsewhere, intent, look, now,
-  obstacles, perk, player, pose, random, rest, say, travel, view, viewYaw, visible}) {
+  obstacles, perk, player, random, rest, say, travel, view, viewYaw, visible}) {
   // One foot, again and again on the same spot, the other three holding on. At
   // least so many, and after that until the thing is done. The foot is left
   // where it came down, for whoever asked to pick up again.
@@ -14,30 +14,27 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
     const sole = new THREE.Vector3()
     const c = Math.cos(look.yaw.value), s = Math.sin(look.yaw.value)
     const aim = (up,off) => sole.set(flame.x+(side*.1+off)*c,flame.y+up,flame.z-(side*.1+off)*s)
-    pose.hasty = true
     intent.paw = sole
     // All its weight goes over to the other side, and stays there.
     intent.roll = -.15*side
-    try {
-      for (let i = 0; i < most && (i < least || !done()); i++) {
-        // The first is wound up. The rest are as fast as it can manage, and no
-        // two quite alike.
-        aim(i ? between(.52,.68) : .82,0)
-        sole.quick = i ? 34 : 24
-        intent.height = i ? .03 : .1
-        intent.shift = -.08
-        for (let t = 0, wait = i ? between(.085,.13) : .2; t < wait;) t += yield
-        aim(.19,between(-.05,.05))
-        sole.quick = 60
-        intent.height = -.17
-        intent.shift = .2
-        body.height.velocity -= 2.6
-        body.shift.velocity += .8
-        for (let t = 0; t < .075;) t += yield
-        dab?.(sole,'path')
-        for (let t = 0, wait = between(.05,.1); t < wait;) t += yield
-      }
-    } finally { pose.hasty = false }
+    for (let i = 0; i < most && (i < least || !done()); i++) {
+      // The first is wound up. The rest are as fast as it can manage, and no
+      // two quite alike.
+      aim(i ? between(.52,.68) : .82,0)
+      sole.quick = i ? 34 : 24
+      intent.height = i ? .03 : .1
+      intent.shift = -.08
+      for (let t = 0, wait = i ? between(.085,.13) : .2; t < wait;) t += yield
+      aim(.19,between(-.05,.05))
+      sole.quick = 60
+      intent.height = -.17
+      intent.shift = .2
+      body.height.velocity -= 2.6
+      body.shift.velocity += .8
+      for (let t = 0; t < .075;) t += yield
+      dab?.(sole,'path')
+      for (let t = 0, wait = between(.05,.1); t < wait;) t += yield
+    }
     return sole
   }
 

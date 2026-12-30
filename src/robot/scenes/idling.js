@@ -151,7 +151,6 @@ export function idling({before, between, blink, body, bow, ease, either, elsewhe
       hold:9, when:() => now.taken,
       *act() {
         now.wiggle = 0
-        now.hosting = -9
         perk(1.2)
         body.eye.velocity += 26
         intent.still = true

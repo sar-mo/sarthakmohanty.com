@@ -74,9 +74,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sol
     // He has set something on fire, and has not faced it yet.
     regret:false,
     // Seconds of wagging left, how dizzy it is from 0 to 1, and when it was last shoved.
-    wiggle:0, daze:0, knocked:-9,
-    // Butterflies are welcome to land until then.
-    hosting:-9
+    wiggle:0, daze:0, knocked:-9
   }
   // How many more things it has in it before it wants a moment to itself.
   let spell = 3
@@ -97,7 +95,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sol
     Object.assign(intent,{goal:null, speed:2, reach:.2, gaze:null, yaw:null, pitch:null, face:null,
       height:0, lean:0, neck:0, roll:0, shift:0, eye:1, fuss:false, still:false, slow:false, squint:false, lid:1,
       paw:null, frame:null, grip:null, nod:null, low:false, past:null,
-      asleep:false, beside:null, crane:0})
+      asleep:false, beside:null, crane:0, welcome:false})
   }
   relax()
   const perk = amount => { body.height.velocity += amount }
@@ -260,7 +258,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sol
     /* All that he can be asked to do. */
     acts:all.filter(one => one.find || !one.act.length).map(one => one.name),
     /* A place to land, once it has been standing still for a moment. */
-    get seat() { return now.clock < now.hosting ? perch : quiet > 1.2 && (current?.one.name === 'guest' || since('guest') > 45) ? perch : null },
+    get seat() { return intent.welcome ? perch : quiet > 1.2 && (current?.one.name === 'guest' || since('guest') > 45) ? perch : null },
     lantern:1,
     /* Where that can be seen from in here, or null while nobody is. */
     set sill(place) { sill = place },

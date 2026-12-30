@@ -174,7 +174,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
       hold:2, calm:true, counts:true, close:1.35,
       when() { const fly = since('guest') > 45 && landing(); return fly && {fly} },
       *act({fly}) {
-        now.hosting = now.clock+9
+        intent.welcome = true
         intent.goal = null
         intent.gaze = fly.position
         intent.height = -.05
@@ -183,7 +183,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
           if (fly.position.distanceTo(pivot) < 1.3) { intent.gaze = null; intent.still = true }
           wait -= yield
         }
-        if (fly.state !== 'perch' || !fly.seat) { now.hosting = -9; return }
+        if (fly.state !== 'perch' || !fly.seat) return
         // Nobody move. Round to us, very slowly, to show what it has there.
         intent.gaze = null
         intent.still = intent.slow = true
@@ -199,7 +199,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
           for (let t = 0; t < .8 && fly.seat && fly.state === 'perch';) t += yield
         }
         intent.roll = 0
-        now.hosting = -9
+        intent.welcome = false
         // And it is off again, out in front where both can be seen.
         if (fly.seat) {
           const way = viewYaw+either(.5)
