@@ -476,17 +476,23 @@ export function ducks(world) {
         continue
       }
       const hxw = leg.side*hx*1.15, ox = at.x+cos*hxw+sin*hz, oz = at.z-sin*hxw+cos*hz
-      if (b.wasWet || b.airborne) leg.at.y = ground(b,leg.at.x,leg.at.z)
+      if (b.wasWet) {
+        // Out of the water the feet reach down for the ground, one and then the other.
+        leg.t = 0; leg.fx = leg.at.x; leg.fy = leg.at.y; leg.fz = leg.at.z; leg.fyaw = leg.yaw; leg.turn = 0; leg.hang = leg.tilt
+        leg.dur = young ? .08+i*.05 : .14+i*.1
+        leg.tx = ox+sin*b.v*leg.dur; leg.tz = oz+cos*b.v*leg.dur
+        leg.ty = ground(b,leg.tx,leg.tz)
+      } else if (b.airborne) leg.at.y = ground(b,leg.at.x,leg.at.z)
       if (leg.t < 1) {
         leg.t = Math.min(1,leg.t+dt/leg.dur)
         const t = leg.t, s = t*t*(3-2*t), lift = Math.sin(t*Math.PI)
         leg.at.x = lerp(leg.fx,leg.tx,s); leg.at.z = lerp(leg.fz,leg.tz,s)
-        leg.at.y = lerp(leg.fy,leg.ty,s)+lift*(young ? .023 : .05)
+        leg.at.y = lerp(leg.fy,leg.ty,s)+(leg.hang ? 0 : lift*(young ? .023 : .05))
         leg.yaw = leg.fyaw+leg.turn*s
-        leg.tilt = lift*(.34-.6*t)
+        leg.tilt = lift*(.34-.6*t)+leg.hang*(1-s)
         up = leg.side*lift
         if (t === 1) {
-          leg.tilt = 0
+          leg.tilt = leg.hang = 0
           const {x,z} = leg.at
           if (dry(x,z)) { trail?.stamp(x,z,young ? .11 : .2,young ? .45 : .7,sin,cos); trail?.walk(x,z,young ? .009 : .032) }
           else if (shown) puddles?.push(x,z,.06,young ? .4 : .8)
@@ -511,7 +517,7 @@ export function ducks(world) {
     b.tilt += ((wet ? 0 : up*Math.min(1,.4+b.v*2))-b.tilt)*ease(young ? 20 : 11,dt)
   }
   const foot = new THREE.Vector3()
-  for (const b of family) for (const leg of b.legs) Object.assign(leg,{t:1,dur:.2,fx:0,fy:0,fz:0,fyaw:0})
+  for (const b of family) for (const leg of b.legs) Object.assign(leg,{t:1,dur:.2,hang:0,fx:0,fy:0,fz:0,fyaw:0})
 
   function posture(b, dt) {
     const p = b.pose, w = Object.assign(want,calm), wet = b.afloat
