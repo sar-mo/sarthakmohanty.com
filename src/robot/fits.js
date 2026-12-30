@@ -139,8 +139,6 @@ export function fits({between, blink, body, burst, ease, either, flock, flowers,
       blink(true)
       yield* rest(.3)
     }
-    intent.roll = intent.shift = 0
-    intent.height = 0
   }
 
   return {shake, invite, inhale}

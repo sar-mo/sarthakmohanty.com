@@ -58,7 +58,6 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
           let drops = 0
           for (let carried = 0; carried < 1 && stone; carried++) {
             if (!beside(stone.position)) return
-            intent.gaze = stone.position
             intent.eye = 1.15
             if (!(yield* travel(stand,3.4,.05))) return
             intent.face = toward(stone.position)
@@ -180,12 +179,9 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
             intent.squint = intent.still = intent.low = false
             intent.nod = null
             intent.height = 0
-            intent.shift = -.16
             intent.neck = 0
             jaw.rest()
-            intent.gaze = seat
             intent.eye = 1.15
-            intent.shift = 0
             yield* retreat()
             intent.face = toward(pile)
             yield* beat(.3)
@@ -206,7 +202,6 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
               yield* beat(.6)
               return
             }
-            intent.shift = 0
             stone = pebbles.next(player)
           }
           // Look it over from one side, then the other, then at you.

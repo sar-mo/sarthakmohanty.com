@@ -140,7 +140,6 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
         intent.neck = 0
         intent.yaw = intent.face = viewYaw
         intent.pitch = .14
-        intent.eye = 1.4
         yield* rest(.3)
         say?.('happy')
         now.wiggle = 1

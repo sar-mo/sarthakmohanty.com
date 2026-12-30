@@ -37,7 +37,6 @@ export function water({above, before, before_, between, blink, dab, during, ease
         intent.eye = .5
         intent.height = -.1
         yield* during(travel(place(-.45),2.8,.15),watch)
-        intent.goal = null
         intent.gaze = null
         // Side-on to the sea, so that both it and his face can be seen.
         intent.yaw = intent.face = viewYaw+.3*Math.sign(Math.sin(Math.PI/2-viewYaw))
@@ -105,7 +104,6 @@ export function water({above, before, before_, between, blink, dab, during, ease
         intent.pitch = .08
         yield* rest(.3)
         yield* shake()
-        intent.pitch = 0
       }
     },
 
@@ -191,7 +189,6 @@ export function water({above, before, before_, between, blink, dab, during, ease
         now.wiggle = .7
         perk(1.8)
         yield* rest(.65)
-        intent.pitch = 0
       }
     },
 

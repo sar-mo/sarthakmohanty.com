@@ -180,7 +180,6 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
         blink(true)
         perk(1.5)
         yield* rest(.8)
-        intent.pitch = 0
       }
     }
   }

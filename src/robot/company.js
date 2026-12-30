@@ -53,7 +53,6 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
   function* missed({at,shown = true}) {
     // Somebody else will do, and sooner than usual.
     last.company = now.clock-20
-    intent.goal = null
     intent.gaze = shown ? at : null
     intent.roll = 0
     intent.height = .1

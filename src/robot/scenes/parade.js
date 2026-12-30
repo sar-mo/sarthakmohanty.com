@@ -80,7 +80,6 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         frame.close = 1.6
         yield* act(travel(list[3],1.2,.1))
         // Something is pattering.
-        intent.goal = null
         intent.neck = .1
         intent.eye = 1.5
         yield* act(rest(.35))
@@ -92,7 +91,6 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         // It is probably nothing. He goes on a little way, and stops dead.
         intent.gaze = null
         intent.neck = 0
-        intent.yaw = null
         // By now somebody has counted, and is on her way.
         troop.call()
         yield* act(travel(list[4],1.7,.1))
@@ -168,7 +166,6 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         intent.lid = .7
         yield* act(rest(.8))
         intent.gaze = mother.at
-        intent.yaw = null
         intent.lid = .6
         yield* act(rest(.4))
         say?.('sorry')

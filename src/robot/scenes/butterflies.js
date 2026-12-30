@@ -175,7 +175,6 @@ export function butterflies({above, before, between, blink, body, ease, either, 
       when() { const fly = since('guest') > 45 && landing(); return fly && {fly} },
       *act({fly}) {
         intent.welcome = true
-        intent.goal = null
         intent.gaze = fly.position
         intent.height = -.05
         for (let wait = 6; fly.seat && fly.state !== 'perch' && wait > 0;) {

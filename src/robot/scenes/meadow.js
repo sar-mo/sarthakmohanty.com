@@ -140,7 +140,6 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         if (!(yield* travel(stand,2.5,.08))) return
         const facing = Math.atan2(-toward.x,-toward.z)
         intent.face = facing
-        intent.gaze = water
         intent.lean = .12
         intent.height = -.12
         intent.neck = .1
@@ -158,8 +157,6 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         yield* rest(.3)
         intent.height = .16
         yield* rest(.35)
-        intent.yaw = null
-        intent.gaze = water
         intent.eye = 1.65
         yield* rest(.24)
         say?.('startled')
@@ -268,7 +265,6 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
           if (woken === 9 && (fly?.seat && fly.state === 'perch' || leaves >= 0 && (tree.riders > leaves || t > 3.4))) woken = Math.max(2.4,t+.35)
         }
         intent.asleep = false
-        intent.slow = false
         intent.roll = 0
         if (fly?.seat && fly.state === 'perch') {
           // One eye, then up, as gently as it can.
@@ -362,7 +358,6 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         yield* ease(1.1,() => { intent.paw = before(.25,1.5*off,1.05,arm); intent.still = true; intent.roll = -.06*off })
         // A look along at him, without moving anything else.
         intent.still = false
-        intent.yaw = null
         intent.gaze = face
         yield* rest(.6)
         intent.paw = null
@@ -401,7 +396,6 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         yield* rest(.7)
         intent.eye = 1
         yield* shake()
-        intent.pitch = 0
       }
     }
   }
