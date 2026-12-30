@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { either } from '../nodes/trial.js'
+import { lidNodes } from '../nodes/lids.js'
 
 /*
  * His two lids, for whoever looks out from behind them. They go over the finished picture,
@@ -9,7 +11,7 @@ export function lids(renderer, post) {
 
   // Two shutters with a bow in them, as his are, and a little light on their edges.
   const shut = {value:0}, glow = {value:1}
-  const lid = new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+  const lid = new THREE.Mesh(new THREE.PlaneGeometry(2,2),either('lids',new THREE.ShaderMaterial({
     uniforms:{shut, glow, size:post.last.uniforms.size}, depthTest:false, depthWrite:false, transparent:true,
     vertexShader:`
     varying vec2 at;
@@ -31,7 +33,7 @@ export function lids(renderer, post) {
       gl_FragColor = vec4(mix(vec3(.03,.02,.05),shell,solid),max(shade,solid));
       #include <colorspace_fragment>
     }`
-  }))
+  }),lidNodes))
   lid.frustumCulled = false
 
   return {

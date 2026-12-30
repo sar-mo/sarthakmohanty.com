@@ -3,6 +3,8 @@ import { coastShader, hillShader, poolShader, vergeShader } from './terrain.js'
 import { skyShader } from './sky.js'
 import { trailShader } from './trail.js'
 import { glowing } from '../drawing/stencil.js'
+import { either } from '../nodes/trial.js'
+import { dewNodes } from '../nodes/dew.js'
 
 const box = 24
 
@@ -22,7 +24,7 @@ export function dew(scene, sky, trail, coarse) {
   geometry.setAttribute('position',new THREE.BufferAttribute(place,3))
   geometry.setAttribute('luck',new THREE.BufferAttribute(luck,2))
   const scale = {value:36}, middle = {value:new THREE.Vector3()}, time = {value:0}
-  const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
+  const points = new THREE.Points(geometry,either('dew',new THREE.ShaderMaterial({
     uniforms:{...sky,scale,middle,time,trailMap:{value:trail.map}, wearMap:{value:trail.wear}}, ...glowing,
     vertexShader:`
       attribute vec2 luck;
@@ -66,7 +68,7 @@ export function dew(scene, sky, trail, coarse) {
         float drop = 1.-smoothstep(.3,.45,r), halo = pow(max(0.,1.-r),2.)*.22;
         gl_FragColor = vec4(shine.rgb*(drop*1.15+halo)*shine.w,1.);
       }`
-  }))
+  }),old => dewNodes(old,box)))
   points.frustumCulled = false
   points.renderOrder = 3
   scene.add(points)

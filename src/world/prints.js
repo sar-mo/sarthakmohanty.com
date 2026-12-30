@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { height, sand, shade, verge, wet } from './terrain.js'
+import { either } from '../nodes/trial.js'
+import { printNodes } from '../nodes/prints.js'
 
 /*
  * What his feet leave in wet earth. Soft ground takes the whole foot and keeps it until
@@ -17,7 +19,7 @@ export function prints(scene, sky, sparks) {
   shape.setAttribute('how',how)
   shape.instanceCount = limit
   const now = {value:0}
-  const mesh = new THREE.Mesh(shape,new THREE.ShaderMaterial({
+  const mesh = new THREE.Mesh(shape,either('prints',new THREE.ShaderMaterial({
     uniforms:{...sky,now}, transparent:true, depthWrite:false,
     // Twice what is under it times this: a half changes nothing, less is a dent, more a rim.
     blending:THREE.CustomBlending, blendSrc:THREE.DstColorFactor, blendDst:THREE.SrcColorFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
@@ -49,7 +51,7 @@ export function prints(scene, sky, sparks) {
         float tone = mix(mix(.36,.45,brim),.5+.1*lit,rim);
         gl_FragColor = vec4(vec3(mix(.5,tone,deep)),1.);
       }`
-  }))
+  }),old => printNodes(old,lasts)))
   mesh.frustumCulled = false
   mesh.renderOrder = 1
   scene.add(mesh)

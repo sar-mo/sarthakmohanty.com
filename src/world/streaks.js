@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { height } from './terrain.js'
+import { either } from '../nodes/trial.js'
+import { streakNodes } from '../nodes/streaks.js'
 
 const strips = 16
 const along = 72
@@ -27,7 +29,7 @@ export function streaks(scene, sky, view, random = Math.random) {
   geometry.setAttribute('birth',birth)
   geometry.setIndex(index)
   const uniforms = {clock:{value:0}, night:sky.night, view:{value:view.clone()}}
-  const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({
+  const mesh = new THREE.Mesh(geometry,either('streaks',new THREE.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     // Leaves the alpha channel alone: puddles are marked there.
     blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
@@ -59,7 +61,7 @@ export function streaks(scene, sky, view, random = Math.random) {
         a *= mix(.62,.3,night);
         gl_FragColor = vec4(mix(vec3(1.,.995,.96),vec3(.62,.75,1.),night)*a,a*.8);
       }`
-  }))
+  }),streakNodes))
   mesh.frustumCulled = false
   mesh.renderOrder = 4
   mesh.visible = false

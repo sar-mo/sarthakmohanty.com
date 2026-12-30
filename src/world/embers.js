@@ -3,6 +3,8 @@ import { flood, height, surface, tide } from './terrain.js'
 import { glowing } from '../drawing/stencil.js'
 import { above } from './burn.js'
 import { spatter } from './spatter.js'
+import { either } from '../nodes/trial.js'
+import { beadNodes, puffNodes, sliverNodes } from '../nodes/embers.js'
 
 const limit = 1000
 
@@ -16,7 +18,7 @@ export function embers(scene) {
     geometry.setAttribute(name,new THREE.BufferAttribute(array,count).setUsage(THREE.DynamicDrawUsage))
   }
   const scale = {value:36}
-  const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
+  const points = new THREE.Points(geometry,either('puffs',new THREE.ShaderMaterial({
     uniforms:{scale}, transparent:true, depthWrite:false,
     // Premultiplied: embers add light, smoke covers.
     blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
@@ -34,7 +36,7 @@ export function embers(scene) {
         gl_FragColor.rgb *= mix(1.,1.35-1.3*q.y-.7*length(q),soft);
         #include <colorspace_fragment>
         gl_FragColor=vec4(gl_FragColor.rgb*max(tint.a,step(tint.a,-.001)*-tint.a),max(tint.a,0.))*puff; }`
-  }))
+  }),puffNodes))
   // Sparks are slivers drawn along the way they fly, white hot to dull red.
   const flight = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
   const speed = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
@@ -44,7 +46,7 @@ export function embers(scene) {
   sliver.setAttribute('flight',flight)
   sliver.setAttribute('speed',speed)
   sliver.instanceCount = 1
-  const streaks = new THREE.Mesh(sliver,new THREE.ShaderMaterial({...glowing, side:THREE.DoubleSide,
+  const streaks = new THREE.Mesh(sliver,either('slivers',new THREE.ShaderMaterial({...glowing, side:THREE.DoubleSide,
     vertexShader:`attribute vec4 flight, speed; varying vec4 tint;
       void main(){
         vec4 at = viewMatrix*vec4(flight.xyz,1.);
@@ -59,7 +61,7 @@ export function embers(scene) {
         tint = vec4(color*(position.y > .9 ? 1.25 : .85),1.-t*t*t);
         gl_Position = projectionMatrix*at;
       }`,
-    fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint; }`}))
+    fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint; }`}),sliverNodes))
   streaks.frustumCulled = false
   streaks.renderOrder = 4
   scene.add(streaks)
@@ -72,7 +74,7 @@ export function embers(scene) {
   drop.setIndex([0,1,2,0,2,3,0,3,4,0,4,5])
   for (const [name,attribute] of [['bead',bead],['course',course],['dye',dye]]) drop.setAttribute(name,attribute)
   drop.instanceCount = 1
-  const beads = new THREE.Mesh(drop,new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  const beads = new THREE.Mesh(drop,either('beads',new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide,
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
     vertexShader:`attribute vec4 bead, dye; attribute vec3 course; varying vec4 tint;
@@ -90,7 +92,7 @@ export function embers(scene) {
       }`,
     fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint;
       #include <colorspace_fragment>
-    }`}))
+    }`}),beadNodes))
   beads.frustumCulled = false
   beads.renderOrder = 3
   scene.add(beads)

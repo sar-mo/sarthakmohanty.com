@@ -4,6 +4,8 @@ import { boulderSpots } from '../plants/boulders.js'
 import { inPlot, tilled } from '../plants/plot.js'
 import { gathered } from '../plants/flora.js'
 import { hoop, skin, solid, stick } from './shellwork.js'
+import { either } from '../nodes/trial.js'
+import { slimeNodes } from '../nodes/snails.js'
 
 /*
  * Snails. While it is dry each is shut up tight somewhere off the ground, and only a
@@ -190,7 +192,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
   const attribute = (name, wide) => { const one = new THREE.InstancedBufferAttribute(new Float32Array(limit*wide).fill(-999),wide).setUsage(THREE.DynamicDrawUsage); strip.setAttribute(name,one); return one }
   const starting = attribute('starting',4), ending = attribute('ending',4), across = attribute('across',3), now = {value:0}
   strip.instanceCount = limit
-  const slime = new THREE.Mesh(strip,new THREE.ShaderMaterial({
+  const slime = new THREE.Mesh(strip,either('slime',new THREE.ShaderMaterial({
     uniforms:{...sky,now}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
     vertexShader:`
@@ -213,7 +215,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
         float patchy = .5+.5*sin(at.x*23.+sin(at.z*19.)*2.), left = 1.-smoothstep(.3+.4*patchy,.55+.45*patchy,old);
         gl_FragColor = vec4((ambient*1.1+direct*.6)*vec3(.86,.95,1.05)*(.85+.3*patchy),.5*left);
       }`
-  }))
+  }),old => slimeNodes(old,lasts)))
   slime.frustumCulled = false
   slime.renderOrder = 1
   scene.add(slime)

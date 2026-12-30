@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { either } from '../nodes/trial.js'
+import { spatterNodes } from '../nodes/spatter.js'
 
 /*
  * Where a drop comes down. On water it leaves a ring that runs outwards, on land a
@@ -14,7 +16,7 @@ export function spatter(scene) {
   flat.setAttribute('place',place)
   flat.setAttribute('tint',tint)
   flat.instanceCount = 0
-  const mesh = new THREE.Mesh(flat,new THREE.ShaderMaterial({transparent:true, depthWrite:false,
+  const mesh = new THREE.Mesh(flat,either('spatter',new THREE.ShaderMaterial({transparent:true, depthWrite:false,
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     // Water keeps its place in the reflection mask.
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
@@ -28,7 +30,7 @@ export function spatter(scene) {
         if (there < .02) discard;
         gl_FragColor = vec4(color.rgb,abs(color.a)*there);
         #include <colorspace_fragment>
-      }`}))
+      }`}),spatterNodes))
   mesh.frustumCulled = false
   mesh.renderOrder = 2
   mesh.visible = false
