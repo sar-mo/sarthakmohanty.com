@@ -102,6 +102,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       width += 2
       height += 2
       frame.setSize(width,height)
+      // Three does this one only when it draws. Whoever asks what is in front of what before that would have
+      // WebGL make it in the old size, and then nothing is drawn at all until the size changes again.
+      if (!real) Object.assign(frame.depthTexture.image,{width,height})
       finished.setSize(width,height)
       focused.setSize(width,height)
       enlarge.slots.size.value.set(width,height)
