@@ -1,7 +1,7 @@
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { Fn, If, Loop, abs, add, all, atan, clamp, cos, dot, exp, float, floor, fract, length, lessThan, mat2, max, min, mix, mul, normalize, output, positionGeometry, pow, property, sin, smoothstep, step, sub, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { burning } from '../shading/burn.js'
-import { froth as foamOf } from '../shading/froth.js'
+import { foamOnSand } from '../shading/foam.js'
 import { graining } from '../shading/grain.js'
 import { bankAt, edge as reach, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt, offshore } from '../shading/land.js'
 import { inStrip, onStrip, running, worn } from '../shading/marks.js'
@@ -10,7 +10,6 @@ import { puddling } from '../shading/puddle.js'
 import { map, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { waves } from '../shading/waves.js'
-import { foam } from './foam.js'
 
 /*
  * The look of the ground, for ground.js: soil, sand, the bed of the water, the trail, scorch marks
@@ -29,7 +28,7 @@ export function soilMaterial(options, slots, eyes) {
     const luck = hash(home).toVar()
     return add(.3,mul(.62,luck)).add(mul(.75,smoothstep(.12,.62,length(p.sub(home).sub(.5).sub(mul(.62,vec2(hash(home.add(3.1)),hash(home.add(7.3))).sub(.5)))))))
   },{ p: 'vec2',return: 'float' })
-  const soil = ({foamSpot, foamOnSand, hearty, kept}) => Fn(() => {
+  const soil = Fn(() => {
     soilTone.assign(vec3(1))
     const p = field.xz.toVar()
     const n = grain(p.mul(1.3)).add(mul(.3,grain(p.mul(8)))).toVar()
@@ -108,7 +107,7 @@ export function soilMaterial(options, slots, eyes) {
       If(inStrip(q),() => {
         const memory = see(shoreMap,q).toVar()
         damp.assign(memory.w)
-        froth.assign(kept ? 1 : memory.z)
+        froth.assign(memory.z)
         // A print is only ever seen by its lit and shaded sides.
         const e = vec2(.045).toVar()
         const marked = see(printMap,q).xy.toVar()
@@ -229,7 +228,7 @@ export function soilMaterial(options, slots, eyes) {
     soilTone.assign(mix(soilTone,vec3(.075,.062,.045),min(wet,puddle).mul(.4)))
     // What the wash leaves behind on the sand.
     If(froth.greaterThan(.02).and(seaward(p).lessThan(.3)),() => {
-      const raft = (hearty ? foamOnSand(p,froth,foamSpot(p).sub(vec2(come,0))) : foamOnSand(p,froth)).toVar()
+      const raft = foamOnSand(p.sub(vec2(come,0)),froth).toVar()
       soilTone.assign(mix(soilTone,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x))
     })
     If(puddle.mul(wet).mul(fire.w).greaterThan(.01),() => {
@@ -260,12 +259,10 @@ export function soilMaterial(options, slots, eyes) {
     return vec4(soilTone,1)
   })()
   const material = new MeshStandardNodeMaterial(options)
+  material.colorNode = soil
   material.roughness = 1
   material.emissiveNode = smolder
   // The final pass reads this to know where to put reflections.
   material.outputNode = vec4(output.rgb,wet.mul(under).oneMinus())
-  /* Another foam; see foam.js. */
-  material.lather = name => { material.colorNode = soil(foamOf(name,slots)); material.needsUpdate = true }
-  material.lather(foam.choice)
   return material
 }

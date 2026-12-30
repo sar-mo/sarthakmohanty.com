@@ -1,4 +1,3 @@
-import { foam } from '../world/foam.js'
 
 /*
  * Add #debug to the address for frame rate, numbers and switches. The panel itself
@@ -52,7 +51,6 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
           () => ['gathering','raining'].includes(weather.phase) ? weather.kind : 'dry'],
         Wind:[{calm:() => gusts.calm(), gust:() => gusts.blow()}, () => gusts.blowing ? 'gust' : 'calm'],
         Rainbow:[{none:() => bow.end(), out:() => bow.begin()}, () => ['none','fading'].includes(bow.phase) ? 'none' : 'out'],
-        Foam:[Object.fromEntries(foam.names.map(name => [name,() => { foam.choice = name }])), () => foam.choice],
         'Edge of the world':[{hidden() { edge.shown = false }, shown() { edge.shown = true }}, () => edge.shown ? 'shown' : 'hidden'],
         'Left alone, he':[{roams() { still = false }, 'stays put'() { still = true }}, () => still ? 'stays put' : 'roams']
       },

@@ -6,7 +6,6 @@ import { breaker, breaking, wash as washed, water as standing, strip } from './s
 import { ocean } from './ocean.js'
 import { surge } from './surge.js'
 import { combers } from './combers.js'
-import { foam } from './foam.js'
 import { inside } from '../drawing/inside.js'
 import { picture } from '../drawing/picture.js'
 import { pressed, splashing } from './splash.js'
@@ -46,8 +45,7 @@ export function coast(coarse) {
   const soles = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
   // Webbed feet: where, which way, and how long.
   const webs = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
-  // Whatever stands in the water: four legs, then rocks, and then the boat, which only the
-  // later kinds of foam know about.
+  // Whatever stands in the water: four legs, then rocks, and then the boat.
   const stands = Array.from({length:most+6}, () => new THREE.Vector4(0,0,0,0))
   const slots = {seaTime:uniforms.seaTime, ...surge.uniforms, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, webs:{value:webs}, stands:{value:stands}}
   let used = 0, memory = null
@@ -83,7 +81,7 @@ export function coast(coarse) {
 export function sea(scene, sky, shore, sparks, coarse, renderer) {
   const swell = ocean(diceOf(9091),renderer)
   const uniforms = {
-    ...sky, ...shore.uniforms, ...swell.uniforms, ...foam.uniforms
+    ...sky, ...shore.uniforms, ...swell.uniforms
   }
   const laid = {
     transparent:true,
@@ -92,7 +90,7 @@ export function sea(scene, sky, shore, sparks, coarse, renderer) {
     blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor
   }
-  const material = inside.wears(eyes => foam.wears(brineMaterial(laid,uniforms,scene,strip,eyes)))
+  const material = inside.wears(eyes => brineMaterial(laid,uniforms,scene,strip,eyes))
 
   // Fine across the beach, coarse out at sea, and cut into lengths so that only
   // the stretch on screen is drawn.

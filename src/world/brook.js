@@ -1,18 +1,17 @@
 import { NodeMaterial } from 'three/webgpu'
-import { Continue, Discard, Fn, If, Loop, abs, array, attribute, cameraProjectionMatrix, exp, float, floor, max, min, mix, modelViewMatrix, normalize, positionGeometry, select, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Continue, Discard, Fn, If, Loop, abs, array, attribute, cameraProjectionMatrix, exp, float, floor, max, min, mix, modelViewMatrix, positionGeometry, select, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { currents } from '../shading/current.js'
+import { foamOnBrook, foamOverStep } from '../shading/foam.js'
 import { fogging } from '../shading/fog.js'
-import { froth } from '../shading/froth.js'
 import { bankAt, bell, breadthAt, offshore, saltAt } from '../shading/land.js'
 import { live, many, map, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
-import { foam } from './foam.js'
 import { wake as wakes } from './streambed.js'
 import { falls } from './terrain.js'
 
 /* The look of the stream, for stream.js. */
 export function brookMaterial(options, slots, scene) {
-  const {brim, ambient, direct, toSun, cloudMap, shadowAt, cloudLight, lampLight, fireLight} = skyLight(slots), {fogDepth, fogged} = fogging(scene)
+  const {brim, ambient, direct, cloudMap, shadowAt, cloudLight, lampLight, fireLight} = skyLight(slots), {fogDepth, fogged} = fogging(scene)
   const {strokeAt, foldAt} = currents(slots), clock = live(slots.clock,'float'), wakeMap = map(slots.wakeMap), bores = many(slots.bores,'vec2')
   const field = varyingProperty('vec3','field'), way = varyingProperty('vec2','way')
   // A wave that comes in at the mouth does not stop there. It goes on up the stream as a low
@@ -36,7 +35,7 @@ export function brookMaterial(options, slots, scene) {
     fogDepth.assign(seen.z.negate())
     return cameraProjectionMatrix.mul(seen)
   })()
-  const water = ({foamOnBrook, foamOverStep, hearty}) => Fn(() => {
+  material.fragmentNode = Fn(() => {
     const p = field.xz.toVar(), stroke = strokeAt(p,vec2(.52,.085),clock.mul(.6)).toVar()
     const e = bankAt(p).toVar(), fold = foldAt(mix(p,stroke.xy,.7)).toVar()
     // Below the last grass it has nothing to hold it in. It fans out and thins, and
@@ -75,14 +74,14 @@ export function brookMaterial(options, slots, scene) {
         If(cord.x.greaterThan(cords),() => { cords.assign(cord.x); shade.assign(cord.y) })
         const churn = smoothstep(-.05,.12,past).oneMinus().mul(exp(min(0,past).mul(2.4)))
         amount.assign(max(amount,edge.mul(churn).mul(drop.mul(.5).add(.62)).mul(see(cloudMap,p.mul(.42).add(vec2(clock.mul(.09),clock.mul(-.07)))).r.mul(.5).add(.75))))
-        if (hearty) amount.assign(max(amount,edge.mul(smoothstep(-.05,.12,past).oneMinus()).mul(exp(min(0,past).mul(1.5))).mul(drop.mul(.35).add(.7)).mul(fold.mul(.6).add(.55))))
+        amount.assign(max(amount,edge.mul(smoothstep(-.05,.12,past).oneMinus()).mul(exp(min(0,past).mul(1.5))).mul(drop.mul(.35).add(.7)).mul(fold.mul(.6).add(.55))))
         solid.assign(max(solid,down.mul(edge).mul(.8)))
       })
     })
     const bore = boreAt(way).toVar()
     color.mulAssign(bore.x.sub(bore.y.mul(1.7)).mul(.4).add(1))
     amount.assign(max(amount,bore.y.mul(smoothstep(.36,.62,fold).mul(.6).add(.5)).mul(smoothstep(-.12,.03,e).oneMinus())))
-    const raft = foamOnBrook(vec2(p.x,way.y),amount,clock,normalize(toSun.xz.add(.001))).toVar()
+    const raft = foamOnBrook(vec2(p.x,way.y),amount,clock).toVar()
     color.mulAssign(raft.z.oneMinus())
     const white = max(raft.x,cords).mul(smoothstep(-.02,.06,e).oneMinus()).toVar()
     shade.assign(select(raft.x.greaterThan(cords),raft.y,shade))
@@ -91,8 +90,5 @@ export function brookMaterial(options, slots, scene) {
     Discard(max(solid,white).lessThan(.01))
     return fogged(vec4(color,select(white.greaterThan(.5),out.oneMinus(),solid)))
   })()
-  /* Another foam; see foam.js. */
-  material.lather = name => { material.fragmentNode = water(froth(name,slots)); material.needsUpdate = true }
-  material.lather(foam.choice)
   return material
 }

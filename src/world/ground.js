@@ -4,7 +4,6 @@ import { apart, cells as side, edge, landMap } from '../shading/land.js'
 import { near } from '../plants/near.js'
 import { inside } from '../drawing/inside.js'
 import { joined } from '../drawing/joined.js'
-import { foam } from './foam.js'
 import { field as open } from '../drawing/stencil.js'
 import { soilMaterial } from './soil.js'
 
@@ -13,8 +12,8 @@ const tiles = 14
 
 /* The soil, the trail, scorch marks, and puddles. */
 export function ground(scene, burn, sky, shore, trail, drains, etched) {
-  const slots = {...burn.uniforms,...sky,...shore,...near,...foam.uniforms,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains}}
-  const laidWith = inside.wears(eyes => foam.wears(soilMaterial(open,slots,eyes)))
+  const slots = {...burn.uniforms,...sky,...shore,...near,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains}}
+  const laidWith = inside.wears(eyes => soilMaterial(open,slots,eyes))
   const laying = lie(), all = []
   const lay = () => {
     const {value, done} = laying.next(), strip = []

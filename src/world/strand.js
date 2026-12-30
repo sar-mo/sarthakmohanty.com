@@ -1,6 +1,7 @@
 import { Color, HalfFloatType, LinearFilter, Mesh, NoBlending, NodeMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, StorageTexture } from 'three/webgpu'
 import { Continue, Fn, If, Loop, abs, clamp, cos, dot, exp, globalId, ivec2, length, mat2, max, min, mix, mul, outputStruct, positionGeometry, select, sin, smoothstep, step, struct, sub, texture, textureStore, uint, uniform, uv, vec2, vec4 } from 'three/tsl'
-import { foam } from './foam.js'
+import { soft } from '../shading/dice.js'
+import { tongues } from '../shading/foam.js'
 import { shoreline } from '../shading/land.js'
 import { live, many, map, see } from '../shading/read.js'
 import { waves } from '../shading/waves.js'
@@ -9,7 +10,7 @@ import { waves } from '../shading/waves.js'
  * The sums of what the beach remembers, see sea.js. WebGPU works both pages out in one go, without
  * drawing anything; where there is only WebGL a square is drawn into them.
  */
-function remembering(slots, {strip, cell, wide, tall}, {hearty, kept}) {
+function remembering(slots, {strip, cell, wide, tall}) {
   const {flood, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots)
   const seaTime = live(slots.seaTime,'float'), dt = live(slots.dt,'float')
   const [hits,soles,webs,stands] = [slots.hits,slots.soles,slots.webs,slots.stands].map(slot => many(slot,'vec4'))
@@ -19,21 +20,26 @@ function remembering(slots, {strip, cell, wide, tall}, {hearty, kept}) {
   return (at, was, marks) => {
     // b is the place on the beach, s how far that is from the water's edge now.
     const b = mix(strip.from,strip.to,at.x).toVar(), s = b.add(flood.mul(11)).toVar(), z = at.y.mul(2).sub(1).mul(strip.along).toVar()
-    const place = vec2(shoreline(z).sub(b),z).toVar()
+    const x = shoreline(z).sub(b).toVar(), place = vec2(x,z).toVar()
     const surge = surgeAt(place).toVar()
     const edge = washAt(z,seaTime).add(surge.y).toVar(), before = washAt(z,seaTime.sub(dt)).add(surge.y).sub(surge.z.mul(dt)).toVar()
     const over = s.add(edge).toVar(), move = edge.sub(before).div(max(dt,.001)).toVar()
     const covered = over.greaterThan(0).toVar()
-    const wave = wavesAt(s,place,seaTime).toVar()
+    // What goes over tumbles ahead of the wave in round lobes, further the nearer the beach.
+    const lobes = tongues(z.mul(1.15).add(mul(.35,sin(seaTime.mul(.8).add(z.mul(.8)))))).oneMinus(), fallen = smoothstep(4.6,1.4,s).toVar()
+    const wave = wavesAt(s.add(lobes.mul(fallen).mul(.5)),place,seaTime).toVar()
     // Where a wave from a shot meets one from the sea the two heights add up,
     // and together they can go over where neither would alone.
     const steep = length(surgeSlope(place)).toVar()
     wave.x.addAssign(max(0,surge.x).mul(smoothstep(0,1,s)))
-    // A `hearty` foam is drawn in from further out, or it would be pulled into long streaks.
-    const drag = move.mul(sub(1,smoothstep(-.4,hearty ? 5 : 1.8,s))).mul(select(covered,1,0)).toVar()
+    // Running up it is drawn in from far out. Running back it hardly moves where the water is thin and
+    // goes fastest a little way down, so what lies there is drawn out into streaks, more in some places.
+    const pull = s => select(move.greaterThan(0),smoothstep(-.4,5,s).oneMinus(),smoothstep(0,1.3,s.add(edge)).mul(smoothstep(.2,3.2,s).oneMinus()).mul(channel))
+    const channel = sin(z.mul(2.9).add(sin(z.mul(1.7)))).mul(.3).add(.6).toVar()
+    const drag = move.mul(pull(s)).mul(select(covered,1,0)).toVar()
+    // Where the water behind comes faster than the water ahead it closes up, and otherwise it opens.
+    const closing = clamp(move.mul(pull(s.add(.12)).sub(pull(s.sub(.12)))).div(.24),-.7,1.5).mul(select(covered,1,0)).toVar()
     drag.addAssign(mul(.5,smoothstep(.1,.35,wave.x)).mul(smoothstep(-.4,1.8,s)))
-    // Drawing back, the water runs out from under it, and some is left lying.
-    if (hearty) drag.mulAssign(select(move.lessThan(0),.3,1))
     const here = see(was,at).toVar()
     const from = at.add(vec2(drag.mul(dt).div(span),0)).toVar()
     const foam = see(was,from).z.toVar()
@@ -61,33 +67,35 @@ function remembering(slots, {strip, cell, wide, tall}, {hearty, kept}) {
     // What a low tide has bared never quite dries.
     wet.assign(max(wet,smoothstep(-1.4,.9,b).mul(.5)))
 
-    foam.assign(max(0,foam.mul(exp(dt.negate().mul(select(covered,hearty ? .12 : .16,hearty ? .5 : .75)))).sub(dt.mul(hearty ? .035 : .06))))
+    // Thick foam falls in on itself soon, and what is left of it holds on. Some patches go long before others.
+    const going = mix(.07,.75,smoothstep(.42,.8,foam)).mul(soft(vec2(x.sub(see(marks,from).y),z).mul(vec2(.8,.55))).mul(1.7).add(.35))
+    foam.assign(max(0,min(1,foam.mul(exp(dt.mul(closing.mul(.6).sub(select(covered,going,.5)))))).sub(dt.mul(.05))))
+    // A wave that goes over takes air down with it, which comes up for a while after it has gone by.
+    const air = see(marks,from).z.mul(exp(dt.mul(-1.1))).toVar()
+    foam.addAssign(air.mul(dt).mul(.5).mul(sub(1,foam)))
     const patchy = mul(.5,sin(z.mul(1.3).add(wave.z.mul(9)).add(mul(.8,sin(z.mul(.53)))))).mul(sin(z.mul(.71).sub(wave.z.mul(5)))).add(.5).toVar()
-    const broken = sub(1,smoothstep(1.7,3.3,s)).mul(smoothstep(...(hearty ? [.05,.4] : [.3,.75]),wave.z)).mul(smoothstep(0,.12,wave.y)).mul(exp(wave.y.negate().mul(1.5))).toVar()
+    const broken = sub(1,smoothstep(1.7,3.3,s)).mul(smoothstep(.05,.4,wave.z)).mul(smoothstep(0,.12,wave.y)).mul(exp(wave.y.negate().mul(1.5))).toVar()
     foam.assign(max(foam,broken.mul(mix(.5,1,patchy)).mul(select(covered,1,0))))
-    // The crest whitens just before it goes over. A hearty one goes over from the top, and tumbles down the front.
-    foam.assign(max(foam,hearty ? smoothstep(.13,.3,wave.x.sub(patchy.mul(.1))).mul(sub(1,smoothstep(3.2,5.2,s.add(patchy)))).mul(.95)
-      : smoothstep(.2,.36,wave.x).mul(sub(1,smoothstep(2.2,3.6,s))).mul(.8)))
+    // The tallest part of a crest goes over first, and from there it spreads along it both ways, and it
+    // comes further and further down the front.
+    const falling = smoothstep(-.015,.015,wave.x.sub(mix(.37,.17,smoothstep(4.4,1.6,s.add(patchy))))).mul(smoothstep(.1,.5,s)).toVar()
+    foam.assign(max(foam,falling))
+    air.assign(max(air,falling))
     foam.assign(max(foam,smoothstep(.8,1.5,steep).mul(smoothstep(.1,.25,surge.x)).mul(smoothstep(0,.6,s)).mul(mix(.25,.6,patchy))))
     const front = select(covered,exp(over.negate().mul(2.6)),0).toVar()
     foam.assign(max(foam,front.mul(select(move.greaterThan(0),mix(.62,1,patchy),mul(.4,smoothstep(-1.2,-.05,move))))))
     // A little froth clings to anything standing in it, more as it goes by.
-    // Those that live on the water keep their own.
-    if (kept) foam.assign(0)
-    else If(covered,() => {
+    If(covered,() => {
       Loop(slots.stands.value.length,({i}) => {
         const stand = stands.element(i).toVar()
-        if (!hearty) If(stand.w.lessThanEqual(0),() => { Continue() })
         const ring = max(0,length(vec2(b.sub(stand.x),z.sub(stand.y))).sub(stand.z)).toVar()
-        foam.assign(max(foam,hearty ? sub(1,smoothstep(.03,.22,ring)).mul(abs(stand.w)).mul(mul(.4,smoothstep(.03,.2,wave.x)).add(.6).add(mul(.3,min(1,abs(move)))))
-          : exp(ring.negate().mul(ring).mul(110)).mul(stand.w).mul(mul(.4,smoothstep(.05,.3,wave.x)).add(.4).add(mul(.2,min(1,abs(move)))))))
+        foam.assign(max(foam,sub(1,smoothstep(.03,.22,ring)).mul(abs(stand.w)).mul(mul(.4,smoothstep(.03,.2,wave.x)).add(.6).add(mul(.3,min(1,abs(move)))))))
       })
     })
 
     // Footprints: a hollow with the sand pushed up around it.
     const print = see(marks,at).x.toVar()
     print.mulAssign(exp(dt.negate().mul(select(covered,mul(2,smoothstep(0,.8,over)).add(1.7),.012))))
-    const x = shoreline(z).sub(b).toVar()
     Loop(slots.soles.value.length,({i}) => {
       const sole = soles.element(i).toVar()
       If(sole.w.lessThanEqual(0),() => { Continue() })
@@ -105,7 +113,6 @@ function remembering(slots, {strip, cell, wide, tall}, {hearty, kept}) {
       const away = max(d.y.sub(.5).add(mul(.25,abs(d.x))),abs(d.x).sub(mul(.3,d.y.add(.62)))).toVar()
       print.assign(min(print,mul(-.8,sub(1,smoothstep(-.1,.2,away)))))
     })
-    if (!hearty) return [vec4(level,rise,foam,wet),vec4(print,0,0,1)]
     // How far the water here has come. It is forgotten where nobody would see: where there is no foam,
     // or nothing but foam. At the front it is asked of the water just behind, never of the dry sand.
     const travelled = (...to) => see(marks,to.reduce((sum, one) => sum.add(one))).y
@@ -118,7 +125,7 @@ function remembering(slots, {strip, cell, wide, tall}, {hearty, kept}) {
     const wide_ = across.mul(4), long = along_.mul(4)
     come.assign(mix(come,travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),min(.2,dt.mul(6)).mul(smoothstep(.3,1,over))))
     come.mulAssign(exp(dt.negate().mul(sub(1,smoothstep(0,.06,foam)).mul(2.5).add(.1).add(mul(.9,smoothstep(.8,1,foam)).mul(smoothstep(1,2,s))))))
-    return [vec4(level,rise,foam,wet),vec4(print,come,0,1)]
+    return [vec4(level,rise,foam,wet),vec4(print,come,air,1)]
   }
 }
 
@@ -127,16 +134,13 @@ const ready = map => { map.type = HalfFloatType; map.minFilter = map.magFilter =
 /* Two pages of two maps that take turns. `step` works out so many rows from one on, and `maps`
    are the newest. */
 export function strand(renderer, slots, sizes) {
-  const sums = () => remembering(slots,sizes,foam.kind)
-  const pages = (renderer.isWebGPURenderer ? byComputing : byDrawing)(renderer,sums,sizes.wide,sizes.tall)
-  foam.wears(pages)
-  return pages
+  return (renderer.isWebGPURenderer ? byComputing : byDrawing)(renderer,remembering(slots,sizes),sizes.wide,sizes.tall)
 }
 
-function byComputing(renderer, sums, wide, tall) {
+function byComputing(renderer, sum, wide, tall) {
   const pages = [0,1].map(() => [0,1].map(() => ready(new StorageTexture(wide,tall))))
   const first = uniform(0,'uint'), last = uniform(0,'uint'), size = 8
-  const making = () => { const sum = sums(); return pages.map((old, i) => Fn(() => {
+  const turns = pages.map((old, i) => Fn(() => {
     const row = globalId.y.add(first).toVar()
     // They come in blocks of eight, which reach past the end.
     If(globalId.x.lessThan(uint(wide)).and(row.lessThan(last)),() => {
@@ -145,15 +149,14 @@ function byComputing(renderer, sums, wide, tall) {
       textureStore(pages[1-i][0],spot,shore).toWriteOnly()
       textureStore(pages[1-i][1],spot,marked).toWriteOnly()
     })
-  })().computeKernel([size,size])) }
+  })().computeKernel([size,size]))
   // The sand is wet to begin with, and dries.
   const begin = pages.flat().map(map => Fn(() => {
     If(globalId.x.lessThan(uint(wide)).and(globalId.y.lessThan(uint(tall))),() => { textureStore(map,ivec2(globalId.xy),vec4(0,0,0,1)).toWriteOnly() })
   })().computeKernel([size,size]))
-  let now = 0, empty = true, turns = making()
+  let now = 0, empty = true
   return {
     get maps() { return pages[now] },
-    lather() { for (const turn of turns) turn.dispose(); turns = making() },
     step(from, count) {
       if (empty) for (const wipe of begin) renderer.compute(wipe,[Math.ceil(wide/size),Math.ceil(tall/size),1])
       empty = false
@@ -165,7 +168,7 @@ function byComputing(renderer, sums, wide, tall) {
   }
 }
 
-function byDrawing(renderer, sums, wide, tall) {
+function byDrawing(renderer, sum, wide, tall) {
   const page = () => {
     const target = new RenderTarget(wide,tall,{count:2,type:HalfFloatType,depthBuffer:false})
     target.textures.forEach(ready)
@@ -176,18 +179,14 @@ function byDrawing(renderer, sums, wide, tall) {
   Object.assign(material,{fog:false,depthTest:false,depthWrite:false,blending:NoBlending,vertexNode:vec4(positionGeometry.xy,0,1)})
   // Handed over in one piece. Left in a property(), three takes the second for something nobody reads.
   const pair = struct({shore:'vec4',marked:'vec4'})
-  const lather = () => {
-    const both = Fn(() => pair(...sums()(uv(),map(was),map(marks))))().toVar()
-    material.fragmentNode = outputStruct(both.get('shore'),both.get('marked'))
-    material.needsUpdate = true
-  }
-  lather()
+  const both = Fn(() => pair(...sum(uv(),map(was),map(marks))))().toVar()
+  material.fragmentNode = outputStruct(both.get('shore'),both.get('marked'))
   const quad = new Mesh(new PlaneGeometry(2,2),material), flat = new OrthographicCamera(-1,1,1,-1,0,1)
   quad.frustumCulled = false
   let old = page(), fresh = page(), empty = true
   return {
     get maps() { return old.textures },
-    lather, material,
+    material,
     step(from, count) {
       const target = renderer.getRenderTarget(), {autoClear} = renderer
       if (empty) {

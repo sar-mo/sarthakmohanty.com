@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { breadth, falls, level, run, steps, waterline } from './terrain.js'
 import { off, wakes } from './streambed.js'
-import { foam } from './foam.js'
 import { lying } from '../drawing/stencil.js'
 import { brookMaterial } from './brook.js'
 
@@ -29,8 +28,8 @@ export function stream(scene, sky, clock, stones, sparks) {
   geometry.setAttribute('course',new THREE.Float32BufferAttribute(course,2))
   geometry.setIndex(index)
   const bores = Array.from({length:3}, () => new THREE.Vector2(-99,0))
-  const uniforms = {...sky,...foam.uniforms,clock,bores:{value:bores},wakeMap:{value:wakes([...stones,...steps])}}
-  const mesh = new THREE.Mesh(geometry,foam.wears(brookMaterial(lying,uniforms,scene)))
+  const uniforms = {...sky,clock,bores:{value:bores},wakeMap:{value:wakes([...stones,...steps])}}
+  const mesh = new THREE.Mesh(geometry,brookMaterial(lying,uniforms,scene))
   scene.add(mesh)
 
   // Drops jump from the foot of the big ones while somebody is near enough to see them.
