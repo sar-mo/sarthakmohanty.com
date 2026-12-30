@@ -70,12 +70,15 @@ export function oakMaterials(slots, tall) {
   function leaves(eyes) {
     const material = new MeshStandardNodeMaterial({side:DoubleSide,roughness:.85,...solid}), outward = attribute('outward','vec4'), trait = attribute('trait','vec2'), luck = outward.w
     const still = instanceMatrix.mul(vec4(positionGeometry.mul(smoothstep(luck.sub(.12),luck,veil).oneMinus()),1)).xyz
+    // Every layer rides its own limb, further out swinging wider.
+    const riding = () => {
+      const ride = time.mul(trait.x.mul(.09).add(.75)).add(trait.x.mul(2.1)).toVar()
+      return vec3(sin(ride).mul(.9),sin(ride.mul(1.31).add(1)).mul(1.2),cos(ride).mul(.6))
+    }
     material.positionNode = Fn(() => {
       normalLocal.assign(outward.xyz)
       const p = still.toVar(), squall = gustAt(modelWorldMatrix.mul(vec4(p,1)).xz).toVar()
-      // Every layer rides its own limb, further out swinging wider.
-      const ride = time.mul(trait.x.mul(.09).add(.75)).add(trait.x.mul(2.1)).toVar()
-      p.addAssign(trait.y.mul(squall.mul(.16).add(.03)).mul(vec3(sin(ride).mul(.9),sin(ride.mul(1.31).add(1)).mul(1.2),cos(ride).mul(.6))))
+      p.addAssign(trait.y.mul(squall.mul(.16).add(.03)).mul(riding()))
       p.addAssign(vec3(.94,-.12,-.34).mul(squall).mul(sin(time.mul(6.5).add(luck.mul(9))).mul(.07).add(.3)).mul(trait.y.add(.4)))
       // It goes with its limb, and the ends of the limbs arrive late.
       const high = max(0,p.y).div(tall).toVar(), behind = lag.sub(sway).toVar()
@@ -89,8 +92,7 @@ export function oakMaterials(slots, tall) {
       return p
     })()
     // Only WebGPU asks for this one. The shade under it moves for whoever stands there, see tree.js.
-    const ride = time.mul(trait.x.mul(.09).add(.75)).add(trait.x.mul(2.1)).toVar()
-    material.castShadowPositionNode = positionLocal.add(stirring.mul(trait.y.mul(.05).mul(vec3(sin(ride).mul(.9),sin(ride.mul(1.31).add(1)).mul(1.2),cos(ride).mul(.6)))
+    material.castShadowPositionNode = positionLocal.add(stirring.mul(trait.y.mul(.05).mul(riding())
       .add(outward.xyz.add(luck).sub(.5).mul(length(positionGeometry)).mul(.16).mul(sin(time.mul(luck.mul(1.4).add(1.3)).add(luck.mul(50)))))))
     material.normalNode = normalViewGeometry
     material.receivedShadowPositionNode = upright(null,still)
