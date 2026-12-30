@@ -4,7 +4,6 @@ import { gem, joined, rod } from './pieces.js'
 import { glowing, solid } from '../drawing/stencil.js'
 import { flyNodes, haloNodes } from '../nodes/fireflies.js'
 
-const lights = 8 // Matches the array in sky.js.
 const trail = 84
 const smooth = THREE.MathUtils.smoothstep
 
@@ -166,10 +165,10 @@ export function fireflies(scene, sky, flock, coarse, life) {
         // The halo hangs around the lamp, not the middle of the body.
         const back = .055*fly.size
         const yaw = fly.group.rotation.y
-        dot(x+Math.sin(yaw)*back,y,z+Math.cos(yaw)*back,glow,.66,hero.tone,1.1)
+        end.set(x+Math.sin(yaw)*back,y,z+Math.cos(yaw)*back)
+        dot(end.x,end.y,end.z,glow,.66,hero.tone,1.1)
 
         // Marks sit evenly along the way, however far it went this frame.
-        end.set(x+Math.sin(yaw)*back,y,z+Math.cos(yaw)*back)
         const gone = hero.last.distanceTo(end)
         if (gone > 1.5) hero.last.copy(end)
         else if (gone > .032) {
@@ -194,7 +193,7 @@ export function fireflies(scene, sky, flock, coarse, life) {
 
       const close = all.filter(fly => fly.glow > .02)
         .map(fly => ({fly,score:Math.hypot(fly.position.x-focus.x,fly.position.z-focus.z)-(flock.includes(fly) ? 6 : 0)}))
-        .sort((a,b) => a.score-b.score).slice(0,lights)
+        .sort((a,b) => a.score-b.score).slice(0,near.length)
       close.forEach(({fly,score},k) => {
         // Fade by distance so a light never pops when it loses its place.
         near[k].set(fly.position.x,fly.position.y,fly.position.z,fly.glow*.85*(1-smooth(score,4,8)))
