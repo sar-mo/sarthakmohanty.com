@@ -23,10 +23,30 @@ export function readying({renderer, scene, camera, post, portrait}) {
     // Whatever it has not built by then gets built when it is first drawn.
     await within(Promise.all(built),5).catch(() => {})
   }
+  function rehearse(time, focus) {
+    const was = []
+    scene.traverse(thing => {
+      if (thing.isLight) return
+      was.push([thing,thing.visible,thing.frustumCulled])
+      thing.visible = true
+      thing.frustumCulled = false
+    })
+    const from = camera.position.clone()
+    post.render(time,focus)
+    portrait.rehearse(camera)
+    camera.position.copy(from)
+    camera.updateMatrixWorld()
+    for (const [thing,visible,culled] of was) {
+      thing.visible = visible
+      thing.frustumCulled = culled
+    }
+  }
   return {
-    build,
+    /* All that is in the scene by now. */
+    build:focus => renderer.ahead ? within(renderer.ahead(() => rehearse(0,focus)),10) : build(scene),
     /* All that is in the scene so far, and everything that is done to the picture. */
     async first(focus) {
+      if (renderer.ahead) return this.build(focus)
       await Promise.all([build(scene,passes),within(renderer.compileAsync(onPage,camera),5)])
       // The finishing passes go first, over nothing. After the whole field they
       // would each have to wait until the graphics card is through with it.
@@ -36,23 +56,6 @@ export function readying({renderer, scene, camera, post, portrait}) {
     },
     /* Draws everything once, hidden things too, to be painted over in the same
        frame. Whatever appears later has then been drawn before. */
-    rehearse(time, focus) {
-      const was = []
-      scene.traverse(thing => {
-        if (thing.isLight) return
-        was.push([thing,thing.visible,thing.frustumCulled])
-        thing.visible = true
-        thing.frustumCulled = false
-      })
-      const from = camera.position.clone()
-      post.render(time,focus)
-      portrait.rehearse(camera)
-      camera.position.copy(from)
-      camera.updateMatrixWorld()
-      for (const [thing,visible,culled] of was) {
-        thing.visible = visible
-        thing.frustumCulled = culled
-      }
-    }
+    rehearse
   }
 }

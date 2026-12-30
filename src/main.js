@@ -462,4 +462,4 @@ const painting = setInterval(() => {
   if (all?.length) door.loaded('paint',.7*all.filter(program => program.isReady()).length/all.length)
 },100)
 const peopled = Promise.all([arrival,laid]).then(populate).catch(error => console.error(error))
-Promise.all([built,arrival.then(() => within(peopled,12))]).then(() => ready.build(scene)).then(() => { clearInterval(painting); door.loaded('paint'); deal(2); renderer.setAnimationLoop(frame) })
+Promise.all([built,arrival.then(() => within(peopled,12))]).then(() => ready.build(focus)).then(() => { clearInterval(painting); door.loaded('paint'); deal(2); renderer.setAnimationLoop(frame) })
