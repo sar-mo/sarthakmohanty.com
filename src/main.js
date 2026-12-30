@@ -241,6 +241,12 @@ function nameToggle() {
 toggle.addEventListener('click', () => { light.toggle(); nameToggle(); toggle.blur(); listen.dusk(light.dark) })
 nameToggle()
 const panel = panels({eyes, prepare:() => { if (shown > 3) eyes.prepare().catch(() => {}) }, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind,
+  // Nothing else goes on meanwhile, or it would be measured too, and the detail would go down.
+  async measure(told) {
+    const {prices} = await import('./interface/prices.js')
+    renderer.setAnimationLoop(null)
+    try { return await prices({renderer,scene,post,told,draw}) } finally { renderer.setAnimationLoop(frame) }
+  },
   arrive() { walk?.settle(); mind?.settle(); watcher.settle(player,height(player.x,player.z)) }})
 
 // The animals and the taller plants. Fetched while the ground is being laid.
@@ -284,6 +290,7 @@ function eyeAt() {
   return {x:(ahead.x+1)/2*innerWidth, y:(1-ahead.y)/2*innerHeight, wide:.62*camera.zoom*innerHeight/(camera.top-camera.bottom)}
 }
 // How long the shore has been waiting for its turn.
+const draw = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
 let ebb = 0
 // The whole coast near him, and whether any of it is in front of his eyes.
 const strand = new THREE.Box3(), inFront = new THREE.Frustum(), through = new THREE.Matrix4()
@@ -423,7 +430,7 @@ function frame(now) {
   }
   foam.brook(renderer,dt,focus,eyes.on ? 16 : camera.right/Math.min(1,glance.zoom)+3)
   spots.update(dt)
-  post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
+  draw()
   eyes.over(dt,{time, asleep:!!mind?.asleep, light:1-.6*light.night})
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready(eyeAt)

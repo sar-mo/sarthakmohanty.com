@@ -106,5 +106,5 @@ Phones should hold 60 frames a second. Measured in December 2026, in the meadow 
 For moving code around without changing what it does, there is something stricter. `pnpm replay save` writes down an hour of his life, second by second, and `pnpm replay` afterwards says where it first went differently. After a change that is meant to change something it will differ, and that is fine: do not keep it up to date.
 
 - `?seed=7` gives the same life every time, and `?hour=21` starts in the evening.
-- `#debug` shows the frame rate, and can ask for any scene. Each row under `choices` in `panel.js` is one thing, and lights the one button that is so.
+- `#debug` shows the frame rate, and can ask for any scene. `measure` in it says what each part of the picture costs on that very machine (`prices.js`): use it before making anything faster, and measure the same thing twice to see how far to trust it. Each row under `choices` in `panel.js` is one thing, and lights the one button that is so.
 - An hour does not contain everything. Replays never move the mouse, and seldom show his guilt after a fire or the swing knocking him over. Look at those by hand if you touched them.

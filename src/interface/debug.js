@@ -6,7 +6,7 @@ const style = `
 #debug dl{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin:0}
 #debug dt{opacity:.6}#debug dd{margin:0;text-align:right;white-space:nowrap}
 #debug h2{margin:10px 0 4px;font:inherit;opacity:.6}
-#debug .row{display:flex;flex-wrap:wrap;gap:4px}
+#debug .bill dt{white-space:nowrap}#debug .bill dd{overflow:hidden;text-overflow:ellipsis}#debug .row{display:flex;flex-wrap:wrap;gap:4px}
 #debug button{min-height:28px;padding:3px 8px;border:0;border-radius:6px;background:#ffffff1c;color:inherit;font:inherit;cursor:pointer}
 #debug button:hover{background:#ffffff33}#debug button[aria-pressed=true]{background:#c4213a}
 #debug .slide[hidden]{display:none}#debug .slide{display:flex;align-items:center;gap:8px}#debug .slide input{flex:1;min-width:0;height:28px;margin:0;accent-color:#c4213a;cursor:pointer}
@@ -18,7 +18,7 @@ const style = `
  * Numbers and switches for whoever is building this. Opens with #debug in the
  * address, and is only downloaded then. Click the frame rate to fold it away.
  */
-export function debug({eyes, renderer, state, doing, acts, act, choices, places, visit, whereabouts, animals, closed, light, moon, zoom, canvas}) {
+export function debug({eyes, renderer, state, doing, acts, act, choices, places, visit, whereabouts, animals, closed, light, moon, zoom, canvas, measure}) {
   const sheet = document.createElement('style')
   sheet.textContent = style
   const panel = document.createElement('section')
@@ -26,7 +26,7 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
   panel.setAttribute('aria-label','Debug panel')
   panel.innerHTML = `<div class="fps" title="Fold away"><b>--</b><span>fps</span><span class="worst"></span></div><div class="doing" title="What the robot is doing"></div>
     <canvas class="graph" width="424" height="72"></canvas><dl></dl>
-    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Camera</h2><div class="row camera"></div><div class="slide sight" hidden><input type="range" min="40" max="110" step="1" aria-label="How wide he sees"><output></output></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>Take him to</h2><div class="row places"></div><div class="choices"></div><h2>Who is about</h2><dl class="wild"></dl>`
+    <h2>Hour <output class="time"></output></h2><div class="slide hour"><input type="range" min="0" max="24" step=".05" aria-label="Hour of day"></div><h2>Tide <output class="level"></output></h2><div class="slide tide"><input type="range" min="-.3" max=".3" step=".01" aria-label="Height of the tide"></div><h2>Camera</h2><div class="row camera"></div><div class="slide sight" hidden><input type="range" min="40" max="110" step="1" aria-label="How wide he sees"><output></output></div><h2>Zoom <output class="near"></output></h2><div class="slide zoom"><input type="range" min="-2" max="1" step=".02" value="0" aria-label="Camera zoom"></div><h2>Speed</h2><div class="row speed"></div><h2>Make it</h2><div class="row acts"></div><h2>Take him to</h2><div class="row places"></div><div class="choices"></div><h2>What costs what</h2><div class="row prices"></div><dl class="bill"></dl><h2>Who is about</h2><dl class="wild"></dl>`
   document.head.append(sheet)
   document.body.append(panel)
   const find = name => panel.querySelector(name)
@@ -110,6 +110,22 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
   wide.addEventListener('input',() => { eyes.wide = Number(wide.value); degrees.textContent = `${eyes.wide}°` })
   wide.addEventListener('change',() => wide.blur())
   see(eyes.on)
+
+  // Everything stands still for some seconds while it is worked out.
+  button('.prices','measure',async made => {
+    if (made.disabled) return
+    made.disabled = true
+    try {
+      const {whole,script,parts,gpu} = await measure(share => { made.textContent = `${share}%` })
+      const ms = value => `${value.toFixed(2)} ms`
+      show('a picture',ms(whole),'.bill')
+      show('its script',ms(script),'.bill')
+      for (const [name,value] of parts) show(name,ms(value),'.bill')
+      show('WebGPU',gpu,'.bill')
+    } catch (error) { show('failed',error.message,'.bill') }
+    made.disabled = false
+    made.textContent = 'measure'
+  })
 
   const values = {}
   function show(name, value, list = 'dl') {

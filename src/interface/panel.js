@@ -7,7 +7,7 @@ import { foam } from '../world/foam.js'
 const places = {start:[0,4], ford:[.2,13], pond:[-8.2,12.8], beach:[-17.2,3], hibiscus:[-11.8,6.6], garden:[13.4,10.2], burrows:[18.4,4.6], tree:[4.6,2.8], hill:[1,-8]}
 const acts = ['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','comb','ford','company','blossom','twin','drop','stomp','shelter','hatch','chick','parade','rainbow']
 
-export function panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, arrive, resize, mind, prepare}) {
+export function panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, arrive, resize, mind, prepare, measure}) {
   let panel = null, request = null, still = false
   async function toggled() {
     const wanted = location.hash === '#debug'
@@ -19,7 +19,7 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
     // goes on in the background, one small thing a frame.
     prepare()
     panel = debug({
-      eyes,
+      eyes, measure,
       light, moon, renderer, canvas:renderer.domElement,
       zoom(value) {
         watcher.wide = 1/value
