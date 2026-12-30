@@ -31,5 +31,5 @@ export const nearness = kept(['lensAt','lensTo','brush',...skyLight.needs],slots
     const facing = max(0,dot(to,normalize(toSun.xz.add(.0001)))).toVar()
     return lensTo.z.mul(facing).mul(facing).mul(sub(1.15,mul(.75,toSun.y)))
   },{p: 'vec3',return: 'float'})
-  return {lensAt, lensTo, brush, closeTo, aside, against}
+  return {lensAt, lensTo, closeTo, aside, against}
 })

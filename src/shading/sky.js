@@ -59,5 +59,5 @@ export const skyLight = kept(['night','dusk','dawn','shafts','mist','shadowReady
     const s = dot(p,gust.xy).sub(gust.z).toVar()
     return gust.w.mul(sub(1,smoothstep(-1.2,1.8,s))).mul(exp(min(s,0).mul(.17)))
   },{p: 'vec2',return: 'float'})
-  return {night, dusk, dawn, shafts, mist, shadowReady, lamp, rain, soaked, brim, cover, ambient, direct, toSun, lampAt, lampTo, cloudMap, cloudDrift, shadeDrift, shadowMatrix, gust, flies, fires, skyGap, cloudLight, shadowAt, lampLight, flyLight, fireLight, gustAt}
+  return {night, dusk, dawn, shafts, mist, lamp, rain, soaked, brim, cover, ambient, direct, toSun, lampAt, lampTo, cloudMap, cloudDrift, gust, flies, skyGap, cloudLight, shadowAt, lampLight, flyLight, fireLight, gustAt}
 })

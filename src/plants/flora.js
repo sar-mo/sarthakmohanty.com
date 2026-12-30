@@ -28,7 +28,7 @@ export function flora(scene, burn, sky, trail) {
   const leans = Array.from({length:most}, () => new THREE.Vector4())
   // Where something is shouldering through: x, z, how far around it, how hard.
   const push = Array.from({length:pushers}, () => new THREE.Vector4(0,0,1,0))
-  const slots = {...burn.uniforms,...sky,...near,trailMap:{value:trail.map},wearMap:{value:trail.wear},time,rest,leans:{value:leans},push:{value:push}}
+  const slots = {...burn.uniforms,...sky,...near,trailMap:{value:trail.map},time,rest,leans:{value:leans},push:{value:push}}
   // `fine` ones are drawn one by one, and only for whoever stands beside them. See closeup() below.
   const material = inside.wears(eyes => greenMaterial(slots,pushers,{eyes})), closely = greenMaterial(slots,pushers,{fine:true})
   const spot = new THREE.Matrix4(), turn = new THREE.Matrix3(), quarter = new THREE.Quaternion(), angles = new THREE.Euler(0,0,0,'YXZ')

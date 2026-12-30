@@ -71,5 +71,5 @@ export const graining = kept(['grainMap'],slots => {
     tone.mulAssign(select(at.x.greaterThan(0),1.12,.86).mul(sub(1,mul(.3,sub(1,smoothstep(.008,.022,abs(at.x)))))).mul(add(.8,mul(.35,fract(at.z.mul(19))))))
     return mix(ground.mul(sub(1,mul(.4,under).mul(show))),tone,on.mul(show))
   },{ground: 'vec3',p: 'vec2',many: 'float',salt: 'float',often: 'float',show: 'float',return: 'vec3'})
-  return {grainMap, hash, grain, piece, stoneAt, stony, strawy, leafy}
+  return {hash, grain, piece, stony, strawy, leafy}
 })

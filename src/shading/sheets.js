@@ -20,5 +20,5 @@ export const rippled = kept(['waves'],slots => {
     const slope = vec2(levelAt(p.add(vec2(.045,0))).sub(levelAt(p.sub(vec2(.045,0)))),levelAt(p.add(vec2(0,.045))).sub(levelAt(p.sub(vec2(0,.045))))).div(.09).toVar()
     return slope.div(mul(1.4,length(slope)).add(1))
   },{p:'vec2',return:'vec2'})
-  return {levelAt, slopeAt}
+  return {slopeAt}
 })

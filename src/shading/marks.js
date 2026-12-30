@@ -17,14 +17,14 @@ export const trails = kept(['trailMap'],slots => {
     const t = see(trailMap,onTrail(p)).rgb.toVar()
     return vec3(t.xy.mul(2).sub(1).mul(t.z),t.z)
   },{p: 'vec2',return: 'vec3'})
-  return {trailMap, shakenAt, trailAt}
+  return {shakenAt, trailAt}
 })
 export const worn = kept(['wearMap'],slots => {
   const wearMap = map(slots.wearMap)
   const wornAt = Fn(([p]) => {
     return see(wearMap,onTrail(p)).r
   },{p: 'vec2',return: 'float'})
-  return {wearMap, wornAt}
+  return {wornAt}
 })
 export const running = kept(['runoffMap'],slots => {
   const runoffMap = map(slots.runoffMap)
@@ -33,7 +33,7 @@ export const running = kept(['runoffMap'],slots => {
     const r = see(runoffMap,p.sub(vec2(runoff.west,runoff.north)).div(vec2(runoff.wide,runoff.long))).toVar()
     return vec4(r.xy,r.zw.mul(2).sub(1))
   },{p: 'vec2',return: 'vec4'})
-  return {runoffMap, runoffAt}
+  return {runoffAt}
 })
 export const onStrip = Fn(([p]) => {
   return vec2(offshore(p).sub(strip.from).div(strip.to-strip.from),p.y.div(strip.along*2).add(.5))

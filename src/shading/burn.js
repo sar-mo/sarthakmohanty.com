@@ -31,5 +31,5 @@ export const burning = kept(['scorch','clock','singed','blast','blastAge','blast
     const front = exp(abs(beam.z.sub(blastAge.mul(mix(4.5,10,shot)))).negate().mul(mix(2.2,.9,shot)))
     return vec3(beam.xy,1).mul(blastPush.mul(front).mul(exp(blastAge.negate().mul(2.6))))
   },{p: 'vec2',return: 'vec3'})
-  return {scorch, clock, singed, blast, blastAge, blastLight, blastPush, burnAt, charred, fromBeam, pushAt}
+  return {clock, singed, blastLight, burnAt, charred, fromBeam, pushAt}
 })

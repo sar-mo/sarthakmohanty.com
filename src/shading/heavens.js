@@ -360,5 +360,5 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
   const hazed = Fn(([color,ray,far,low,sunlight]) => {
     return color.add(rimAt(ray).sub(low).mul(smoothstep(14,118,far))).add(shaftsAt(ray,sunlight).mul(smoothstep(5,70,far)))
   },{color: 'vec3',ray: 'vec3',far: 'float',low: 'vec3',sunlight: 'vec3',return: 'vec3'})
-  return {zenith, dome, orb, luna, skies, rays, heapMap, bellyMap, billowMap, starDice, rimAt, thinAt, shaftsAt, step3, heavensAt, glimpseAt, skimAt, overheadAt, hazed}
+  return {zenith, starDice, rimAt, heavensAt, glimpseAt, skimAt, overheadAt, hazed}
 })
