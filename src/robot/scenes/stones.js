@@ -5,8 +5,8 @@ import { height } from '../../world/terrain.js'
 /*
  * His pile of stones.
  */
-export function stones({around, between, blink, during, either, flock, free, front, intent, jaw, look, now, pebbles, perk,
-  player, random, reach, rest, say, towards, travel, viewYaw}) {
+export function stones({between, blink, during, either, flock, free, intent, jaw, look, now, pebbles, perk,
+  place, player, random, reach, rest, ring, say, towards, travel, viewYaw}) {
   return {
     // Carry stones home in its jaw, one at a time, and balance them. It has no
     // hands, so all the care is in how it lowers its head.
@@ -18,21 +18,13 @@ export function stones({around, between, blink, during, either, flock, free, fro
         const {pile} = pebbles
         // Every pause in here, well under half as long as it was first written.
         const beat = seconds => rest(seconds*.42)
-        const stand = new THREE.Vector3()
+        let stand = null
         const goal = new THREE.Vector3()
-        const away = 1.36, close = .76
+        const close = .76
         const heap = pebbles.room
         // Somewhere to stand that shows its face, without going far for it.
-        const beside = point => {
-          let best = Infinity
-          for (let i = 0; i < 24; i++) {
-            const angle = i*Math.PI/12
-            around(point,angle,away,goal)
-            const cost = 1.7*Math.max(0,Math.cos(angle-front)+.25)+.3*flat(goal,player)
-            if (cost < best && free(goal,.03)) { best = cost; stand.copy(goal) }
-          }
-          return best < Infinity
-        }
+        const beside = point => stand = place(point,ring,[1.36],
+          (spot,turn) => 1.7*Math.max(0,Math.cos(turn)+.25)+.3*flat(spot,player),spot => free(spot,.03))
         // How far above its own feet something is: 0 on the ground, 1 at eye level.
         const high = y => clamp((y-height(player.x,player.z)-.1)/1.05,0,1)
         // The last little way, straight in, with the stone between its feet.

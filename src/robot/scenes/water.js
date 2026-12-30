@@ -10,7 +10,7 @@ import { hull, roomAt } from '../../world/solids.js'
 const open = [-9.5,4.6]
 
 export function water({above, before, before_, between, blink, dab, during, ease, either, finds, intent, jolt, now, obstacles,
-  perk, place, player, puddles, rest, say, sea, shake, toUs, towards, travel, view, viewYaw, visible}) {
+  perk, place, player, puddles, rest, ring, say, sea, shake, toUs, towards, travel, view, viewYaw, visible}) {
   const found = []
   return {
     // The sea keeps coming at it and then thinking better of it.
@@ -128,7 +128,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
         // The far side of it, so that it lies between him and the visitor, or as
         // near to that as there is room for.
         // A little to one side is better than square behind it.
-        const stand = place(look,Array.from({length:24},(_,i) => i*Math.PI/12),big ? [1.7,2.1,2.5,2.9] : [1.25,1.5],
+        const stand = place(look,ring,big ? [1.7,2.1,2.5,2.9] : [1.25,1.5],
           (spot,turn,far) => 1.3*Math.abs(Math.abs(wrap(turn))-2.3)+.22*flat(spot,player)+.7*far+(visible(spot) ? 0 : 3),
           // One of them lies a little outside his patch. For that he will go.
           spot => roomAt(obstacles,spot.x,spot.z,hull+.05) && seaward(spot.x,spot.z) < .3)
