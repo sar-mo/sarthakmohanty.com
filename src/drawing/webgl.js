@@ -3,6 +3,7 @@ import { WebGLNodesHandler } from 'three/addons/tsl/WebGLNodesHandler.js'
 import { GLSLNodeBuilder, Node } from 'three/webgpu'
 import { instanceColor, mat3, modelWorldMatrix, normalLocal, positionLocal, transformNormal } from 'three/tsl'
 import { instanceDye, instanceMatrix } from './nodes.js'
+import { mend } from './mend.js'
 
 /*
  * For whoever has no WebGPU, or none that is any good: the same world, and the same shaders made of
@@ -146,11 +147,11 @@ class Nodes extends WebGLNodesHandler {
     }
     builder.build()
     if (many || batch) delete material.setupPosition
-    if (batch) builder.vertexShader = builder.vertexShader.replace('#version 300 es',`#extension GL_ANGLE_multi_draw : enable\n#define USE_BATCHING\n${colors ? '#define USE_BATCHING_COLOR' : ''}`)
-      .replace('void main() {',() => ShaderChunk.batching_pars_vertex+'\nvoid main() {')
+    if (batch) builder.vertexShader = mend(mend(builder.vertexShader,'#version 300 es',`#extension GL_ANGLE_multi_draw : enable\n#define USE_BATCHING\n${colors ? '#define USE_BATCHING_COLOR' : ''}`),
+      'void main() {',() => ShaderChunk.batching_pars_vertex+'\nvoid main() {')
     // Three makes every point one pixel wide at the end, after whatever was said before.
     if (builder.vertexShader.split('gl_PointSize').length > 2) builder.vertexShader = builder.vertexShader.replace('gl_PointSize = 1.0;','')
-    builder.vertexShader = builder.vertexShader.replace(/(\tv_positionViewDirection = )([^;]+);/,'$1projectionMatrix[2][3] == 0. ? vec3(0.,0.,1.) : $2;')
+    if (builder.vertexShader.includes('v_positionViewDirection = ')) builder.vertexShader = mend(builder.vertexShader,/(\tv_positionViewDirection = )([^;]+);/,'$1projectionMatrix[2][3] == 0. ? vec3(0.,0.,1.) : $2;')
     for (const part of ['vertexShader','fragmentShader']) builder[part] = tabled(builder[part]);
     [builder.vertexShader,builder.fragmentShader] = sparing(builder.vertexShader,builder.fragmentShader)
     this.updateShaderParameters(builder,parameters)

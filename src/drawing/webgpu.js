@@ -5,6 +5,7 @@ import { wide } from './nodes.js'
 import { casting } from '../shading/read.js'
 import { byHand, shadowType } from './shadows.js'
 import { quicken } from './quick.js'
+import { mend } from './mend.js'
 
 /*
  * The world drawn by WebGPU. All of this is for what it does not have, or does another way than
@@ -15,10 +16,8 @@ const corner = varyingProperty('vec2','dotCorner')
 // It has no points with a size. So each is a square, with whatever the point had, once for all four corners.
 const squares = new WeakMap(), widened = new WeakMap()
 function widen(old) {
-  // One for each way of being seen, see inside.js.
-  const looks = widened.get(old) ?? new Map(), {vertexNode, fragmentNode} = old
-  if (looks.has(fragmentNode)) return looks.get(fragmentNode)
-  if (!looks.size) old.addEventListener('dispose',() => { for (const one of looks.values()) one.dispose(); widened.delete(old) })
+  if (widened.has(old)) return widened.get(old)
+  const {vertexNode, fragmentNode} = old
   const material = new NodeMaterial()
   material.copy(old)
   Object.assign(material,{fragmentNode,fog:false,side:DoubleSide,forceSinglePass:true,vertexNode:Fn(() => {
@@ -27,7 +26,8 @@ function widen(old) {
     at.xy.addAssign(here.mul(2).sub(1).mul(wide).div(screenSize).mul(at.w))
     return at
   })()})
-  widened.set(old,looks.set(fragmentNode,material))
+  widened.set(old,material)
+  old.addEventListener('dispose',() => { material.dispose(); widened.delete(old) })
   return material
 }
 function square(points) {
@@ -153,11 +153,10 @@ export async function webgpu() {
       if (!this.vertexShader) return built
       for (const stage of ['vertexShader','fragmentShader']) this[stage] = tabled(this[stage].replace(reserved,'$&_'))
       const matrix = this.vertexShader.match(/\w+\.cameraProjectionMatrix/)?.[0] ?? 'cameraProjectionMatrix'
-      this.vertexShader = this.vertexShader.replace(/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => `${to}select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. );`)
+      if (this.vertexShader.includes('v_positionViewDirection = ')) this.vertexShader = mend(this.vertexShader,/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => `${to}select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. );`)
       if (import.meta.env.DEV) for (const stage of ['vertexShader','fragmentShader']) {
         const text = this[stage]
-        // What is put right above goes by how three writes it. When that changes nothing would say so.
-        if (/v_positionViewDirection = /.test(text) && !/\[ 2 \]\[ 3 \] == 0/.test(text)) console.error('webgpu.js: the way to the eye is written in some other way now')
+        // It often has none, so this can only be asked of what comes out.
         if (/array< (vec[234]<)?[fiu]32>?, \d+ >\( (vec[234]<[fiu]32>\( )?[-\d.]+/.test(text.replace(/\nconst table\d+ = .*/g,''))) console.error('webgpu.js: a table of numbers is still written out where it is read')
       }
       return built

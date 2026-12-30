@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mend } from './mend.js'
 
 /*
  * Some phones answer "shaded" wherever the graphics chip is asked to compare
@@ -22,16 +23,15 @@ const compare = `
   #endif
 `
 
-
 if (byHand) {
   const chunks = THREE.ShaderChunk
   const hard = /float depth = textureLod\( shadowMap, shadowCoord\.xy, 0\.0 \)\.r;[\s\S]*?shadow = step\( shadowCoord\.z, depth \);\s*#endif/
-  chunks.shadowmap_pars_fragment = compare+chunks.shadowmap_pars_fragment.replace(hard,'shadow = litAt(shadowMap,shadowCoord.xy,shadowCoord.z);')
+  chunks.shadowmap_pars_fragment = compare+mend(chunks.shadowmap_pars_fragment,hard,'shadow = litAt(shadowMap,shadowCoord.xy,shadowCoord.z);')
 }
 
 // Most of the time his lamp and the light of the laser are out. Nor do they reach far. Three works
 // out what they do to every pixel all the same, and that comes to nothing: so it need not.
-THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('\t\tRE_Direct( directLight,','\t\tif ( directLight.visible ) RE_Direct( directLight,')
+THREE.ShaderChunk.lights_fragment_begin = mend(THREE.ShaderChunk.lights_fragment_begin,/\t\tRE_Direct\( directLight,/g,'\t\tif ( directLight.visible ) RE_Direct( directLight,')
 
 export const shadowType = byHand ? THREE.BasicShadowMap : THREE.PCFShadowMap
 
