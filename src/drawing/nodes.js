@@ -1,6 +1,5 @@
 import { WebGLNodesHandler } from 'three/addons/tsl/WebGLNodesHandler.js'
-import { ShaderChunk } from 'three'
-import { GLSLNodeBuilder, Node } from 'three/webgpu'
+import { GLSLNodeBuilder, InterpolationSamplingMode, InterpolationSamplingType, Node, PropertyNode } from 'three/webgpu'
 import { instanceColor, mat3, normalLocal, positionLocal, transformNormal } from 'three/tsl'
 
 /*
@@ -29,6 +28,15 @@ class PointSize extends Node {
   generate() { return 'gl_PointSize' }
 }
 export const pointSize = new PointSize()
+/* `centroid varying`: read where the thing really is, and not in the middle of a pixel that it only touches. */
+class Centroid extends PropertyNode {
+  constructor(type, name) { super(type,name,true) }
+  generate(builder) {
+    builder.getVaryingFromNode(this,this.name,this.nodeType,InterpolationSamplingType.PERSPECTIVE,InterpolationSamplingMode.CENTROID)
+    return super.generate(builder)
+  }
+}
+export const centroid = (type, name) => new Centroid(type,name)
 
 class Builder extends GLSLNodeBuilder {
   addNode(node) {
