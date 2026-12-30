@@ -78,9 +78,9 @@ export function coast(coarse) {
 }
 
 /* The water itself, and everything that gets wet in it. */
-export function sea(scene, sky, shore, sparks, coarse) {
+export function sea(scene, sky, shore, sparks, coarse, renderer) {
   let seed = 9091
-  const swell = ocean(() => (seed = seed*16807%2147483647)/2147483647)
+  const swell = ocean(() => (seed = seed*16807%2147483647)/2147483647,renderer)
   const uniforms = {
     ...sky, ...shore.uniforms, ...swell.uniforms, ...foam.uniforms
   }
@@ -180,8 +180,6 @@ export function sea(scene, sky, shore, sparks, coarse) {
       at.y += (height(at.x,at.z)+water(x,z,time)+.02-at.y)*(1-Math.exp(-14*dt))
     },
     push:shore.push, web:shore.web, drops,
-    /* The graphics card does the swell from here on, where it can. */
-    hand:swell.hand,
     /* Rocks and such, which stay where they are. */
     around(things, boat) { surge.rocks(things); boat.forEach(({x,z,r},i) => shore.stands[i+most+4].set(offshore(x,z),z,r,-1)); things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
     get waded() { return waded },

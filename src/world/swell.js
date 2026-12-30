@@ -7,7 +7,7 @@ import { Fn, If, cos, globalId, instancedArray, int, invocationLocalIndex, ivec2
  * transform at once here, two in each half of a vec4: height and the push along x, the push along z
  * and nothing.
  */
-export function heaving(renderer, {size, bits, scale, seed, speed, kx, kz}) {
+export function heaving({size, bits, scale, seed, speed, kx, kz}, renderer) {
   const count = size*size, waves = new Float32Array(count*4), ways = new Float32Array(count*2)
   for (let k = 0; k < count; k++) {
     const l = Math.hypot(kx[k],kz[k]) || 1

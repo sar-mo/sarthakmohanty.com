@@ -14,7 +14,7 @@ const gravity = 5
  * transform adds all four thousand of them up. The transform runs thirty times
  * a second and the picture blends between the last two.
  */
-export function ocean(random) {
+export function ocean(random, renderer) {
   const count = size*size
   const gauss = () => Math.sqrt(-2*Math.log(1-random()))*Math.cos(2*Math.PI*random())
   const seed = new Float32Array(count*2), speed = new Float32Array(count), kx = new Float32Array(count), kz = new Float32Array(count)
@@ -40,6 +40,37 @@ export function ocean(random) {
   for (const value of seed) energy += value*value
   const scale = .1/Math.sqrt(energy)
 
+  // The graphics card does it where it can.
+  const {maps, slopes, draw} = (renderer.isWebGPURenderer ? heaving : reckoning)({size,bits,scale,seed,speed,kx,kz},renderer)
+  const uniforms = {swellA:{value:maps[0]}, swellB:{value:maps[1]}, swellMix:{value:0}, steepA:{value:slopes[0]}, steepB:{value:slopes[1]}}
+
+  const beat = 1/30
+  let now = 0, next = 0
+  draw(0,0)
+  draw(beat,1)
+  return {
+    uniforms,
+    update(time) {
+      const at = time/beat, whole = Math.floor(at)
+      if (whole !== now) {
+        // The newer of the two becomes the older, unless a beat was missed.
+        if (whole === now+1) next ^= 1
+        else draw(whole*beat,next)
+        draw((whole+1)*beat,next^1)
+        now = whole
+      }
+      uniforms.swellA.value = maps[next]
+      uniforms.swellB.value = maps[next^1]
+      uniforms.steepA.value = slopes[next]
+      uniforms.steepB.value = slopes[next^1]
+      uniforms.swellMix.value = at-whole
+    }
+  }
+}
+
+/* What swell.js does, by the processor. The same sums: change both. */
+function reckoning({scale, seed, speed, kx, kz}) {
+  const count = size*size
   const order = Uint8Array.from({length:size},(_,i) => { let r = 0; for (let b = 0; b < bits; b++) r |= (i>>b&1)<<(bits-1-b); return r })
   const cos = Float32Array.from({length:size/2},(_,i) => Math.cos(2*Math.PI*i/size)), sin = Float32Array.from({length:size/2},(_,i) => Math.sin(2*Math.PI*i/size))
   const re = new Float32Array(count), im = new Float32Array(count)
@@ -70,8 +101,7 @@ export function ocean(random) {
     return map
   }
   // How it lies, and how steep it is there.
-  let maps = [texture(),texture()], slopes = [texture(),texture()]
-  const uniforms = {swellA:{value:maps[0]}, swellB:{value:maps[1]}, swellMix:{value:0}, steepA:{value:slopes[0]}, steepB:{value:slopes[1]}}
+  const maps = [texture(),texture()], slopes = [texture(),texture()]
   // Three's own, but for the sizes that nearly all of these are it takes no looking up.
   const float = new Float32Array(1), whole = new Uint32Array(float.buffer)
   const half = value => {
@@ -86,7 +116,7 @@ export function ocean(random) {
   const ways = new Float64Array(count*2)
   for (let k = 0; k < count; k++) { const l = Math.hypot(kx[k],kz[k]) || 1; ways[k*2] = kx[k]/l; ways[k*2+1] = kz[k]/l }
 
-  let draw = (time, into) => {
+  function draw(time, into) {
     const [a,b,c,d] = field
     for (let i = 0; i < paces.length; i++) { turned[i*2] = Math.cos(paces[i]*time); turned[i*2+1] = Math.sin(paces[i]*time) }
     for (let k = 0; k < count; k++) {
@@ -113,36 +143,5 @@ export function ocean(random) {
     }
     maps[into].needsUpdate = slopes[into].needsUpdate = true
   }
-
-  const beat = 1/30
-  let now = 0, next = 0
-  draw(0,0)
-  draw(beat,1)
-  return {
-    uniforms,
-    /* Leaves it to the graphics card from now on, if that can. It starts afresh. */
-    hand(renderer) {
-      if (!renderer.isWebGPURenderer) return
-      ;({maps,slopes,draw} = heaving(renderer,{size,bits,scale,seed,speed,kx,kz}))
-      now = next = 0
-      draw(0,0)
-      draw(beat,1)
-    },
-    update(time) {
-      const at = time/beat, whole = Math.floor(at)
-      if (whole !== now) {
-        // The newer of the two becomes the older, unless a beat was missed.
-        if (whole === now+1) next ^= 1
-        else draw(whole*beat,next)
-        draw((whole+1)*beat,next^1)
-        now = whole
-      }
-      uniforms.swellA.value = maps[next]
-      uniforms.swellB.value = maps[next^1]
-      uniforms.steepA.value = slopes[next]
-      uniforms.steepB.value = slopes[next^1]
-      uniforms.swellMix.value = at-whole
-    }
-  }
+  return {maps, slopes, draw}
 }
-

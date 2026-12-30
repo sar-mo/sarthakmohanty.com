@@ -148,8 +148,7 @@ const puddles = water(light.uniforms,sparks,stones.stones)
 post.waves = puddles.map
 const wetness = soaking({weather,sparks,tree:oak,sky:light.uniforms})
 blaze.roof = oak.roof
-const sea = ocean(scene,light.uniforms,shore,sparks,coarse)
-sea.hand(renderer)
+const sea = ocean(scene,light.uniforms,shore,sparks,coarse,renderer)
 const adrift = flotsam(scene,sea,oak.leaf,coarse)
 oak.adrift = adrift.take
 sea.around(buried.wet,buried.afloat)
