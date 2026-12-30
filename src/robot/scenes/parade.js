@@ -5,7 +5,7 @@ import { flat, wrap } from '../range.js'
 /*
  * Five ducklings take him for their mother. He would only like to go for a walk.
  */
-export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, since, towards, travel, until, viewYaw, visible}) {
+export function parade({around, blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, since, towards, travel, until, viewYaw, visible}) {
   const ducks = () => now.wild?.ducks
   // A walk that starts beside them and takes the shortest way through the grass, which is
   // taller than they are, to the bare path. All that matters happens there, where they can
@@ -24,7 +24,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
     if (!up.every((p,i) => !i || clear(up[i-1],p))) return null
     let least = Infinity
     for (let i = 0; i < 160; i++) {
-      const a = random()*2*Math.PI, r = 1.8+random()*1.9, start = new THREE.Vector3(at.x+Math.sin(a)*r,0,at.z+Math.cos(a)*r)
+      const a = random()*2*Math.PI, r = 1.8+random()*1.9, start = around(at,a,r)
       const half = new THREE.Vector3().lerpVectors(start,up[0],.5).add(spot.set(random()-.5,0,random()-.5).multiplyScalar(3))
       const cost = flat(start,half)+flat(half,up[0])+.4*flat(start,player)+(visible(start) ? 0 : 3)
       if (cost < least && wet(half.x,half.z) > .8 && clear(start,start) && clear(start,half) && clear(half,up[0])) { least = cost; kept = [start,half,...up] }

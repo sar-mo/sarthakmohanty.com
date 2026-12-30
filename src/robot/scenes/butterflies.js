@@ -6,8 +6,8 @@ import { hull, roomAt } from '../../world/solids.js'
 /*
  * Butterflies, and where they lead.
  */
-export function butterflies({above, before, between, blink, body, ease, either, flock, flowers, free, inhale, intent, look,
-  now, obstacles, perk, pivot, player, pollen, random, rest, say, since, travel, tree, until, velocity, view, viewYaw, visible}) {
+export function butterflies({above, around, before, between, blink, body, ease, either, flock, flowers, free, front, inhale, intent, look,
+  now, obstacles, perk, pivot, player, pollen, random, rest, say, since, travel, tree, until, velocity, viewYaw, visible}) {
   const smelled = []
   // Those that can be run after, nearest first.
   const about = () => flock.flock
@@ -73,7 +73,6 @@ export function butterflies({above, before, between, blink, body, ease, either, 
       *act({fly}) {
         // Where the two of them can run: open ground with nothing in the way, and
         // never off behind something or straight away from us.
-        const front = Math.atan2(view.x,view.z)
         const legs = []
         const open = (from, to) => {
           for (let k = .25; k <= 1; k += .25) {
@@ -88,7 +87,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
           let found = false
           for (let i = 0; i < 14 && !found; i++) {
             const angle = front+side*(turn+between(-.3,.3)), far = between(3,4.2)
-            to.set(from.x+Math.sin(angle)*far,0,from.z+Math.cos(angle)*far)
+            around(from,angle,far,to)
             found = Math.hypot(to.x,to.z) < home-1 && to.z < 13 && free(to,.5) && visible(to) && open(from,to)
             if (!found && i%2) side = -side
           }
@@ -232,7 +231,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
         for (let i = 0; i < 80 && !flower && nearby.length; i++) {
           const option = led && i < 8 ? led : nearby[Math.floor(random()*Math.min(nearby.length,8+i))]
           // Approach side-on to the camera so the inspection reads clearly.
-          const angle = Math.atan2(view.x,view.z) + either(between(.45,1.05))
+          const angle = front+either(between(.45,1.05))
           facing.set(Math.sin(angle),0,Math.cos(angle))
           stand.set(option.x,0,option.z).addScaledVector(facing,-1.5)
           if (free(stand,.1) && visible(stand) && visible(option)) flower = option

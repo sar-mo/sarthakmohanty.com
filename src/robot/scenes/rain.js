@@ -6,8 +6,8 @@ import { flat, wrap } from '../range.js'
  * What rain does to him. The first drop is news. After that he either goes looking for
  * puddles or for a roof, and neither turns out quite as he had it planned.
  */
-export function rain({above, before_, beneath, blink, body, dab, drips, ease, either, free, head, intent, jolt, now,
-  perk, player, puddles, raining, rest, say, shake, soak, towards, travel, tree, view, viewYaw, visible, weather}) {
+export function rain({above, around, before_, beneath, blink, body, dab, drips, ease, either, free, front, head, intent, jolt, now,
+  perk, player, puddles, raining, rest, say, shake, soak, towards, travel, tree, viewYaw, visible, weather}) {
   let felt = 0
   const crown = new THREE.Vector3()
   const top = (side = 0) => head.localToWorld(crown.set(side,.93,-.15))
@@ -31,11 +31,11 @@ export function rain({above, before_, beneath, blink, body, dab, drips, ease, ei
   }
   // Under the leaves, but out in front of them, where he can still be seen.
   function roof() {
-    const spot = new THREE.Vector3(), stand = new THREE.Vector3(), front = Math.atan2(view.x,view.z)
+    const spot = new THREE.Vector3(), stand = new THREE.Vector3()
     let best = Infinity
     for (let i = -10; i <= 10; i++) for (const far of [1.75,2,2.25,2.5]) {
       const angle = front+i*.14
-      spot.set(tree.base.x+Math.sin(angle)*far,0,tree.base.z+Math.cos(angle)*far)
+      around(tree.base,angle,far,spot)
       const cost = Math.abs(i)*.1+Math.abs(far-2)
       if (cost < best && tree.roof(spot.x,spot.z,.3) && free(spot,.04)) { best = cost; stand.copy(spot) }
     }
@@ -134,7 +134,7 @@ export function rain({above, before_, beneath, blink, body, dab, drips, ease, ei
         const toe = new THREE.Vector3(), edge = new THREE.Vector3()
         const water = above(pool,.1)
         // From behind it, so that it lies between him and the viewer.
-        const from = towards(pool), front = Math.atan2(view.x,view.z)
+        const from = towards(pool)
         const turn = wrap(from-front), angle = front+Math.sign(turn || 1)*Math.min(2.7,Math.max(1.5,Math.abs(turn)))
         const out = 1.06, rim = (a,k) => edge.set(pool.x+Math.sin(a)*(pool.rx*out+k),0,pool.z+Math.cos(a)*(pool.rz*out+k))
         intent.gaze = water

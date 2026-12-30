@@ -6,20 +6,19 @@ import { inPlot, within } from '../../plants/plot.js'
 /*
  * Things to do in the grass and among the flowers.
  */
-export function meadow({above, before, between, blink, body, clocks, dab, during, ease, either, free, inhale, intent,
-  invite, jolt, look, now, perk, pivot, player, puddles, random, rest, say, shake, towards, travel, tree, until, view, viewYaw,
+export function meadow({above, around, before, between, blink, body, clocks, dab, during, ease, either, free, front, inhale, intent,
+  invite, jolt, look, now, perk, pivot, player, puddles, random, rest, say, shake, toUs, towards, travel, tree, until, viewYaw,
   visible}) {
   // The nearest puddle big enough to see itself in, from the side where the
   // visitor sees it too.
   function reflecting() {
-    const toward = new THREE.Vector3(view.x,0,view.z).normalize()
     return pools.filter(pool => pool.rx > 1).map(pool => {
-      const reach = 1/Math.hypot(toward.x/pool.rx,toward.z/pool.rz)
+      const reach = 1/Math.hypot(toUs.x/pool.rx,toUs.z/pool.rz)
       const center = new THREE.Vector3(pool.x,0,pool.z)
-      const stand = center.clone().addScaledVector(toward,-reach-.74)
-      const water = center.clone().addScaledVector(toward,-reach*.3)
+      const stand = center.clone().addScaledVector(toUs,-reach-.74)
+      const water = center.clone().addScaledVector(toUs,-reach*.3)
       water.y = height(water.x,water.z)
-      return {stand,toward,water}
+      return {stand,water}
     }).filter(({stand}) => flat(stand,player) < 9 && free(stand,.02)).sort((a,b) => flat(a.stand,player)-flat(b.stand,player))[0]
   }
   function blooming() {
@@ -41,8 +40,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         const {x,z,radius} = clearing
         const spot = new THREE.Vector3()
         const middle = above(clearing,.6)
-        const front = Math.atan2(view.x,view.z)
-        const at = (angle,away) => spot.set(x+Math.sin(angle)*away,0,z+Math.cos(angle)*away)
+        const at = (angle,away) => around(clearing,angle,away,spot)
         const edge = (angle, away) => {
           for (let i = 0; i < 15; i++) if (free(at(angle+Math.ceil(i/2)*.3*(i%2 ? 1 : -1),away),.45)) return true
           return false
@@ -130,7 +128,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
       find() { const pool = reflecting(); return pool && {at:pool.stand, pool} },
       lure:({at, pool:{water}}) => ({at, near:1.5, over:water.clone().setY(water.y+.8), look:water}),
       *act({pool}) {
-        const {stand,toward,water} = pool
+        const {stand,water} = pool
         // Something moved down there, as it was going by.
         say('curious',14)
         intent.gaze = water
@@ -139,7 +137,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         yield* rest(.25)
         intent.roll = 0
         if (!(yield* travel(stand,2.5,.08))) return
-        const facing = Math.atan2(-toward.x,-toward.z)
+        const facing = Math.atan2(-toUs.x,-toUs.z)
         intent.face = facing
         intent.lean = .12
         intent.height = -.12
@@ -163,8 +161,8 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         say('startled')
         perk(3.6)
         body.shift.velocity -= 5
-        jolt.x.velocity -= toward.x*4.5
-        jolt.z.velocity -= toward.z*4.5
+        jolt.x.velocity -= toUs.x*4.5
+        jolt.z.velocity -= toUs.z*4.5
         intent.shift = -.45
         intent.height = .12
         intent.neck = .16
@@ -215,11 +213,9 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
       *act() {
         const {base} = tree
         const spot = new THREE.Vector3()
-        const front = Math.atan2(view.x,view.z)
         const first = either(1)
         const side = [first,-first].find(side => {
-          const angle = front+side*between(.5,.85)
-          return free(spot.set(base.x+Math.sin(angle)*2,0,base.z+Math.cos(angle)*2),.05)
+          return free(around(base,front+side*between(.5,.85),2,spot),.05)
         })
         if (!side) return
         if (!(yield* travel(spot,2.9,.1))) return
@@ -302,11 +298,11 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
       *act({flower}) {
         const {at, near} = flower
         // Beside it and a little back, so that it looks our way over the flowers.
-        const front = Math.atan2(view.x,view.z), stand = new THREE.Vector3(), spot = new THREE.Vector3()
+        const stand = new THREE.Vector3(), spot = new THREE.Vector3()
         let best = Infinity
         for (const side of [-1,1]) for (const turn of [2.2,2.05,2.35,1.9,1.6,1.3]) {
           const angle = front+side*turn
-          spot.set(at.x+Math.sin(angle)*near,0,at.z+Math.cos(angle)*near)
+          around(at,angle,near,spot)
           const cost = flat(spot,player)+Math.abs(turn-2.2)*5
           if (cost < best && free(spot,.05) && visible(spot)) { best = cost; stand.copy(spot) }
         }

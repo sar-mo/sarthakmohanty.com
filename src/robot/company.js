@@ -11,8 +11,8 @@ import { height } from '../world/terrain.js'
 const creep = 1.2
 const berth = friend => Math.max(2,friend.bears(creep)+.5)
 
-export function company({blink, body, dab, during, ease, either, free, intent, jolt, last, now, perk, player, random,
-  rest, say, towards, travel, tree, view, viewYaw, visible}) {
+export function company({blink, body, dab, during, ease, either, free, front, intent, jolt, last, now, perk, player, random,
+  rest, say, toUs, towards, travel, tree, viewYaw, visible}) {
   // Whom he went to see last.
   let watched = null
   // Its idea of how each of them moves.
@@ -84,7 +84,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
   const leaf = new THREE.Vector3()
   function stance(friend) {
     const {at} = friend, keep = berth(friend)
-    const stand = new THREE.Vector3(), spot = new THREE.Vector3(), front = Math.atan2(view.x,view.z)
+    const stand = new THREE.Vector3(), spot = new THREE.Vector3()
     let best = 14
     for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
       const angle = front+side*turn, x = at.x-Math.sin(angle)*keep, z = at.z-Math.cos(angle)*keep
@@ -109,7 +109,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     const stand = stance(friend)
     // Quick while it is far off, and on tiptoe for the last of it. Near enough
     // will do, but not with his back to the viewer: then he goes the rest of the way round.
-    const seen = () => (at.x-player.x)*view.x+(at.z-player.z)*view.z > .5*flat(at,player)*Math.hypot(view.x,view.z)
+    const seen = () => (at.x-player.x)*toUs.x+(at.z-player.z)*toUs.z > .5*flat(at,player)
     let crept = 0
     if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < friend.bears(creep)+.15 || crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8,1.4),dt => {
       const near = flat(at,player) < keep+2

@@ -9,8 +9,8 @@ import { hull, roomAt } from '../../world/solids.js'
 // The stretch of beach with nothing on it to trip over.
 const open = [-9.5,4.6]
 
-export function water({above, before, before_, between, blink, dab, during, ease, either, finds, intent, jolt, now, obstacles,
-  perk, player, puddles, rest, say, sea, shake, towards, travel, view, viewYaw, visible}) {
+export function water({above, around, before, before_, between, blink, dab, during, ease, either, finds, front, intent, jolt, now, obstacles,
+  perk, player, puddles, rest, say, sea, shake, toUs, towards, travel, view, viewYaw, visible}) {
   const found = []
   return {
     // The sea keeps coming at it and then thinking better of it.
@@ -23,8 +23,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
       *act() {
         // Not where the hibiscus stands between him and us, going in or coming out.
         const middle = player.z+between(-1.5,1.5), at = new THREE.Vector3()
-        const far = Math.hypot(view.x,view.z)
-        const seen = z => [.8,2.6,3.6].every(up => visible(at.set(waterline(z)+up,0,z)) && visible(at.set(at.x+view.x/far*1.3,0,z+view.z/far*1.3)))
+        const seen = z => [.8,2.6,3.6].every(up => visible(at.set(waterline(z)+up,0,z)) && visible(at.set(at.x+toUs.x*1.3,0,z+toUs.z*1.3)))
         const z = [0,1.5,-1.5,3,-3,4.5,-4.5].map(off => clamp(middle+off,...open)).find(seen) ?? clamp(middle,...open)
         const spot = new THREE.Vector3(), edge = new THREE.Vector3()
         const place = up => spot.set(waterline(z)+up,0,z)
@@ -128,11 +127,11 @@ export function water({above, before, before_, between, blink, dab, during, ease
         intent.roll = 0
         // The far side of it, so that it lies between him and the visitor, or as
         // near to that as there is room for.
-        const front = Math.atan2(view.x,view.z), stand = new THREE.Vector3(), spot = new THREE.Vector3()
+        const stand = new THREE.Vector3(), spot = new THREE.Vector3()
         let best = Infinity
         for (let i = 0; i < 24; i++) for (const far of big ? [1.7,2.1,2.5,2.9] : [1.25,1.5]) {
           const angle = front+i*Math.PI/12
-          spot.set(look.x+Math.sin(angle)*far,0,look.z+Math.cos(angle)*far)
+          around(look,angle,far,spot)
           // A little to one side is better than square behind it.
           const turn = Math.abs(wrap(angle-front))
           const cost = 1.3*Math.abs(turn-2.3)+.22*flat(spot,player)+.7*far+(visible(spot) ? 0 : 3)

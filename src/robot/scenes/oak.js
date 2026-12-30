@@ -5,7 +5,7 @@ import { hull } from '../../world/solids.js'
 /*
  * The oak, and the swing that hangs from it.
  */
-export function oak({above, beneath, blink, body, either, free, intent, jolt, now, perk, drips, pivot, player, random, rest, shake, soak, swing,
+export function oak({above, around, beneath, blink, body, either, free, front, intent, jolt, now, perk, drips, pivot, player, random, rest, shake, soak, swing,
   travel, tree, view, viewYaw, weather}) {
   return {
     // Shake something loose.
@@ -20,7 +20,6 @@ export function oak({above, beneath, blink, body, either, free, intent, jolt, no
         const facing = new THREE.Vector3()
         const stand = new THREE.Vector3()
         let best = Infinity
-        const front = Math.atan2(view.x,view.z)
         for (const side of [-1,1]) for (const turn of [1.35,1.55,1.75]) {
           const angle = front+side*turn
           const goal = new THREE.Vector3(base.x-Math.sin(angle)*reach,0,base.z-Math.cos(angle)*reach)
@@ -65,7 +64,7 @@ export function oak({above, beneath, blink, body, either, free, intent, jolt, no
         intent.eye = 1.5
         const side = facing.x*Math.cos(front)-facing.z*Math.sin(front) > 0 ? -1 : 1
         const out = new THREE.Vector3()
-        const clear = [.35,.6,.1,.85].some(turn => free(out.set(base.x+Math.sin(front+side*turn)*2.1,0,base.z+Math.cos(front+side*turn)*2.1),.03))
+        const clear = [.35,.6,.1,.85].some(turn => free(around(base,front+side*turn,2.1,out),.03))
         if (clear) yield* travel(out,3.4,.15)
         intent.face = intent.yaw = viewYaw-side*.25
         intent.pitch = .34

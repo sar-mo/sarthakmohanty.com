@@ -5,8 +5,8 @@ import { hull, roomAt } from '../../world/solids.js'
 /*
  * He has set the grass on fire again.
  */
-export function fire({ablaze, between, beyond, blink, body, dab, during, ease, either, elsewhere, intent, look, now,
-  obstacles, perk, player, random, rest, say, towards, travel, view, viewYaw, visible}) {
+export function fire({ablaze, around, between, beyond, blink, body, dab, during, ease, either, elsewhere, front, intent, look, now,
+  obstacles, perk, player, random, rest, say, towards, travel, viewYaw, visible}) {
   // One foot, again and again on the same spot, the other three holding on. At
   // least so many, and after that until the thing is done. The foot is left
   // where it came down, for whoever asked to pick up again.
@@ -100,9 +100,9 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
           let best = Infinity
           for (let i = 0; i < 16; i++) {
             const angle = from+Math.ceil(i/2)*.39*(i%2 ? 1 : -1)
-            stand.set(flame.x+Math.sin(angle)*1.02,0,flame.z+Math.cos(angle)*1.02)
+            around(flame,angle,1.02,stand)
             // Not between the fire and whoever is watching.
-            const hides = Math.max(0,(Math.sin(angle)*view.x+Math.cos(angle)*view.z)/Math.hypot(view.x,view.z)+.35)
+            const hides = Math.max(0,Math.cos(angle-front)+.35)
             const cost = Math.ceil(i/2)*.39+2*hides+(visible(stand) ? 0 : 1.6)+(blocked.some(at => flat(at,stand) < .5) ? 4 : 0)
             if (cost < best && roomAt(obstacles,stand.x,stand.z,hull+.03)) { best = cost; near.copy(stand) }
           }

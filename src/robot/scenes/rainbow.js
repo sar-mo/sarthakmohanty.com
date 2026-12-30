@@ -5,8 +5,7 @@ import { flat, wrap } from '../range.js'
  * He goes to see where the rainbow comes down, and it turns out that one can stand in it.
  * It is all over him. If it goes before he has had enough of it, he looks for where it went.
  */
-export function rainbowEnd({before_, between, blink, bow, either, flock, free, intent, now, perk, rest, say, towards, travel, view, viewYaw, player}) {
-  const l = Math.hypot(view.x,view.z), near = {x:view.x/l, z:view.z/l}
+export function rainbowEnd({before_, between, blink, bow, either, flock, free, intent, now, perk, rest, say, toUs, towards, travel, viewYaw, player}) {
   const top = new THREE.Vector3(), foot = new THREE.Vector3(), before = new THREE.Vector3(), leg = new THREE.Vector3(), toe = new THREE.Vector3()
   return {
     rainbow:{
@@ -30,8 +29,8 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
         yield* rest(1.1)
         say('curious')
         // Over there, to just short of it, on the far side if he can: then he looks out through it.
-        before.copy(foot).addScaledVector(near,-1.7)
-        if (!free(before,.1)) before.copy(foot).addScaledVector(near,1.7)
+        before.copy(foot).addScaledVector(toUs,-1.7)
+        if (!free(before,.1)) before.copy(foot).addScaledVector(toUs,1.7)
         if (flat(before,player) > .6) yield* travel(before,3.6,.3,() => { intent.gaze = foot; return !bow.there },12)
         if (!bow.there) return
         intent.face = towards(foot)
@@ -52,7 +51,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
         // It is on his legs, on one side and on the other.
         const way = either(1)
         for (const side of [way,-way]) {
-          leg.set(player.x-near.z*side*.6,player.y-.5,player.z+near.x*side*.6).add(before.set(near.x*.6,0,near.z*.6))
+          leg.set(player.x-toUs.z*side*.6,player.y-.5,player.z+toUs.x*side*.6).add(before.set(toUs.x*.6,0,toUs.z*.6))
           intent.gaze = leg
           intent.roll = .1*side
           yield* rest(.95)
@@ -91,7 +90,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
             perk(.8)
           },
           function* () {
-            const fly = flock.flock.find(fly => flat(fly.position,player) < 3.5 && (fly.position.x-player.x)*near.x+(fly.position.z-player.z)*near.z > -.8)
+            const fly = flock.flock.find(fly => flat(fly.position,player) < 3.5 && (fly.position.x-player.x)*toUs.x+(fly.position.z-player.z)*toUs.z > -.8)
             if (!fly) return
             intent.height = -.2
             yield* spend(2.4,() => { intent.gaze = fly.position })

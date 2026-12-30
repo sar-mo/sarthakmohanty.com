@@ -5,19 +5,19 @@ import { wrap } from '../range.js'
  * The nest is just over his head. There is an egg in it, and it is never the same twice
  * after that. The little one runs its own life: all he does is turn up.
  */
-export function nest({atop, beneath, blink, body, ease, free, intent, look, now, perk, player, rest, say, since,
-  sky, towards, travel, tree, until, view, viewYaw}) {
+export function nest({around, atop, beneath, blink, body, ease, free, front, intent, look, now, perk, player, rest, say, since,
+  sky, towards, travel, tree, until, viewYaw}) {
   const top = target => atop(target,.02,.925,.06)
   // How often he has been to see the chick.
   let visits = 0
   const birds = () => now.wild?.songbirds
   // Beside it and a little nearer the viewer, so that the two of them are face to face.
   function stand() {
-    const {at} = birds().nest, spot = new THREE.Vector3(), best = new THREE.Vector3(), front = Math.atan2(view.x,view.z)
+    const {at} = birds().nest, spot = new THREE.Vector3(), best = new THREE.Vector3()
     let least = Infinity
     for (let turn = -2.5; turn <= -1.2; turn += .1) for (const far of [1.6,1.75,1.9,2.1]) {
       const angle = front+turn
-      spot.set(at.x+Math.sin(angle)*far,0,at.z+Math.cos(angle)*far)
+      around(at,angle,far,spot)
       const cost = Math.abs(turn+2.05)+1.5*Math.abs(far-1.75)
       if (cost < least && free(spot,.04)) { least = cost; best.copy(spot) }
     }

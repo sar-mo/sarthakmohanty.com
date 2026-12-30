@@ -9,18 +9,22 @@ import { height } from '../world/terrain.js'
  */
 export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   let steering = 0
+  // Towards the viewer: as an angle, and as one metre that way.
+  const front = Math.atan2(view.x,view.z), toUs = new THREE.Vector3(view.x,0,view.z).normalize()
+  // This far out from something, in that direction.
+  const around = (at, angle, far, target = new THREE.Vector3()) => target.set(at.x+Math.sin(angle)*far,0,at.z+Math.cos(angle)*far)
   const free = (point, margin = 0) => roams(point) &&
     obstacles.every(rock => rock === intent.past || rock.gap(point.x,point.z) > hull+margin) && !tree.covers(point,.9)
   // Whether most of him would show from the camera, looking past whatever is in between on a line
   // from the middle of him and from either side. A post does not hide him, and a low rock does not.
   const visible = point => {
-    const far = Math.hypot(view.x,view.z), x = view.x/far, z = view.z/far, waist = height(point.x,point.z)+1
+    const {x,z} = toUs, rise = view.y/Math.hypot(view.x,view.z), waist = height(point.x,point.z)+1
     const hides = (thing, side) => {
       const {center, radius, crest = Infinity} = thing, dx = center.x-point.x, dz = center.z-point.z
       const along = dx*x+dz*z
       if (thing.open || along+radius < 0 || Math.abs(dx*z-dz*x-side) > radius) return false
       for (let s = Math.max(.2,along-radius); s < Math.min(9,along+radius); s += .15) {
-        if (waist+s*view.y/far < crest && thing.gap(point.x+x*s+z*side,point.z+z*s-x*side) < 0) return true
+        if (waist+s*rise < crest && thing.gap(point.x+x*s+z*side,point.z+z*s-x*side) < 0) return true
       }
       return false
     }
@@ -30,8 +34,7 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   const shaded = point => {
     const bush = now.wild?.hibiscus
     if (!bush) return false
-    const far = Math.hypot(view.x,view.z), dx = bush.at.x-point.x, dz = bush.at.z-point.z
-    const along = (dx*view.x+dz*view.z)/far, across = (dx*view.z-dz*view.x)/far
+    const dx = bush.at.x-point.x, dz = bush.at.z-point.z, along = dx*toUs.x+dz*toUs.z, across = dx*toUs.z-dz*toUs.x
     return along > 0 && along < 3.4 && Math.abs(across) < 1.9
   }
   // Fan out from the direct route and take the smallest detour that is open.
@@ -126,10 +129,7 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   // This far off the ground.
   const above = ({x,z}, up) => new THREE.Vector3(x,height(x,z)+up,z)
   // Where a butterfly goes that is to lead him to the oak: round the front of it, and up into the leaves.
-  const beneath = ({at}) => {
-    const far = Math.hypot(view.x,view.z)
-    return {at, near:3.1, over:above({x:at.x+view.x/far*1.7,z:at.z+view.z/far*1.7},2.3), look:tree.crown}
-  }
+  const beneath = ({at}) => ({at, near:3.1, over:above({x:at.x+toUs.x*1.7,z:at.z+toUs.z*1.7},2.3), look:tree.crown})
 
-  return {above, beneath, towards, free, visible, route, ease, rest, until, travel, before, before_, during, reach}
+  return {front, toUs, around, above, beneath, towards, free, visible, route, ease, rest, until, travel, before, before_, during, reach}
 }

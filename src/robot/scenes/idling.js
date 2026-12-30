@@ -5,7 +5,7 @@ import { height } from '../../world/terrain.js'
 /*
  * In between things, and what he makes of the visitor.
  */
-export function idling({before, between, blink, body, bow, either, elsewhere, flock, free, intent,
+export function idling({around, before, between, blink, body, bow, either, elsewhere, flock, free, intent,
   last, now, pebbles, perk, player, random, rest, say, towards, travel, tree, viewYaw, wind}) {
   let seen = null
   return {
@@ -45,7 +45,7 @@ export function idling({before, between, blink, body, bow, either, elsewhere, fl
         for (let i = 0; i < 40; i++) {
           const angle = way+between(-.35,.35)*(1+i*.2)
           const radius = far*between(.75,1)
-          point.set(player.x+Math.sin(angle)*radius,0,player.z+Math.cos(angle)*radius)
+          around(player,angle,radius,point)
           if (free(point,.15)) break
         }
         if (!free(point)) return

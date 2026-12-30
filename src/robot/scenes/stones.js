@@ -5,8 +5,8 @@ import { height } from '../../world/terrain.js'
 /*
  * His pile of stones.
  */
-export function stones({between, blink, either, flock, free, intent, jaw, look, now, pebbles, perk,
-  player, random, reach, rest, say, towards, travel, view, viewYaw}) {
+export function stones({around, between, blink, either, flock, free, front, intent, jaw, look, now, pebbles, perk,
+  player, random, reach, rest, say, towards, travel, viewYaw}) {
   return {
     // Carry stones home in its jaw, one at a time, and balance them. It has no
     // hands, so all the care is in how it lowers its head.
@@ -20,7 +20,6 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
         const beat = seconds => rest(seconds*.42)
         const stand = new THREE.Vector3()
         const goal = new THREE.Vector3()
-        const front = Math.atan2(view.x,view.z)
         const away = 1.36, close = .76
         const heap = pebbles.room
         // Somewhere to stand that shows its face, without going far for it.
@@ -28,7 +27,7 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
           let best = Infinity
           for (let i = 0; i < 24; i++) {
             const angle = i*Math.PI/12
-            goal.set(point.x+Math.sin(angle)*away,0,point.z+Math.cos(angle)*away)
+            around(point,angle,away,goal)
             const cost = 1.7*Math.max(0,Math.cos(angle-front)+.25)+.3*flat(goal,player)
             if (cost < best && free(goal,.03)) { best = cost; stand.copy(goal) }
           }
