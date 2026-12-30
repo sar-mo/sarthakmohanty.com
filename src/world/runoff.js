@@ -6,7 +6,8 @@ import { bank, height, offshore, path } from './terrain.js'
  * trail pressed into it and the small dents every field has, and water is poured over
  * it once: it runs downhill, joins up, and stands wherever it cannot get out.
  */
-const west = -24, north = -40, wide = 60, long = 80, cell = .3
+export const west = -24, north = -40, wide = 60, long = 80
+const cell = .3
 const columns = Math.round(wide/cell), rows = Math.round(long/cell)
 
 const dice = (x, z) => { const s = Math.sin(x*127.1+z*311.7)*43758.545; return s-Math.floor(s) }

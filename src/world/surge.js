@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { flood, height, seaward, shoreline, tide, waterline } from './terrain.js'
 import { breaker, wash } from './shore.js'
+import { combers } from './combers.js'
 
 /*
  * Waves that something made, on top of the ones the sea brings. Real water on a
@@ -11,7 +12,9 @@ import { breaker, wash } from './shore.js'
  * A shot also flattens whatever wave it goes through. The gap it leaves is
  * carried in with that wave, closing slowly, all the way up the sand.
  */
-const cell = .25, wide = 104, tall = 240, west = -39, north = -30
+const cell = .25, wide = 104, tall = 240
+// Where it lies, from its north-western corner, in metres.
+export const west = -39, north = -30, box = [wide*cell,tall*cell]
 const gravity = 7
 const count = wide*tall
 // Every fourth cell is enough to know how high the breakers stand.
@@ -53,7 +56,8 @@ let still = false
 let top = tall, low = 0
 
 export const surge = {
-  uniforms:{surgeMap:{value:map}, surging:{value:0}},
+  /* All that the shaders have to know about the waves. */
+  uniforms:{flood, combers:{value:combers.map}, surgeMap:{value:map}, surging:{value:0}},
   get awake() { return awake },
   rocks(things) {
     for (const {x,z,r} of things) for (let j = 0; j < tall; j++) for (let i = 0; i < wide; i++) {

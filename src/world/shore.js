@@ -8,7 +8,10 @@ import { flood, height, seaward, shoreline, tide } from './terrain.js'
  * No two waves are alike. Each comes a little early or late, from its own angle,
  * with its own bends and its own size, and the big ones come a few together.
  */
-const period = 6.2
+export const period = 6.2
+// The strip of beach that remembers things: from far up the sand to the edge of
+// the world, along the whole coast. Measured across from the usual waterline.
+export const strip = {from:-10.4, to:18, along:48}
 
 const clamp = (v, a, b) => Math.max(a,Math.min(b,v))
 const smooth = (a, b, v) => { v = clamp((v-a)/(b-a),0,1); return v*v*(3-2*v) }
@@ -19,7 +22,9 @@ const fract = v => v-Math.floor(v)
 const draw = (n, k) => { const a = fract(n*k); return fract(a*(a+17.3)*5.7) }
 const due = n => n*period+2.6*(draw(n,.6180340)-.5)
 const slant = (n, z) => .1*(draw(n,.7548777)-.45)*z+.6*Math.sin(z*.19+6.28*draw(n,.5698403))+.3*Math.sin(z*.43+6.28*draw(n,.3819660))
-const strength = (n, z) => clamp((.55+.27*Math.sin(n*.93+1)+.5*(draw(n,.8191725)-.5))*(1+.3*Math.sin(z*.17+6.28*draw(n,.4142136))+.24*Math.sin(z*.39+6.28*draw(n,.7320508))),.1,1.15)
+export const strength = (n, z) => clamp((.55+.27*Math.sin(n*.93+1)+.5*(draw(n,.8191725)-.5))*(1+.3*Math.sin(z*.17+6.28*draw(n,.4142136))+.24*Math.sin(z*.39+6.28*draw(n,.7320508))),.1,1.15)
+// How much sooner than the one before it, give or take a whole period.
+export const early = (n, z) => slant(n,z)-(due(n)-n*period)
 // Seconds from here to the waterline. Far out they keep an even pace; coming in
 // they slow down and crowd together.
 const travel = s => { s = Math.max(0,s); return .7*s+2.5*(1-Math.exp(-s/5)) }

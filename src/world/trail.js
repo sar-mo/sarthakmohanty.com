@@ -3,7 +3,8 @@ import { keep, recall } from '../keep.js'
 
 // Reaches well past the edge of the meadow, in cells of a fifth of a unit.
 const cells = 360
-const size = 72
+// How far it reaches, all told, with the middle of the world in the middle.
+export const size = 72
 const cell = size/cells
 
 /* Where things have been pressed flat lately, and which way. It springs back. */

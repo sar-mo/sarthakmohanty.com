@@ -1,8 +1,10 @@
 import { Fn, If, Loop, abs, add, array, atan, clamp, cos, dot, exp, float, length, max, min, mix, mul, select, sin, smoothstep, sqrt, sub, vec2, vec4 } from 'three/tsl'
+import { dugTo, plot } from '../plants/plot.js'
+import { pools } from '../world/terrain.js'
 import { map, see } from './read.js'
 
 /* Where the land is what. terrain.js and plot.js have the same sums for the page: change both. */
-export const pools = array([vec4(.851,7.3,1.85,1.22),vec4(-.939,10.9,2.1,1.4),vec4(-.783,5.3,.8,.54),vec4(.991,-11.6,2,1.32),vec4(-.569,27,1.7,1.1),vec4(26.2,-8.6,1.5,1.1)])
+const puddles = array(pools.map(({x,z,rx,rz}) => vec4(x,z,rx,rz)))
 export const inlet = Fn(([z]) => {
   const d = z.sub(17.1).div(2.3).toVar()
   return exp(d.negate().mul(d))
@@ -42,8 +44,8 @@ export const bankAt = Fn(([p]) => {
 },{p: 'vec2',return: 'float'})
 export const poolAt = Fn(([p]) => {
   const q = float(81).toVar()
-  Loop(6,({ i }) => {
-    const delta = p.sub(pools.element(i).xy).div(pools.element(i).zw).toVar()
+  Loop(pools.length,({ i }) => {
+    const delta = p.sub(puddles.element(i).xy).div(puddles.element(i).zw).toVar()
     q.assign(min(q,dot(delta,delta)))
   })
   return sqrt(q)
@@ -63,15 +65,16 @@ export const reclaimedAt = Fn(([p]) => {
   return clamp(n.sub(.55).div(1.1),0,1)
 },{p: 'vec2',return: 'float'})
 export const tilledAt = Fn(([p]) => {
-  const o = p.sub(vec2(17,7.4)).toVar()
+  const o = p.sub(vec2(plot.x,plot.z)).toVar()
   If(abs(o.x).greaterThan(4.6).or(abs(o.y).greaterThan(3.6)),() => {
     return 0
   })
-  const u = o.x.mul(.995).sub(o.y.mul(-.09983)).toVar()
-  const v = o.x.mul(-.09983).add(o.y.mul(.995)).toVar()
+  const c = Math.cos(plot.turn), s = Math.sin(plot.turn)
+  const u = o.x.mul(c).sub(o.y.mul(s)).toVar()
+  const v = o.x.mul(s).add(o.y.mul(c)).toVar()
   const row = vec4(0,1,2,3).toVar()
   const d = abs(v.sub(vec4(-1.5,-.5,.55,1.5).add(mul(.12,sin(u.mul(1.05).add(row.mul(2.1))))).add(mul(.05,sin(u.mul(2.6).add(row)))))).toVar()
-  d.w.addAssign(max(0,u.sub(.95)))
+  d.w.addAssign(max(0,u.sub(dugTo)))
   return sub(1,smoothstep(.26,.5,min(min(d.x,d.y),min(d.z,d.w)))).mul(sub(1,smoothstep(2.9,3.4,abs(u))))
 },{p: 'vec2',return: 'float'})
 // How high it is: ground.js works that out for every spot, once, and writes it down here.

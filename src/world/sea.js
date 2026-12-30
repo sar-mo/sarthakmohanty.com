@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { bank, flood, height, levelAt, offshore, seaward, shoreline, tide, waterline } from './terrain.js'
-import { breaker, breaking, wash as washed, water as standing } from './shore.js'
+import { breaker, breaking, wash as washed, water as standing, strip } from './shore.js'
 import { ocean } from './ocean.js'
 import { surge } from './surge.js'
+import { combers } from './combers.js'
 import { foam } from './foam.js'
 import { inside } from '../drawing/inside.js'
 import { picture } from '../drawing/picture.js'
@@ -11,11 +12,8 @@ import { rows } from '../drawing/rows.js'
 import { brineMaterial } from './brine.js'
 import { strand } from './strand.js'
 
-// The strip of beach that remembers things: from far up the sand to the edge of
-// the world, along the whole coast. Measured across from the usual waterline.
 // All of it, from the grass out.
 const everywhere = new THREE.Box3(new THREE.Vector3(-600,-2,-600),new THREE.Vector3(-8,3,600))
-const strip = {from:-10.4, to:18, along:48}
 const most = 8
 const clamp = THREE.MathUtils.clamp
 
@@ -39,7 +37,7 @@ export function coast(coarse) {
   const cell = coarse ? .078 : .056
   const wide = Math.round((strip.to-strip.from)/cell), tall = Math.round(strip.along*2/cell)
   const uniforms = {
-    seaTime:{value:0}, flood, ...surge.uniforms, shoreMap:{value:null}, printMap:{value:null}
+    seaTime:{value:0}, ...surge.uniforms, shoreMap:{value:null}, printMap:{value:null}
   }
   const hits = Array.from({length:most}, () => new THREE.Vector4(0,0,1,0))
   const soles = Array.from({length:4}, () => new THREE.Vector4(0,0,0,0))
@@ -48,7 +46,7 @@ export function coast(coarse) {
   // Whatever stands in the water: four legs, then rocks, and then the boat, which only the
   // later kinds of foam know about.
   const stands = Array.from({length:most+6}, () => new THREE.Vector4(0,0,0,0))
-  const slots = {seaTime:uniforms.seaTime, flood, ...surge.uniforms, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, webs:{value:webs}, stands:{value:stands}}
+  const slots = {seaTime:uniforms.seaTime, ...surge.uniforms, dt:{value:0}, hits:{value:hits}, soles:{value:soles}, webs:{value:webs}, stands:{value:stands}}
   let used = 0, memory = null
   const remembered = renderer => memory ??= strand(renderer,slots,{strip,cell,wide,tall})
   return {
@@ -142,6 +140,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const between = (a,b) => a+Math.random()*(b-a)
   // Never the same waves to begin with.
   let time = 40+Math.random()*600
+  combers.follow(time)
   function drops(x, z, amount, out, up, dx = 0, dz = 0) {
     const y = height(x,z)+Math.max(.03,water(x,z,time))
     for (let i = 0; i < amount; i++) {
@@ -212,6 +211,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       if (!near) return
       time += dt
       shore.uniforms.seaTime.value = time
+      combers.follow(time)
       surge.update(dt,time)
       const {n,force} = breaking(player.z,time)
       if (n !== count) { if (count !== null) this.broke?.(force,{x:waterline(player.z)-2.4,y:tide+flood.value,z:player.z}); count = n }

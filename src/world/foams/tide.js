@@ -54,7 +54,7 @@ export function tide({renderer, sea, shore, brook, clock, sky, sparks, coarse}, 
   const wide = Math.round((strip.to-strip.from)/cell), tall = Math.round(strip.along*2/cell)
   const data = new Uint16Array(rows*4), edges = new THREE.DataTexture(data,1,rows,THREE.RGBAFormat,THREE.HalfFloatType)
   edges.minFilter = edges.magFilter = THREE.LinearFilter
-  const uniforms = {seaTime:{value:0}, flood, ...surge.uniforms, was:{value:null}, edges:{value:edges}, dt:{value:0}, pop:{value:0}, stands:{value:shore.stands}}
+  const uniforms = {seaTime:{value:0}, ...surge.uniforms, was:{value:null}, edges:{value:edges}, dt:{value:0}, pop:{value:0}, stands:{value:shore.stands}}
   const make = (kind, uniforms, wide, tall, span, cell, fine) => tank(wide,tall,growing(kind,grow,uniforms,{wide,tall,span,cell,fine}),uniforms)
   const pool = make('sea',uniforms,wide,tall,[strip.to-strip.from,strip.along*2],cell,1)
 
