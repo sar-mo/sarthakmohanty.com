@@ -103,7 +103,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
     for (const joint of line) {
       let want = 0
       for (const foot of robot.feet) {
-        if (foot.y-height(foot.x,foot.z) > .5) continue
+        if (foot.up > .315) continue
         const dx = joint.x-foot.x, dz = joint.z-foot.z, along = dx*joint.nz-dz*joint.nx, over = dx*joint.nx+dz*joint.nz
         const room = Math.sqrt(Math.max(0,.4*.4-along*along))
         if (room > Math.abs(over+joint.off) || room > Math.abs(over)) want = over > 0 ? room-over : -room-over
@@ -111,7 +111,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       joint.off += (want-joint.off)*(1-Math.exp(-(want ? 7 : .9)*dt))
     }
     for (let i = 1; i < joints-1; i++) line[i].off = lerp(line[i].off,(line[i-1].off+line[i+1].off)/2,.35)
-    for (const foot of robot.feet) if (robot.pace > .25 && foot.y-height(foot.x,foot.z) < .3 && flat(foot,(nest.x+larder.x)/2,(nest.z+larder.z)/2) < long/2+.6) scatter(foot.x,foot.z,.5)
+    for (const foot of robot.feet) if (robot.pace > .25 && foot.up < .115 && flat(foot,(nest.x+larder.x)/2,(nest.z+larder.z)/2) < long/2+.6) scatter(foot.x,foot.z,.5)
     const bird = life.near(middle,2,['bird','duck'])
     if (bird && bird.at.y-height(bird.at.x,bird.at.z) < .25) scatter(bird.at.x,bird.at.z,.45)
     // Meeting head on, they stop and feel each other over, now and then.
@@ -480,7 +480,7 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
       const {x:sx,z:sz} = sky.toSun.value, shade = Math.atan2(-sx,-sz), free = Math.max(life.now.night,life.weather.wet.value) > .5
       for (const bug of all) {
         const {at} = bug
-        for (const foot of robot.feet) if (flat(foot,at.x,at.z) < .42 && foot.y-height(foot.x,foot.z) < .35) shut(bug,foot,.8)
+        for (const foot of robot.feet) if (flat(foot,at.x,at.z) < .42 && foot.up < .165) shut(bug,foot,.8)
         const e = .08, gx = (height(at.x+e,at.z)-height(at.x-e,at.z))/(2*e), gz = (height(at.x,at.z+e)-height(at.x,at.z-e))/(2*e)
         bug.shut -= dt
         const curling = bug.shut > 0
