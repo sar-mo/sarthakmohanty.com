@@ -55,8 +55,10 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   const mesh = new THREE.InstancedMesh(shape,antNodes(material),many)
   mesh.receiveShadow = true
   mesh.frustumCulled = false
-  const tones = ['#e8857a','#f0c795','#c9d27a'].map(tone => new THREE.Color(tone))
-  for (let i = 0; i < many; i++) mesh.setColorAt(i,tones[0])
+  // All of them carry bits of the same thing.
+  const tones = {petal:new THREE.Color('#e8857a'), leaf:new THREE.Color('#f0c795')}
+  const dye = tone => { for (let i = 0; i < many; i++) mesh.setColorAt(i,tone); mesh.instanceColor.needsUpdate = true }
+  dye(tones.petal)
   scene.add(mesh)
 
   const crew = Array.from({length:many},(_,i) => ({i, travel:0, x:nest.x, z:nest.z, turn:between(-3,3), s:0, way:1, side:0, lane:between(.025,.085), pace:between(.23,.31), beat:between(0,6),
@@ -68,7 +70,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   }
   // Cupped, so it stands off the ground.
   for (const shape of Object.values(bits)) { const at = shape.attributes.position; for (let i = 0; i < at.count; i++) at.setY(i,.018+Math.hypot(at.getX(i),at.getZ(i))**2*1.9); shape.computeVertexNormals() }
-  const prize = {root:new THREE.Group(), looks:{}, phase:'none', left:0, wait:4, x:0, z:0, fall:0, turn:0, s:1, tone:0}
+  const prize = {root:new THREE.Group(), looks:{}, phase:'none', left:0, wait:4, x:0, z:0, fall:0, turn:0, s:1}
   for (const [name,shape] of Object.entries(bits)) prize.root.add(prize.looks[name] = zoo.part(shape))
   prize.root.visible = false
   zoo.add(prize.root)
@@ -78,8 +80,10 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   function drop() {
     const kind = Math.random() < .6 ? 'petal' : 'leaf'
     for (const [name,part] of Object.entries(prize.looks)) part.visible = name === kind
-    Object.assign(prize,{phase:'falling',left:1,tone:kind === 'petal' ? 0 : 1,x:larder.x+between(-.08,.08),z:larder.z+between(-.08,.08),fall:2.6,turn:between(0,6),s:1})
+    Object.assign(prize,{phase:'falling',left:1,x:larder.x+between(-.08,.08),z:larder.z+between(-.08,.08),fall:2.6,turn:between(0,6),s:1})
     prize.root.visible = true
+    prize.root.scale.setScalar(1)
+    dye(tones[kind])
   }
   function scatter(x, z, reach) {
     for (const ant of crew) {
@@ -222,7 +226,6 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       if (prize.left <= 0) { prize.phase = 'none'; prize.root.visible = false; known = 0; prize.wait = between(6,14); for (const ant of crew) if (!ant.home) { ant.way = -1; ant.s = nearest(ant) } }
       if (hidden && prize.phase === 'hauled' && gone > many-3) prize.phase = 'lying'
     }
-    if (prize.phase === 'falling') prize.root.scale.setScalar(1)
   }
   function nearest(ant) {
     let best = 0, close = 9
@@ -231,7 +234,6 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   }
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), euler = new THREE.Euler(0,0,0,'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3()
   function draw() {
-    const dyed = mesh.instanceColor
     for (const ant of crew) {
       const y = ground(ant.x,ant.z), c = Math.sin(ant.turn), s = Math.cos(ant.turn)
       // Nose up over the edge of the stone and down the far side.
@@ -241,9 +243,8 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       gait.array[ant.i*3] = ant.beat
       gait.array[ant.i*3+1] = ant.load
       gait.array[ant.i*3+2] = ant.feel
-      tones[prize.tone].toArray(dyed.array,ant.i*3)
     }
-    mesh.instanceMatrix.needsUpdate = gait.needsUpdate = dyed.needsUpdate = true
+    mesh.instanceMatrix.needsUpdate = gait.needsUpdate = true
   }
   // To everybody else the colony is whichever few of them are out and about.
   const middle = {x:(nest.x+larder.x)/2, z:(nest.z+larder.z)/2}
