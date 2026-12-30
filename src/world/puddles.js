@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { pools } from './terrain.js'
+import { lying } from '../drawing/stencil.js'
 import { pooledMaterial } from './pooled.js'
 
 /* The surface of the puddles, lying over the hollows they stand in: brown and clear at the
@@ -13,12 +14,6 @@ export function puddleTops(scene, sky, burn, etched) {
   const shape = new THREE.BufferGeometry()
   shape.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
   shape.setIndex(index)
-  const laid = {
-    transparent:true,
-    // As with the stream: how solid it looks is also how much of the sky it shows.
-    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor
-  }
-  const mesh = new THREE.Mesh(shape,pooledMaterial(laid,{...sky,...burn.uniforms,...etched},scene))
+  const mesh = new THREE.Mesh(shape,pooledMaterial(lying,{...sky,...burn.uniforms,...etched},scene))
   scene.add(mesh)
 }

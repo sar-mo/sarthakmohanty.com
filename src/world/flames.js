@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { height, sand, wet } from './terrain.js'
-import { glowing, solid } from '../drawing/stencil.js'
+import { glowing, solid, veiling } from '../drawing/stencil.js'
 import { coalNodes, fireNodes, shineNodes } from '../nodes/flames.js'
 
 const limit = 64
@@ -63,7 +63,7 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
       index.push(at,at+1,at+4,at,at+4,at+3)
     }
   }
-  const fire = put(instanced(points,[['luck',luck,4],['coat',coat,1]],index),fireNodes({...glowing, blendDst:THREE.OneMinusSrcAlphaFactor, side:THREE.DoubleSide,
+  const fire = put(instanced(points,[['luck',luck,4],['coat',coat,1]],index),fireNodes({...veiling, side:THREE.DoubleSide,
     uniforms:{time, night}}),2)
   fire.onBeforeRender = (renderer, scene, camera) => toward.setFromMatrixColumn(camera.matrixWorld,2)
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { glowing as additive } from '../drawing/stencil.js'
+import { glowing as additive, premixed } from '../drawing/stencil.js'
 
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
 import { beamNodes, scorchNodes, throughNodes } from '../nodes/laser.js'
@@ -74,11 +74,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
   const tube = new THREE.BufferGeometry()
   tube.setAttribute('position',new THREE.Float32BufferAttribute(around,3))
   tube.setIndex(faces)
-  const through = new THREE.Mesh(tube,throughNodes({
-    uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
-    blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor
-  }))
+  const through = new THREE.Mesh(tube,throughNodes({uniforms, side:THREE.DoubleSide, ...premixed}))
   through.renderOrder = 2
   through.frustumCulled = false
   through.visible = false

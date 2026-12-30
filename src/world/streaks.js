@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { height } from './terrain.js'
+import { premixed } from '../drawing/stencil.js'
 import { streakNodes } from '../nodes/streaks.js'
 
 const strips = 16
@@ -28,12 +29,7 @@ export function streaks(scene, sky, view, random = Math.random) {
   geometry.setAttribute('birth',birth)
   geometry.setIndex(index)
   const uniforms = {clock:{value:0}, night:sky.night, view:{value:view.clone()}}
-  const mesh = new THREE.Mesh(geometry,streakNodes({
-    uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    // Leaves the alpha channel alone: puddles are marked there.
-    blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
-  }))
+  const mesh = new THREE.Mesh(geometry,streakNodes({uniforms, side:THREE.DoubleSide, ...premixed}))
   mesh.frustumCulled = false
   mesh.renderOrder = 4
   mesh.visible = false

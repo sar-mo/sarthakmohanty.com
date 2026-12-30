@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { grove, height, tide } from './terrain.js'
+import { veiling } from '../drawing/stencil.js'
 import { rainNodes } from '../nodes/rain.js'
 
 const box = {x:38, z:44}, high = 9, pace = 27, fall = high/pace, spray = .3
@@ -18,12 +19,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
   const middle = {value:new THREE.Vector3()}, lean = {value:new THREE.Vector2(.2,-.07)}, him = {value:new THREE.Vector4(0,-50,0,0)}
   const uniforms = {...sky, clock, middle, lean, him}
   const base = height(grove.x,grove.z)
-  const over = {
-    uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    // Leaves the alpha channel alone: puddles are marked there.
-    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
-  }
+  const over = {uniforms, side:THREE.DoubleSide, ...veiling}
   const n = x => +x.toFixed(3)
   const made = rainNodes(uniforms,{pads:pads.map(([x,y,z,r]) => [n(grove.x+x),n(base+y+.25),n(grove.z+z),n(r*.95)]),grove:{x:n(grove.x),z:n(grove.z)},box,high,pace,fall:n(fall),spray,tide:n(tide)})
   const make = (corners, material) => {

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from '../world/terrain.js'
+import { veiling } from '../drawing/stencil.js'
 import { picture } from '../drawing/picture.js'
 import { webSpan } from '../plants/plot.js'
 import { silkNodes } from '../nodes/spider.js'
@@ -215,9 +216,7 @@ export function spider(world) {
   const clock = {value:0}, grain = {value:.03}
   const net = new THREE.Mesh(mesh,silkNodes({
     uniforms:{...sky,clock,grain,eye:{value:world.view.clone()}},
-    transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    // Leaves alpha alone: puddles are marked there.
-    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
+    side:THREE.DoubleSide, ...veiling
   }))
   net.frustumCulled = false
   net.renderOrder = 2

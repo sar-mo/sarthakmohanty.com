@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { bank, breadth, brim, height, pools, risen, run, sand, wet } from '../world/terrain.js'
+import { veiling } from '../drawing/stencil.js'
 import { picture } from '../drawing/picture.js'
 import { boulderSpots } from '../plants/boulders.js'
 import { tilled } from '../plants/plot.js'
@@ -194,8 +195,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
   const starting = attribute('starting',4), ending = attribute('ending',4), across = attribute('across',3), now = {value:0}
   strip.instanceCount = limit
   const slime = new THREE.Mesh(strip,inside.wears(eyes => slimeNodes({
-    uniforms:{...sky,now}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
+    uniforms:{...sky,now}, side:THREE.DoubleSide, ...veiling
   },lasts,eyes)))
   slime.frustumCulled = false
   slime.renderOrder = 1

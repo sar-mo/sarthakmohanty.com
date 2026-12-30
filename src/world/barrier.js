@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { bounds, surface } from './terrain.js'
+import { premixed } from '../drawing/stencil.js'
 import { wallNodes } from '../nodes/barrier.js'
 
 // The colour of what flies off it.
@@ -75,12 +76,7 @@ export function barrier(scene, sky) {
     hits:{value:Array.from({length:slots}, () => new THREE.Vector4(0,0,-99,0))},
     near:{value:new THREE.Vector3(0,1,0)}, shown:{value:0}
   }
-  const mesh = new THREE.Mesh(geometry,wallNodes({
-    uniforms, side:THREE.DoubleSide, transparent:true, depthWrite:false,
-    // Leaves the alpha channel alone: puddles are marked there.
-    blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
-  },{slots,around:+around.toFixed(4),pitch:+pitch.toFixed(5),wide}))
+  const mesh = new THREE.Mesh(geometry,wallNodes({uniforms, side:THREE.DoubleSide, ...premixed},{slots,around:+around.toFixed(4),pitch:+pitch.toFixed(5),wide}))
   mesh.renderOrder = 5
   mesh.frustumCulled = false
   mesh.visible = false

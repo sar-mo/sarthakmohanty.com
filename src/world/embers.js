@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { flood, height, surface, tide } from './terrain.js'
-import { glowing } from '../drawing/stencil.js'
+import { glowing, premixed, veiling } from '../drawing/stencil.js'
 import { spatter } from './spatter.js'
 import { beadNodes, puffNodes, sliverNodes } from '../nodes/embers.js'
 
@@ -16,13 +16,8 @@ export function embers(scene) {
     geometry.setAttribute(name,new THREE.BufferAttribute(array,count).setUsage(THREE.DynamicDrawUsage))
   }
   const scale = {value:36}
-  const points = new THREE.Points(geometry,puffNodes({
-    uniforms:{scale}, transparent:true, depthWrite:false,
-    // Premultiplied: embers add light, smoke covers.
-    blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    // Droplets cross water without painting holes in the reflection mask.
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
-  }))
+  // Embers add light, smoke covers.
+  const points = new THREE.Points(geometry,puffNodes({uniforms:{scale}, ...premixed}))
   // Sparks are slivers drawn along the way they fly, white hot to dull red.
   const flight = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
   const speed = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
@@ -45,9 +40,7 @@ export function embers(scene) {
   drop.setIndex([0,1,2,0,2,3,0,3,4,0,4,5])
   for (const [name,attribute] of [['bead',bead],['course',course],['dye',dye]]) drop.setAttribute(name,attribute)
   drop.instanceCount = 1
-  const beads = new THREE.Mesh(drop,beadNodes({transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor}))
+  const beads = new THREE.Mesh(drop,beadNodes({...veiling, side:THREE.DoubleSide}))
   beads.frustumCulled = false
   beads.renderOrder = 3
   scene.add(beads)

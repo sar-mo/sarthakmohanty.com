@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { glowing } from '../drawing/stencil.js'
+import { veiling } from '../drawing/stencil.js'
 
 const lasts = 3.4
 
@@ -21,7 +21,7 @@ export function snore(scene) {
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   const letters = Array.from({length:4}, () => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map, ...glowing, blendDst:THREE.OneMinusSrcAlphaFactor, depthTest:false}))
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map, ...veiling, depthTest:false}))
     sprite.visible = false
     sprite.renderOrder = 20
     scene.add(sprite)
