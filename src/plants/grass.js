@@ -296,6 +296,10 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   const fields = []
   // How many of a bed's tufts are worth drawing at all.
   const count = (full, share) => Math.ceil(full*Math.min(1,Math.min(uniforms.density.value,share)+.15))
+  // All of them lie in one buffer, bed after bed and column after column, so that beds that
+  // follow each other can be drawn in one go.
+  const all = new THREE.InstancedInterleavedBuffer(new Float32Array(tufts*9),9), of = (size, at) => new THREE.InterleavedBufferAttribute(all,size,at)
+  let laid = 0
   plots.forEach(plot => {
     // Shuffled, so drawing only some of them thins the field evenly.
     for (let a = plot.spot.length/4-1; a > 0; a--) {
@@ -307,10 +311,13 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const geometry = new THREE.InstancedBufferGeometry()
     for (const [name,list] of Object.entries(plain.attributes)) geometry.setAttribute(name,list)
     geometry.setIndex(plain.index)
-    geometry.setAttribute('spot',new THREE.InstancedBufferAttribute(new Float32Array(plot.spot),4))
-    geometry.setAttribute('trait',new THREE.InstancedBufferAttribute(new Float32Array(plot.trait),4))
     const amount = plot.spot.length/4
-    geometry.setAttribute('rank',new THREE.InstancedBufferAttribute(Float32Array.from({length:amount},(_,i) => i/amount),1))
+    plot.fill = () => {
+      const from = laid*9
+      for (let i = 0; i < amount; i++) all.array.set([...plot.spot.slice(i*4,i*4+4),...plot.trait.slice(i*4,i*4+4),i/amount],from+i*9)
+      for (const shape of [geometry,between,distant]) for (const [name,size,at] of [['spot',4,0],['trait',4,4],['rank',1,8]]) shape.setAttribute(name,of(size,from+at))
+      laid += amount
+    }
     geometry.instanceCount = amount
     const u = (plot.column+.5)*wide, v = (plot.row+.5)*long
     const center = new THREE.Vector3(u*across.x+v*away.x,(plot.low+plot.high)/2,u*across.z+v*away.z)
@@ -318,7 +325,6 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     geometry.boundingSphere = new THREE.Sphere(center,Math.hypot(wide/2,long/2,(plot.high-plot.low)/2)+4)
     const between = new THREE.InstancedBufferGeometry()
     for (const [name,list] of Object.entries(slender.attributes)) between.setAttribute(name,list)
-    for (const name of ['spot','trait','rank']) between.setAttribute(name,geometry.attributes[name])
     between.setIndex(slender.index)
     between.instanceCount = amount
     between.boundingSphere = geometry.boundingSphere
@@ -327,15 +333,28 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     inside.brings(scene,thicket)
     const distant = new THREE.InstancedBufferGeometry()
     for (const [name,list] of Object.entries(straight.attributes)) distant.setAttribute(name,list)
-    for (const name of ['spot','trait','rank']) distant.setAttribute(name,geometry.attributes[name])
     distant.setIndex(straight.index)
     distant.instanceCount = amount
     distant.boundingSphere = geometry.boundingSphere
-    fields.push({mesh,thicket,geometry,distant,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
+    fields.push({plot,mesh,thicket,geometry,distant,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
     // It never moves, so its place is not worked out again every frame.
     mesh.matrixAutoUpdate = false
     scene.add(mesh)
   })
+  fields.sort((a,b) => a.plot.column-b.plot.column || a.plot.row-b.plot.row)
+  for (const {plot} of fields) plot.fill()
+  // Beds that follow each other, are drawn whole and have the same blades, go with the first.
+  // In the water only those near him are, each by itself.
+  function join(camera) {
+    let first = null, plain = false
+    for (const {mesh,distant,full} of fields) {
+      const {geometry} = mesh, far = geometry === distant, amount = geometry.instanceCount
+      if (!mesh.visible || !mesh.layers.test(camera.layers)) { first = null; continue }
+      if (first && far === plain) { first.instanceCount += amount; mesh.visible = false }
+      else { first = geometry; plain = far }
+      if (amount < full) first = null
+    }
+  }
   // A bed is far longer than it is wide, so its round bounds would let in many
   // that are out of the picture. Compare its real shape with the frame instead.
   const right = new THREE.Vector3(), up = new THREE.Vector3(), ahead = new THREE.Vector3(), from = new THREE.Vector3()
@@ -363,30 +382,35 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     for (let i = 0; i < 4; i++) if (sides.planes[i].distanceToPoint(center)+rooms[i]+rise*slopes[i]+size*leans[i] < 0) return false
     return true
   }
+  const before = scene.onBeforeRender
   scene.onBeforeRender = (renderer, _, camera) => {
+    before(renderer,_,camera)
     // The pass for his reflection alone has no grass.
     if (!camera.layers.isEnabled(0) && !camera.layers.isEnabled(2)) return
     from.setFromMatrixPosition(camera.matrixWorld)
+    // three looks at each of them once more by its round bounds. That has to be known before any
+    // are joined, or the first of a row could take the others with it.
+    sides.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
     if (!camera.isPerspectiveCamera) {
       camera.matrixWorld.extractBasis(right,up,ahead)
       const {gust,blastAge} = uniforms
       const lean = 1.8+1.7*gust.value.w+2.2*Math.exp(-2.6*blastAge.value)
       frame(horizontal,camera.left,camera.right,camera.zoom,lean)
       frame(vertical,camera.bottom,camera.top,camera.zoom,lean)
-      for (const field of fields) field.mesh.visible = !field.mesh.frustumCulled || sees(horizontal,field) && sees(vertical,field)
-      if (!uniforms.sparse.value) return
       uniforms.sparse.value = 0
-      for (const {mesh,geometry,thicket,full} of fields) {
-        mesh.geometry = geometry
+      for (const field of fields) {
+        const {mesh,geometry,thicket,full} = field
         thicket.visible = false
+        if (!(mesh.visible = !mesh.frustumCulled || sees(horizontal,field) && sees(vertical,field) && sides.intersectsSphere(geometry.boundingSphere))) continue
+        mesh.geometry = geometry
         geometry.instanceCount = count(full,1)
       }
+      join(camera)
       return
     }
     const sparse = uniforms.sparse.value = .25
     // Only the four sides: nothing stands behind him that is between all of them, and a mirror
     // has bent the other two.
-    sides.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     for (let i = 0; i < 4; i++) {
       const {x,y,z} = sides.planes[i].normal
       const w = Math.abs(x*across.x+z*across.z), l = Math.abs(x*away.x+z*away.z)
@@ -398,7 +422,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     for (const field of fields) {
       const {mesh,thicket,geometry,distant,full,center} = field
       thicket.visible = false
-      if (!(mesh.visible = !mesh.frustumCulled || framed(field))) continue
+      if (!(mesh.visible = !mesh.frustumCulled || framed(field) && sides.intersectsSphere(geometry.boundingSphere))) continue
       const dx = center.x-from.x, dz = center.z-from.z
       const off = Math.sqrt(dx*dx+dz*dz)-long/2-wide/2
       mesh.geometry = off > 15 ? distant : geometry
@@ -411,6 +435,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       const v = Math.max(0,Math.abs(x*away.x+z*away.z)-long/2)
       thicket.visible = u*u+v*v < 9.25**2
     }
+    join(camera)
   }
   return {
     tufts,

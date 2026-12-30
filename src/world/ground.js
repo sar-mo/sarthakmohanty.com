@@ -13,6 +13,9 @@ import { foam } from './foam.js'
 import { runoffShader } from './runoff.js'
 import { field as open } from '../drawing/stencil.js'
 
+// The corners of a whole tile's triangles.
+const each = 40*40*6
+
 /* The soil, the trail, scorch marks, and puddles. */
 export function ground(scene, burn, sky, shore, trail, drains, etched) {
   const soil = inside.wears(foam.wears(new THREE.MeshStandardMaterial(open)))
@@ -259,9 +262,10 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
   far.receiveShadow = true
   far.renderOrder = 1
   scene.add(far)
-  const tiles = lie(), all = []
+  const tiles = lie(), all = [], strips = []
   const lay = () => {
-    const {value, done} = tiles.next()
+    const {value, done} = tiles.next(), strip = []
+    if (value) strips.push(strip)
     for (const tile of value ?? []) {
       const mesh = new THREE.Mesh(tile,soil)
       mesh.rotation.x = -Math.PI / 2
@@ -272,9 +276,28 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
       // Last of all that is solid, so that nothing is worked out for the ground under the grass.
       mesh.renderOrder = 1
       scene.add(mesh)
-      all.push({mesh,tile,center:tile.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld),radius:tile.boundingSphere.radius})
+      const it = {mesh,tile,center:tile.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld),radius:tile.boundingSphere.radius}
+      all.push(it)
+      strip.push(it)
     }
     return done
+  }
+  // Tiles beside each other that are in the picture are drawn in one go, with the first of them.
+  const sides = new THREE.Frustum(), seen = new THREE.Matrix4(), ball = new THREE.Sphere()
+  scene.onBeforeRender = (renderer, _, camera) => {
+    sides.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
+    for (const strip of strips) {
+      let first = null
+      for (const {mesh,tile,center,radius} of strip) {
+        ball.center.copy(center)
+        ball.radius = radius
+        const whole = mesh.geometry === tile
+        mesh.visible = !mesh.frustumCulled || sides.intersectsSphere(ball)
+        if (!mesh.visible || !whole || !mesh.layers.test(camera.layers)) { first = null; continue }
+        if (first) { first.drawRange.count += each; mesh.visible = false }
+        else { first = tile; first.drawRange.count = each }
+      }
+    }
   }
   // The first strip gives the graphics card its shader to build. The rest are
   // laid while it does, one at a time, so the page never stops for them.
@@ -342,8 +365,9 @@ export function* lie() {
   const spots = Float32Array.from({length:side},(_,i) => i*.2-56)
   const tall = new Float32Array(side*side), normal = new Float32Array(side*side*3)
   const index = []
-  for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {
-    const a = j*wide+i, b = a+wide
+  // For as many of them in a row as there can be. Each starts with its own.
+  for (let n = 0; n < tiles; n++) for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {
+    const a = (n*wide+j)*wide+i, b = a+wide
     index.push(a,b,a+1,b,b+1,a+1)
   }
   const shared = new THREE.BufferAttribute(new Uint16Array(index),1)
@@ -371,7 +395,7 @@ export function* lie() {
         face(b*3,b*3+3,a*3+3,deep*(hb-hc),over*(hc-hd),over*deep)
       }
     }
-    const strip = []
+    const strip = [], own = wide*wide*6, row = new THREE.InterleavedBuffer(new Float32Array(own*tiles),6)
     for (let u = 0; u < tiles; u++) {
       // Far enough out the sea hides the bottom completely. The easternmost
       // vertex is closest to shore on each row.
@@ -390,11 +414,17 @@ export function* lie() {
         up[k+1] = y*size
         up[k+2] = z*size
       }
-      const tile = new THREE.BufferGeometry()
+      const tile = new THREE.BufferGeometry(), start = strip.length*own
+      for (let k = 0; k < wide*wide; k++) for (let n = 0; n < 3; n++) {
+        row.array[start+k*6+n] = place[k*3+n]
+        row.array[start+k*6+3+n] = up[k*3+n]
+      }
       tile.setAttribute('position',new THREE.BufferAttribute(place,3))
-      tile.setAttribute('normal',new THREE.BufferAttribute(up,3))
-      tile.setIndex(shared)
       tile.computeBoundingSphere()
+      tile.setAttribute('position',new THREE.InterleavedBufferAttribute(row,3,start))
+      tile.setAttribute('normal',new THREE.InterleavedBufferAttribute(row,3,start+3))
+      tile.setIndex(shared)
+      tile.setDrawRange(0,each)
       // The same corners, fewer of them, and how far that is from the real thing.
       tile.userData.rougher = rougher.map(({skip,index}) => {
         const simple = new THREE.BufferGeometry()
