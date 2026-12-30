@@ -22,6 +22,8 @@ const none = new Texture(), noShade = new DepthTexture(1,1)
 noShade.compareFunction = byHand ? null : LessEqualCompare
 // Or it is never sent, and nothing that asks for shade can be drawn before the first shadows are.
 noShade.needsUpdate = true
+// WebGPU would think it has as many samples as whatever is being drawn just then.
+new RenderTarget(1,1,{depthTexture:noShade})
 // Never merged: two that are both empty when the shader is built would stay one picture for good.
 export const map = once(slot => tied(uniformTexture(none),slot,none))
 export const shadeMap = once(slot => tied(texture(noShade),slot,noShade))
