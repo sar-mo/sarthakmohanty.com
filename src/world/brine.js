@@ -18,16 +18,17 @@ import { tide } from './terrain.js'
 /* The sea that sea.js draws, made of nodes. Change both. */
 export function brineMaterial(options, slots, scene, strip) {
   const {night, dusk, dawn, shafts, rain, ambient, direct, toSun, cloudMap, shadowAt, cloudLight, gustAt, flyLight, lampLight, fireLight} = skyLight(slots)
-  const {flood, seaward, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots), {chopAt, swellAt, steepIn, steepAt} = swelling(slots), {skimAt} = heavens(slots)
+  const {flood, seaward, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots), {chopAt, swellAt, strayAt, steepIn, steepAt} = swelling(slots), {skimAt} = heavens(slots)
   const {fogColor, fogDepth, fogged} = fogging(scene), seaTime = live(slots.seaTime,'float'), shoreMap = map(slots.shoreMap), printMap = map(slots.printMap)
-  const spot = varyingProperty('vec2','spot'), at = varyingProperty('vec3','at'), deep = varyingProperty('float','deep')
+  const spot = varyingProperty('vec2','spot'), at = varyingProperty('vec3','at'), deep = varyingProperty('float','deep'), stray = varyingProperty('vec3','stray')
   const sunny = normalize(toSun.xz.add(.001))
   const material = new NodeMaterial()
   Object.assign(material,options,field,{fog:false})
   material.vertexNode = Fn(() => {
     const bed = attribute('bed','float'), fresh = attribute('fresh','float')
     const p = positionGeometry.xz.toVar(), s = seaward(p).toVar(), open = chopAt(s).toVar()
-    const swell = swellAt(p).mul(open).toVar(), wave = wavesAt(s,p,seaTime).toVar(), surge = surgeAt(p).toVar()
+    stray.assign(strayAt(p,s,seaTime))
+    const swell = swellAt(p.add(stray.xy.mul(3.5))).mul(open).toVar(), wave = wavesAt(s,p,seaTime).toVar(), surge = surgeAt(p).toVar()
     const film = smoothstep(0,1.2,washAt(p.y,seaTime).add(surge.y).add(s)).mul(.055).add(.025)
     // Over the stream it runs on top of what is there already.
     const y = max(flood.add(tide).add(wave.x).add(swell.x.mul(.62)).add(surge.x.mul(smoothstep(0,.8,s))),max(bed,fresh).add(film)).toVar()
@@ -95,7 +96,7 @@ export function brineMaterial(options, slots, scene, strip) {
 
     // Slope and foam of the whole surface, open sea and breakers together.
     const slope = vec2(0).toVar()
-    If(open.greaterThan(.004),() => { slope.assign(steepAt(stroke).xy.mul(.62).mul(open)) })
+    If(open.greaterThan(.004),() => { slope.assign(steepAt(stroke.add(stray.xy.mul(3.5))).xy.mul(.62).mul(open)) })
     // The front of a breaker bends across the strokes, and so do the edges of
     // a gap shot in one. Read at the stroke they would come out as steps.
     const by = mix(stroke,spot,.8).toVar(), off = seaward(by).toVar(), crest = vec3(0).toVar(), beside = vec2(0).toVar()
@@ -125,7 +126,7 @@ export function brineMaterial(options, slots, scene, strip) {
     const dimples = dimplesAt(spot,seaTime,rain.mul(smoothstep(-.2,.8,s.add(edge)))).toVar()
     slope.addAssign(dimples.xy.mul(.5))
     const normal = normalize(vec3(slope.x.negate(),1,slope.y.negate())).toVar()
-    const lit = shadowAt(at).mul(mix(.35,1,cloudLight(at))).toVar()
+    const lit = shadowAt(at).mul(mix(.35,1,cloudLight(at.add(vec3(stray.x,0,stray.y).mul(8))))).toVar()
     const light = ambient.add(direct.mul(lit).mul(max(0,dot(normal,toSun)).mul(.75).add(.35))).toVar()
 
     // Green over sand, teal further out, ink in the troughs.
@@ -178,22 +179,36 @@ export function brineMaterial(options, slots, scene, strip) {
     color.addAssign(dimples.z.mul(ambient.mul(.3).add(direct.mul(lit).mul(.25))))
     // The sun on the water. Ripples too fine to draw tip every way at once,
     // and wherever one is tipped just so it throws the sun straight back.
-    const glint = float(0).toVar(), shimmer = float(0).toVar(), clear = lit.mul(smoothstep(.2,1.4,s.add(edge))).toVar()
+    const least = float(.12).toVar(), glint = float(0).toVar(), shimmer = float(0).toVar(), clear = lit.mul(smoothstep(.2,1.4,s.add(edge))).toVar()
     If(clear.greaterThan(.02),() => {
-      const fine = rippleAt(spot)
+      // Far off, a wave that rises a little hides or shows a good stretch of water. There they
+      // lie where the sea would be if it were flat, or each would be gone in a blink.
+      const afar = float(0).toVar(), lie = vec2(spot).toVar()
+      If(flat.not(),() => {
+        afar.assign(length(cameraPosition.sub(at)))
+        lie.assign(mix(spot,at.xz.add(view.xz.mul(flood.add(tide).sub(at.y)).div(view.y)),smoothstep(6,20,afar)))
+      })
+      const fine = rippleAt(lie)
       // Flatter than it ought to be, or a sea this calm would never catch it.
       const between = normalize(view.add(toSun)).toVar(), want = between.xz.negate().div(between.y).mul(.4), away = slope.mul(vec2(1,.6)).add(fine).sub(want).toVar(), miss = dot(away,away).toVar()
       // Close to his own eyes each would be as big as a plate, so there they are smaller.
       const close = float(0).toVar()
-      If(flat.not(),() => { close.assign(smoothstep(1.5,9,length(cameraPosition.sub(at))).oneMinus()) })
+      If(flat.not(),() => { close.assign(smoothstep(1.5,9,afar).oneMinus()) })
       glint.assign(exp(miss.negate().mul(mix(60,42,shafts)).mul(close.mul(9).add(1))).mul(clear))
       shimmer.assign(exp(miss.negate().mul(11).mul(close.mul(3).add(1))).mul(clear).mul(close.mul(.6).oneMinus()))
-      // The breeze ruffles some stretches and leaves others smooth.
-      const breeze = smoothstep(.38,.62,see(cloudMap,spot.mul(.045).add(vec2(seaTime.mul(.004),0))).r).toVar()
-      glint.mulAssign(breeze.mul(.8).add(.2))
+      // The breeze ruffles some stretches and leaves others smooth. Towards the light more of
+      // it shows: a path that is narrow far off and wide at his feet, and broken all the way.
+      const path = float(0).toVar()
+      If(flat.not(),() => {
+        const aside = dot(between.xz,normalize(toSun.zx.add(.001)).mul(vec2(1,-1))).div(between.y).toVar()
+        path.assign(exp(aside.mul(aside).mul(-5)).mul(.3).sub(.12).sub(smoothstep(20,90,afar).mul(.12)))
+      })
+      const breeze = smoothstep(.36,.7,see(cloudMap,spot.add(stray.xy.mul(11)).mul(.045).add(vec2(seaTime.mul(.004),0))).r.add(stray.z.mul(.24)).add(path)).toVar()
+      // Fewer where it is smooth, and not fainter ones.
+      least.assign(mix(.9,.12,breeze))
       shimmer.mulAssign(breeze)
     })
-    glint.assign(smoothstep(.12,1,glint))
+    glint.assign(smoothstep(least,1,glint))
     glint.mulAssign(glint)
 
     // Foam rides on top, sliding up the sand with the sheet it lies on.

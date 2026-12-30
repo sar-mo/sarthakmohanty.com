@@ -167,6 +167,14 @@ export const oceanShader = `
     two.yz = mat2(.8,-.6,.6,.8)*two.yz;
     return one+two*vec4(.34,.34,.34,.35);
   }
+  // The square of water, the clouds' shade and the breeze all come round again after some 23
+  // units, and whoever looks along the sea would see it. So each place out there reads them
+  // from a little to one side, never the same way twice. z: how ruffled it is there, -1 to 1.
+  vec3 strayAt(vec2 p, float s, float time) {
+    vec2 way = vec2(sin(p.y*.061+1.9*sin(p.x*.023+p.y*.017)),sin(p.x*.047+p.y*.021+1.7*sin(p.y*.027)+2.));
+    float lull = sin(dot(p,vec2(.071,.039))+2.6*way.x-time*.05)+sin(dot(p,vec2(-.023,.094))+2.1*way.y+time*.035);
+    return vec3(way*smoothstep(2.,22.,s),lull*.5);
+  }
   uniform sampler2D steepA, steepB;
   // xy: how steep, from one side of the square to the other, z: foam.
   vec3 steepIn(vec2 p) { return mix(textureLod(steepA,p,0.),textureLod(steepB,p,0.),swellMix).xyz*vec3(${size}.,${size}.,1.); }

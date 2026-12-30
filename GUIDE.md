@@ -51,6 +51,7 @@ Touching an animal takes its picture and puts it in the field book: `interface/s
 
 - `terrain.js` says where water stands and how deep: `surface`, `depthAt`. `streambed.js` lays the pebbles and the rocks of the steps in the stream, which are `falls` in `terrain.js`.
 - `water.js` moves the puddles and the stream, and `sea.js` the shore. Waves are quick over deep water and slow over shallow. `splash.js` is what a foot throws up, for both, and `spatter.js` is where the drops come down.
+- Glints are the sun or the moon in small ripples: most lie in a broken path towards it, only where the breeze ruffles the water, and few with it behind one. The water, the shade and the breeze each repeat after some 23 units, so `strayAt` in `ocean.js` shifts where they are read.
 - Ducks go down the step above the pond. Going up, their mother flutters over it and the small ones walk round, so the far bank there has to stay clear.
 - The ducklings only follow him when their mother has left them behind and he is right beside them. She comes back for them.
 

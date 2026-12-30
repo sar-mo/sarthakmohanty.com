@@ -296,6 +296,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       varying vec2 spot;
       varying vec3 at;
       varying float deep;
+      varying vec3 stray;
       ${coastShader}
       ${floodShader}
       ${shoreShader}
@@ -305,7 +306,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec2 p = position.xz;
         float s = seaward(p);
         float open = chopAt(s);
-        vec4 swell = swellAt(p)*open;
+        stray = strayAt(p,s,seaTime);
+        vec4 swell = swellAt(p+stray.xy*3.5)*open;
         vec3 wave = wavesAt(s,p,seaTime);
         vec3 surge = surgeAt(p);
         float film = .025+.055*smoothstep(0.,1.2,washAt(p.y,seaTime)+surge.y+s);
@@ -327,6 +329,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
       varying vec2 spot;
       varying vec3 at;
       varying float deep;
+      varying vec3 stray;
       ${skyShader}
       ${coastShader}
       ${beachShader}
@@ -357,7 +360,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec2 slope = vec2(0.);
         float froth = 0.;
         if (open > .004) {
-          vec3 here = steepAt(p);
+          vec3 here = steepAt(p+stray.xy*3.5);
           slope = here.xy*.62*open;
           froth = here.z*open;
         }
@@ -412,7 +415,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
         vec3 dimples = dimplesAt(spot,seaTime,rain*smoothstep(-.2,.8,s+edge));
         slope += dimples.xy*.5;
         vec3 normal = normalize(vec3(-slope.x,1.,-slope.y));
-        float lit = shadowAt(at)*mix(.35,1.,cloudLight(at));
+        float lit = shadowAt(at)*mix(.35,1.,cloudLight(at+vec3(stray.x,0.,stray.y)*8.));
         vec3 light = ambient+direct*lit*(.35+.75*max(0.,dot(normal,toSun)));
 
         // Green over sand, teal further out, ink in the troughs.
@@ -465,24 +468,31 @@ export function sea(scene, sky, shore, sparks, coarse) {
         color += dimples.z*(ambient*.3+direct*lit*.25);
         // The sun on the water. Ripples too fine to draw tip every way at once,
         // and wherever one is tipped just so it throws the sun straight back.
-        float glint = 0., shimmer = 0.;
+        float glint = 0., shimmer = 0., least = .12;
         float clear = lit*smoothstep(.2,1.4,s+edge);
         if (clear > .02) {
-          vec2 fine = rippleAt(spot);
+          // Far off, a wave that rises a little hides or shows a good stretch of water. There they
+          // lie where the sea would be if it were flat, or each would be gone in a blink.
+          float afar = isOrthographic ? 0. : length(cameraPosition-at);
+          vec2 fine = rippleAt(isOrthographic ? spot : mix(spot,at.xz+view.xz*(${tide.toFixed(2)}+flood-at.y)/view.y,smoothstep(6.,20.,afar)));
           // Flatter than it ought to be, or a sea this calm would never catch it.
           vec3 between = normalize(view+toSun);
           vec2 want = -between.xz/between.y*.4;
           vec2 off = slope*vec2(1.,.6)+fine-want;
           // Close to his own eyes each would be as big as a plate, so there they are smaller.
-          float close = isOrthographic ? 0. : 1.-smoothstep(1.5,9.,length(cameraPosition-at));
+          float close = isOrthographic ? 0. : 1.-smoothstep(1.5,9.,afar);
           glint = exp(-dot(off,off)*mix(60.,42.,shafts)*(1.+9.*close))*clear;
           shimmer = exp(-dot(off,off)*11.*(1.+3.*close))*clear*(1.-.6*close);
-          // The breeze ruffles some stretches and leaves others smooth.
-          float breeze = smoothstep(.38,.62,textureLod(cloudMap,spot*.045+vec2(seaTime*.004,0.),0.).r);
-          glint *= .2+.8*breeze;
+          // The breeze ruffles some stretches and leaves others smooth. Towards the light more of
+          // it shows: a path that is narrow far off and wide at his feet, and broken all the way.
+          float aside = dot(between.xz,normalize(toSun.zx+.001)*vec2(1.,-1.))/between.y;
+          float path = isOrthographic ? 0. : .3*exp(-aside*aside*5.)-.12-.12*smoothstep(20.,90.,afar);
+          float breeze = smoothstep(.36,.7,textureLod(cloudMap,(spot+stray.xy*11.)*.045+vec2(seaTime*.004,0.),0.).r+stray.z*.24+path);
+          // Fewer where it is smooth, and not fainter ones.
+          least = mix(.9,.12,breeze);
           shimmer *= breeze;
         }
-        glint = smoothstep(.12,1.,glint);
+        glint = smoothstep(least,1.,glint);
         glint *= glint;
 
         // Foam rides on top, sliding up the sand with the sheet it lies on.
