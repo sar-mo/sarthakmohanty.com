@@ -160,7 +160,7 @@ export function cobble(seed, worn = true) {
 /* ---- The big ones ---- */
 /* The stones one boulder is made of, in metres, with its foot at 0. */
 function hew(kind, size, dice) {
-  const {tall, beds = [[9,0]], tilt = 0, lean = [0,0], split, wear:rub = 1} = kind
+  const {beds = [[9,0]], tilt = 0, lean = [0,0], split, wear:rub = 1} = kind
   const {round,over} = quarry(kind,dice), up = v(Math.sin(tilt),Math.cos(tilt),.4*Math.sin(tilt)).normalize()
   let stones = beds.map(([end,back,from], k) => {
     const sides = round.map(([way,far,a]) => [way,far-back*(from === undefined ? 1 : Math.max(.12,Math.cos(a-from)))-(k ? dice(0,.035) : 0)])

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { flat } from '../sums.js'
 import { within } from '../plants/plot.js'
-import { clamp, flat } from './range.js'
+import { clamp } from './range.js'
 import { height } from '../world/terrain.js'
 
 /*

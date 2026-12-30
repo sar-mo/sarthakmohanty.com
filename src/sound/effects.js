@@ -1,3 +1,4 @@
+import { between } from '../sums.js'
 import { puddle } from './puddle.js'
 import { damp, sandy, share as shore, wade } from './surf.js'
 /* The sounds things make. All of it is worked out here: noise, damped
@@ -9,7 +10,6 @@ const rank = {douse:0, tiny:2, plish:2, step:0, litter:0, puff:1, knock:2, splas
 // The least time between two of a kind, in case one is asked for every frame.
 const rest = {douse:.25, tiny:.05, plish:.12, litter:1.1, puff:.16, knock:.18, splash:.4, step:.03, creak:.3, rustle:.12, pebble:.03, barrier:.35, tumble:.3, stamp:.08, press:.04, dusk:.3, begin:1, fire:.1}
 
-const between = (a,b) => a+Math.random()*(b-a)
 const clamp = (value,low,high) => Math.min(high,Math.max(low,Number(value) || 0))
 const decibels = value => 10**(value/20)
 const ease = x => .5-.5*Math.cos(Math.PI*clamp(x,0,1))

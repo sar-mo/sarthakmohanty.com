@@ -255,7 +255,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     const share = off => THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34))
     const eye = near.lensAt.value, eyed = nearing.on
     for (const field of fields) {
-      const {mesh,thicket,geometry,distant,full,center} = field
+      const {mesh,thicket,geometry,distant,center} = field
       const dx = center.x-from.x, dz = center.z-from.z
       const off = field.off = Math.sqrt(dx*dx+dz*dz)-long/2-wide/2
       thicket.visible = false

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
+import { smooth } from '../sums.js'
 import { facets } from '../drawing/facets.js'
-import { smooth } from '../world/terrain.js'
 import { spoke, soot } from './crops.js'
 import { keep, recall } from '../keep.js'
 

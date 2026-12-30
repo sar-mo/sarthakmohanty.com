@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { diceOf } from '../random.js'
 import { bank, deep, flood, height, levelAt, offshore, seaward, shoreline, tide, waterline } from './terrain.js'
 import { breaker, breaking, wash as washed, water as standing, strip } from './shore.js'
@@ -135,7 +136,6 @@ export function sea(scene, sky, shore, sparks, coarse, renderer) {
   })
 
   const shade = light => sky.direct.value.clone().multiplyScalar(.34).add(sky.ambient.value).multiplyScalar(light)
-  const between = (a,b) => a+Math.random()*(b-a)
   // Never the same waves to begin with.
   let time = 40+Math.random()*600
   combers.follow(time)

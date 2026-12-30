@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between, wrap } from '../sums.js'
 import { height } from '../world/terrain.js'
 import { veiling } from '../drawing/stencil.js'
 import { picture } from '../drawing/picture.js'
@@ -8,8 +9,6 @@ import { weaverShapes } from './tinyshapes.js'
 import { silkNodes } from '../nodes/spider.js'
 
 const {clamp, smoothstep, lerp} = THREE.MathUtils
-const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
-const between = (a,b) => a+Math.random()*(b-a)
 
 // Few enough that the gaps still show from where we stand.
 const radii = 10, turns = 4

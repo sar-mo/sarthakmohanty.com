@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { wrap } from '../range.js'
+import { wrap } from '../../sums.js'
 
 /*
  * The nest is just over his head. There is an egg in it, and it is never the same twice

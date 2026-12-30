@@ -1,8 +1,8 @@
 import * as THREE from 'three'
+import { between, flat } from '../sums.js'
 import { height, path, cairn } from './terrain.js'
 import { post, roomAt } from './solids.js'
 
-const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const drag = 1.9
 const squash = .54
 // One on top of another, each a little off center.
@@ -12,7 +12,6 @@ const lean = [[0,0],[.035,-.02],[-.03,.03],[.03,.035],[-.035,-.01],[.01,.02]]
 export function pebbles(zoo, obstacles) {
   const pile = new THREE.Vector3(cairn.x,0,cairn.z)
   pile.y = height(pile.x,pile.z)
-  const between = (a,b) => a+Math.random()*(b-a)
   const axis = new THREE.Vector3()
   const turn = new THREE.Quaternion()
   const upright = new THREE.Quaternion()

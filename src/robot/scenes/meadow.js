@@ -1,6 +1,6 @@
 import * as THREE from 'three'
+import { flat } from '../../sums.js'
 import { clearing, height, pools } from '../../world/terrain.js'
-import { flat } from '../range.js'
 import { inPlot, within } from '../../plants/plot.js'
 
 /*
@@ -37,7 +37,7 @@ export function meadow({above, around, before, between, blink, body, both, clock
       find:() => ({at:clearing, want:clocks.ripeness > .55}),
       lure:({at}) => ({at, near:clearing.radius+1.2, over:above(at,1.3), look:above(at,.6)}),
       *act() {
-        const {x,z,radius} = clearing
+        const {radius} = clearing
         const spot = new THREE.Vector3()
         const middle = above(clearing,.6)
         const at = (angle,away) => around(clearing,angle,away,spot)

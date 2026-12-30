@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between, flat, wrap } from '../sums.js'
 import { bank, breadth, falls, height, level, path, run, steps } from '../world/terrain.js'
 import { picture } from '../drawing/picture.js'
 import { boulders } from '../plants/meadow.js'
@@ -6,8 +7,6 @@ import { keep, recall } from '../keep.js'
 import { eye, joined, shaded, skin } from './finch.js'
 
 const {clamp, lerp, smoothstep} = THREE.MathUtils
-const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
-const between = (a,b) => a+Math.random()*(b-a)
 const pick = list => list[Math.floor(Math.random()*list.length)]
 const ease = (rate,dt) => 1-Math.exp(-rate*dt)
 
@@ -229,7 +228,6 @@ const gaps = steps.slice(1).map((to,i) => {
 })
 const ford = path(run(-.2))
 const lane = (x, side) => run(x)+side*breadth(x)
-const flat = (a, b) => Math.hypot(a.x-b.x,a.z-b.z)
 
 /*
  * A duck and her ducklings. What she does follows from what they need: food,

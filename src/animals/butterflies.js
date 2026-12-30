@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { between, flat, wrap } from '../sums.js'
 import { nearing } from '../plants/near.js'
 import { height } from '../world/terrain.js'
 import { roomAt } from '../world/solids.js'
@@ -7,8 +8,6 @@ import { mirrored } from './pieces.js'
 import { menagerie } from './zoo.js'
 import { wingNodes } from '../nodes/butterflies.js'
 
-const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
-const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
 const clamp = THREE.MathUtils.clamp
 
 // Flat faces, each in one tone. The colour of the coat goes over all of them.
@@ -56,7 +55,6 @@ body.computeVertexNormals()
  * they meet. The robot is only a large thing that might be coming this way.
  */
 export function butterflies(scene, flowers, obstacles, start, life) {
-  const between = (a,b) => a + Math.random()*(b-a)
   const pick = list => list[Math.floor(Math.random()*list.length)]
   const target = new THREE.Vector3()
   const drift = new THREE.Vector3()

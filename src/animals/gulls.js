@@ -1,9 +1,10 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { bank, flood, height, shoreline, surface, tide, waterline } from '../world/terrain.js'
 import { picture } from '../drawing/picture.js'
 import { wash } from '../world/shore.js'
 import { gull, tall } from './gull.js'
-import { between, ease, foothold, pick, tread, turned } from './shellwork.js'
+import { ease, foothold, pick, tread, turned } from './shellwork.js'
 
 const {clamp, lerp, smoothstep} = THREE.MathUtils
 const away = (a, x, z) => Math.hypot(a.x-x,a.z-z)

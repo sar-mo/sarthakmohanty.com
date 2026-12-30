@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { smooth } from '../sums.js'
 import { diceOf } from '../random.js'
-import { height, smooth } from '../world/terrain.js'
+import { height } from '../world/terrain.js'
 import { plot, posts, webSpan, scarecrow as stand, inPlot, inRow, dugTo } from './plot.js'
 import { post, wall } from '../world/solids.js'
 import { facets, backed } from '../drawing/facets.js'

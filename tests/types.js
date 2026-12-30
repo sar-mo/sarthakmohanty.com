@@ -10,10 +10,12 @@ import { readFileSync, readdirSync } from 'node:fs'
  */
 const certain = [
   'TS1', // Does not read as JavaScript at all.
-  'TS2300','TS2304','TS2305','TS2307','TS2395','TS2448','TS2451','TS2454','TS2459','TS2552','TS2588','TS2614','TS2724'
+  'TS2300','TS2304','TS2305','TS2307','TS2395','TS2448','TS2451','TS2454','TS2459','TS2552','TS2588','TS2614','TS2724',
+  // Made and never used. A name that hides another one of the same name shows up here too.
+  'TS6133','TS6192'
 ]
 const plain = /does not exist on type '(number|string|boolean|void|\(.*\) => .*)'/
-const {stdout, error} = spawnSync('tsc',['--pretty','false'],{encoding:'utf8'})
+const {stdout, error} = spawnSync('tsc',['--pretty','false','--noUnusedLocals'],{encoding:'utf8'})
 if (error) throw error
 const slips = stdout.split('\n').filter(line => {
   const code = /error (TS\d+)/.exec(line)?.[1]

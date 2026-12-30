@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { height, sand, wet, verge, shade, glade } from '../world/terrain.js'
 import { roomAt } from '../world/solids.js'
 import { regrow } from '../world/burn.js'
@@ -9,7 +10,6 @@ import { willowMaterial } from './willow.js'
 const most = 14
 const {clamp, smoothstep:smooth} = THREE.MathUtils
 const tau = 2*Math.PI
-const between = (a, b) => a+Math.random()*(b-a)
 // Seconds in the life of a stem: up, in flower from the bottom, in seed, gone.
 const life = {up:18, bloom:10, half:38, spent:470, silk:500, dry:760, gone:860}
 // How far up the flowers have got. Quick at first, so that somebody sees it.

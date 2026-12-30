@@ -1,7 +1,6 @@
+import { between } from '../sums.js'
 import { height } from '../world/terrain.js'
 import { near, nearing } from '../plants/near.js'
-
-const between = (a, b) => a+Math.random()*(b-a)
 
 /*
  * A meadow is large and there are only so many butterflies in it. From above one always sees some;

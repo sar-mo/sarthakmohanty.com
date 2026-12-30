@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { diceOf } from '../random.js'
 import { height, sand, wet } from './terrain.js'
 import { glowing, solid, veiling } from '../drawing/stencil.js'
@@ -15,7 +16,6 @@ const cools = 5
  * until a foot comes down on them, or they run out of things to burn.
  */
 export function flames(scene, sparks, sky) {
-  const between = (a,b) => a+Math.random()*(b-a)
   const time = {value:0}
   const place = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4)
   const trait = new THREE.InstancedBufferAttribute(new Float32Array(limit*2),2)

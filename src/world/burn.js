@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { smooth } from './terrain.js'
+import { smooth } from '../sums.js'
 
 const size = 98
 const cells = 836

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between, wrap } from '../sums.js'
 import { nearing } from '../plants/near.js'
 import { height, ledgeFoot } from '../world/terrain.js'
 import { cobble } from '../plants/boulders.js'
@@ -8,8 +9,6 @@ import { anatomy, warren, poses, I } from './rabbitshape.js'
 
 const {sin, cos, hypot, PI} = Math
 const {clamp, lerp, smoothstep} = THREE.MathUtils
-const between = (a,b) => a+Math.random()*(b-a)
-const wrap = a => Math.atan2(sin(a),cos(a))
 const away = (a,b) => hypot(a.x-b.x,a.z-b.z)
 const down = new THREE.Vector3(0,-1,0), axis = new THREE.Vector3(), slack = new THREE.Vector3(), upright = new THREE.Quaternion()
 

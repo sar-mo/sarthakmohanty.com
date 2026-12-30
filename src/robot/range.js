@@ -1,8 +1,6 @@
 import * as THREE from 'three'
 import { seaward } from '../world/terrain.js'
 
-export const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
-export const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
 export const clamp = THREE.MathUtils.clamp
 // Its own patch. Whatever lies past here is no concern of its.
 export const home = 14

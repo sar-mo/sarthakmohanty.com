@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between, wrap } from '../sums.js'
 import { height, path } from '../world/terrain.js'
 import { picture } from '../drawing/picture.js'
 import { roomAt } from '../world/solids.js'
@@ -9,9 +10,6 @@ import { solid } from '../drawing/stencil.js'
 import { antNodes } from '../nodes/crawlers.js'
 
 const {clamp, smoothstep, lerp} = THREE.MathUtils
-const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
-const between = (a,b) => a+Math.random()*(b-a)
-const turnTo = new THREE.Quaternion()
 const flat = (a, x, z) => Math.hypot(a.x-x,a.z-z)
 const slab = (r, tall, sides) => new THREE.CylinderGeometry(r*.86,r,tall,sides).toNonIndexed()
 /*
@@ -446,7 +444,7 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
   ]),{x:stone.x,z:stone.z,spin:.5,tilt:.07})
   const plates = 9, long = .185, big = 1.06
   const {gap,girth,...shapes} = pillbugShapes(plates,long)
-  const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), upright = new THREE.Quaternion(), up = new THREE.Vector3(0,1,0)
+  const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), upright = new THREE.Quaternion()
   const all = Array.from({length:3},(_,n) => {
     const root = new THREE.Group(), ball = new THREE.Group(), legs = shapes.legs.map(shape => zoo.part(shape)), horns = zoo.part(shapes.feelers)
     const segments = shapes.segments.map(shape => { const part = zoo.part(shape); ball.add(part); return part })

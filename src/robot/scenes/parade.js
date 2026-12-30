@@ -1,6 +1,6 @@
 import * as THREE from 'three'
+import { flat, wrap } from '../../sums.js'
 import { bank, path, wet } from '../../world/terrain.js'
-import { flat, wrap } from '../range.js'
 
 /*
  * Five ducklings take him for their mother. He would only like to go for a walk.

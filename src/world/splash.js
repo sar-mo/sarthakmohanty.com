@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 
 /*
  * What water does when something goes into it. No two are alike: it leaves in tongues,
@@ -7,7 +8,6 @@ import * as THREE from 'three'
  * jumps out of the middle.
  */
 const {lerp, smoothstep, clamp} = THREE.MathUtils
-const between = (a, b) => a+Math.random()*(b-a)
 
 export function splashing(sparks, shade) {
   const jets = []

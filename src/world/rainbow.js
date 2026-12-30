@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { height } from './terrain.js'
 
 /*
@@ -29,7 +30,6 @@ export function rainbow(sky, weather, view, life) {
     return spot
   })
   const stands = {value:new THREE.Vector4(ends[0].x,ends[0].z,ends[1].x,ends[1].z)}
-  const between = (a, b) => a+Math.random()*(b-a)
   let seen = 0, due = false, strength = 0, pale = 0, time = 0, shiver = 9, within = false, entered = false, noticed = false
   // Banks of mist go by at first light, and there is something to see in some of them.
   let bank = -between(60,300)

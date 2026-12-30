@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { height } from './terrain.js'
 import { premixed } from '../drawing/stencil.js'
 import { streakNodes } from '../nodes/streaks.js'
@@ -11,7 +12,6 @@ const along = 72
  * gust, dip and rise with the ground, and now and then curl right over.
  */
 export function streaks(scene, sky, view) {
-  const between = (a,b) => a+Math.random()*(b-a)
   const count = strips*(along+1)*2
   const buffer = size => new THREE.BufferAttribute(new Float32Array(count*size),size).setUsage(THREE.DynamicDrawUsage)
   const position = buffer(3), way = buffer(3), stroke = buffer(4), birth = buffer(2)

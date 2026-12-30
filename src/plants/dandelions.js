@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { diceOf } from '../random.js'
 import { height, clearing, surface, wet } from '../world/terrain.js'
 import { boulderSpots } from './boulders.js'
@@ -55,7 +56,6 @@ function planted(amount) {
  * each seed is from the moment its head was blown, so a puff of them costs little.
  */
 export function dandelions(scene, burn, sky, scale, coarse, gusts) {
-  const between = (a,b) => a+Math.random()*(b-a)
   const heads = planted(coarse ? 68 : 84)
   const clocks = heads.filter(head => head.stage === clock)
   // They come back one after another, not all in the same moment.

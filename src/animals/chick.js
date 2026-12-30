@@ -1,8 +1,8 @@
 import * as THREE from 'three'
+import { between, wrap } from '../sums.js'
 import { diceOf } from '../random.js'
 import { height } from '../world/terrain.js'
 import { shaded, skin } from './finch.js'
-import { between } from './shellwork.js'
 import { glow, hatchling, nape } from './chickshape.js'
 
 /*
@@ -12,7 +12,6 @@ import { glow, hatchling, nape } from './chickshape.js'
  */
 const {clamp, lerp, smoothstep} = THREE.MathUtils
 const chance = p => Math.random() < p
-const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
 // Not half as long as its parents when it gets out, and about half before long.
 const size = 1.9
 // How far over the egg lies.

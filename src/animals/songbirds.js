@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between, wrap } from '../sums.js'
 import { bank, flood, grove, height, path, pools, reclaimed, run, sand, shade, surface, tide, tread, verge, wet } from '../world/terrain.js'
 import { cropped, within } from '../plants/plot.js'
 import { roomAt } from '../world/solids.js'
@@ -8,11 +9,10 @@ import { finch, skin } from './finch.js'
 import { nest } from './nest.js'
 import { chick } from './chick.js'
 import { worms } from './worms.js'
-import { between, pick } from './shellwork.js'
+import { pick } from './shellwork.js'
 
 const {clamp, smoothstep} = THREE.MathUtils
 const chance = p => Math.random() < p
-const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
 // The way toward the viewer, on the ground.
 const front = .32
 

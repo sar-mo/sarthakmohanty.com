@@ -1,8 +1,8 @@
 import * as THREE from 'three'
+import { wrap } from '../sums.js'
 import { depthAt, height } from '../world/terrain.js'
 import { hull } from '../world/solids.js'
 import { fleck, wallAt } from '../world/barrier.js'
-import { wrap } from './range.js'
 
 /*
  * Where he is and how he gets about: at a visitor's command, or by himself. He

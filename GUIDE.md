@@ -94,6 +94,7 @@ Touching an animal takes its picture and puts it in the field book: `interface/s
 - Clicking is for the visitor. It never pulls him out of what he is doing.
 - Everything appears at once, when all of it is ready. Until then his eye opens in `index.html`, by what `door.loaded()` is told and nothing else, and lands on his real one.
 - Comments say why, in plain words. Two spaces, single quotes, no semicolons.
+- Sums that everybody needs are in `sums.js` (`between`, `wrap`, `flat`, `smooth`), and dice that always fall the same in `random.js`. Look there before writing one out.
 - Shaders are written once, in three's node language (TSL), and three turns them into what WebGPU or WebGL wants. `shading/` has what several of them share, `nodes/` the small ones, and the large ones lie beside what they are for: `soil.js` by `ground.js`, `brine.js` by `sea.js`, `blades.js` by `grass.js`. There is no GLSL, but for a few lines in `drawing/shadows.js` that mend three's own. A number in a shader comes from a `{value}` through `live()` in `shading/read.js`. What looks another way from his eyes is made by a function of `eyes` and handed to `inside.wears()`, which makes a second material the first time somebody looks out of them, and puts it on everything while they do. Where we change what three itself has written, it goes through `drawing/mend.js`, which says so when a new version of three no longer writes it that way.
 - `terrain.js` says where land and water lie, for the page. Its height reaches the shaders as a picture, `landAt()`, and so does every wave with its size and its timing (`combers.js`), what is burnt, trodden or wet, and where the runoff goes: prefer that to writing a sum twice. Only what needs a sharp edge is there twice: the outlines in `shading/land.js`, how a wave rises and runs up the sand (`shore.js`, `shading/waves.js`), and `cloudAt()`. Change both.
 
@@ -118,7 +119,7 @@ Phones should hold 60 frames a second. Measured in December 2026, in the meadow 
 ## Checking
 
 - `drawing/renderer.js` settles who draws: WebGPU where it is any good, and else WebGL. `?webgl` insists on the second, and `?cold` has everything built as on a first visit. Look at both after changing a shader.
-- `pnpm check` takes a second and finds names and imports that do not exist.
+- `pnpm check` takes a second and finds names and imports that do not exist, and whatever is made and never used.
 - `pnpm test` opens the site as a visitor would, and lives through some minutes of it. It takes about half a minute, and GitHub runs both on every push.
 
 **Do not add a test for each feature.** These are broad on purpose, so that changing how he behaves does not mean changing tests. Add one only for something that broke, would break again, and that nobody would notice. If they ever take longer than a minute, take something out.

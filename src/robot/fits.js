@@ -1,4 +1,4 @@
-import { flat, wrap } from './range.js'
+import { flat, wrap } from '../sums.js'
 
 /*
  * Things that come over him: a shake, a sneeze, a good long sniff.

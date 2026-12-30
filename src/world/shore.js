@@ -1,4 +1,5 @@
-import { flood, height, seaward, shoreline, smooth, tide } from './terrain.js'
+import { smooth } from '../sums.js'
+import { flood, height, seaward, shoreline, tide } from './terrain.js'
 
 /*
  * When each wave reaches the beach, and how far up it runs. The shaders draw

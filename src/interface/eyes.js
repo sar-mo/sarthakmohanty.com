@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { wrap } from '../sums.js'
 import { height, surface } from '../world/terrain.js'
-import { clamp, wrap } from '../robot/range.js'
+import { clamp } from '../robot/range.js'
 import { spring } from '../robot/spring.js'
 
 /*
@@ -15,7 +16,7 @@ const {smoothstep} = THREE.MathUtils
 export function eyes(scene, above, shutters, calm) {
   const camera = new THREE.PerspectiveCamera(70,1,.08,150)
   const fog = {near:0, far:0}
-  const ahead = new THREE.Vector3(), turned = new THREE.Euler(0,0,0,'YXZ'), neck = new THREE.Vector3(), to = new THREE.Vector3(), loose = new THREE.Vector3(), facingBy = new THREE.Quaternion()
+  const turned = new THREE.Euler(0,0,0,'YXZ'), neck = new THREE.Vector3(), to = new THREE.Vector3(), loose = new THREE.Vector3(), facingBy = new THREE.Quaternion()
   let on = false, facing = 0, rise = null
   // Where the visitor has turned to. And while he looks about by himself, where the picture has
   // got to: a bird's quick turns of the head are nothing to look out of, so it comes after him.

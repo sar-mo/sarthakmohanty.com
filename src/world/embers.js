@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { flood, height, surface, tide } from './terrain.js'
 import { glowing, premixed, veiling } from '../drawing/stencil.js'
 import { spatter } from './spatter.js'
@@ -52,7 +53,6 @@ export function embers(scene) {
   const motes = []
   let still = false
   const fires = []
-  const between = (a,b) => a+Math.random()*(b-a)
   function add(mote) {
     if (motes.length >= limit) motes.shift()
     motes.push({age:0,...mote})

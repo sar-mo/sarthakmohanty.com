@@ -1,6 +1,6 @@
 import * as THREE from 'three'
+import { flat, wrap } from '../../sums.js'
 import { pools } from '../../world/terrain.js'
-import { flat, wrap } from '../range.js'
 
 /*
  * What rain does to him. The first drop is news. After that he either goes looking for

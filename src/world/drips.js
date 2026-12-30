@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 
 /*
  * What the oak does with rain. Its leaves hold on to the first of it, then let it go a
@@ -6,7 +7,7 @@ import * as THREE from 'three'
  * the sky has finished.
  */
 export function drips({weather, tree, sparks, sky}) {
-  const between = (a, b) => a+Math.random()*(b-a), spot = new THREE.Vector3(), tone = new THREE.Color()
+  const spot = new THREE.Vector3(), tone = new THREE.Color()
   let due = 0, loose = 0
   const pale = () => tone.copy(sky.direct.value).multiplyScalar(.5).add(sky.ambient.value).multiplyScalar(between(1.1,1.4)).clone()
   const drop = (x, y, z, size, life = 1.6) => sparks.droplet(x,y,z,0,-.3,0,pale(),life,size)

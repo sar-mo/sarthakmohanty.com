@@ -1,5 +1,5 @@
 import { Vector4 } from 'three'
-import { smooth } from './terrain.js'
+import { smooth } from '../sums.js'
 
 /*
  * Showers. The clouds and the rain keep to themselves, so the sun can shine through

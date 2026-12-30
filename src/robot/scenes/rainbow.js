@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { flat, wrap } from '../range.js'
+import { flat, wrap } from '../../sums.js'
 
 /*
  * He goes to see where the rainbow comes down, and it turns out that one can stand in it.

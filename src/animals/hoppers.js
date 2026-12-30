@@ -1,10 +1,9 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { facets } from '../drawing/facets.js'
 import { nearing } from '../plants/near.js'
 import { bank, height, sand, shade, verge } from '../world/terrain.js'
 import { within } from '../plants/plot.js'
-
-const between = (a, b) => a+Math.random()*(b-a)
 
 /* Grasshoppers. Nobody sees them until his feet come through the grass, and then it is one long
    jump, a flash of wing, and gone again. From above they would be less than a pixel. */

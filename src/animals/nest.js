@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { recall, keep } from '../keep.js'
 import { skin } from './finch.js'
 import { bough } from '../world/solids.js'
@@ -12,7 +13,6 @@ const whole = 40
 const scale = 2.05
 // Where it rests, measured from the foot of the tree.
 const fork = new THREE.Vector3(-1.3,2.42,1.05)
-const between = (a, b) => a+Math.random()*(b-a)
 
 // A stick bent round part of a circle, thinner at the ends and lying on y = 0.
 function bent(round, away, thick, links = 4) {
@@ -49,7 +49,7 @@ export function nest({zoo, oak}) {
   const dice = (a, b) => (seed = seed*16807%2147483647, a+(b-a)*seed/2147483647)
   const woods = ['#7d5d47','#a07a5b','#8e6b52','#b18d68'], hays = ['#f0d894','#dcbc74','#ffeab0','#cda868']
   const pieces = Array.from({length:whole}, (_, i) => {
-    const t = i/(whole-1), hay = i > 9 && (i%3 !== 0 || i > 30)
+    const hay = i > 9 && (i%3 !== 0 || i > 30)
     const node = i < 6 ? zoo.part(spar,woods[i%4]) : zoo.part(hay ? straw : stick,(hay ? hays : woods)[Math.floor(dice(0,4))])
     const turn = i*2.4+dice(-.3,.3)
     node.rotation.order = 'YXZ'

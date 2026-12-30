@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { finerDice } from '../random.js'
 import { height, sand } from '../world/terrain.js'
 import { post } from '../world/solids.js'
@@ -15,7 +16,6 @@ const tall = 2.2, radius = 1.3
 const petal = .31, stalk = .5
 const {clamp, smoothstep:smooth, lerp} = THREE.MathUtils
 const tau = 2*Math.PI
-const between = (a, b) => a+Math.random()*(b-a)
 
 /*
  * One flower, from bud to rag. Petals are given as (across, along, which) and

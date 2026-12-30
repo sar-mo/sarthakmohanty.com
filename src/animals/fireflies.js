@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { height } from '../world/terrain.js'
 import { gem, joined, rod } from './pieces.js'
 import { glowing, solid } from '../drawing/stencil.js'
@@ -41,7 +42,6 @@ const body = joined([
  * behind. When two circle each other the threads brighten and wind together.
  */
 export function fireflies(scene, sky, flock, coarse, life) {
-  const between = (a,b) => a+Math.random()*(b-a)
   const gold = new THREE.Color(1,.7,.22), lime = new THREE.Color(.74,.95,.26)
   const lit = tone => gold.clone().lerp(lime,tone*.8+.1)
   const strays = Array.from({length:coarse ? 14 : 24}, () => {

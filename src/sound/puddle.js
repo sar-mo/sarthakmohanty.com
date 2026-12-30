@@ -1,10 +1,11 @@
+import { between } from '../sums.js'
+
 /*
  * A foot going into a puddle. Water makes hardly any sound of its own: what is
  * heard is air, in hundreds of bubbles closing under the surface and drops
  * landing back on it. So this is built from those, each ringing at the pitch
  * its size gives it. The amounts were found by search, against recordings.
  */
-const between = (a,b) => a+Math.random()*(b-a)
 const around = () => Math.random()+Math.random()+Math.random()-1.5
 // Few large ones, many small ones, or the other way about.
 export const sized = (small, big, law) => {

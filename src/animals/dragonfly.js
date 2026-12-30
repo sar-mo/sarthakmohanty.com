@@ -1,13 +1,11 @@
 import * as THREE from 'three'
+import { between, flat, wrap } from '../sums.js'
 import { nearing } from '../plants/near.js'
 import { depthAt, height, pond, surface } from '../world/terrain.js'
 import { picture } from '../drawing/picture.js'
 import { dragonflyShapes } from './tinyshapes.js'
 
 const {clamp, lerp} = THREE.MathUtils
-const between = (a, b) => a+Math.random()*(b-a)
-const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
-const flat = (a, b) => Math.hypot(a.x-b.x,a.z-b.z)
 
 /*
  * Dragonflies, one to a stretch of water. Each has a reed it likes to look out from, and goes

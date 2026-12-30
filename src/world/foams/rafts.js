@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../../sums.js'
 import { breadth, falls, height, levelAt, run, seaward, shoreline, waterline } from '../terrain.js'
 import { crests } from '../shore.js'
 import { surge } from '../surge.js'
@@ -13,7 +14,6 @@ import { patMaterial } from './pats.js'
  */
 const step = .3, rows = Math.ceil(96/step)+1, none = -9
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep
-const between = (a,b) => a+Math.random()*(b-a)
 
 // A dollop with six sides, so that two can lie flat against each other: a skirt, a shoulder and a low crown.
 function pat() {

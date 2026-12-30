@@ -1,4 +1,5 @@
-import { height, ledgeFoot, smooth } from '../world/terrain.js'
+import { smooth } from '../sums.js'
+import { height, ledgeFoot } from '../world/terrain.js'
 
 /*
  * The lie of the old vegetable garden, shared by whoever lives there: the fence,

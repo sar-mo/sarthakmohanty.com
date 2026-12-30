@@ -115,7 +115,6 @@ export function tread(gait, feet, home, vx, vz, dt, slack, quick, lift) {
 }
 
 export const ease = (rate, dt) => 1-Math.exp(-rate*dt)
-export const between = (a, b) => a+Math.random()*(b-a)
 export const turned = a => { a = (a+Math.PI)%(2*Math.PI); return a < 0 ? a+Math.PI : a-Math.PI }
 /* One of {name:weight}, but not the same thing twice running. */
 export function pick(weights, last) {

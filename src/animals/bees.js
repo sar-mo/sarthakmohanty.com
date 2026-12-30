@@ -1,10 +1,9 @@
 import * as THREE from 'three'
+import { between, wrap } from '../sums.js'
 import { height } from '../world/terrain.js'
 import { beeShapes } from './tinyshapes.js'
 
 const {clamp, smoothstep:smooth} = THREE.MathUtils
-const between = (a, b) => a+Math.random()*(b-a)
-const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
 // They live in the ground, in the long grass under the big rock.
 const nest = new THREE.Vector3(-9.6,0,.35)
 

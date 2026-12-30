@@ -1,7 +1,8 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { height, shoreline, waterline } from '../world/terrain.js'
 import { crab, holds } from './crab.js'
-import { between, ease, foothold, pick, skin, solid, tread, turned } from './shellwork.js'
+import { ease, foothold, pick, skin, solid, tread, turned } from './shellwork.js'
 
 const {clamp, smoothstep} = THREE.MathUtils
 const up = new THREE.Vector3(0,1,0), normal = new THREE.Vector3()

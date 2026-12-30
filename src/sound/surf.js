@@ -1,3 +1,4 @@
+import { between } from '../sums.js'
 import { bubble, fleck, sized } from './puddle.js'
 /*
  * The sea at the edge of the sand, and feet on that sand. As with the puddle,
@@ -13,7 +14,6 @@ const level = {far:.036, lap:.03, wave:.066, fizz:.07}
 // How loud each kind of step is, in decibels, on the scale effects.js uses.
 export const share = {sand:-38.5, damp:-37.5, wade:-36}
 
-const between = (a,b) => a+Math.random()*(b-a)
 const clamp = v => Math.min(1,Math.max(0,v || 0))
 const ease = v => { const t = clamp(v); return t*t*(3-2*t) }
 const pole = (pitch,rate) => 1-Math.exp(-2*Math.PI*pitch/rate)

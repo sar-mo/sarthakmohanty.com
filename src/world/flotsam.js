@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { deep, height, waterline } from './terrain.js'
 
 /*
@@ -8,7 +9,6 @@ import { deep, height, waterline } from './terrain.js'
  */
 export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
   const count = coarse ? 26 : 44
-  const between = (a,b) => a+Math.random()*(b-a)
   const mesh = new THREE.InstancedMesh(geometry,material,count)
   mesh.frustumCulled = false
   mesh.castShadow = mesh.receiveShadow = true

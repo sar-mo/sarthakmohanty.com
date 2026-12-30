@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between, flat, wrap } from '../sums.js'
 import { bank, breadth, brim, height, pools, risen, run, sand, wet } from '../world/terrain.js'
 import { veiling } from '../drawing/stencil.js'
 import { picture } from '../drawing/picture.js'
@@ -16,9 +17,6 @@ import { slimeNodes } from '../nodes/snails.js'
  * It takes them a while, and they leave a silver line to show for it.
  */
 const {clamp, smoothstep, lerp} = THREE.MathUtils
-const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
-const between = (a, b) => a+Math.random()*(b-a)
-const flat = (a, b) => Math.hypot(a.x-b.x,a.z-b.z)
 // The way toward the viewer, on the ground.
 const front = .32
 const pace = .125

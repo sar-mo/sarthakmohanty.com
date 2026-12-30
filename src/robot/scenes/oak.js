@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { flat } from '../range.js'
+import { flat } from '../../sums.js'
 import { hull } from '../../world/solids.js'
 
 /*

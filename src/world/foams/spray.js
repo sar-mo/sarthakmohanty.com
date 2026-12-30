@@ -1,8 +1,8 @@
+import { between } from '../../sums.js'
 import { tide, waterline } from '../terrain.js'
 import { crests } from '../shore.js'
 
 /* What a breaker throws: a few heavy drops along the stretch where it is going over. */
-const between = (a,b) => a+Math.random()*(b-a)
 export function spray({sparks, sky}) {
   return (dt, from, to, time) => {
     for (let n = (to-from)*dt*9; n > 0; n--) {

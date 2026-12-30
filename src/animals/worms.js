@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { bank, height, pools, path, run, sand, verge, wet } from '../world/terrain.js'
 import { roomAt } from '../world/solids.js'
 import { rows } from '../plants/plot.js'
@@ -12,7 +13,6 @@ import { skin } from './finch.js'
 const links = 13
 const long = .41
 const thick = .033
-const between = (a, b) => a+Math.random()*(b-a)
 const clamp = THREE.MathUtils.clamp
 const Z = new THREE.Vector3(0,0,1)
 

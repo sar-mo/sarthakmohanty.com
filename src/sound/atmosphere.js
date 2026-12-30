@@ -1,3 +1,5 @@
+import { between } from '../sums.js'
+
 /* The sound of the meadow. Nothing is loaded: noise, birds, crickets, sparks
    and piano notes are all worked out here and kept as short buffers, because one
    buffer per sound costs far fewer live nodes than a stack of oscillators. */
@@ -7,7 +9,6 @@ const horizon = .5
 const coarse = 24000
 const level = {air:.047, grass:.016, bird:.044, cricket:.008, owl:.016, rumble:.062, roar:.03, spark:.1, note:.095, pad:.0045, rain:.02, patter:.024, leaf:.1, plip:.05}
 
-const between = (a,b) => a+Math.random()*(b-a)
 const pick = list => list[Math.floor(Math.random()*list.length)]
 const clamp = v => Math.min(1,Math.max(0,v || 0))
 const ease = (a,b,v) => { const t = clamp((v-a)/(b-a)); return t*t*(3-2*t) }

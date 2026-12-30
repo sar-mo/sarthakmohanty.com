@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { clamp, flat, home, wrap } from '../range.js'
+import { flat, wrap } from '../../sums.js'
+import { clamp, home } from '../range.js'
 import { clearing, height } from '../../world/terrain.js'
 import { hull, roomAt } from '../../world/solids.js'
 

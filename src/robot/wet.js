@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { between } from '../sums.js'
 import { height } from '../world/terrain.js'
 
 /* How wet he is. It has nothing to do with how wet the ground is: he can stand under
@@ -8,7 +9,7 @@ export const drench = {value:0}
 export const waded = {value:0}
 
 export function soaking({weather, sparks, tree, sky}) {
-  const between = (a, b) => a+Math.random()*(b-a), spot = new THREE.Vector3(), tone = new THREE.Color()
+  const spot = new THREE.Vector3(), tone = new THREE.Color()
   const pale = () => tone.copy(sky.direct.value).multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(between(.95,1.35)).clone()
   let due = 0, spray = 0, throwing = 0, shaking = false
   return {

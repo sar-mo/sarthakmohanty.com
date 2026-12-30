@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { between } from '../sums.js'
 import { diceOf } from '../random.js'
 import { flood, height, grove, shade, tide } from '../world/terrain.js'
 import { bough, post } from '../world/solids.js'
@@ -343,7 +344,6 @@ export function tree(scene, sky, view, coarse, life) {
   fallen.frustumCulled = false
   fallen.castShadow = fallen.receiveShadow = true
   scene.add(fallen)
-  const between = (a,b) => a+Math.random()*(b-a)
   const hidden = new THREE.Matrix4().makeScale(0,0,0)
   const quaternion = new THREE.Quaternion()
   const size = new THREE.Vector3()
