@@ -95,7 +95,7 @@ export function stones({around, between, blink, during, either, flock, free, fro
             intent.past = null
 
             if (!beside(pile)) return
-            intent.gaze = null
+            intent.gaze = intent.yaw = null
             intent.nod = .02
             const slip = !dropped && random() < .22 ? between(.6,1.6) : Infinity
             let gone = 0
@@ -135,7 +135,6 @@ export function stones({around, between, blink, during, either, flock, free, fro
             const slot = pebbles.placed()
             const seat = pebbles.seat(slot,new THREE.Vector3())
             intent.face = towards(pile)
-            intent.yaw = null
             intent.gaze = seat
             yield* creep(pile)
             intent.face = towards(pile)
