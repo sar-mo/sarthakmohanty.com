@@ -15,18 +15,19 @@ const corner = varyingProperty('vec2','dotCorner')
 // It has no points with a size. So each is a square, with whatever the point had, once for all four corners.
 const squares = new WeakMap(), widened = new WeakMap()
 function widen(old) {
-  if (widened.has(old)) return widened.get(old)
+  // One for each way of being seen, see inside.js.
+  const looks = widened.get(old) ?? new Map(), {vertexNode, fragmentNode} = old
+  if (looks.has(fragmentNode)) return looks.get(fragmentNode)
+  if (!looks.size) old.addEventListener('dispose',() => { for (const one of looks.values()) one.dispose(); widened.delete(old) })
   const material = new NodeMaterial()
   material.copy(old)
-  Object.assign(material,{fragmentNode:old.fragmentNode,fog:false,side:DoubleSide,forceSinglePass:true,vertexNode:Fn(() => {
-    const at = old.vertexNode.toVar(), here = vec2(vertexIndex.mod(2),vertexIndex.div(2)).toVar()
+  Object.assign(material,{fragmentNode,fog:false,side:DoubleSide,forceSinglePass:true,vertexNode:Fn(() => {
+    const at = vertexNode.toVar(), here = vec2(vertexIndex.mod(2),vertexIndex.div(2)).toVar()
     corner.assign(here)
     at.xy.addAssign(here.mul(2).sub(1).mul(wide).div(screenSize).mul(at.w))
     return at
   })()})
-  widened.set(old,material)
-  // Its two ways of being seen, see inside.js.
-  old.addEventListener('dispose',() => widened.delete(old))
+  widened.set(old,looks.set(fragmentNode,material))
   return material
 }
 function square(points) {
