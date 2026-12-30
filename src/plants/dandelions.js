@@ -4,6 +4,7 @@ import { above, burnShader } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
 import { boulderSpots } from './boulders.js'
 import { inside } from '../drawing/inside.js'
+import { clockMaterials } from './clocks.js'
 import { near, nearShader } from './near.js'
 
 const seeds = 8
@@ -314,6 +315,13 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         gl_FragColor = vec4(tint.rgb*mix(1.,.5,grain*(1.-parasol)),tint.a*a);
       }`
   }))
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    const [stem,head,seed] = clockMaterials(uniforms,{stages,landing,breeze})
+    window.clocks = [[stalkMesh,inside.wears(stem)],[discPoints,inside.wears(head)],[seedPoints,seed]].map(([mesh,neu]) => [mesh.material,neu])
+    if (!trial) [stalkMesh,discPoints,seedPoints].forEach((mesh,i) => { mesh.material = window.clocks[i][1] })
+  }
   for (const mesh of [stalkMesh,discPoints,seedPoints]) {
     mesh.frustumCulled = false
     scene.add(mesh)
