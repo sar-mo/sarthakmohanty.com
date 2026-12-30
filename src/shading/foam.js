@@ -1,4 +1,4 @@
-import { Fn, If, Loop, exp, float, floor, length, log, max, min, mix, mod, select, sin, smoothstep, sqrt, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, Loop, exp, float, floor, length, log, max, min, mix, mod, select, smoothstep, sqrt, vec2, vec3, vec4 } from 'three/tsl'
 import { dice, soft } from './dice.js'
 
 /*

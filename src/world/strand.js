@@ -32,10 +32,10 @@ function remembering(slots, {strip, cell, wide, tall}) {
     // and together they can go over where neither would alone.
     const steep = length(surgeSlope(place)).toVar()
     wave.x.addAssign(max(0,surge.x).mul(smoothstep(0,1,s)))
-    // Running up it is drawn in from far out. Running back it hardly moves where the water is thin and
+    // Running up it is drawn in from far out. Running back it moves little where the water is thin and
     // goes fastest a little way down, so what lies there is drawn out into streaks, more in some places.
-    const pull = s => select(move.greaterThan(0),smoothstep(-.4,5,s).oneMinus(),smoothstep(0,1.3,s.add(edge)).mul(smoothstep(.2,3.2,s).oneMinus()).mul(channel))
-    const channel = sin(z.mul(2.9).add(sin(z.mul(1.7)))).mul(.3).add(.6).toVar()
+    const pull = s => select(move.greaterThan(0),smoothstep(-.4,5,s).oneMinus(),smoothstep(0,1.3,s.add(edge)).mul(.75).add(.25).mul(smoothstep(.2,3.2,s).oneMinus()).mul(channel))
+    const channel = sin(z.mul(2.3).add(sin(z.mul(1.1)))).mul(.2).add(.6).toVar()
     const drag = move.mul(pull(s)).mul(select(covered,1,0)).toVar()
     // Where the water behind comes faster than the water ahead it closes up, and otherwise it opens.
     const closing = clamp(move.mul(pull(s.add(.12)).sub(pull(s.sub(.12)))).div(.24),-.7,1.5).mul(select(covered,1,0)).toVar()
@@ -45,7 +45,8 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const foam = see(was,from).z.toVar()
     // It spreads a little as it goes, more along the beach than across it.
     const beside = see(was,from.add(across)).z.add(see(was,from.sub(across)).z).toVar(), along = see(was,from.add(along_)).z.add(see(was,from.sub(along_)).z).toVar()
-    foam.addAssign(select(covered,min(.2,dt.mul(1.6)).mul(beside.mul(.3).add(along.mul(.7)).sub(foam.mul(2))),0))
+    // On bare sand a rim that is only a line soaks away at once.
+    foam.addAssign(select(covered,min(.2,dt.mul(1.6)).mul(beside.mul(.3).add(along.mul(.7)).sub(foam.mul(2))),min(0,beside.mul(.5).sub(foam)).mul(min(1,dt.mul(9)))))
 
     // Ripples: a simple wave equation, alive only where there is water.
     const around = see(was,at.add(across)).x.add(see(was,at.sub(across)).x).add(see(was,at.add(along_)).x).add(see(was,at.sub(along_)).x).sub(mul(4,here.x)).toVar()
@@ -83,7 +84,7 @@ function remembering(slots, {strip, cell, wide, tall}) {
     air.assign(max(air,falling))
     foam.assign(max(foam,smoothstep(.8,1.5,steep).mul(smoothstep(.1,.25,surge.x)).mul(smoothstep(0,.6,s)).mul(mix(.25,.6,patchy))))
     const front = select(covered,exp(over.negate().mul(2.6)),0).toVar()
-    foam.assign(max(foam,front.mul(select(move.greaterThan(0),mix(.62,1,patchy),mul(.4,smoothstep(-1.2,-.05,move))))))
+    foam.assign(max(foam,front.mul(select(move.greaterThan(0),mix(.62,1,patchy).mul(smoothstep(.1,.7,move)),0))))
     // A little froth clings to anything standing in it, more as it goes by.
     If(covered,() => {
       Loop(slots.stands.value.length,({i}) => {
@@ -120,7 +121,7 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const come = select(covered,travelled(select(s.add(before).lessThan(cell*1.5),behind,from)).add(drag.mul(dt)),travelled(at)).toVar()
     // Two places side by side go nearly as far as each other, or what lies there is pulled askew.
     const beyond = vec2(0,.45/(strip.along*2))
-    come.assign(mix(come,travelled(from,beyond).add(travelled(from,beyond.negate())).mul(.5),select(covered,min(.3,dt.mul(5)).mul(smoothstep(.05,.3,over)),0)))
+    come.assign(mix(come,travelled(from,beyond).add(travelled(from,beyond.negate())).mul(.5),select(covered,min(.6,dt.mul(24)),0)))
     // Evened out, or any pattern laid by it would swell and close into rings.
     const wide_ = across.mul(4), long = along_.mul(4)
     come.assign(mix(come,travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),min(.2,dt.mul(6)).mul(smoothstep(.3,1,over))))

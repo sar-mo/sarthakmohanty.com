@@ -70,17 +70,6 @@ export function breaking(z, time) {
   while (at+slant(n,z) < due(n)) n--
   return {n, force:strength(n,z)}
 }
-/* Where along the way in the crests are now, going over or about to: `told(s, force)` for each. */
-export function crests(z, time, told) {
-  const pace = s => travel(s)+bend(s,z), last = pace(3.8), first = Math.floor(time/period)
-  for (let n = first; n < first+3; n++) {
-    const wait = due(n)-slant(n,z)-time
-    if (wait < 0 || wait > last) continue
-    let s = wait/1.2
-    for (let i = 0; i < 4; i++) s += (wait-pace(s))/1.15
-    told(clamp(s,0,3.8),strength(n,z))
-  }
-}
 /* How much water stands over the ground here. Nought on dry sand. */
 export function water(x, z, time) {
   const s = seaward(x,z)
