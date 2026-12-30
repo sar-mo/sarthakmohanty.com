@@ -15,6 +15,7 @@ pnpm dev
 
 ## Where things are
 
+- `src/start.js` settles who draws, WebGL or WebGPU, and fetches the rest.
 - `src/main.js` puts the world together and runs it.
 - `src/world/`, `src/plants/` and `src/animals/` are the place and what lives there.
 - `src/robot/` walks, decides what to do, and has a laser that is best kept away from the grass.

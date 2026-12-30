@@ -1,4 +1,3 @@
-import { WebGLRenderer } from 'three'
 import { asked, itself, nodes } from '../nodes/trial.js'
 
 /*
@@ -18,10 +17,23 @@ async function strong() {
 
 /* Whether it is drawn by WebGPU's renderer, over whatever that then draws with. */
 export let onGPU = asked.has('webgpu')
-export async function renderers() {
-  const given = nodes(), good = (onGPU || itself) && await strong()
+// The world has its own depth. What reaches the page is one flat picture, and needs none.
+const plain = () => import('./webgl.js').then(({WebGLRenderer}) => () => new WebGLRenderer({antialias:false,depth:false}))
+async function choose() {
+  const good = (onGPU || itself) && await strong()
   if (itself) onGPU = good
-  const [gpu] = await Promise.all([onGPU && import('./webgpu.js'),given])
-  // The world has its own depth. What reaches the page is one flat picture, and needs none.
-  return gpu ? gpu.webgpu(!good || asked.get('webgpu') === 'gl') : new WebGLRenderer({antialias:false,depth:false})
+  return onGPU ? import('./webgpu.js').then(({webgpu}) => () => webgpu(!good || asked.get('webgpu') === 'gl')) : plain()
+}
+// Asked for right away, see start.js.
+const coming = Promise.all([choose(),nodes()])
+coming.catch(() => {})
+export async function renderers() {
+  const [make] = await coming
+  if (!onGPU) return make()
+  // It may promise much and then not start.
+  try { return await make() } catch (error) {
+    console.error(error)
+    onGPU = false
+    return (await plain())()
+  }
 }

@@ -69,17 +69,21 @@ export async function webgpu(over) {
   const wrong = window.wrong = []
   await renderer.init()
   over = !renderer.backend.isWebGPUBackend
-  // The graphics card can be taken away, and nothing here can draw after that. Then the page starts over the usual way.
-  const lost = renderer.onDeviceLost
-  renderer.onDeviceLost = info => {
-    lost.call(renderer,info)
+  // The graphics card can be taken away, run full, or not take a shader of ours. The page then starts
+  // over with WebGL, and stays with it for this visit.
+  let leaving = false
+  const leave = () => {
+    if (leaving) return
+    leaving = true
+    try { sessionStorage.setItem('lost','1') } catch {}
     const there = new URL(location.href)
     for (const name of ['webgpu','tsl']) there.searchParams.delete(name)
-    try { sessionStorage.setItem('lost','1') } catch {}
     history.replaceState(null,'',there)
     location.reload()
   }
-  if (renderer.backend.device) renderer.backend.device.onuncapturederror = ({error}) => { if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
+  const lost = renderer.onDeviceLost
+  renderer.onDeviceLost = info => { lost.call(renderer,info); leave() }
+  if (renderer.backend.device) renderer.backend.device.onuncapturederror = ({error}) => { if (error instanceof GPUOutOfMemoryError) leave(); if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
 
   // Like the other renderer: into `given`, from the bottom row up.
   const read = renderer.readRenderTargetPixelsAsync
@@ -180,7 +184,7 @@ export async function webgpu(over) {
   renderer.ahead = draw => {
     const waiting = coming = []
     try { draw() } finally { coming = null }
-    return Promise.all(waiting)
+    return Promise.all(waiting).then(() => { for (const one of pipelines.caches.values()) if (renderer.backend.get(one).error) leave() })
   }
   return renderer
 }
