@@ -9,8 +9,8 @@ const up = new THREE.Vector3(0, 1, 0)
 const upperLength = .42
 const lowerLength = 1.25
 
-// Neutral pose for direct control. The idle behavior supplies its own.
-const neutral = {calm:0, fuss:false, long:false, height:0, twist:0, tilt:new THREE.Vector3(), shift:new THREE.Vector3()}
+// How high the ankle is over what the foot stands on.
+const sole = .185
 
 export function gait(scene, model, footing) {
   const metal = color => new THREE.MeshStandardMaterial({ color, roughness: .72, ...solid })
@@ -63,7 +63,7 @@ export function gait(scene, model, footing) {
       thigh, shin, ankle, out,
       set: new THREE.Quaternion().setFromUnitVectors(up, out),
       socket: new THREE.Vector3(side * .46, 0, end * .29),
-      rest: new THREE.Vector3(side * 1.01, .185, end * .98),
+      rest: new THREE.Vector3(side * 1.01, sole, end * .98),
       pole: new THREE.Vector3(-side * .42, .9, end * .42),
       target: new THREE.Vector3(), start: new THREE.Vector3(), end: new THREE.Vector3(),
       progress: 1, duration: 0, lift: .4
@@ -80,7 +80,7 @@ export function gait(scene, model, footing) {
       const foot = feet[i], was = foot.down
       foot.going.subVectors(foot,before[i]).divideScalar(dt)
       before[i].copy(foot)
-      foot.up = foot.y - height(foot.x,foot.z) - .185
+      foot.up = foot.y - height(foot.x,foot.z) - sole
       // One that is held up for something else comes down when it touches.
       foot.down = leg === paw ? foot.up < .03 : leg.progress === 1
       foot.landed = leg.landed || leg === paw && foot.down && !was
@@ -114,7 +114,6 @@ export function gait(scene, model, footing) {
   const square = new THREE.Quaternion()
   const lean = new THREE.Quaternion()
   let initialized = false
-  let pair = 0
   let stretch = 0
   let sag = 0
   let perch = 0
@@ -129,8 +128,10 @@ export function gait(scene, model, footing) {
   const push = new THREE.Vector3()
   const slip = new THREE.Vector3()
 
-  function update(dt, position, heading, pose = neutral) {
+  function update(dt, position, heading, pose) {
     const {calm} = pose
+    // A foothold he can have, near where this one would be.
+    const plant = at => { footing(at, position, pose.long); at.y = height(at.x, at.z) + sole }
     if (!initialized) {
       previous.copy(position)
       yaw = heading
@@ -162,8 +163,7 @@ export function gait(scene, model, footing) {
     const radius = THREE.MathUtils.lerp(Math.max(pose.long ? .15 : .24, speed * lead * 1.9), .24 + .06 * rush, calm) + .2 * standing
     for (const leg of legs) {
       leg.target.copy(leg.rest).applyAxisAngle(up, heading).add(position)
-      footing(leg.target, position, pose.long)
-      leg.target.y = height(leg.target.x, leg.target.z) + .185
+      plant(leg.target)
       if (!initialized) {
         leg.ankle.position.copy(leg.target)
         leg.ankle.rotation.y = heading
@@ -197,23 +197,19 @@ export function gait(scene, model, footing) {
       const b = Math.max(off[2], off[3])
       let stepping = []
       if (Math.max(a,b) > radius) {
-        pair = a > b ? 0 : 1
-        stepping = legs.slice(pair * 2, pair * 2 + 2).filter(leg => leg !== paw)
+        stepping = (a > b ? legs.slice(0, 2) : legs.slice(2)).filter(leg => leg !== paw)
       } else if (pose.fuss || standing > .9) {
         // Shuffle one foot at a time while settling into a spot.
         const worst = Math.max(...off)
         if (worst > (calm ? .07 : .34)) stepping = [legs[off.lastIndexOf(worst)]]
       }
-      if (stepping.length) {
-        for (const leg of stepping) {
-          leg.start.copy(leg.ankle.position)
-          leg.end.copy(leg.target).addScaledVector(velocity, swing + lead)
-          footing(leg.end, position, pose.long)
-          leg.end.y = height(leg.end.x, leg.end.z) + .185
-          leg.duration = swing
-          leg.lift = THREE.MathUtils.lerp(.2 + .04 * rush, .25, calm)
-          leg.progress = 0
-        }
+      for (const leg of stepping) {
+        leg.start.copy(leg.ankle.position)
+        leg.end.copy(leg.target).addScaledVector(velocity, swing + lead)
+        plant(leg.end)
+        leg.duration = swing
+        leg.lift = THREE.MathUtils.lerp(.2 + .04 * rush, .25, calm)
+        leg.progress = 0
       }
     }
     // Down quicker when the feet still on the ground are running out of leg.
@@ -229,12 +225,12 @@ export function gait(scene, model, footing) {
         slip.copy(leg.target).addScaledVector(velocity, leg.duration * (1 - t) + lead)
         footing(slip, position, pose.long)
         leg.end.lerp(slip, 1 - Math.exp(-22 * dt))
-        leg.end.y = height(leg.end.x, leg.end.z) + .185
+        leg.end.y = height(leg.end.x, leg.end.z) + sole
       }
       foot.lerpVectors(leg.start, leg.end, t * t * (3 - 2 * t))
       if (pose.long) footing.aside(foot)
-      const from = Math.max(0, leg.start.y - height(leg.start.x, leg.start.z) - .185)
-      foot.y = height(foot.x, foot.z) + .185 + from * (1 - t) ** 2
+      const from = Math.max(0, leg.start.y - height(leg.start.x, leg.start.z) - sole)
+      foot.y = height(foot.x, foot.z) + sole + from * (1 - t) ** 2
       // No higher than the leg can fold.
       const room = model.position.y + leg.socket.y - foot.y - Math.sqrt(Math.max(0, (lowerLength - upperLength + .04) ** 2 - (foot.x - model.position.x) ** 2 - (foot.z - model.position.z) ** 2))
       foot.y += Math.min(leg.lift, Math.max(.05, room)) * Math.sin(Math.PI * t)
@@ -255,9 +251,9 @@ export function gait(scene, model, footing) {
     for (const leg of legs) {
       if (leg === paw) continue
       slip.copy(leg.socket).applyAxisAngle(up, heading).add(goal)
-      const x = leg.end.x - slip.x, z = leg.end.z - slip.z, tall = lowerLength - upperLength + .16
-      if (leg.progress < 1 || !initialized) short = Math.max(short, Math.sqrt(Math.max(0, tall * tall - x * x - z * z)) - (goal.y - leg.end.y))
-      else short = Math.max(short, Math.sqrt(Math.max(0, tall * tall - (leg.ankle.position.x - slip.x) ** 2 - (leg.ankle.position.z - slip.z) ** 2)) - (goal.y - leg.ankle.position.y))
+      const at = leg.progress < 1 || !initialized ? leg.end : leg.ankle.position
+      const x = at.x - slip.x, z = at.z - slip.z, tall = lowerLength - upperLength + .16
+      short = Math.max(short, Math.sqrt(Math.max(0, tall * tall - x * x - z * z)) - (goal.y - at.y))
     }
     perch += (short - perch) * (1 - Math.exp(-(short > perch ? 14 : 4) * dt)) * (1 - calm) - perch * calm
     goal.y += perch
@@ -344,17 +340,14 @@ export function gait(scene, model, footing) {
         const turn = slip.sub(knee).projectOnPlane(axis).multiplyScalar(6)
         if (turn.lengthSq() > .0001) knee.addScaledVector(bend, -out).addScaledVector(bend.add(turn).normalize(), out)
       }
-      for (const [segment, end] of [[leg.thigh, knee], [leg.shin, foot]]) {
+      // Each part swings from its middle position, square to the body or the
+      // foot. Turning it from straight up would spin it at every step.
+      square.setFromAxisAngle(up, leg.ankle.rotation.y)
+      for (const [segment, end, middle, set, frame] of [[leg.thigh, knee, leg.out, leg.set, model.quaternion], [leg.shin, foot, down, hang, square]]) {
         axis.subVectors(end, segment.position)
         segment.scale.y = axis.length()
-        axis.normalize()
-        // Each part swings from its middle position, square to the foot or the
-        // body. Turning it from straight up would spin it at every step.
-        const middle = segment === leg.shin ? down : leg.out
-        if (middle === down) square.setFromAxisAngle(up, leg.ankle.rotation.y)
-        else square.copy(model.quaternion)
-        axis.applyQuaternion(lean.copy(square).invert())
-        segment.quaternion.setFromUnitVectors(middle, axis).multiply(middle === down ? hang : leg.set).premultiply(square)
+        axis.normalize().applyQuaternion(lean.copy(frame).invert())
+        segment.quaternion.setFromUnitVectors(middle, axis).multiply(set).premultiply(frame)
       }
     }
   }
@@ -368,5 +361,5 @@ export function gait(scene, model, footing) {
     yawing = sag = perch = stretch = 0
     for (const leg of legs) leg.progress = 1
   }
-  return Object.assign(update,{limbs, feet, report, knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
+  return Object.assign(update,{limbs, feet, report, knees:legs.map(leg => leg.shin.position)})
 }
