@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { grove, height, tide } from './terrain.js'
+import { flood, grove, height, tide } from './terrain.js'
 import { veiling } from '../drawing/stencil.js'
 import { rainNodes } from '../nodes/rain.js'
 
@@ -17,7 +17,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
   for (let i = 0; i < amount; i++) luck[i*4+3] = (i+.5)/amount
   const attribute = new THREE.InstancedBufferAttribute(luck,4)
   const middle = {value:new THREE.Vector3()}, lean = {value:new THREE.Vector2(.2,-.07)}, him = {value:new THREE.Vector4(0,-50,0,0)}
-  const uniforms = {...sky, clock, middle, lean, him}
+  const uniforms = {...sky, flood, clock, middle, lean, him}
   const base = height(grove.x,grove.z)
   const over = {uniforms, side:THREE.DoubleSide, ...veiling}
   const n = x => +x.toFixed(3)

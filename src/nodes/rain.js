@@ -9,8 +9,7 @@ import { bare } from './kit.js'
 /* `pads` are the crown of the oak, `grove` where it stands, and the rest the numbers rain.js starts with. */
 export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, spray, tide}) {
   const {rain, brim, ambient, direct, night, cover, toSun, cloudLight, lampLight, fireLight} = skyLight(uniforms)
-  const clock = live(uniforms.clock,'float'), middle = live(uniforms.middle,'vec3'), lean = live(uniforms.lean,'vec2'), him = live(uniforms.him,'vec4')
-  const flood = uniforms.flood ? live(uniforms.flood,'float') : float(0)
+  const clock = live(uniforms.clock,'float'), middle = live(uniforms.middle,'vec3'), lean = live(uniforms.lean,'vec2'), him = live(uniforms.him,'vec4'), flood = live(uniforms.flood,'float')
   const luck = attribute('luck','vec4'), tint = varyingProperty('vec4','tint'), out = vec4(2,2,2,1)
   const seen = p => cameraViewMatrix.mul(vec4(p,1))
   // Where this drop comes down this time round, how long it has been going, and on what
