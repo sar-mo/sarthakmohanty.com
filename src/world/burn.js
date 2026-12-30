@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { height } from './terrain.js'
 
 const size = 98
 const cells = 836
@@ -11,9 +10,6 @@ const smooth = (a,b,x) => { x = Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*
 // How burnt something is, by seconds since the fire reached it.
 export const charred = age => smooth(0,.3,age)*(1-smooth(regrow.start,regrow.end,age))
 
-// How far off the ground a beam is by the time it has gone this far. Clearing
-// a hill can carry it well over whatever lies beyond.
-export const above = (from, direction, s) => from.y+direction.y*s-height(from.x+direction.x*s,from.z+direction.z*s)
 
 /*
  * A top-down map of the field. Each cell stores when the fire arrives and how
@@ -59,7 +55,7 @@ export function burnField() {
     uniforms,
     /* Whether anything is black, or was a moment ago. If not, nobody needs to ask. */
     get fresh() { return uniforms.singed.value > 0 },
-    /* The last line that was burnt: {from, direction, length, at}. */
+    /* The last line that was burnt: which `beam` that was, and when (`at`). */
     get scar() { return scar },
     /* How black it is here now, from 0 to 1. The shaders work it out in the same way. */
     at(x, z) {
@@ -79,14 +75,16 @@ export function burnField() {
       uniforms.blastPush.value = .3
     },
     /* Scorch beneath a beam, less where it passes high overhead. */
-    line(from, direction, length) {
+    line(beam) {
+      const {from, way, length} = beam, end = beam.at(length)
+      uniforms.blast.value.set(from.x,from.z,end.x,end.z)
+      uniforms.blastAge.value = 0
+      uniforms.blastPush.value = 1
       const now = last = uniforms.clock.value
       const cell = size/cells
-      scar = {from:from.clone(),direction:direction.clone(),length,at:now}
+      scar = {beam,at:now}
       for (let s = .5; s < length; s += cell*.7) {
-        const x = from.x+direction.x*s
-        const z = from.z+direction.z*s
-        const over = Math.max(0,above(from,direction,s))
+        const {x,z} = beam.at(s), over = Math.max(0,beam.over(s))
         const heat = Math.min(1,1.3-.2*over)*Math.max(0,Math.min(1,(3.4-over)/1.2))
         if (heat < .1) continue
         const reach = .74*heat + .07*Math.sin(s*1.9) + .06*Math.sin(s*5.3)
@@ -94,7 +92,7 @@ export function burnField() {
           const edge = Math.abs(w)/reach
           if (edge > 1) continue
           // The fire catches along the middle, then creeps outward.
-          touch(x-direction.z*w,z+direction.x*w,now+s*.006+edge*edge*.45,heat*(1-.75*edge**3))
+          touch(x-way.z*w,z+way.x*w,now+s*.006+edge*edge*.45,heat*(1-.75*edge**3))
         }
       }
       map.needsUpdate = true

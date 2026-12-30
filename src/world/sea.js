@@ -6,7 +6,6 @@ import { surge } from './surge.js'
 import { foam } from './foam.js'
 import { inside } from '../drawing/inside.js'
 import { picture } from '../drawing/picture.js'
-import { above } from './burn.js'
 import { pressed, splashing } from './splash.js'
 import { rows } from '../drawing/rows.js'
 import { brineMaterial } from './brine.js'
@@ -186,20 +185,20 @@ export function sea(scene, sky, shore, sparks, coarse) {
     wade(them) { feet = them },
 
     /* A shot out over the water: it tears a line of spray along the surface. */
-    shock(from, direction, length, leaves) {
+    shock(beam, leaves) {
       const spots = []
-      for (let s = .5; s < Math.min(length,26); s += .17) {
-        const x = from.x+direction.x*s, z = from.z+direction.z*s
+      for (let s = .5; s < Math.min(beam.length,26); s += .17) {
+        const {x,z} = beam.at(s)
         const over = water(x,z,time)
         // From up the hill it can pass far overhead, and the sea never knows.
-        if (over > .015 && above(from,direction,s)-over < 3.4) spots.push({x,z,s})
+        if (over > .015 && beam.over(s)-over < 3.4) spots.push({x,z,s})
       }
       if (!spots.length) return
       const first = spots[0].s
-      surge.strike(from,direction,first,spots.at(-1).s,time)
+      surge.strike(beam.from,beam.way,first,spots.at(-1).s,time)
       boils.push({spots,age:0,due:0})
       for (const {x,z} of spots) leaves?.burst(x,z,3)
-      for (const {x,z,s} of spots) falls.push({x,z,wait:(s-first)*.02,dx:direction.x,dz:direction.z,tall:.45+.55*Math.min(1,(s-first)*.6)})
+      for (const {x,z,s} of spots) falls.push({x,z,wait:(s-first)*.02,dx:beam.way.x,dz:beam.way.z,tall:.45+.55*Math.min(1,(s-first)*.6)})
       return spots
     },
 

@@ -105,14 +105,13 @@ export function fireweed(world) {
 
   /* ---- After a fire ---- */
   let calm = 0, scar = null
-  function follow({from:origin, direction, length}) {
+  function follow(beam) {
     // Often nothing comes, and never again so soon after the last time.
     const crowd = plants.length+coming.length
     if (calm > 0 || Math.random() > .5*(1-crowd/most)) return
-    const middle = between(1.5,Math.max(2,length-1)), many = 2+Math.floor(Math.random()**2*3)
+    const middle = between(1.5,Math.max(2,beam.length-1)), many = 2+Math.floor(Math.random()**2*3)
     for (let i = 0, found = 0; i < 24 && found < many && plants.length+coming.length < most; i++) {
-      const s = clamp(middle+between(-2.4,2.4),1,length), w = between(-.6,.6)
-      const x = origin.x+direction.x*s-direction.z*w, z = origin.z+direction.z*s+direction.x*w
+      const {x,z} = beam.at(clamp(middle+between(-2.4,2.4),1,beam.length),between(-.6,.6))
       // Only where the fire really went: the map has the shape of the scar.
       if (!burn.at(x,z) || !suits(x,z)) continue
       coming.push({x,z,wait:regrow.start+between(-4,2)})
@@ -160,7 +159,7 @@ export function fireweed(world) {
     update(dt, time) {
       calm -= dt
       // It takes a moment until all of it has burnt.
-      if (burn.scar !== scar && burn.uniforms.clock.value-burn.scar.at > 1.3) follow(scar = burn.scar)
+      if (burn.scar !== scar && burn.uniforms.clock.value-burn.scar.at > 1.3) follow((scar = burn.scar).beam)
       for (let i = coming.length-1; i >= 0; i--) if ((coming[i].wait -= dt) < 0) { sow(coming[i]); coming.splice(i,1); trouble = true }
       for (const bit of drifting) if (bit.group.visible) drift(bit,dt,time)
       spires.length = 0

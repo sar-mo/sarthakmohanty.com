@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { depthAt, pools, pond, run, stepped, surface, wet as wetness } from './terrain.js'
 import { pressed, splashing } from './splash.js'
-import { above } from './burn.js'
 
 export const columns = 104
 export const rows = 68
@@ -129,28 +128,25 @@ export function water(sky, sparks, stones) {
     get waded() { return feet.reduce((most,foot) => Math.max(most,legs.get(foot).deep),0) },
 
     /* A shot overhead: the puddle is torn open and thrown into the air. */
-    shock(from, direction, length) {
+    shock(beam) {
       for (const pool of waters) {
-        const middle = (pool.x-from.x)*direction.x+(pool.z-from.z)*direction.z
-        if (above(from,direction,Math.max(0,middle)) > 3.4) continue
+        const [middle] = beam.past(pool)
+        if (beam.over(Math.max(0,middle)) > 3.4) continue
         const spots = []
-        for (let s = Math.max(.5,middle-2); s < Math.min(length,middle+2); s += .13) {
-          const x = from.x+direction.x*s
-          const z = from.z+direction.z*s
+        for (let s = Math.max(.5,middle-2); s < Math.min(beam.length,middle+2); s += .13) {
+          const {x,z} = beam.at(s)
           if (inside(x,z,.95) && Math.abs(x-pool.x) < pool.rx) spots.push({x,z,s})
         }
         if (!spots.length) {
           // A near miss still slaps the surface.
-          const s = THREE.MathUtils.clamp(middle,0,length)
-          const x = from.x+direction.x*s
-          const z = from.z+direction.z*s
+          const {x,z} = beam.at(beam.nearest(pool))
           if (Math.hypot(pool.x-x,pool.z-z) < pool.rx+1) push(pool.x+(x-pool.x)*.6,pool.z+(z-pool.z)*.6,.3,1.1)
           continue
         }
         const first = spots[0].s
         this.torn?.(pool)
         boils.push({spots,age:0,due:0})
-        for (const {x,z,s} of spots) falls.push({x,z,wait:(s-first)*.035,dx:direction.x,dz:direction.z,edge:Math.min(1,.45+Math.min(s-first,spots.at(-1).s-s)*1.2)})
+        for (const {x,z,s} of spots) falls.push({x,z,wait:(s-first)*.035,dx:beam.way.x,dz:beam.way.z,edge:Math.min(1,.45+Math.min(s-first,spots.at(-1).s-s)*1.2)})
       }
     },
 

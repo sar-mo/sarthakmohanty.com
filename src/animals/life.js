@@ -73,10 +73,9 @@ export function living(weather) {
       })
     },
     /* A shot is as sudden all the way along as where it starts. */
-    shot(origin, direction, length) {
+    shot(beam) {
       tell('shot',at => {
-        const s = Math.max(0,Math.min(length,(at.x-origin.x)*direction.x+(at.z-origin.z)*direction.z))
-        const from = {x:origin.x+direction.x*s,y:origin.y,z:origin.z+direction.z*s}, d = Math.hypot(at.x-from.x,at.z-from.z)
+        const from = {...beam.at(beam.nearest(at)),y:beam.from.y}, d = Math.hypot(at.x-from.x,at.z-from.z)
         return d < 14 && {from,force:2*(1-d/14)}
       })
     },

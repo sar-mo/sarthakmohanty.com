@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { flood, height, surface, tide } from './terrain.js'
 import { glowing } from '../drawing/stencil.js'
-import { above } from './burn.js'
 import { spatter } from './spatter.js'
 import { beadNodes, puffNodes, sliverNodes } from '../nodes/embers.js'
 
@@ -88,8 +87,8 @@ export function embers(scene) {
       add({x,y,z,vx,vy,vz,life:between(1.6,3),size,phase:between(0,9),smoke:false,tone})
     },
     /* Leave a line of ground smouldering for a few seconds. */
-    smoulder(from, direction, length) {
-      fires.push({from:from.clone(),direction:direction.clone(),length,age:0,hot:0,grey:0})
+    smoulder(beam) {
+      fires.push({beam,age:0,hot:0,grey:0})
     },
     burst(point, direction, count) {
       for (let i = 0; i < count; i++) {
@@ -104,16 +103,13 @@ export function embers(scene) {
       for (let i = fires.length-1; i >= 0; i--) {
         const fire = fires[i]
         fire.age += dt
-        const near = Math.min(1,fire.length/14)
+        const {beam} = fire, near = Math.min(1,beam.length/14)
         fire.hot += dt*near*110*Math.exp(-fire.age*2.6)
         fire.grey += dt*near*34*Math.exp(-fire.age*.6)
         const somewhere = spawn => {
-          const s = .6+Math.random()*(fire.length-.6)
-          const w = between(-.5,.5)
-          const x = fire.from.x+fire.direction.x*s-fire.direction.z*w
-          const z = fire.from.z+fire.direction.z*s+fire.direction.x*w
+          const s = .6+Math.random()*(beam.length-.6), {x,z} = beam.at(s,between(-.5,.5))
           // Water does not smoulder, nor ground it passed high over.
-          if (above(fire.from,fire.direction,s) < 3 && height(x,z) > tide+flood.value+.05) spawn(x,height(x,z)+between(.05,.3),z)
+          if (beam.over(s) < 3 && height(x,z) > tide+flood.value+.05) spawn(x,height(x,z)+between(.05,.3),z)
         }
         for (; fire.hot > 1; fire.hot--) somewhere((x,y,z) => ember(x,y,z,between(-.3,.4),between(.5,1.8),between(-.3,.3)))
         for (; fire.grey > 1; fire.grey--) somewhere((x,y,z) => smoke(x,y,z))

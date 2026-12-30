@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { height, clearing, surface, wet } from '../world/terrain.js'
-import { above } from '../world/burn.js'
 import { boulderSpots } from './boulders.js'
 import { inside } from '../drawing/inside.js'
 import { near } from './near.js'
@@ -169,15 +168,14 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
       for (const head of clocks) if (ripe(head) && Math.hypot(head.x-point.x,head.z-point.z) < reach) release(head,x,z)
     },
     /* A shot strips everything along its path. */
-    shock(from, direction, length) {
+    shock(beam) {
       for (const head of clocks) {
-        const along = (head.x-from.x)*direction.x+(head.z-from.z)*direction.z
-        const across = (head.x-from.x)*direction.z-(head.z-from.z)*direction.x
-        if (!ripe(head) || along < -.5 || along > length+1 || Math.abs(across) > 3) continue
+        const [along,aside] = beam.past(head), {way} = beam
+        if (!ripe(head) || along < -.5 || along > beam.length+1 || Math.abs(aside) > 3) continue
         // Not when it passes high overhead.
-        if (above(from,direction,Math.max(0,along)) > 3.4) continue
-        const push = Math.sign(across)*4*Math.exp(-Math.abs(across)*.5)
-        release(head,direction.z*push+direction.x,-direction.x*push+direction.z)
+        if (beam.over(Math.max(0,along)) > 3.4) continue
+        const push = Math.sign(aside)*4*Math.exp(-Math.abs(aside)*.5)
+        release(head,way.x-way.z*push,way.z+way.x*push)
       }
     },
     update(dt, time, feet, velocity, gusts) {

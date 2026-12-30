@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { height, sand, wet } from './terrain.js'
 import { glowing, solid } from '../drawing/stencil.js'
-import { above } from './burn.js'
 import { coalNodes, fireNodes, shineNodes } from '../nodes/flames.js'
 
 const limit = 64
@@ -138,29 +137,28 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
       for (let i = 0; i < 3; i++) kindle(x+Math.sin(turn+i*2.1)*(i ? .42 : .2),z+Math.cos(turn+i*2.1)*(i ? .42 : .2),[1,.8,.62][i],.35+i*.22,true)
     },
     /* Set light to everything under a beam, sooner near the robot. */
-    trail(from, direction, length, open = () => true) {
-      let reach = Math.min(length,15)
+    trail(beam, open = () => true) {
+      let reach = Math.min(beam.length,15)
       // Nothing catches where it has climbed too high to scorch.
-      for (let s = 0; s < reach; s += .5) if (above(from,direction,s) > 3) reach = s
-      const spot = (along,aside) => [from.x+direction.x*along-direction.z*aside,from.z+direction.z*along+direction.x*aside]
+      for (let s = 0; s < reach; s += .5) if (beam.over(s) > 3) reach = s
       // It takes hold in two to four places, somewhere different every time.
       const most = Math.min(reach-.7,7.5)
       let along = between(1.5,Math.max(1.6,most-2.4))
       const holds = 2+Math.floor(random()*2.6)
       let i = 0
       for (let tries = 0; i < holds && tries < 14; tries++) {
-        const [x,z] = spot(Math.min(along,most),between(-.25,.25))
+        const {x,z} = beam.at(Math.min(along,most),between(-.25,.25))
         if (open(x,z) && kindle(x,z,between(.72,1.12),between(.25,.6)+along*.04,true)) i++
         along += between(.55,1.25)
       }
       // Rocks or water in all those places: the first bare spot will do.
       for (let s = 1; !i && s < reach; s += .3) {
-        const [x,z] = spot(s,0)
+        const {x,z} = beam.at(s)
         if (open(x,z) && kindle(x,z,.9,.4,true)) i++
       }
       // And flickers along the rest, in uneven clumps.
       for (let s = between(.9,1.4); s < reach; s += random() < .3 ? between(.7,1.4) : between(.1,.4)) {
-        const [x,z] = spot(s,between(-.34,.34))
+        const {x,z} = beam.at(s,between(-.34,.34))
         if (open(x,z)) kindle(x,z,between(.2,.42)+.4*random()**3,between(.05,.55)+s*.035,false)
       }
     },

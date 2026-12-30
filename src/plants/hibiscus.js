@@ -410,14 +410,9 @@ export function hibiscus(world) {
   }
 
   /* ---- A shot nearby ---- */
-  const beamed = p => {
-    const b = burn.uniforms.blast.value, ax = b.z-b.x, az = b.w-b.y
-    const s = clamp(((p.x-b.x)*ax+(p.z-b.y)*az)/Math.max(.001,ax*ax+az*az),0,1)
-    return Math.hypot(p.x-b.x-ax*s,p.z-b.y-az*s)
-  }
   life.add({kind:'bush',at,size:radius,startled(from, force, by) {
     if (by !== 'shot') { if (force > .6) tremble(from,.25*force); return }
-    const near = beamed(at)
+    const near = Math.hypot(at.x-from.x,at.z-from.z)
     tremble(from,clamp(2.4-near*.3,0,1.6))
     let some = near < 4 ? 2 : 0
     for (const site of sites) {
