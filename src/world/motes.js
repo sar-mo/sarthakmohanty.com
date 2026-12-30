@@ -3,6 +3,7 @@ import { near, nearing, nearShader } from '../plants/near.js'
 import { skyShader } from './sky.js'
 import { inside } from '../drawing/inside.js'
 import { glowing } from '../drawing/stencil.js'
+import { speckMaterial } from './specks.js'
 
 /*
  * What hangs in the air round whoever stands in it. By day that is pollen and bits of down, which
@@ -58,6 +59,12 @@ export function motes({scene, sky, coarse}) {
         gl_FragColor = vec4(tone.rgb*mix(speck,lamp,tone.w),1.);
       }`
   }))
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    window.specks = {points,old:points.material,neu:speckMaterial(points.material.uniforms)}
+    if (!trial) points.material = window.specks.neu
+  }
   points.frustumCulled = points.visible = false
   points.renderOrder = 3
   points.onBeforeRender = renderer => { tall.value = renderer.getRenderTarget()?.height ?? 400 }

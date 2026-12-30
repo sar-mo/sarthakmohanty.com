@@ -12,6 +12,7 @@ import { fineStalk, poppy, skyward, stalk, susan, tulip } from './blooms.js'
 import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { parted } from '../drawing/plots.js'
+import { skyward as openly } from '../shading/skyward.js'
 
 export function meadow(scene, sky) {
   let seed = 35
@@ -37,8 +38,16 @@ export function meadow(scene, sky) {
   const finePetal = inside.wears(petal.clone(),true)
   finePetal.onBeforeCompile = dyeing(true)
   const fine = [fineStems,...kinds.map(kind => new THREE.InstancedMesh(kind.fine(),finePetal,120))], whole = [stems,...blooms]
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    const slots = {...sky,...near}, stem = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}, leaf = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
+    window.grown = [[stems.material,inside.wears(openly(stem,1,slots))],[petal,inside.wears(openly(leaf,.46,slots,{glow:.13}))],
+      [fineStems.material,inside.wears(openly(stem,1,slots,{fine:true}),true)],[finePetal,inside.wears(openly(leaf,.46,slots,{fine:true,glow:.13}),true)]]
+    if (!trial) for (const mesh of [...whole,...fine]) mesh.material = window.grown.find(([old]) => old === mesh.material)[1]
+  }
   for (const mesh of fine) {
-    mesh.material.customProgramCacheKey = () => 'fine'
+    if (!mesh.material.isNodeMaterial) mesh.material.customProgramCacheKey = () => 'fine'
     mesh.setColorAt(0,new THREE.Color())
     mesh.frustumCulled = mesh.visible = false
     inside.brings(scene,mesh)

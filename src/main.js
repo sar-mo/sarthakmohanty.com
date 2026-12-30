@@ -8,7 +8,6 @@ import { portraits } from './drawing/portrait.js'
 import { finish } from './drawing/post.js'
 import { readying, within } from './drawing/ready.js'
 import { inside } from './drawing/inside.js'
-import { WebGLNodesHandler } from 'three/addons/tsl/WebGLNodesHandler.js'
 import { shadowType } from './drawing/shadows.js'
 import { watcher as watching } from './interface/camera.js'
 import { poking } from './interface/poke.js'
@@ -59,7 +58,8 @@ import { puddleTops } from './world/puddles.js'
 import { rainfall } from './world/rain.js'
 import { rainbow } from './world/rainbow.js'
 import { heavens } from './world/heavens.js'
-import { soften } from './world/soil.js'
+import { Nodes } from './drawing/nodes.js'
+import { soften } from './shading/read.js'
 import { runoff } from './world/runoff.js'
 import { stream } from './world/stream.js'
 import { swing as ropeSwing } from './world/swing.js'
@@ -84,7 +84,7 @@ const renderer = new THREE.WebGLRenderer({antialias:false,depth:false})
 // Asking each shader whether it is all right makes the page wait for the answer.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = true
-if (location.search.includes('tsl')) renderer.setNodesHandler(new WebGLNodesHandler())
+if (location.search.includes('tsl')) renderer.setNodesHandler(new Nodes())
 renderer.shadowMap.type = shadowType
 document.body.prepend(renderer.domElement)
 const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher

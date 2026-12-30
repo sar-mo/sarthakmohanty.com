@@ -1,0 +1,37 @@
+import { Fn, all, bool, float, greaterThan, lessThan, vec2, vec3, vec4 } from 'three/tsl'
+import { offshore } from './land.js'
+import { kept, map, see } from './read.js'
+
+/* The same as in trail.js, runoff.js and the strip of beach in sea.js, in the language that WebGPU can read too. Change both. */
+export const trails = kept(['trailMap'],slots => {
+  const trailMap = map(slots.trailMap)
+  const shakenAt = Fn(([p]) => {
+    return see(trailMap,p.div(72).add(.5)).a
+  },{p: 'vec2',return: 'float'})
+  const trailAt = Fn(([p]) => {
+    const t = see(trailMap,p.div(72).add(.5)).rgb.toVar()
+    return vec3(t.xy.mul(2).sub(1).mul(t.z),t.z)
+  },{p: 'vec2',return: 'vec3'})
+  return {trailMap, shakenAt, trailAt}
+})
+export const worn = kept(['wearMap'],slots => {
+  const wearMap = map(slots.wearMap)
+  const wornAt = Fn(([p]) => {
+    return see(wearMap,p.div(72).add(.5)).r
+  },{p: 'vec2',return: 'float'})
+  return {wearMap, wornAt}
+})
+export const running = kept(['runoffMap'],slots => {
+  const runoffMap = map(slots.runoffMap)
+  const runoffAt = Fn(([p]) => {
+    const r = see(runoffMap,p.sub(vec2(-24,-40)).div(vec2(60,80))).toVar()
+    return vec4(r.xy,r.zw.mul(2).sub(1))
+  },{p: 'vec2',return: 'vec4'})
+  return {runoffMap, runoffAt}
+})
+export const onStrip = Fn(([p]) => {
+  return vec2(offshore(p).sub(-10.4).div(28.4),p.y.div(96).add(.5))
+},{p: 'vec2',return: 'vec2'})
+export const inStrip = Fn(([q]) => {
+  return all(greaterThan(q,vec2(.002))).and(all(lessThan(q,vec2(.998))))
+},{q: 'vec2',return: 'bool'})

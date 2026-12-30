@@ -1,0 +1,55 @@
+import { DepthTexture, LessEqualCompare, Matrix4, Texture, Vector2, Vector3, Vector4 } from 'three/webgpu'
+import { clamp, cos, dot, float, floor, fract, ivec2, mix, renderGroup, screenCoordinate, screenSize, sin, step, texture, uniform, uniformArray, vec2, vec3 } from 'three/tsl'
+import { byHand } from '../drawing/shadows.js'
+
+/*
+ * How everything in here gets at numbers and pictures. Both are read where the shaders in GLSL
+ * keep them too, {value}, at the moment of drawing. So there is one of each, whoever uses it.
+ */
+const kinds = {float:Number, vec2:Vector2, vec3:Vector3, vec4:Vector4, mat4:Matrix4}
+const tied = (node, slot, empty) => Object.defineProperty(node,'value',{get:() => slot.value ?? empty,set() {}})
+const once = make => { const made = new WeakMap(); return (slot, ...more) => { if (!slot) return; if (!made.has(slot)) made.set(slot,make(slot,...more)); return made.get(slot) } }
+/* The same for everything in one picture: sent once for it, and not for every single thing. */
+export const live = once((slot, type) => tied(uniform(new kinds[type](),type),slot,null).setGroup(renderGroup))
+/* For what an object changes in its own onBeforeRender, while others wear the same material. */
+export const own = (slot, type) => tied(uniform(new kinds[type](),type),slot,null)
+// For whatever is not there yet when the shader is built.
+const none = new Texture(), noShade = new DepthTexture(1,1)
+noShade.compareFunction = byHand ? null : LessEqualCompare
+export const map = once(slot => tied(texture(none),slot,none))
+export const shadeMap = once(slot => tied(texture(noShade),slot,noShade))
+export const many = once((slot, type) => uniformArray(slot.value,slot.value[0].isColor ? 'color' : type).setGroup(renderGroup))
+/* What `make` gives back for these slots, made only once for the same ones. */
+export const kept = (names, make) => {
+  const all = []
+  return Object.assign(slots => {
+    let one = all.find(({from}) => names.every((name, i) => from[i] === slots[name]))
+    if (!one) all.push(one = {from:names.map(name => slots[name]),made:make(slots)})
+    return one.made
+  },{needs:names})
+}
+
+// Our pictures are read the way they were drawn, so nothing is to be turned over.
+const asDrawn = node => { node.setupUV = (_, at) => at; return node }
+/* textureLod and texelFetch. */
+export const see = (map, at, level = 0) => asDrawn(map.sample(at).level(level))
+export const fetch = (map, at) => asDrawn(map.load(at))
+/* The four nearest depths, blended, as in shadows.js. */
+export const litIn = map => s => {
+  if (!byHand) return asDrawn(map.sample(s.xy).compare(s.z))
+  const size = map.value.image, wide = vec2(size.width,size.height), p = s.xy.mul(wide).sub(.5).toVar(), f = fract(p).toVar(), i = ivec2(floor(p)).toVar()
+  const nearer = (x, y) => step(s.z,fetch(map,clamp(i.add(ivec2(x,y)),ivec2(0,0),ivec2(wide).sub(1))).r)
+  return mix(mix(nearer(0,0),nearer(1,0),f.x),mix(nearer(0,1),nearer(1,1),f.x),f.y)
+}
+/* gl_FragCoord.xy, which counts from the bottom. */
+export const pixel = vec2(screenCoordinate.x,float(screenSize.y).sub(screenCoordinate.y))
+/* How three softens the sun's shadow, turned the same way at every pixel as in its GLSL. */
+export function soften(shadow) {
+  shadow.filterNode = ({depthTexture, shadowCoord}) => {
+    const lit = litIn(texture(depthTexture)), at = vec2(shadowCoord.x,shadowCoord.y.oneMinus()).toVar(), z = shadowCoord.z.toVar()
+    if (byHand) return lit(vec3(at,z))
+    const turn = fract(fract(dot(pixel,vec2(.06711056,.00583715))).mul(52.9829189)).mul(Math.PI*2).toVar()
+    const one = i => { const way = turn.add(i*2.399963229728653); return lit(vec3(at.add(vec2(cos(way),sin(way)).mul(Math.sqrt((i+.5)/5)*shadow.radius/shadow.mapSize.x)),z)) }
+    return one(0).add(one(1)).add(one(2)).add(one(3)).add(one(4)).mul(.2)
+  }
+}
