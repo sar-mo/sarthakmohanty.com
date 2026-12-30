@@ -18,31 +18,29 @@
 <style>
 :root{--disc:#fffdf5f2;--icon:#15170f;--hot:#8a3320;--on:#fff9e8}
 .night{--disc:#12140df2;--icon:#fff9e8;--rim:#fff9e83d}
-nav a,#light,#sound{box-shadow:inset 0 0 0 1px var(--rim,#fffdf500)}nav a,#light,#sound{transition:background-color 1.2s,color 1.2s,box-shadow 1.2s,transform .15s}
-*{box-sizing:border-box}body{margin:0;background:#bdc58f;color:#282d20;font-family:system-ui,sans-serif}canvas{display:block;width:100vw;height:100dvh;touch-action:none;image-rendering:pixelated}header,footer{position:fixed;left:clamp(20px,4vw,64px);display:flex;align-items:center;gap:14px}header{top:32px;font-weight:650;letter-spacing:-.035em;font-size:21px}footer{bottom:24px;height:42px;font-size:13px;font-weight:600}kbd{display:inline-block;border:1px solid #41463066;padding:4px 7px;border-radius:5px;font:12px system-ui}#error{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%)}
-nav{position:fixed;bottom:24px;right:clamp(20px,4vw,64px);display:flex;gap:8px}
-nav a{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--disc);transition:transform .15s}
+nav a,#light,#sound,#album{box-shadow:inset 0 0 0 1px var(--rim,#fffdf500)}nav a{transition:background-color 1.2s,color 1.2s,box-shadow 1.2s,transform .15s}
+*{box-sizing:border-box}body{margin:0;background:#bdc58f;color:#282d20;font-family:system-ui,sans-serif}canvas{display:block;width:100vw;height:100dvh;touch-action:none;image-rendering:pixelated}header,footer{position:fixed;display:flex;align-items:center;gap:14px}header{font-weight:650;letter-spacing:-.035em;font-size:21px}footer{height:42px;font-size:13px;font-weight:600}kbd{display:inline-block;border:1px solid;opacity:.8;padding:4px 7px;border-radius:5px;font:12px system-ui}#error{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%)}
+nav{position:fixed;display:flex;gap:8px}
+nav a{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--disc)}
 nav a:hover,nav a:focus-visible{transform:translateY(-4px)}
 nav svg{width:23px;height:23px;display:block}nav a{color:var(--icon)}
-@media(max-width:720px){nav{bottom:18px;right:16px;gap:4px}nav a{width:36px;height:36px}footer{bottom:18px;height:36px}}
+@media(max-width:720px){nav{gap:4px}nav a{width:36px;height:36px}footer{height:36px}}
 .driven canvas{cursor:crosshair}
-header,footer{transition:color 1.2s;text-shadow:0 0 2px #f6f2d8,0 0 5px #f6f2d8d0,0 0 12px #f6f2d8b0}.night header,.night footer{color:#e4eaff;text-shadow:0 0 3px #101a35c0,0 0 9px #101a35a0}
+header,footer{text-shadow:0 0 2px #f6f2d8,0 0 5px #f6f2d8d0,0 0 12px #f6f2d8b0}.night header,.night footer{color:#e4eaff;text-shadow:0 0 3px #101a35c0,0 0 9px #101a35a0}
 footer{display:grid}footer span{grid-area:1/1;transition:opacity .35s,transform .35s}
 footer .drive{opacity:0;transform:translateY(6px)}.driven footer .drive{opacity:1;transform:none}.driven footer .rest{opacity:0;transform:translateY(-6px)}
-kbd{border-color:currentColor;opacity:.8}
 footer .touch{display:none}@media(pointer:coarse){footer .rest,footer .drive{display:none}footer .touch{display:block}.driven footer .touch{opacity:0}}
 footer .touch{line-height:1.3}
 @media(max-width:379px){footer .touch{font-size:12px}.touch i{display:block;height:0;overflow:hidden}footer{height:auto}}
-#light{position:fixed;top:23px;right:clamp(20px,4vw,64px);width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--disc);color:var(--icon);cursor:pointer;transition:transform .15s}
-#light:hover,#light:focus-visible{transform:translateY(-3px)}
+#light,#sound,#album{position:fixed;top:calc(23px + env(safe-area-inset-top));width:42px;height:42px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--disc);color:var(--icon);cursor:pointer}
+:is(#light,#sound,#album):is(:hover,:focus-visible){transform:translateY(-3px)}
 #light svg{grid-area:1/1;width:21px;height:21px;transition:opacity .5s,transform .7s}
 #light .sun{opacity:0;transform:rotate(-90deg) scale(.5)}.night #light .sun{opacity:1;transform:none}.night #light .moon{opacity:0;transform:rotate(90deg) scale(.5)}
-@media(max-width:720px){#light{right:16px}}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 /* Clear of the notch and the home bar. */
 header,footer{left:max(clamp(20px,4vw,64px),calc(env(safe-area-inset-left) + 8px))}
 nav,#light{right:max(clamp(16px,4vw,64px),calc(env(safe-area-inset-right) + 8px))}
-header{top:calc(32px + env(safe-area-inset-top))}#light{top:calc(23px + env(safe-area-inset-top))}
+header{top:calc(32px + env(safe-area-inset-top))}
 footer,nav{bottom:calc(24px + env(safe-area-inset-bottom))}
 @media(max-width:720px){nav,#light{right:max(16px,env(safe-area-inset-right))}footer,nav{bottom:calc(18px + env(safe-area-inset-bottom))}}
 header,footer{pointer-events:none}
@@ -59,15 +57,15 @@ header,footer{pointer-events:none}
 #aim::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #ffd9a8;opacity:0}#aim.shot::after{animation:wave .55s ease-out}
 @keyframes wave{from{opacity:.8}to{opacity:0;transform:scale(1.350)}}
 nav{transition:opacity .25s,visibility .25s}.thumbs.driven nav{opacity:0;visibility:hidden}
-/* Sound sits beside the light, and looks like it. */
-#sound{position:fixed;top:calc(23px + env(safe-area-inset-top));right:calc(max(clamp(16px,4vw,64px),env(safe-area-inset-right) + 8px) + 50px);width:42px;height:42px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--disc);color:var(--icon);cursor:pointer}
+/* Sound sits beside the light. */
+#sound{right:calc(max(clamp(16px,4vw,64px),env(safe-area-inset-right) + 8px) + 50px)}
 @media(max-width:720px){#sound{right:calc(max(16px,env(safe-area-inset-right)) + 48px)}}
-#sound:hover,#sound:focus-visible{transform:translateY(-3px)}#sound svg{width:22px;height:22px}
+#sound svg{width:22px;height:22px}
 #sound path{transition:opacity .3s}#sound .off,#sound[aria-pressed=false] .waves{opacity:0}#sound[aria-pressed=false] .off{opacity:1}
 /* Who has been spotted, beside the sound. */
-#album{position:fixed;top:calc(23px + env(safe-area-inset-top));right:calc(max(clamp(16px,4vw,64px),env(safe-area-inset-right) + 8px) + 100px);width:42px;height:42px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--disc);color:var(--icon);box-shadow:inset 0 0 0 1px var(--rim,#fffdf500);cursor:pointer}
+#album{right:calc(max(clamp(16px,4vw,64px),env(safe-area-inset-right) + 8px) + 100px)}
 @media(max-width:720px){#album{right:calc(max(16px,env(safe-area-inset-right)) + 96px)}}@media(max-width:350px){header{font-size:18px}}
-#album:hover,#album:focus-visible{transform:translateY(-3px)}#album svg{width:21px;height:21px}
+#album svg{width:21px;height:21px}
 #album.taking{animation:taken .45s cubic-bezier(.3,1.6,.5,1)}@keyframes taken{40%{transform:scale(1.18) rotate(-6deg)}}
 /* The four corners of a viewfinder. */
 #dot{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff9e8;box-shadow:0 0 0 1px #282d2059;opacity:0;pointer-events:none;transition:opacity .4s}#dot.on{opacity:.75}
@@ -156,7 +154,7 @@ header b,#intro b{display:inline-block;font-weight:inherit;line-height:1.200;tra
 /* Going in, everything lets go but the name, which flies up to its corner. */
 .words::before,#intro span,#intro p{transition:opacity .45s ease}#intro button{transition:transform .2s,opacity .45s ease}
 .leaving .words::before,.leaving #intro h1 span,.leaving #intro p,.leaving #intro button{opacity:0}
-header,footer,#light,#sound,#album{transition:opacity .9s ease .8s,visibility 0s,color 1.2s,background-color 1.2s,box-shadow 1.2s,transform .15s}
+footer,#light,#sound,#album{transition:opacity .9s ease .8s,visibility 0s,color 1.2s,background-color 1.2s,box-shadow 1.2s,transform .15s}
 .intro header,.intro footer,.intro #light,.intro #sound,.intro #album{opacity:0;visibility:hidden;transition-duration:0s;transition-delay:0s}
 header{transition:color 1.2s}header span{transition:opacity .9s ease .1s}.intro header span,.leaving header span{opacity:0}.leaving header b{visibility:hidden}
 nav{z-index:2}
