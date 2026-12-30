@@ -157,6 +157,8 @@ export function book({calm}) {
     if (had) sheet.focus()
   }
   function lay() {
+    // Two at a time, it opens at a left one.
+    if (!single) at -= at%2
     leaf = null
     fill(...(single ? [put('right',page(at))] : [put('left',page(at)),put('right',page(at+1))]))
     back.disabled = !can(-1)
@@ -286,7 +288,6 @@ export function book({calm}) {
 
   function open() {
     measure()
-    if (!single) at -= at%2
     lay()
     button.classList.remove('taking')
     if (!sheet.open) sheet.showModal()
@@ -307,7 +308,6 @@ export function book({calm}) {
     letGo()
     grip = null
     measure()
-    if (!single) at -= at%2
     lay()
   })
 
