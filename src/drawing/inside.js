@@ -7,7 +7,7 @@ import { within } from './ready.js'
  * that are only there for him join the world the first time he is asked for. His lids stay shut
  * until the graphics card has built all of it; see eyes.js.
  */
-const worn = new Set(), waiting = [], brought = new Set()
+const worn = new Set(), waiting = [], unmade = [], brought = new Set()
 // A layer for drawing one thing by itself.
 const alone = 9
 let on = false, joined = false, built = null
@@ -18,6 +18,7 @@ const dress = (material, much) => {
   material.needsUpdate = true
 }
 const join = () => {
+  while (unmade.length) unmade.shift()()
   joined = true
   for (const [parent,things] of waiting.splice(0)) parent.add(...things)
 }
@@ -30,6 +31,8 @@ export const inside = {
     return material
   },
   brings(parent, ...things) { for (const thing of things) brought.add(thing); if (joined) parent.add(...things); else waiting.push([parent,things]) },
+  /* Something that is not even made before that. */
+  later(make) { unmade.push(make); if (joined) join() },
   /* Whether it is only there for him. */
   has:thing => brought.has(thing),
   get on() { return on },
@@ -42,6 +45,7 @@ export const inside = {
   /* Builds it all a little at a time, while everything goes on as it was. */
   build({renderer, scene, camera, post}) {
     return built ??= (async () => {
+      for (; unmade.length; await new Promise(requestAnimationFrame)) unmade.shift()()
       const late = new Set(waiting.flatMap(([,things]) => things))
       join()
       const jobs = new Map(), programs = () => renderer.info.programs ?? [], known = new Set(programs())

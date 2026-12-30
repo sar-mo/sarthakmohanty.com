@@ -20,6 +20,7 @@ import { spotting } from './interface/spotting.js'
 import { controls as controlling } from './interface/controls.js'
 import { intro } from './interface/intro.js'
 import { panels } from './interface/panel.js'
+import { afar } from './plants/afar.js'
 import { dandelions } from './plants/dandelions.js'
 import { grass } from './plants/grass.js'
 import { meadow, post as roundPost, rockCollision } from './plants/meadow.js'
@@ -40,6 +41,7 @@ import { shot } from './robot/shot.js'
 import { snore } from './robot/snore.js'
 import { sound } from './sound/sound.js'
 import { barrier, wallAt } from './world/barrier.js'
+import { horizon } from './world/beyond.js'
 import { burnField } from './world/burn.js'
 import { dew } from './world/dew.js'
 import { prints } from './world/prints.js'
@@ -104,7 +106,7 @@ const trail = trails()
 const weather = showers(light.uniforms,gusts)
 const life = living(weather)
 const drains = runoff()
-const {laid, far:distance, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains,etch(renderer))
+const {laid, soil, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains,etch(renderer))
 door.loaded('place',0.3)
 await breath()
 const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms)
@@ -122,6 +124,7 @@ const drops = dew(scene,light.uniforms,trail,coarse)
 door.loaded('place',0.6)
 await breath()
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
+const distance = horizon(scene,soil,(land,lie) => afar(land,lie,lawn,coarse))
 renderer.shine?.(scene,light.sun)
 const stones = pebbles(loose,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.

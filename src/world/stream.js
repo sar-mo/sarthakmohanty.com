@@ -51,7 +51,8 @@ export function stream(scene, sky, clock, stones, sparks) {
   const position = [], course = [], index = [], rows = 9
   let count = 0
   const steep = x => falls.some(({x:at}) => x > at-.12 && x < at+.3)
-  for (let x = -28; x < 52; x += steep(x+.06) ? .05 : .34, count++) {
+  // Past the edge it goes on up its valley, see beyond.js.
+  for (let x = -28; x < 118; x += x > 52 ? 1.7 : steep(x+.06) ? .05 : .34, count++) {
     const half = breadth(x)+.35, turn = heading(x), l = Math.hypot(1,turn)
     for (let j = 0; j < rows; j++) {
       const side = (j/(rows-1)*2-1)*half

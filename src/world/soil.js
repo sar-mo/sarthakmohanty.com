@@ -70,6 +70,17 @@ export function soilMaterial(options, slots) {
       const edge = turf.x.add(mul(.75,n.sub(.65))).toVar()
       const moss = turf.y.mul(smoothstep(.35,.95,n.add(mul(.25,turf.y)))).toVar()
       const lawn = mix(vec3(.075,.13,.04),vec3(.25,.31,.085),n.mul(.7)).toVar()
+      if (eyes) {
+        const outer = smoothstep(44,58,max(abs(p.x),abs(p.y))).toVar()
+        If(outer.greaterThan(0),() => {
+          const drier = sub(.55,mul(.31,sin(p.x.mul(.55).add(p.y.mul(.31)).add(1.2)))).sub(mul(.24,sin(p.y.mul(.73).sub(p.x.mul(.4))))).toVar()
+          const low = grain(p.mul(.23).add(5)).mul(.65).add(mul(.35,grain(p.mul(.71)))).toVar()
+          const lush = smoothstep(1.1,1.7,sin(p.x.mul(.16).add(p.y.mul(.07))).add(sin(p.y.mul(.19).sub(p.x.mul(.05)).add(2)))).toVar()
+          const painted = mix(vec3(.13,.235,.05),vec3(.43,.45,.115),clamp(drier.mul(.5).add(low.mul(.9)).sub(.2),0,1)).toVar()
+          painted.mulAssign(add(.8,mul(.4,n)).mul(sub(1,mul(.3,lush))))
+          lawn.assign(mix(lawn,painted,outer))
+        })
+      }
       cover_.assign(max(smoothstep(-.5,.3,edge),moss.mul(.7)))
       bare.assign(sub(1,cover_))
       soilTone.assign(mix(vec3(.48,.33,.19).mul(add(.75,mul(.36,n))),lawn,cover_))

@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { beyond } from './beyond.js'
 import { height, offshore, cairn } from './terrain.js'
 import { etchedShader, grainShader } from './etched.js'
 import { burnShader, burnt } from './burn.js'
@@ -76,6 +75,17 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
         float edge = turf.x+.75*(n-.65);
         float moss = turf.y*smoothstep(.35,.95,n+.25*turf.y);
         vec3 lawn = mix(vec3(.075,.13,.04),vec3(.25,.31,.085),n*.7);
+        #ifdef INSIDE
+        // Out past the edge the grass gives out, and the ground is painted like it from there on.
+        float outer = smoothstep(44.,58.,max(abs(p.x),abs(p.y)));
+        if (outer > 0.) {
+          float drier = .55-.31*sin(p.x*.55+p.y*.31+1.2)-.24*sin(p.y*.73-p.x*.4), low = grain(p*.23+5.)*.65+.35*grain(p*.71);
+          float lush = smoothstep(1.1,1.7,sin(p.x*.16+p.y*.07)+sin(p.y*.19-p.x*.05+2.));
+          vec3 painted = mix(vec3(.13,.235,.05),vec3(.43,.45,.115),clamp(drier*.5+low*.9-.2,0.,1.));
+          painted *= (.8+.4*n)*(1.-.3*lush);
+          lawn = mix(lawn,painted,outer);
+        }
+        #endif
         cover_ = max(smoothstep(-.5,.3,edge),moss*.7);
         bare = 1.-cover_;
         diffuseColor.rgb = mix(vec3(.48,.33,.19)*(.75+.36*n),lawn,cover_);
@@ -256,14 +266,6 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet*under;')
   }
   const laidWith = either('ground',soil,() => inside.wears(foam.wears(made.soilMaterial(open,{...burn.uniforms,...sky,...shore,...near,...foam.uniforms,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains.map}}))))
-  // Only for whoever looks out of his eyes.
-  const far = new THREE.Mesh(beyond(56),laidWith)
-  far.rotation.x = -Math.PI/2
-  far.updateMatrixWorld()
-  far.matrixAutoUpdate = far.visible = false
-  far.receiveShadow = true
-  far.renderOrder = 1
-  scene.add(far)
   const laying = lie(), all = [], strips = []
   const lay = () => {
     const {value, done} = laying.next(), strip = []
@@ -315,7 +317,7 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
     setTimeout(next)
   })
   let simple = false
-  return {laid, far, fit(eye) {
+  return {laid, soil:laidWith, fit(eye) {
     if (!eye && !simple) return
     simple = !!eye
     // Far off, a tile may be a little wrong, as long as it is by less than half a pixel.

@@ -28,13 +28,13 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     return seed / 4294967296
   }
 
-  // `joints` are how far up a blade bends, and `slim` how narrow it is.
-  function tuft(blades, joints, slim, random) {
+  // `joints` are how far up a blade bends, `slim` how narrow it is, and `loose` how far apart they stand.
+  function tuft(blades, joints, slim, random, loose = 1) {
     const shape = {position:[], stem:[], broad:[], index:[]}
     for (let i = 0; i < blades; i++) {
       const angle = (i+random()*.8)*2*Math.PI/blades
       const dx = Math.cos(angle), dz = Math.sin(angle)
-      const out = .04+.2*Math.sqrt(random())
+      const out = (.04+.2*Math.sqrt(random()))*loose
       const x = dx*out, z = dz*out
       const tall = .62+random()*.62
       const wide = tall*(.075+random()*.05)*slim
@@ -476,7 +476,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     join(camera)
   }
   return {
-    tufts,
+    tufts, tuft, material, density:uniforms.density,
     thin(share) {
       if (share === uniforms.density.value) return
       uniforms.density.value = share
