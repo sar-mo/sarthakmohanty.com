@@ -29,7 +29,10 @@ export function marks({flowers, trail, sparks, dust}) {
         if (up < .24) trail.stamp(foot.x,foot.z,.4,1-up/.24)
         // Flowers in the way of a leg bend around it.
         if (up < .5) for (const flower of flowers) {
-          const dx = flower.x-foot.x, dz = flower.z-foot.z, d = Math.hypot(dx,dz)
+          // Nearly all of them are nowhere near.
+          const dx = flower.x-foot.x
+          if (dx > .34 || dx < -.34) continue
+          const dz = flower.z-foot.z, d = Math.hypot(dx,dz)
           if (d < .34) flower.nudge(dx/(d || 1)*(1-d/.34)*95*dt,dz/(d || 1)*(1-d/.34)*95*dt)
         }
       }

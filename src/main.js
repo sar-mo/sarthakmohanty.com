@@ -274,7 +274,9 @@ const wake = new THREE.Vector3()
 function stir(dt) {
   const {going, pacing} = robot, {x, z} = eyes.camera.position
   for (const flower of flowers) {
-    const dx = flower.x-x, dz = flower.z-z, d = Math.hypot(dx,dz) || 1
+    const dx = flower.x-x
+    if (dx > .75 || dx < -.75) continue
+    const dz = flower.z-z, d = Math.hypot(dx,dz) || 1
     if (d < .75) flower.nudge(dx/d*(1-d/.75)*60*dt,dz/d*(1-d/.75)*60*dt)
   }
   wake.set(x,0,z).addScaledVector(going,1.6/pacing)
