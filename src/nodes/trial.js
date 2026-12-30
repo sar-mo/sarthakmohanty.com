@@ -6,9 +6,12 @@
  * Nobody else should have to download them. So whoever still has the GLSL imports nothing that is
  * made of nodes, but finds it in `made`, which is filled before anything is built.
  */
-const asked = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
+export const asked = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
+/* Whether the page chooses by itself who draws it. To turn it on for everybody, say true for `everybody`. */
+const everybody = false
+export const itself = (everybody || asked.has('auto')) && !asked.has('webgpu') && !asked.has('tsl')
 // WebGPU can draw nothing else.
-export const trial = asked.get('tsl') ?? (asked.has('webgpu') ? '' : null)
+export const trial = asked.get('tsl') ?? (asked.has('webgpu') || itself ? '' : null)
 export const made = {}
 export async function nodes() { if (trial !== null) Object.assign(made,await import('./all.js')) }
 

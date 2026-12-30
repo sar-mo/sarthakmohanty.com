@@ -59,15 +59,7 @@ function tabled(shader) {
 /* A shader for WebGL, or a change to one of three's. */
 const foreign = material => material.isShaderMaterial || !material.isNodeMaterial && Object.hasOwn(material,'onBeforeCompile')
 
-/* Three also takes a graphics card that can do only part of it, or none at all, played by the
-   processor. WebGL is the better way there. */
-async function strong() {
-  const card = await navigator.gpu?.requestAdapter().catch(() => null)
-  return !!card && !(card.info?.isFallbackAdapter ?? card.isFallbackAdapter)
-}
-
-export async function webgpu(asked) {
-  let over = asked.get('webgpu').startsWith('gl') || !await strong()
+export async function webgpu(over) {
   const renderer = new WebGPURenderer({antialias:false,depth:false,forceWebGL:over})
   // Our own last pass turns the colors into what a screen wants.
   renderer.outputColorSpace = LinearSRGBColorSpace
@@ -83,7 +75,9 @@ export async function webgpu(asked) {
     lost.call(renderer,info)
     const there = new URL(location.href)
     for (const name of ['webgpu','tsl']) there.searchParams.delete(name)
-    location.replace(there)
+    try { sessionStorage.setItem('lost','1') } catch {}
+    history.replaceState(null,'',there)
+    location.reload()
   }
   if (renderer.backend.device) renderer.backend.device.onuncapturederror = ({error}) => { if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
 
@@ -97,7 +91,7 @@ export async function webgpu(asked) {
 
   // It would draw solid things by how near they are and nothing else. Over WebGL that costs a quarter more
   // than what the other renderer does, which is by material first. The ground still goes last.
-  if (!asked.get('webgpu').includes('near')) renderer.setOpaqueSort((a, b) => a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder || a.material.id-b.material.id || a.z-b.z || a.id-b.id)
+  renderer.setOpaqueSort((a, b) => a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder || a.material.id-b.material.id || a.z-b.z || a.id-b.id)
 
   // Here every light has its own say in whether its shadows are drawn again. And they would be drawn
   // when the first thing asks for them, in the middle of the picture, which a phone then has to put away
@@ -121,11 +115,11 @@ export async function webgpu(asked) {
       return made
     }
     // Ground and grass see first to what of them is in the picture. To them the shadows are one as well.
-    const before = scene.onBeforeRender, early = !asked.get('webgpu').includes('late')
+    const before = scene.onBeforeRender
     scene.onBeforeRender = (_, __, camera, target) => {
       if (camera === sun.shadow.camera) return
       before(renderer,scene,camera,target)
-      if (early && shade.shadowMap) shade.updateBefore(Object.assign(renderer._nodes.nodeFrame,{renderer,scene,camera}))
+      if (shade.shadowMap) shade.updateBefore(Object.assign(renderer._nodes.nodeFrame,{renderer,scene,camera}))
     }
   }
 
@@ -159,7 +153,7 @@ export async function webgpu(asked) {
       const built = build.apply(this,how)
       if (!this.vertexShader) return built
       for (const stage of ['vertexShader','fragmentShader']) this[stage] = over ? listed(this[stage]) : this[stage].replace(reserved,'$&_')
-      if (!over && !asked.get('webgpu').includes('loose')) for (const stage of ['vertexShader','fragmentShader']) this[stage] = tabled(this[stage])
+      if (!over) for (const stage of ['vertexShader','fragmentShader']) this[stage] = tabled(this[stage])
       const matrix = this.vertexShader.match(/\w+\.cameraProjectionMatrix/)?.[0] ?? 'cameraProjectionMatrix'
       this.vertexShader = this.vertexShader.replace(/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => over ? `${to}${matrix}[ 2 ][ 3 ] == 0. ? vec3( 0., 0., 1. ) : ${sum};` : `${to}select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. );`)
       if (import.meta.env.DEV) for (const stage of ['vertexShader','fragmentShader']) {
