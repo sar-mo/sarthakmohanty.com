@@ -2,6 +2,7 @@
 export const path = z => .85*Math.sin(z*.36) + .3*Math.sin(z*.83)
 
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
+const bell = (x, middle, wide) => Math.exp(-(((x-middle)/wide)**2))
 
 // The hill runs down to the coast in the west instead of ending in a cliff.
 function hill(x, z) {
@@ -16,7 +17,7 @@ function hill(x, z) {
  */
 export const tide = -1.15
 // The sea comes a little way in to meet the stream.
-const inlet = z => Math.exp(-(((z - 17.1) / 2.3) ** 2))
+const inlet = z => bell(z, 17.1, 2.3)
 export const shoreline = z => -20.6 + 1.15 * Math.sin(z * .17 + .6) + .5 * Math.sin(z * .43 + 2.1) + 1.35 * inlet(z)
 export const offshore = (x, z) => shoreline(z) - x
 // How far out things stop being carried by the wash.
@@ -59,7 +60,6 @@ export const falls = [{x:-6.2,drop:.26},{x:25.5,drop:.3},{x:26.9,drop:.92},{x:28
 const lip = .2
 // How far along the stream a spot is, going by the nearest place on it.
 export const along = (x, z) => { const h = heading(x); return x+(z-run(x))*h/(1+h*h) }
-const bell = (x, middle, wide) => Math.exp(-(((x-middle)/wide)**2))
 export const pond = {x:-11, z:run(-11), rx:2.3, rz:2.2}
 // Half its width, how deep it is in the middle, and where its surface lies.
 export const breadth = x => .88+.17*Math.sin(x*1.1)+.07*Math.sin(x*2.7+1)+1.65*bell(x,-11,2.1)+.52*bell(x,-.2,1.6)+.5*bell(x,26.1,.8)+.4*bell(x,-6.9,.9)+1.3*smooth(-15.8,-20.5,x)
@@ -118,8 +118,6 @@ const ledgeRise = (x, z) => {
   return ledge.tall*smooth(0,.75,back)*(1-smooth(1,6,back))*(1-smooth(2.3,ledge.wide,side))
 }
 
-// The lie of the land without its small dips, for whatever has to follow it.
-
 // The world is an ellipse, set west of the middle so it takes in some sea.
 const world = {x:-.9, wide:34.6, long:33}
 // How far out its edge is in each direction, or `more` past that.
@@ -142,10 +140,12 @@ export const pools = [
   [path(27)-.2, 27, 1.7, 1.1], [26.2, -8.6, 1.5, 1.1]
 ].map(([x,z,rx,rz]) => ({x,z,rx,rz,level:hill(x,z)-.05,deep:.25*Math.min(1,rz/1.2)}))
 
+// How far out from the middle of a puddle: 1 is its edge.
+const outIn = (x, z, pool) => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)
 // How much rain stands on the ground, from 0 to 1, and how far out and up a puddle goes when it is 1.
 export const brim = {value:0}, risen = {out:.3, up:.035}
 // How far out from the middle of the nearest puddle or the stream: 1 is its edge.
-export const wet = (x, z) => Math.min(1+bank(x,z)/.6,Math.min(...pools.map(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)))-risen.out*brim.value)
+export const wet = (x, z) => Math.min(1+bank(x,z)/.6,Math.min(...pools.map(pool => outIn(x,z,pool)))-risen.out*brim.value)
 
 export function height(x, z) {
   let y = hill(x,z)
@@ -158,7 +158,7 @@ export function height(x, z) {
   if (x > 17) y += ledgeRise(x,z)
   for (const pool of pools) {
     if (Math.abs(x-pool.x) > 1.8*pool.rx || Math.abs(z-pool.z) > 1.8*pool.rz) continue
-    const q = Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz)
+    const q = outIn(x,z,pool)
     if (q > 1.8) continue
     const t = Math.max(0,Math.min(1,(1.8-q)/.7))
     y += (pool.level-y)*t*t*(3-2*t)
@@ -171,7 +171,7 @@ export function height(x, z) {
   return carve(x,z,y)
 }
 const pooled = (x, z) => {
-  const pool = pools.find(pool => Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz) < 1+risen.out*brim.value)
+  const pool = pools.find(pool => outIn(x,z,pool) < 1+risen.out*brim.value)
   return pool ? pool.level+risen.up*brim.value : -9
 }
 // How high the fresh water stands here, if there is any.
@@ -180,7 +180,6 @@ export const fresh = (x, z) => bank(x,z) < 0 ? levelAt(x,z) : pooled(x,z)
 export const surface = (x, z) => Math.max(height(x,z),tide+flood.value,fresh(x,z))
 // How much fresh water a foot would go through on its way down.
 export const depthAt = (x, z) => Math.max(0,fresh(x,z)-tread(x,z))
-
 
 // Where the robot keeps its tower of stones, just off the trail.
 export const cairn = {x:path(1.4)-1.75, z:1.4}
@@ -197,8 +196,7 @@ export function glade(x, z) {
 export function shade(x, z) {
   const angle = Math.atan2(z-grove.z,x-grove.x)
   const edge = grove.radius*(1+.1*Math.sin(angle*3+1)+.07*Math.sin(angle*5))
-  const t = Math.max(0,Math.min(1,(edge-Math.hypot(x-grove.x,z-grove.z))/2.3))
-  return t*t*(3-2*t)
+  return smooth(0,2.3,edge-Math.hypot(x-grove.x,z-grove.z))
 }
 
 // How far a spot is outside the worn part of the trail. Each side wanders on
