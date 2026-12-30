@@ -177,12 +177,14 @@ export class Nodes extends WebGLNodesHandler {
   sort(material, program, one) {
     const {uniforms, updateNodes} = one, {map} = program.getUniforms(), {gl} = this.renderer.backend, {vertex, fragment} = material._latestBuilder.uniforms
     const numbers = [...vertex,...fragment].filter(number), used = numbers.filter(({name}) => map[name] && uniforms[name])
-    const idle = new Set(numbers.map(({node}) => node))
-    for (const {node} of used) idle.delete(node)
-    const wanted = updateNodes.filter(node => !node.isUniformGroup && !idle.has(node) && !sentAnyway(node) && node !== modelWorldMatrix)
+    const read = new Set(used.map(({node}) => node)), maps = updateNodes.concat([...vertex,...fragment].map(({node}) => node)).filter(node => node.isTextureNode)
+    // Three also works out what the shader then never asks for.
+    const wanted = updateNodes.filter(node => !node.isUniformGroup && !sentAnyway(node) && node !== modelWorldMatrix && (!node.isUniformNode || node.isTextureNode || read.has(node)))
+    // Which way up a picture lies, and where it is put.
+    const ofPicture = node => maps.some(map => map.getBase()._flipYUniform === node || map.value?.matrix === node.value)
     const ofMaterial = wanted.filter(from => from.isMaterialReferenceNode && !from.node.isTextureNode)
     // Not of anything that is drawn, but of the sun's shadow, say.
-    const still = wanted.filter(node => node.updateType !== 'object' || node.object)
+    const still = wanted.filter(node => node.updateType !== 'object' || node.object || ofPicture(node))
     one.shared = still.map(node => { if (!this.shared.has(node)) this.shared.set(node,{node,picture:0}); return this.shared.get(node) })
     one.each = wanted.filter(node => !ofMaterial.includes(node) && !still.includes(node))
     const each = []
