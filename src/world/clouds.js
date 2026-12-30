@@ -89,6 +89,9 @@ function sheet(data, w, h) {
 
 // Where the flat bases are, up from the bottom of the sheet.
 export const base = .1
+// How high each bank has its base, how many squares of the sheet go round it, how small they
+// are drawn, and how soon it fills up. The nearest come first.
+export const banks = [[.44,9,.1,.12],[.27,11,.4,0],[.2,17,.9,-.05],[.125,19,1.1,.08],[.085,25,1.5,0],[.052,26,1.7,0],[.024,31,2,.02]]
 
 function heaps() {
   const size = 256, random = dice(77), w = size*4, h = size*2, data = new Uint8Array(w*h*4)

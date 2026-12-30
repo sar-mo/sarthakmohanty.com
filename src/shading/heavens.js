@@ -1,4 +1,5 @@
 import { Break, Continue, Fn, If, Loop, abs, add, array, atan, bool, clamp, cos, cross, div, dot, exp, float, floor, fract, length, log2, mat2, max, min, mix, mod, mul, normalize, pow, select, sin, smoothstep, sqrt, step, sub, tan, uint, vec2, vec3, vec4 } from 'three/tsl'
+import { banks as rows } from '../world/clouds.js'
 import { skyLight } from './sky.js'
 import { kept, live, many, map, see } from './read.js'
 
@@ -8,11 +9,11 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
     skies = many(slots.skies,'vec4'), rays = live(slots.rays,'vec2'), heapMap = map(slots.heapMap), bellyMap = map(slots.bellyMap),
     billowMap = map(slots.billowMap),
     {night, dusk, dawn, brim, cover, ambient, direct, toSun, cloudMap, cloudDrift, gust} = skyLight(slots)
-  const banks = array([vec4(.44,9,.1,.12),vec4(.27,11,.4,0),vec4(.2,17,.9,-.05),vec4(.125,19,1.1,.08),vec4(.085,25,1.5,0),vec4(.052,26,1.7,0),vec4(.024,31,2,.02)])
+  const banks = array(rows.map(row => vec4(...row)))
   const starDice = Fn(([p]) => {
     return fract(sin(dot(p,vec3(127.1,311.7,74.7))).mul(43758.5453))
   },{p: 'vec3',return: 'float'})
-  // The same throw of the dice as in thrown() further down, to the last bit.
+  // The same throw of the dice as in thrown() in world/heavens.js, to the last bit.
   const thrown = Fn(([home,k,n]) => {
     const h = uint(home).mul(uint(374761393)).add(uint(k).mul(uint(668265263))).add(uint(n).mul(uint(2246822519))).toVar()
     h.assign(h.bitXor(h.shiftRight(uint(13))).mul(uint(1274126177)))

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { base, lookUp, painted } from './clouds.js'
+import { banks, base, lookUp, painted } from './clouds.js'
 import { vaultMaterial } from './vault.js'
 
 /*
@@ -10,12 +10,8 @@ import { vaultMaterial } from './vault.js'
  * the further off, the lower and smaller. What is right overhead is seen from below. The
  * weather comes in from the sea, so it says how things are in the west and in the east.
  */
-// How high each bank has its base, how many squares of the sheet go round it, how small they
-// are drawn, and how soon it fills up. The nearest come first.
-const banks = [[.44,9,.1,.12],[.27,11,.4,0],[.2,17,.9,-.05],[.125,19,1.1,.08],[.085,25,1.5,0],[.052,26,1.7,.0],[.024,31,2.,.02]]
 // How much cloud a hole takes: the lower, the more of them.
 const torn = .715
-
 
 function thrown(home, k, n) {
   let h = Math.imul(home,374761393)+Math.imul(k,668265263)+Math.imul(n,2246822519)
