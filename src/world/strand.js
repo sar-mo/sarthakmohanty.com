@@ -1,0 +1,175 @@
+import { Color, HalfFloatType, LinearFilter, DoubleSide, Mesh, NoBlending, NodeMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, StorageTexture } from 'three/webgpu'
+import { Continue, Fn, If, Loop, abs, clamp, cos, dot, exp, float, globalId, ivec2, length, mat2, max, min, mix, mul, outputStruct, positionGeometry, select, sin, smoothstep, step, struct, sub, texture, textureStore, uint, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { shoreline } from '../shading/land.js'
+import { live, many, map, see } from '../shading/read.js'
+import { waves } from '../shading/waves.js'
+
+/*
+ * What the beach remembers, as in sea.js, for the renderer that can speak WebGPU: the same sums in
+ * the same order. Change both. Only for the usual foam. WebGPU works both pages out in one go,
+ * without drawing anything; where there is only WebGL a square is drawn into them as before.
+ */
+function remembering(slots, {strip, cell, wide, tall}) {
+  const {flood, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots), step_ = vec2(1/wide,1/tall)
+  const seaTime = live(slots.seaTime,'float'), dt = live(slots.dt,'float')
+  const [hits,soles,webs,stands] = [slots.hits,slots.soles,slots.webs,slots.stands].map(slot => many(slot,'vec4'))
+  const across = vec2(step_.x,0), along_ = vec2(0,step_.y), span = +(strip.to-strip.from).toFixed(2)
+  const turned = (sole, d) => { const c = cos(sole.z), n = sin(sole.z); return mat2(vec2(c,n),vec2(n.negate(),c)).mul(d) }
+  // Both pages for one place. `was` and `marks` are how they were a moment ago.
+  return (at, was, marks) => {
+    const b = mix(strip.from,strip.to,at.x).toVar(), s = b.add(flood.mul(11)).toVar(), z = at.y.mul(2).sub(1).mul(strip.along).toVar()
+    const place = vec2(shoreline(z).sub(b),z).toVar()
+    const surge = surgeAt(place).toVar()
+    const edge = washAt(z,seaTime).add(surge.y).toVar(), before = washAt(z,seaTime.sub(dt)).add(surge.y).sub(surge.z.mul(dt)).toVar()
+    const over = s.add(edge).toVar(), move = edge.sub(before).div(max(dt,.001)).toVar()
+    const covered = over.greaterThan(0).toVar()
+    const wave = wavesAt(s,place,seaTime).toVar()
+    const steep = length(surgeSlope(place)).toVar()
+    wave.x.addAssign(max(0,surge.x).mul(smoothstep(0,1,s)))
+    const drag = move.mul(sub(1,smoothstep(-.4,1.8,s))).mul(select(covered,1,0)).toVar()
+    drag.addAssign(mul(.5,smoothstep(.1,.35,wave.x)).mul(smoothstep(-.4,1.8,s)))
+    const here = see(was,at).toVar()
+    const from = at.add(vec2(drag.mul(dt).div(span),0)).toVar()
+    const foam = see(was,from).z.toVar()
+    const beside = see(was,from.add(across)).z.add(see(was,from.sub(across)).z).toVar(), along = see(was,from.add(along_)).z.add(see(was,from.sub(along_)).z).toVar()
+    foam.addAssign(select(covered,min(.2,dt.mul(1.6)).mul(beside.mul(.3).add(along.mul(.7)).sub(foam.mul(2))),0))
+
+    const around = see(was,at.add(across)).x.add(see(was,at.sub(across)).x).add(see(was,at.add(along_)).x).add(see(was,at.sub(along_)).x).sub(mul(4,here.x)).toVar()
+    const rise = here.y.toVar(), level = here.x.toVar(), beat = min(dt,.026).toVar()
+    rise.assign(rise.add(around.mul(beat).mul(+(1.3/(cell*cell)).toFixed(2)).mul(mix(.22,1.3,smoothstep(0,.5,over)))).mul(exp(mul(2.4,exp(max(0,over).negate().mul(14))).add(1.2).negate().mul(dt))))
+    Loop(slots.hits.value.length,({i}) => {
+      const hit = hits.element(i).toVar(), d = vec2(b.sub(hit.x),z.sub(hit.y)).div(hit.z).toVar(), q = dot(d,d).toVar()
+      If(q.lessThan(7),() => { rise.subAssign(hit.w.mul(sub(1,q)).mul(exp(q.negate()))) })
+    })
+    level.assign(level.add(rise.mul(beat)))
+    const alive = select(covered,smoothstep(0,.35,over).mul(smoothstep(0,.06,min(at.y,sub(1,at.y)))).mul(sub(1,smoothstep(.93,1,at.x))),0).toVar()
+    level.assign(clamp(level.mul(alive),-.5,.5))
+    rise.assign(clamp(rise.mul(alive),-9,9))
+
+    const wet = select(covered,1,here.w.mul(exp(dt.negate().mul(mix(.05,.34,sub(1,smoothstep(-2.6,-.7,s))))))).toVar()
+    wet.assign(max(wet,smoothstep(-1.1,-.1,s).mul(.72)))
+    wet.assign(max(wet,smoothstep(-1.4,.9,b).mul(.5)))
+
+    foam.assign(max(0,foam.mul(exp(dt.negate().mul(select(covered,.16,.75)))).sub(dt.mul(.06))))
+    const patchy = mul(.5,sin(z.mul(1.3).add(wave.z.mul(9)).add(mul(.8,sin(z.mul(.53)))))).mul(sin(z.mul(.71).sub(wave.z.mul(5)))).add(.5).toVar()
+    const broken = sub(1,smoothstep(1.7,3.3,s)).mul(smoothstep(.3,.75,wave.z)).mul(smoothstep(0,.12,wave.y)).mul(exp(wave.y.negate().mul(1.5))).toVar()
+    foam.assign(max(foam,broken.mul(mix(.5,1,patchy)).mul(select(covered,1,0))))
+    foam.assign(max(foam,smoothstep(.2,.36,wave.x).mul(sub(1,smoothstep(2.2,3.6,s))).mul(.8)))
+    foam.assign(max(foam,smoothstep(.8,1.5,steep).mul(smoothstep(.1,.25,surge.x)).mul(smoothstep(0,.6,s)).mul(mix(.25,.6,patchy))))
+    const front = select(covered,exp(over.negate().mul(2.6)),0).toVar()
+    foam.assign(max(foam,front.mul(select(move.greaterThan(0),mix(.62,1,patchy),mul(.4,smoothstep(-1.2,-.05,move))))))
+    If(covered,() => {
+      Loop(slots.stands.value.length,({i}) => {
+        const stand = stands.element(i).toVar()
+        If(stand.w.lessThanEqual(0),() => { Continue() })
+        const ring = max(0,length(vec2(b.sub(stand.x),z.sub(stand.y))).sub(stand.z)).toVar()
+        foam.assign(max(foam,exp(ring.negate().mul(ring).mul(110)).mul(stand.w).mul(mul(.4,smoothstep(.05,.3,wave.x)).add(.4).add(mul(.2,min(1,abs(move)))))))
+      })
+    })
+
+    const print = see(marks,at).x.toVar()
+    print.mulAssign(exp(dt.negate().mul(select(covered,mul(2,smoothstep(0,.8,over)).add(1.7),.012))))
+    const x = shoreline(z).sub(b).toVar()
+    Loop(slots.soles.value.length,({i}) => {
+      const sole = soles.element(i).toVar()
+      If(sole.w.lessThanEqual(0),() => { Continue() })
+      const d = abs(turned(sole,vec2(x,z).sub(sole.xy))).sub(vec2(.13,.15)).toVar()
+      const away = length(max(d,0)).add(min(max(d.x,d.y),0)).sub(.035).toVar()
+      const hollow = sub(1,smoothstep(-.05,.035,away)).negate(), lip = mul(.42,exp(away.sub(.055).negate().mul(away.sub(.055)).mul(420)))
+      print.assign(mix(print,min(print,0).mul(step(.03,away)).add(hollow).add(lip),sole.w.mul(sub(1,smoothstep(.09,.16,away)))))
+    })
+    Loop(slots.webs.value.length,({i}) => {
+      const web = webs.element(i).toVar()
+      If(web.w.lessThanEqual(0),() => { Continue() })
+      const d = turned(web,vec2(x,z).sub(web.xy)).div(web.w).toVar()
+      If(dot(d,d).greaterThan(2),() => { Continue() })
+      const away = max(d.y.sub(.5).add(mul(.25,abs(d.x))),abs(d.x).sub(mul(.3,d.y.add(.62)))).toVar()
+      print.assign(min(print,mul(-.8,sub(1,smoothstep(-.1,.2,away)))))
+    })
+    return [vec4(level,rise,foam,wet),vec4(print,0,0,1)]
+  }
+}
+
+const ready = map => { map.type = HalfFloatType; map.minFilter = map.magFilter = LinearFilter; map.generateMipmaps = false; return map }
+
+/* Two pages of two maps that take turns. `step` works out so many rows from one on, and `maps`
+   are the newest. */
+export function strand(renderer, slots, sizes, drawn = !renderer.backend.isWebGPUBackend) {
+  const {wide, tall} = sizes, sums = remembering(slots,sizes)
+  return drawn ? byDrawing(renderer,sums,wide,tall) : byComputing(renderer,sums,wide,tall)
+}
+
+function byComputing(renderer, sums, wide, tall) {
+  const pages = [0,1].map(() => [0,1].map(() => ready(new StorageTexture(wide,tall))))
+  const first = uniform(0,'uint'), last = uniform(0,'uint'), size = 8
+  const turns = pages.map((old, i) => Fn(() => {
+    const row = globalId.y.add(first).toVar()
+    // They come in blocks of eight, which reach past the end.
+    If(globalId.x.lessThan(uint(wide)).and(row.lessThan(last)),() => {
+      const spot = ivec2(globalId.x,row), at = vec2(globalId.x,row).add(.5).mul(vec2(1/wide,1/tall)).toVar()
+      const [shore,marked] = sums(at,texture(old[0]),texture(old[1]))
+      textureStore(pages[1-i][0],spot,shore).toWriteOnly()
+      textureStore(pages[1-i][1],spot,marked).toWriteOnly()
+    })
+  })().computeKernel([size,size]))
+  // The sand is wet to begin with, and dries.
+  const begin = pages.flat().map(map => Fn(() => {
+    If(globalId.x.lessThan(uint(wide)).and(globalId.y.lessThan(uint(tall))),() => { textureStore(map,ivec2(globalId.xy),vec4(0,0,0,1)).toWriteOnly() })
+  })().computeKernel([size,size]))
+  let now = 0, empty = true
+  return {
+    get maps() { return pages[now] },
+    step(from, count) {
+      if (empty) for (const wipe of begin) renderer.compute(wipe,[Math.ceil(wide/size),Math.ceil(tall/size),1])
+      empty = false
+      first.value = from
+      last.value = from+count
+      renderer.compute(turns[now],[Math.ceil(wide/size),Math.ceil(count/size),1])
+      now ^= 1
+    }
+  }
+}
+
+function byDrawing(renderer, sums, wide, tall) {
+  // WebGPU counts its rows from the top. Here row j lies at the same place along the beach in either.
+  const down = renderer.backend.isWebGPUBackend
+  const page = () => {
+    const target = new RenderTarget(wide,tall,{count:2,type:HalfFloatType,depthBuffer:false})
+    target.textures.forEach(ready)
+    target.scissorTest = true
+    return target
+  }
+  const was = {value:null}, marks = {value:null}, material = new NodeMaterial()
+  Object.assign(material,{fog:false,depthTest:false,depthWrite:false,blending:NoBlending,side:DoubleSide,vertexNode:vec4(positionGeometry.x,down ? positionGeometry.y.negate() : positionGeometry.y,0,1)})
+  // Handed over in one piece. Left in a property(), three takes the second for something nobody reads.
+  const pair = struct({shore:'vec4',marked:'vec4'})
+  const both = Fn(() => pair(...sums(uv(),map(was),map(marks))))().toVar()
+  material.fragmentNode = outputStruct(both.get('shore'),both.get('marked'))
+  const quad = new Mesh(new PlaneGeometry(2,2),material), flat = new OrthographicCamera(-1,1,1,-1,0,1)
+  quad.frustumCulled = false
+  let old = page(), fresh = page(), empty = true
+  return {
+    get maps() { return old.textures },
+    step(from, count) {
+      const target = renderer.getRenderTarget(), {autoClear} = renderer
+      if (empty) {
+        // The sand is wet to begin with, and dries.
+        const color = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha()
+        renderer.setClearColor(0,1)
+        for (const page of [old,fresh]) { page.scissor.set(0,0,wide,tall); renderer.setRenderTarget(page); renderer.clear() }
+        renderer.setClearColor(color,alpha)
+        empty = false
+      }
+      for (const page of [old,fresh]) page.scissor.set(0,down ? from : tall-from-count,wide,count)
+      was.value = old.textures[0]
+      marks.value = old.textures[1]
+      renderer.setRenderTarget(fresh)
+      // It would wipe the rest of the beach too.
+      renderer.autoClear = false
+      renderer.render(quad,flat)
+      renderer.autoClear = autoClear
+      renderer.setRenderTarget(target)
+      ;[old,fresh] = [fresh,old]
+    }
+  }
+}

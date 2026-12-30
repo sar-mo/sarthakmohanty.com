@@ -9,6 +9,7 @@ import { inside } from '../drawing/inside.js'
 import { skyShader } from './sky.js'
 import { above } from './burn.js'
 import { brineMaterial } from './brine.js'
+import { strand } from './strand.js'
 import { dimpleShader } from './rain.js'
 import { pressed, splashing } from './splash.js'
 import { field } from '../drawing/stencil.js'
@@ -35,7 +36,7 @@ function water(x, z, time) {
  * frame, so a wave that has gone leaves the sand dark, and the next one
  * smooths out whatever was walked into it.
  */
-export function coast(coarse) {
+export function coast(coarse, drawn) {
   const cell = coarse ? .078 : .056
   const wide = Math.round((strip.to-strip.from)/cell), tall = Math.round(strip.along*2/cell)
   const page = () => {
@@ -218,7 +219,7 @@ export function coast(coarse) {
   quad.frustumCulled = false
   scene.add(quad)
   let used = 0
-  let started = false
+  let started = false, nodes = null
   return {
     uniforms, soles, stands,
     /* A bird's foot comes down on the sand. */
@@ -230,26 +231,30 @@ export function coast(coarse) {
       hits[used++].set(s,z,Math.max(radius,cell*1.6),force)
     },
     render(renderer, dt, middle = 0, reach = strip.along) {
-      if (!started) {
+      const u = material.uniforms, drawing = !renderer.isWebGPURenderer
+      if (!started && drawing) {
         started = true
         for (const page of [old,fresh]) { renderer.setRenderTarget(page); renderer.clear() }
       }
-      const u = material.uniforms
-      u.was.value = old.textures[0]
-      u.marks.value = old.textures[1]
       u.dt.value = dt
-      const target = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate
-      renderer.shadowMap.autoUpdate = false
       // Only the stretch in view is worth working out. The rest waits.
       const from = clamp(Math.floor((middle-reach+strip.along)/cell),0,tall), to = clamp(Math.ceil((middle+reach+strip.along)/cell),0,tall)
-      for (const page of [old,fresh]) { page.scissorTest = true; page.scissor.set(0,from,wide,Math.max(1,to-from)) }
-      renderer.setRenderTarget(fresh)
-      renderer.render(scene,flat)
-      renderer.setRenderTarget(target)
-      renderer.shadowMap.autoUpdate = shadows
-      ;[old,fresh] = [fresh,old]
-      uniforms.shoreMap.value = old.textures[0]
-      uniforms.printMap.value = old.textures[1]
+      if (drawing) {
+        u.was.value = old.textures[0]
+        u.marks.value = old.textures[1]
+        const target = renderer.getRenderTarget(), shadows = renderer.shadowMap.autoUpdate
+        renderer.shadowMap.autoUpdate = false
+        for (const page of [old,fresh]) { page.scissorTest = true; page.scissor.set(0,from,wide,Math.max(1,to-from)) }
+        renderer.setRenderTarget(fresh)
+        renderer.render(scene,flat)
+        renderer.setRenderTarget(target)
+        renderer.shadowMap.autoUpdate = shadows
+        ;[old,fresh] = [fresh,old]
+      } else {
+        nodes ??= strand(renderer,u,{strip,cell,wide,tall},drawn)
+        nodes.step(from,Math.max(1,to-from))
+      }
+      ;[uniforms.shoreMap.value,uniforms.printMap.value] = drawing ? old.textures : nodes.maps
       for (let i = 0; i < used; i++) hits[i].w = 0
       used = 0
       for (const sole of soles) sole.w = 0
@@ -620,6 +625,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
       return (wash(z,time)-wash(z,time-.05))/.05*(1-THREE.MathUtils.smoothstep(s,-.2,1.8))
     },
     push:shore.push, web:shore.web, drops, flow:surge.flow,
+    /* The graphics card does the swell from here on, where it can. */
+    hand:swell.hand,
     /* Rocks and such, which stay where they are. */
     around(things, boat) { surge.rocks(things); boat.forEach(({x,z,r},i) => shore.stands[i+most+4].set(offshore(x,z),z,r,-1)); things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
     get waded() { return waded },
