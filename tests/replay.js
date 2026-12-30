@@ -28,7 +28,8 @@ const clock = `
 export async function replay(origin, {seed = 1, minutes = 5, hour = 13, driven = false} = {}) {
   const page = await browser({size:'small',before:clock})
   try {
-    await page.goto(`${origin}/?seed=${seed}&hour=${hour}`)
+    // Nothing is drawn, so it does not matter who would. WebGPU goes on in its own time, not in ours.
+    await page.goto(`${origin}/?webgl&seed=${seed}&hour=${hour}`)
     if (!await page.until('window.robot?.wild && queue.length',60)) throw Error(`The world never started. ${page.errors}`)
     const seen = await page.run(`
       robot.renderer.shadowMap.autoUpdate = false

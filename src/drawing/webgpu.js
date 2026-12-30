@@ -174,6 +174,21 @@ export async function webgpu(over) {
   }
   const begins = over ? () => nowhere : further(backend)
   quicken(renderer,begins)
+
+  // Whatever `draw` draws with is asked for all at once and built beside each other, and the page goes
+  // on meanwhile. What is not there yet is left out of the picture. `compileAsync` would only see to
+  // what is in the picture, and not to its shadows or to what is done to it afterwards.
+  const pipelines = renderer._pipelines, get = pipelines.getForRender
+  // Three throws away what nothing uses just then, and going into his eyes and out again would build it anew
+  // each time. There are only so many: they go by their text.
+  pipelines._releasePipeline = pipelines._releaseProgram = () => {}
+  let coming = null
+  pipelines.getForRender = function (thing, promises = coming) { return get.call(this,thing,promises) }
+  renderer.ahead = draw => {
+    const waiting = coming = []
+    try { draw() } finally { coming = null }
+    return Promise.all(waiting).then(() => { for (const one of pipelines.caches.values()) if (renderer.backend.get(one).error) leave() })
+  }
   return renderer
 }
 

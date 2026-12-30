@@ -8,7 +8,7 @@ import { pace } from './drawing/pace.js'
 import { portraits } from './drawing/portrait.js'
 import { onGPU, renderers } from './drawing/renderer.js'
 import { finish } from './drawing/post.js'
-import { readying, within } from './drawing/ready.js'
+import { readying, finished, within } from './drawing/ready.js'
 import { inside } from './drawing/inside.js'
 import { shadowType } from './drawing/shadows.js'
 import { solid } from './drawing/stencil.js'
@@ -167,7 +167,7 @@ if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListen
 const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height, top:surface, calm,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, flock, glowing, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind:() => mind})})
 post.glare = fire.glare
-const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer,post),calm)
+const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer.domElement,post,calm),calm)
 const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y,finger) => spots.touch(x,y,focus,finger), touched:(x,y) => touched(x,y)})
 const {glance, direction} = controls
 const touched = poking({eye:() => eyes.on ? eyes.camera : camera, burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
@@ -298,7 +298,7 @@ function stir(dt) {
 }
 
 let time = 0, last = performance.now()
-let driven = false, dark = null, hummed = false, shown = 0
+let driven = false, dark = null, hummed = false, shown = 0, drawn = null
 const lens = new THREE.Vector3(), ahead = new THREE.Vector3()
 // Where in the window his eye is, and how wide.
 function eyeAt() {
@@ -456,6 +456,7 @@ function frame(now) {
   spots.update(dt)
   draw()
   eyes.over(dt,{time, asleep:!!mind?.asleep, light:1-.6*light.night})
+  drawn?.()
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready(eyeAt)
   if (shown === 90 && panel.open) eyes.prepare().catch(() => {})
@@ -466,7 +467,24 @@ function frame(now) {
 // the animals. If the animals cannot be fetched, or take too long, the rest still
 // goes on without them, and they turn up when they can.
 const ready = readying({renderer,scene,camera,post,portrait,aside:shore})
-eyes.prepare = () => inside.build({renderer,scene,camera:eyes.camera,post})
+eyes.prepare = now => inside.build({renderer,scene,camera:eyes.camera,post,now,quiet:() => !driven && !eyes.closing, paint:draw, last() {
+  // Once all of it, painted over before anybody sees it.
+  if (eyes.on || !head) return
+  const near = facing => { light.update(.001,time,focus,facing,camera); oak.update(.001,time,player,head,gusts,walk.feet) }
+  const facing = eyes.borrow(head)
+  nearing.look(eyes.camera,.016)
+  distance.visible = true
+  near(facing)
+  post.render(time,focus,{eye:eyes.camera})
+  nearing.look(null)
+  distance.visible = false
+  near(null)
+  draw()
+}})
+eyes.drawn = async count => {
+  while (count--) await new Promise(done => { drawn = done })
+  await within(finished(renderer),4)
+}
 const built = ready.first(focus)
 // While the graphics card is busy is also the time to ask for the sound card.
 laid.then(listen.open)

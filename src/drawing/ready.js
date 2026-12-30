@@ -4,6 +4,15 @@ import { chosen } from '../nodes/trial.js'
 /* Some things never arrive and never fail either. Nothing here is worth waiting for forever. */
 export const within = (wait, seconds) => Promise.race([wait,new Promise(done => setTimeout(done,seconds*1000))])
 
+/* When the graphics card is through with all that it has been given so far. */
+export async function finished({backend, getContext}) {
+  if (backend?.device) return backend.device.queue.onSubmittedWorkDone()
+  const gl = backend?.gl ?? getContext(), done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+  gl.flush()
+  while (!gl.isContextLost() && gl.getSyncParameter(done,gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise(requestAnimationFrame)
+  gl.deleteSync(done)
+}
+
 /*
  * Getting the graphics card ready before anybody sees anything, so that nothing
  * stops the show later on.

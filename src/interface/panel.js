@@ -1,4 +1,5 @@
 import { foam } from '../world/foam.js'
+import { inside } from '../drawing/inside.js'
 
 /*
  * Add #debug to the address for frame rate, numbers and switches. The panel itself
@@ -19,7 +20,7 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
     // goes on in the background, one small thing a frame.
     prepare()
     panel = debug({
-      eyes, measure,
+      eyes, measure, ready:() => inside.ready,
       light, moon, renderer, canvas:renderer.domElement,
       zoom(value) {
         watcher.wide = 1/value

@@ -18,7 +18,7 @@ const style = `
  * Numbers and switches for whoever is building this. Opens with #debug in the
  * address, and is only downloaded then. Click the frame rate to fold it away.
  */
-export function debug({eyes, renderer, state, doing, acts, act, choices, places, visit, whereabouts, animals, closed, light, moon, zoom, canvas, measure}) {
+export function debug({eyes, ready, renderer, state, doing, acts, act, choices, places, visit, whereabouts, animals, closed, light, moon, zoom, canvas, measure}) {
   const sheet = document.createElement('style')
   sheet.textContent = style
   const panel = document.createElement('section')
@@ -61,6 +61,14 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
     find('.choices').insertAdjacentHTML('beforeend',`<h2>${title}</h2><div class="row" id="choice${i}"></div>`)
     rows.push([now,Object.entries(options).map(([name,run]) => [name,button(`#choice${i}`,name,run)])])
   })
+  // Whoever asks for his eyes too soon sees here how far they are.
+  const wait = () => {
+    const [,made] = cameras[1], much = eyes.awaited && ready() < 1 ? Math.round(ready()*100) : null, text = much === null ? 'his eyes' : `Getting ready ${much}%`
+    if (made.textContent === text) return
+    made.textContent = text
+    made.title = much === null ? '' : 'Press again to stay up here'
+    made.style.background = much === null ? '' : `linear-gradient(90deg,#c4213a ${much}%,#ffffff1c 0)`
+  }
   const lit = () => { for (const [now,made] of rows) { const on = now(); for (const [name,one] of made) { const so = String(name === on); if (one.getAttribute('aria-pressed') !== so) one.setAttribute('aria-pressed',so) } } }
 
   // Drag through the day.
@@ -99,7 +107,7 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
 
   // From above, or from where the beam comes out of his head.
   const sight = find('.sight'), wide = sight.querySelector('input'), degrees = sight.querySelector('output')
-  const cameras = [['from above',false],['his eyes',true]].map(([name,on]) => [on,button('.camera',name,() => see(on))])
+  const cameras = [['from above',false],['his eyes',true]].map(([name,on]) => [on,button('.camera',name,() => see(on && !eyes.awaited))])
   function see(on) {
     eyes.enter(on)
     sight.hidden = !on
@@ -163,6 +171,7 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
       work += performance.now()-began
       say()
       lit()
+      wait()
       const span = last-since
       if (span < 500 || !frames) return
       find('b').textContent = Math.round(frames*1000/span)

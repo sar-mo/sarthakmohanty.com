@@ -1,52 +1,88 @@
-import * as THREE from 'three'
-import { either, made } from '../nodes/trial.js'
-
 /*
- * His two lids, for whoever looks out from behind them. They go over the finished picture,
- * so nothing of the world is drawn differently for them.
+ * His two lids, for whoever looks out from behind them. They are no part of the picture, but two small
+ * paintings that lie over it. The browser slides them by itself, so they close as smoothly as ever
+ * however busy the page is.
  */
-export function lids(renderer, post) {
-  const flat = new THREE.OrthographicCamera(-1,1,1,-1,0,1)
+// How far down the page they meet, how much their edges bow, and how tall the upper and the lower one are.
+const seam = .6, bow = .08, tall = [.8,.62]
+const sheet = `
+#lids,#lids *{position:absolute;pointer-events:none}#lids{position:fixed;inset:0;overflow:hidden}
+#lids canvas{left:0;width:100%;will-change:transform}#lids canvas:first-of-type{bottom:0;height:${tall[1]*100}%}#lids canvas:last-of-type{top:0;height:${tall[0]*100}%}
+#lids i{inset:0;background:#1a1322;opacity:0;will-change:opacity}`
+const smooth = 'cubic-bezier(.4,0,.6,1)'
 
-  // Two shutters with a bow in them, as his are, and a little light on their edges.
-  const shut = {value:0}, glow = {value:1}
-  const lid = new THREE.Mesh(new THREE.PlaneGeometry(2,2),either('lids',new THREE.ShaderMaterial({
-    uniforms:{shut, glow, size:post.last.uniforms.size}, depthTest:false, depthWrite:false, transparent:true,
-    vertexShader:`
-    varying vec2 at;
-    void main() { at = position.xy; gl_Position = vec4(position.xy,0.,1.); }`,
-    fragmentShader:`
-    varying vec2 at;
-    uniform float shut, glow;
-    uniform vec2 size;
-    void main() {
-      vec2 p = (floor((at*.5+.5)*size)+.5)/size*2.-1.;
-      // How far this spot is past the edge of the nearer lid. The upper one does most of it.
-      float bow = .3*(1.-p.x*p.x)*(1.-shut*.86);
-      float upper = p.y-mix(1.02,-.22,shut)-bow, lower = mix(-1.02,-.18,shut)-bow*.7-p.y;
-      float past = max(upper,lower);
-      float rim = smoothstep(.0,.012,past)*(1.-smoothstep(.02,.055,past));
-      float shade = smoothstep(-.34,0.,past)*.4*shut;
-      vec3 shell = mix(vec3(.011,.008,.017)+vec3(.04,.03,.06)*glow*exp(-max(0.,past)*7.),vec3(.2,.16,.28)*glow,rim);
-      float solid = step(0.,past);
-      gl_FragColor = vec4(mix(vec3(.03,.02,.05),shell,solid),max(shade,solid));
-      #include <colorspace_fragment>
-    }`
-  }),made.lidNodes))
-  lid.frustumCulled = false
+export function lids(canvas, post, calm) {
+  let box = null, low, high, plain
+  // How far they are closed when nobody moves them, from 0 to 1. What is on its way, and from where to where.
+  let resting = 0, painted = null, moving = null, from = 0, to = 0, veiled = false
+  const place = amount => [`translateY(${(1-amount)*100}%)`,`translateY(${(amount-1)*100}%)`]
 
+  /* Each column is the same few colours, begun a little higher or lower. */
+  function paint(light) {
+    const width = post.frame.width-2, height = post.frame.height-2, key = `${width} ${height} ${Math.round(light*8)}`
+    if (key === painted) return
+    painted = key
+    const byte = value => 255*Math.max(0,value <= .0031308 ? value*12.92 : 1.055*value**(1/2.4)-.055), step = (a, b, x) => { const t = Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t) }
+    ;[low,high].forEach((lid,i) => {
+      const down = lid.height = Math.ceil(height*tall[1-i])
+      lid.width = width
+      const pen = lid.getContext('2d'), picture = pen.createImageData(width,down), {data} = picture
+      const colours = new Uint32Array(2*height), four = new Uint8ClampedArray(colours.buffer)
+      for (let n = 0; n < 2*height; n++) {
+        // How far this spot is past the edge. There is a little light on that, and shade beyond it.
+        const past = (n-height+.5)*2/height, rim = step(0,.012,past)*(1-step(.02,.055,past)), deep = Math.exp(-Math.max(0,past)*7)*light
+        four.set(past < 0 ? [47,38,63,255*.4*step(-.16,0,past)] : [[.011,.04,.2],[.008,.03,.16],[.017,.06,.28]].map(([own,near,edge]) => byte((own+near*deep)*(1-rim)+edge*light*rim)).concat(255),n*4)
+      }
+      const all = new Uint32Array(data.buffer)
+      for (let x = 0; x < width; x++) {
+        const p = (x+.5)/width*2-1, arch = bow*(1-p*p)
+        // The upper one lies over the other, so that one reaches up behind it all along.
+        const edge = Math.round(height*(i ? seam+bow-arch : 1.015-seam+(bow-arch)*.7))
+        for (let y = 0; y < down; y++) all[(i ? y : down-1-y)*width+x] = colours[height+edge-y]
+      }
+      pen.putImageData(picture,0,0)
+    })
+  }
+  const now = () => moving ? from+(to-from)*(moving[0].effect.getComputedTiming().progress ?? 1) : veiled ? 0 : resting
+
+  /* All the way, from wherever they are by now. Somebody who would rather have nothing fly about gets a
+     curtain in place of them. Done once the browser says so, not the page. */
+  function go(amount, ms) {
+    const past = moving
+    if (!past) veiled = calm.matches
+    from = now()
+    to = amount
+    const how = {duration:Math.max(60,ms*Math.abs(to-from)),easing:smooth,fill:'both'}
+    moving = veiled ? [plain.animate([{opacity:from},{opacity:to}],how)] : [low,high].map((lid,i) => lid.animate([{transform:place(from)[i]},{transform:place(to)[i]}],how))
+    past?.forEach(one => one.cancel())
+    const mine = moving
+    return Promise.all(mine.map(one => one.finished)).then(() => {
+      if (amount === 1 || moving !== mine) return
+      mine.forEach(one => one.cancel())
+      moving = null
+    },() => {})
+  }
   return {
-    /* How far they are closed, from 0 to 1, and how light it is out there. */
-    close(amount, light = 1) { shut.value = amount; glow.value = light },
-    /* Over whatever is on the screen by now. */
-    render() {
-      if (shut.value < .004) return
-      const {autoClear} = renderer, shadows = renderer.shadowMap.autoUpdate
-      renderer.autoClear = renderer.shadowMap.autoUpdate = false
-      renderer.setRenderTarget(null)
-      renderer.render(lid,flat)
-      renderer.autoClear = autoClear
-      renderer.shadowMap.autoUpdate = shadows
+    /* Has them there, out of sight, before anybody needs them. */
+    lay(light = 1) {
+      if (!box) {
+        box = document.createElement('div')
+        box.id = 'lids'
+        box.ariaHidden = 'true'
+        box.innerHTML = `<style>${sheet}</style><canvas></canvas><canvas></canvas><i></i>`
+        ;[,low,high,plain] = box.children
+        canvas.after(box)
+        this.rest(0)
+      }
+      paint(light)
+    },
+    close(light) { this.lay(light); return go(1,190) },
+    open() { return go(veiled ? 0 : resting,340) },
+    /* How far they are down while nobody opens or closes them. */
+    rest(amount) {
+      if (!box || amount === resting && low.style.transform) return
+      resting = amount;
+      [low.style.transform,high.style.transform] = place(amount)
     }
   }
 }

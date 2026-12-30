@@ -17,7 +17,7 @@ const lean = .42
  * for the most of them that is seen in a puddle is above the edge of the picture.
  */
 export function twin(renderer, scene, coarse) {
-  const target = (w, h) => new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:coarse ? 2 : 4,resolveDepthBuffer:false,storeMultisampledDepthBuffer:false,storeMultisampledColorBuffer:false})
+  const target = (w, h) => new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:coarse && !renderer.backend?.isWebGPUBackend ? 2 : 4,resolveDepthBuffer:false,storeMultisampledDepthBuffer:false,storeMultisampledColorBuffer:false})
   const small = target(208,208), full = target(4,4), around = target(4,4)
   const inside = new THREE.PerspectiveCamera(), above = new THREE.OrthographicCamera(-1.9,1.9,1.9,-1.9,1,40)
   const ahead = new THREE.Vector3(), up = new THREE.Vector3(), to = new THREE.Vector3(), eyeAt = new THREE.Vector3()
@@ -150,30 +150,13 @@ export function twin(renderer, scene, coarse) {
   }
 
   return {
-    shown,
+    shown, around,
     /* The one it is all about. Lights have to be on the same layer, or he would be dark. */
     of(robot, limbs, head) {
       him = robot
       face = head
       for (const thing of [robot,limbs]) thing.traverse(part => part.layers.enable(his))
       scene.traverse(thing => { if (thing.isLight) { thing.layers.enable(his); thing.layers.enable(others) } })
-    },
-    /* All that may ever stand in the water, wherever it is now, in one go. */
-    rehearse(eye) {
-      const things = [], {mask} = eye.layers
-      scene.traverse(thing => { if (thing.isMesh && !thing.material.transparent && thing.renderOrder >= -9) things.push([thing,thing.visible,thing.frustumCulled,thing.layers.mask]) })
-      for (const [thing] of things) {
-        thing.visible = true
-        thing.frustumCulled = false
-        thing.layers.enable(others)
-      }
-      draw(eye,around,others)
-      renderer.setRenderTarget(null)
-      eye.layers.mask = mask
-      for (const [thing,visible,frustumCulled,layers] of things) {
-        Object.assign(thing,{visible,frustumCulled})
-        thing.layers.mask = layers
-      }
     },
     resize(width, height) { full.setSize(width,height); around.setSize(Math.ceil(width/2),Math.ceil(height/2)) },
     /* For whoever looks down at him from over there. */

@@ -29,7 +29,7 @@ export function eyes(scene, above, shutters, calm) {
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
   const steps = []
-  let shut = 0, closing = 0, wish = null, before = null, held = 0
+  let shut = 0, wish = false, changing = false, closing = false, light = 1, before = null
   // The ground around him, without its small bumps.
   const floor = ({x,z}) => (height(x-.8,z)+height(x+.8,z)+height(x,z-.8)+height(x,z+.8))/4
   const easing = (rate, dt) => 1-Math.exp(-rate*dt)
@@ -71,18 +71,34 @@ export function eyes(scene, above, shutters, calm) {
     known = true
     head.traverse(part => {
       if (!part.isMesh && !part.isSprite || part.userData.held) return
-      let kept = null
-      // WebGPU's renderer leaves it out by this. The other one has no way to.
+      let count = 0
+      // WebGPU's renderer leaves it out by this.
       part.unseen = camera
-      part.onBeforeRender = (_, scene, seen, shape, material) => {
-        if (seen !== camera) return
-        kept = [material.colorWrite,material.depthWrite]
-        material.colorWrite = material.depthWrite = false
-      }
-      part.onAfterRender = (_, scene, seen, shape, material) => {
-        if (seen === camera) [material.colorWrite,material.depthWrite] = kept
-      }
+      // None of its corners, and not no color: that would take the graphics card another shader.
+      part.onBeforeRender = (_, scene, seen, {drawRange}) => { if (seen === camera) { count = drawRange.count; drawRange.count = 0 } }
+      part.onAfterRender = (_, scene, seen, {drawRange}) => { if (seen === camera) drawRange.count = count }
     })
+  }
+
+  /* Until all is there the world just goes on as it was. Then the lids close and open in one go, and
+     whoever thinks better of it before that stays where they are. */
+  async function change() {
+    changing = true
+    shutters.lay(light)
+    if (wish) {
+      await api.prepare(true).catch(() => {})
+      await api.drawn(1)
+    }
+    if (wish !== on) {
+      closing = true
+      await shutters.close(light)
+      api.on = wish
+      await api.drawn(1)
+      shutters.open()
+      closing = false
+    }
+    changing = false
+    if (wish !== on) change()
   }
 
   const api = {
@@ -101,11 +117,26 @@ export function eyes(scene, above, shutters, calm) {
     },
     /* In or out with his lids closing over the change. */
     enter(value) {
-      wish = value === on ? null : value
-      if (wish && held !== null) { held = null; api.prepare().catch(() => {}).then(() => { held = 0 }) }
+      wish = value
+      if (!changing && wish !== on) change()
     },
-    /* Whatever has to be there before he can look out. His lids stay shut until it is. */
-    prepare:async () => {},
+    /* Whether his lids are on their way down, or shut. */
+    get closing() { return closing },
+    /* Whether somebody waits to be let in. */
+    get awaited() { return wish && !on && !closing },
+    /* Puts the camera where he would look from, to try it out, and says which way that is. */
+    borrow(head) {
+      head.localToWorld(camera.position.copy(lens))
+      head.getWorldQuaternion(camera.quaternion)
+      camera.aspect = innerWidth/innerHeight
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      return turned.setFromRotationMatrix(head.matrixWorld,'YXZ').y
+    },
+    /* Whatever has to be there before he can look out. `now` if somebody is waiting for it. */
+    prepare:async now => {},
+    /* Once this many more pictures are drawn, and really there. */
+    drawn:async count => {},
     /* Which way he looks, over the ground. Walking on means that way. */
     get facing() { return facing },
     /* Which way and how far up the visitor wants to look, for his head to follow. */
@@ -248,20 +279,13 @@ export function eyes(scene, above, shutters, calm) {
       above.update(dt,time)
     },
     /* His lids, last of all. */
-    over(dt, {time, asleep, light}) {
-      if (wish !== null) {
-        closing = Math.min(1,closing+dt/.17)
-        if (closing === 1 && !(wish && held === null)) { api.on = wish; wish = null; held = 4 }
-      // And over the first few pictures, which take the longest.
-      } else if (held > 0) held--
-      else closing = Math.max(0,closing-dt/.34)
+    over(dt, {time, asleep, light:much}) {
+      light = much
       // He blinks, but nobody notices their own. Only sleep closes them, all but a slit that goes
       // with his breath.
       const goal = asleep ? .9+.035*Math.sin(time*1.4) : 0
       shut += (goal-shut)*easing(asleep ? 1.6 : 6,dt)
-      const turn = closing*closing*(3-2*closing)
-      shutters.close(Math.max(on ? shut : 0,turn),light)
-      shutters.render()
+      shutters.rest(on && shut > .004 ? shut : 0)
     }
   }
   return api

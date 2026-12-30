@@ -338,6 +338,14 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
       mvPosition = modelViewMatrix*mvPosition;
       gl_Position = projectionMatrix*mvPosition;`)
   }
+  inside.also({shade:Object.create(leaves,{material:{value:stirred}}), once(renderer, paint) {
+    if (renderer.ahead) return
+    leaves.customDepthMaterial = stirred
+    // A phone only does the shadows every other time.
+    paint()
+    paint()
+    leaves.customDepthMaterial = undefined
+  }})
   let among = false
   const stirring = {value:0}
   const closer = () => {
@@ -437,6 +445,11 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid}),
     caps)
   finer.push([toadstools,toadstools.geometry,toadstool()])
+  for (const [thing,plain,own] of finer) inside.also({once(renderer, paint, draw) {
+    thing.geometry = own
+    draw(thing)
+    thing.geometry = plain
+  }})
 
   // Every fallen leaf, whether it is on the ground, in the air, or on a robot.
   const carpet = coarse ? 260 : 460
