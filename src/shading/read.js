@@ -1,5 +1,5 @@
-import { DepthTexture, LessEqualCompare, Matrix4, RenderTarget, Texture, Vector2, Vector3, Vector4 } from 'three/webgpu'
-import { Fn, clamp, cos, dot, float, floor, fract, int, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, select, sin, step, texture, textureSize, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { DepthTexture, LessEqualCompare, Matrix4, Texture, Vector2, Vector3, Vector4 } from 'three/webgpu'
+import { Fn, clamp, cos, dot, float, floor, fract, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, sin, step, texture, uniform, uniformArray, uniformTexture, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { byHand } from '../drawing/shadows.js'
 
 /*
@@ -22,12 +22,9 @@ const none = new Texture(), noShade = new DepthTexture(1,1)
 noShade.compareFunction = byHand ? null : LessEqualCompare
 // Or it is never sent, and nothing that asks for shade can be drawn before the first shadows are.
 noShade.needsUpdate = true
-// WebGPU would think it has as many samples as whatever is being drawn just then.
-noShade.renderTarget = new RenderTarget(1,1)
-export const map = once(slot => tied(texture(none),slot,none))
-/* While the shadows themselves are drawn there is none to look at, and WebGPU will not have it. */
-export const casting = {on:false}
-export const shadeMap = once(slot => tied(texture(noShade),{get value() { return casting.on ? null : slot.value }},noShade))
+// Never merged: two that are both empty when the shader is built would stay one picture for good.
+export const map = once(slot => tied(uniformTexture(none),slot,none))
+export const shadeMap = once(slot => tied(texture(noShade),slot,noShade))
 export const many = once((slot, type) => uniformArray(slot.value,slot.value[0].isColor ? 'color' : type).setGroup(renderGroup))
 /* What `make` gives back for these slots, made only once for the same ones. */
 export const kept = (names, make) => {
