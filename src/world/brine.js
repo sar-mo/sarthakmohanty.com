@@ -1,7 +1,7 @@
 import { NodeMaterial } from 'three/webgpu'
 import { Discard, Fn, If, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, floor, fwidth, length, mat2, max, min, mix, normalize, positionGeometry, pow, reflect, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { field } from '../drawing/stencil.js'
-import { dice } from '../shading/dice.js'
+import { dice, soft } from '../shading/dice.js'
 import { dimplesAt } from '../shading/drops.js'
 import { foamOnSea } from '../shading/foam.js'
 import { flat, fogging } from '../shading/fog.js'
@@ -32,11 +32,17 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
     const y = max(flood.add(tide).add(wave.x).add(swell.x.mul(.62)).add(surge.x.mul(smoothstep(0,.8,s))),max(bed,fresh).add(film)).toVar()
     spot.assign(p)
     deep.assign(y.sub(mix(max(bed,fresh),bed,smoothstep(.2,2.4,s))))
+    // Where there is air in it the foam heaves.
+    const q = onStrip(p).toVar(), heave = float(0).toVar()
+    If(inStrip(q),() => {
+      const stirred = see(shoreMap,q).z.mul(smoothstep(.1,.7,see(printMap,q).z)).toVar()
+      If(stirred.greaterThan(.05),() => { heave.assign(soft(p.mul(1.5).add(vec2(seaTime.mul(.9),0))).mul(soft(p.mul(1.1).sub(vec2(0,seaTime.mul(.7))))).mul(.2).add(.02).mul(stirred)) })
+    })
     // Crests lean the way they are going.
     const lean = max(0,wave.x).toVar()
     p.x.addAssign(lean.mul(lean.mul(.75).mul(smoothstep(3,7,s).oneMinus()).mul(smoothstep(1.2,3,s)).add(.3)).mul(smoothstep(0,1.2,s)))
     p.addAssign(swell.yz.mul(.6))
-    at.assign(vec3(p.x,y,p.y))
+    at.assign(vec3(p.x,y.add(heave),p.y))
     const seen = cameraViewMatrix.mul(vec4(at,1)).toVar()
     fogDepth.assign(seen.z.negate())
     return cameraProjectionMatrix.mul(seen)
@@ -179,10 +185,10 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
     glint.mulAssign(glint)
 
     // Foam rides on top, sliding up the sand with the sheet it lies on.
-    const froth = memory.z.toVar(), ride = vec2(spot).toVar(), air = float(0).toVar()
-    If(within,() => { const {y, z} = see(printMap,q).toVar(); ride.x.subAssign(y); air.assign(z) })
+    const froth = memory.z.toVar(), ride = vec2(spot).toVar(), air = float(0).toVar(), drawn = float(0).toVar()
+    If(within,() => { const {y, z, w} = see(printMap,q).toVar(); ride.x.subAssign(y); air.assign(z); drawn.assign(w) })
     const form = min(0,roller.y).mul(1.5).add(.82).add(min(.2,max(0,roller.x.sub(.25))).mul(.5)).toVar()
-    const raft = foamOnSea(spot,s,edge,froth,air,crest,seaTime,ride,form).toVar(), dab = raft.x, tone = raft.y
+    const raft = foamOnSea(spot,s,edge,froth,air,crest,seaTime,ride,form,drawn).toVar(), dab = raft.x, tone = raft.y
     // Too far off to draw one by one, they run together into a paler sea and do not flicker.
     const grain = smoothstep(.05,.22,length(fwidth(spot))).toVar()
     dab.assign(mix(dab,smoothstep(.1,.9,raft.w).mul(.75),grain))

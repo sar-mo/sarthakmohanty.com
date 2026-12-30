@@ -73,7 +73,11 @@ function remembering(slots, {strip, cell, wide, tall}) {
     foam.assign(max(0,min(1,foam.mul(exp(dt.mul(closing.mul(.6).sub(select(covered,going,.5)))))).sub(dt.mul(.05))))
     // A wave that goes over takes air down with it, which comes up for a while after it has gone by.
     const air = see(marks,from).z.mul(exp(dt.mul(-1.1))).toVar()
+    // Squeezed together, by a wave that meets one running back or catches up with one, it boils up again.
+    air.assign(min(1,air.add(max(0,closing).mul(foam).mul(dt).mul(1.4))))
     foam.addAssign(air.mul(dt).mul(.5).mul(sub(1,foam)))
+    // Running back draws it out, and running up pushes it together again.
+    const drawn = clamp(see(marks,from).w.add(select(covered,max(0,move.negate()).mul(1.1).sub(max(0,move).mul(.8)).sub(.12),0).mul(sub(1,smoothstep(1.6,3.4,s))).mul(dt)),0,1).toVar()
     const patchy = mul(.5,sin(z.mul(1.3).add(wave.z.mul(9)).add(mul(.8,sin(z.mul(.53)))))).mul(sin(z.mul(.71).sub(wave.z.mul(5)))).add(.5).toVar()
     const broken = sub(1,smoothstep(1.7,3.3,s)).mul(smoothstep(.05,.4,wave.z)).mul(smoothstep(0,.12,wave.y)).mul(exp(wave.y.negate().mul(1.5))).toVar()
     foam.assign(max(foam,broken.mul(mix(.5,1,patchy)).mul(select(covered,1,0))))
@@ -82,6 +86,7 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const falling = smoothstep(-.015,.015,wave.x.sub(mix(.17,.37,smoothstep(1.6,4.4,s.add(patchy))))).mul(smoothstep(.1,.5,s)).toVar()
     foam.assign(max(foam,falling))
     air.assign(max(air,falling))
+    drawn.mulAssign(sub(1,falling))
     foam.assign(max(foam,smoothstep(.8,1.5,steep).mul(smoothstep(.1,.25,surge.x)).mul(smoothstep(0,.6,s)).mul(mix(.25,.6,patchy))))
     const front = select(covered,exp(over.negate().mul(2.6)),0).toVar()
     foam.assign(max(foam,front.mul(select(move.greaterThan(0),mix(.62,1,patchy).mul(smoothstep(.1,.7,move)),0))))
@@ -126,7 +131,7 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const wide_ = across.mul(4), long = along_.mul(4)
     come.assign(mix(come,travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),min(.2,dt.mul(6)).mul(smoothstep(.3,1,over))))
     come.mulAssign(exp(dt.negate().mul(sub(1,smoothstep(0,.06,foam)).mul(2.5).add(.1).add(mul(.9,smoothstep(.8,1,foam)).mul(smoothstep(1,2,s))))))
-    return [vec4(level,rise,foam,wet),vec4(print,come,air,1)]
+    return [vec4(level,rise,foam,wet),vec4(print,come,air,drawn)]
   }
 }
 

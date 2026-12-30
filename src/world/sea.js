@@ -9,6 +9,7 @@ import { combers } from './combers.js'
 import { inside } from '../drawing/inside.js'
 import { picture } from '../drawing/picture.js'
 import { pressed, splashing } from './splash.js'
+import { spraying } from './spray.js'
 import { rows } from '../drawing/rows.js'
 import { brineMaterial } from './brine.js'
 import { strand } from './strand.js'
@@ -137,7 +138,14 @@ export function sea(scene, sky, shore, sparks, coarse, renderer) {
   // Never the same waves to begin with.
   let time = 40+Math.random()*600
   combers.follow(time)
-  const splash = splashing(sparks,shade)
+  const splash = splashing(sparks,shade), spray = spraying(sparks,shade)
+  const place = (s, z) => ({x:waterline(z)-s, y:tide+flood.value})
+  function risen(s, z) {
+    const high = breaker(s,z,time)
+    if (!surge.awake) return high
+    const {x} = place(s,z)
+    return high*(1-surge.gap(x,z))+surge.at(x,z)
+  }
   const drops = (x, z, amount, out, up) => splash.burst(x,height(x,z)+Math.max(.03,water(x,z,time)),z,amount,out,up)
   const landed = sparks.landed
   sparks.landed = (x,z) => { landed(x,z); if (water(x,z,time) > .01) shore.push(x,z,.09,.5) }
@@ -244,6 +252,7 @@ export function sea(scene, sky, shore, sparks, coarse, renderer) {
       }
 
       splash.update(dt,shore.push)
+      spray.update(dt,along,{risen,place,push:shore.push})
       waded = 0
       feet.forEach((foot,i) => {
         const {x,y,z,up,going} = foot, s = offshore(x,z), stand = shore.stands[i]
