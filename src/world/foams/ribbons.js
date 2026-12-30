@@ -1,3 +1,4 @@
+import { growRibbons } from './stranded.js'
 import { tide, tideShader } from './tide.js'
 
 /*
@@ -66,5 +67,5 @@ export const ribbons = {
     return strandAt(brookFoam,onCourse(way),courseMetre,sunny,vec2(0.,way.x+time*.45),.5);
   }
   `,
-  makes:world => tide(world,life)
+  makes:world => tide(world,life,growRibbons)
 }

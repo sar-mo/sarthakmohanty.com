@@ -3,6 +3,8 @@ import { coastShader, falls, flood, floodShader, run, streamShader } from '../te
 import { shoreShader } from '../shore.js'
 import { surge, surgeShader } from '../surge.js'
 import { wake } from '../streambed.js'
+import { growing } from './growing.js'
+import { course, strip } from './measures.js'
 import { spray } from './spray.js'
 
 /*
@@ -10,7 +12,6 @@ import { spray } from './spray.js'
  * moment ago: the water carries it, and whichever foam was chosen says how it is born and
  * how it grows old. It is measured from the water's edge out, and along the coast.
  */
-export const strip = {from:-6.6, to:9.4, along:48}
 const rows = 320, most = 14
 
 // Both kinds of water answer to `ask`, so one foam can live on either.
@@ -83,7 +84,6 @@ const water = `
 `
 
 // The stream, straightened out: s is along it and z across, from the middle.
-export const course = {from:-22, to:34, wide:3.1}
 const running = `
   uniform sampler2D wakeMap, cloudMap;
   uniform float clock, brim;
@@ -131,8 +131,9 @@ const running = `
   }
 `
 
-/* Two pictures that take turns, each drawn from the other. Only the part in use is drawn. */
-export function tank(wide, tall, fragmentShader, uniforms) {
+/* Two pictures that take turns, each drawn from the other. Only the part in use is drawn. `made`
+   is the shader, or a whole material. */
+export function tank(wide, tall, made, uniforms) {
   const page = () => {
     const target = new THREE.WebGLRenderTarget(wide,tall,{type:THREE.HalfFloatType,depthBuffer:false})
     target.texture.minFilter = target.texture.magFilter = THREE.LinearFilter
@@ -140,10 +141,10 @@ export function tank(wide, tall, fragmentShader, uniforms) {
     return target
   }
   let old = page(), fresh = page(), empty = true
-  const material = new THREE.ShaderMaterial({
+  const material = made.isMaterial ? made : new THREE.ShaderMaterial({
     depthTest:false, depthWrite:false, glslVersion:THREE.GLSL3, uniforms,
     vertexShader:'out vec2 at; void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }',
-    fragmentShader
+    fragmentShader:made
   })
   const scene = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1,1,1,-1,0,1)
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2),material)
@@ -158,7 +159,8 @@ export function tank(wide, tall, fragmentShader, uniforms) {
       renderer.shadowMap.autoUpdate = false
       if (empty) for (const page of [old,fresh]) { page.scissor.set(0,0,wide,tall); renderer.setRenderTarget(page); renderer.clear() }
       empty = false
-      for (const page of [old,fresh]) page.scissor.set(x,y,w,h)
+      // The other renderer counts from the top.
+      for (const page of [old,fresh]) page.scissor.set(x,renderer.isWebGPURenderer ? tall-y-h : y,w,h)
       uniforms.was.value = old.texture
       renderer.setRenderTarget(fresh)
       renderer.render(scene,flat)
@@ -169,8 +171,10 @@ export function tank(wide, tall, fragmentShader, uniforms) {
   }
 }
 
-/* The strip itself, and the stream. `life` is the shader that says what becomes of each spot. */
-export function tide({sea, shore, brook, clock, sky, sparks, coarse}, life, cell = coarse ? .06 : .042) {
+/* The strip itself, and the stream. `life` is the shader that says what becomes of each spot, and
+   `grow` the same made of nodes. */
+export function tide({renderer, sea, shore, brook, clock, sky, sparks, coarse}, life, grow, cell = coarse ? .06 : .042) {
+  const inNodes = renderer?.isWebGPURenderer || new URLSearchParams(location.search).get('tsl') === ''
   const shader = (water, wide, tall, span, cell, fine) => `
     layout(location = 0) out vec4 now;
     in vec2 at;
@@ -187,12 +191,13 @@ export function tide({sea, shore, brook, clock, sky, sparks, coarse}, life, cell
   const data = new Uint16Array(rows*4), edges = new THREE.DataTexture(data,1,rows,THREE.RGBAFormat,THREE.HalfFloatType)
   edges.minFilter = edges.magFilter = THREE.LinearFilter
   const uniforms = {seaTime:{value:0}, flood, ...surge.uniforms, was:{value:null}, edges:{value:edges}, dt:{value:0}, pop:{value:0}, stands:{value:shore.stands}}
-  const pool = tank(wide,tall,shader(water,wide,tall,[strip.to-strip.from,strip.along*2],cell,1),uniforms)
+  const make = (kind, sums, uniforms, wide, tall, span, cell, fine) => tank(wide,tall,inNodes ? growing(kind,grow,uniforms,{wide,tall,span,cell,fine}) : shader(sums,wide,tall,span,cell,fine),uniforms)
+  const pool = make('sea',water,uniforms,wide,tall,[strip.to-strip.from,strip.along*2],cell,1)
 
   const small = coarse ? .045 : .032, long = Math.round((course.to-course.from)/small), across = Math.round(course.wide*2/small)
   const {wakeMap, bores} = brook.uniforms
   const runs = {clock:{value:0}, wakeMap, bores, cloudMap:sky.cloudMap, brim:sky.brim, was:{value:null}, dt:{value:0}, pop:{value:0}}
-  const bed = tank(long,across,shader(running,long,across,[course.to-course.from,course.wide*2],small,.5),runs)
+  const bed = make('stream',running,runs,long,across,[course.to-course.from,course.wide*2],small,.5)
 
   const throws = spray({sparks,sky}), before = new Float32Array(rows).fill(NaN), half = THREE.DataUtils.toHalfFloat
   let far = 0, last = -99, seen = -99

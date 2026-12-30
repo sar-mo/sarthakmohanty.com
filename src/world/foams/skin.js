@@ -1,3 +1,4 @@
+import { growSkin } from './skinned.js'
 import { tide, tideShader } from './tide.js'
 
 /*
@@ -107,5 +108,5 @@ export const skin = {
     return skinAt(brookFoam,onCourse(way),courseMetre,sunny,way.x+time*.45,.5,0.);
   }
   `,
-  makes:world => tide(world,life)
+  makes:world => tide(world,life,growSkin)
 }
