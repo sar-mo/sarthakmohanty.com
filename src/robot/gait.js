@@ -192,16 +192,17 @@ export function gait(scene, model, footing) {
         footing?.(slip.copy(leg.target).addScaledVector(velocity, lead), position, pose.long)
         return Math.hypot(slip.x - leg.ankle.position.x, slip.z - leg.ankle.position.z)
       }
-      const a = Math.max(error(legs[0]), error(legs[1]))
-      const b = Math.max(error(legs[2]), error(legs[3]))
+      const off = legs.map(error)
+      const a = Math.max(off[0], off[1])
+      const b = Math.max(off[2], off[3])
       let stepping = []
       if (Math.max(a,b) > radius) {
         pair = a > b ? 0 : 1
         stepping = legs.slice(pair * 2, pair * 2 + 2).filter(leg => leg !== paw)
       } else if (pose.fuss || standing > .9) {
         // Shuffle one foot at a time while settling into a spot.
-        const worst = legs.reduce((a,b) => error(a) > error(b) ? a : b)
-        if (error(worst) > (calm ? .07 : .34)) stepping = [worst]
+        const worst = Math.max(...off)
+        if (worst > (calm ? .07 : .34)) stepping = [legs[off.lastIndexOf(worst)]]
       }
       if (stepping.length) {
         for (const leg of stepping) {
