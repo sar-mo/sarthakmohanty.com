@@ -1,14 +1,17 @@
 // The foams that live on the water: their simulation in GLSL by WebGLRenderer against nodes, by `how`: handler, webgl or webgpu.
 import * as THREE from 'three'
-import { WebGPURenderer } from 'three/webgpu'
-import { float } from 'three/tsl'
+import { NodeMaterial, WebGPURenderer } from 'three/webgpu'
+import { Fn, float, positionGeometry, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { Nodes } from '/src/drawing/nodes.js'
+import { froth } from '/src/shading/froth.js'
+import { live } from '/src/shading/read.js'
+import { foams } from '/src/world/foam.js'
 import { life as ribbonLife } from '/src/world/foams/ribbons.js'
 import { life as skinLife } from '/src/world/foams/skin.js'
 import { growRibbons } from '/src/shading/foams/ribbons.js'
 import { growSkin } from '/src/shading/foams/skin.js'
 import { tide } from '/src/world/foams/tide.js'
-import { flood } from '/src/world/terrain.js'
+import { coastShader, flood, floodShader } from '/src/world/terrain.js'
 import { surge } from '/src/world/surge.js'
 
 const from = THREE.DataUtils.fromHalfFloat, wrong = [], mid = a => +[...a].sort((x, y) => x-y)[a.length>>1].toFixed(3)
@@ -80,5 +83,25 @@ export async function run(kind, how, {coarse = false, still = false, time = fals
   surge.strike?.({x:-23,z:-1},{x:0,z:1},0,9,sea.time)
   for (let i = 0; i < 199; i++) both()
   out.after_200_more = await look()
+  // What is seen of it: 8 by 8 m of the sea, the sand (all laid dry), and the stream, each with its own maps.
+  const common = 'float dice(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); } float soft(vec2 p) { vec2 a = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(dice(a),dice(a+vec2(1.,0.)),f.x),mix(dice(a+vec2(0.,1.)),dice(a+1.),f.x),f.y); }'
+  const slots = one => ({foamMap:{value:one.map},brookFoam:{value:one.runs},flood,...surge.uniforms})
+  const parts = {
+    sea:['foamOnSea(vec2(-20.,p.y),p.x,.6,.5,vec3(.2,2.5,.5),7.,vec2(.6,.8))',(f, p) => f.foamOnSea(vec2(-20,p.y),p.x,float(.6),float(.5),vec3(.2,2.5,.5),float(7),vec2(.6,.8))],
+    sand:['vec3(foamOnSand(vec2(-20.-p.x,p.y),1.),0.)',(f, p) => vec3(f.foamOnSand(vec2(float(-20).sub(p.x),p.y),float(1)),0)],
+    stream:['foamOnBrook(vec2(p.x-10.,p.y*.4),.5,7.,vec2(.6,.8))',(f, p) => f.foamOnBrook(vec2(p.x.sub(10),p.y.mul(.4)),float(.5),float(7),vec2(.6,.8))]
+  }
+  out.seen = {}
+  for (const [name,[glsl,node]] of Object.entries(parts)) {
+    const w = 512, target = () => new THREE.WebGLRenderTarget(w,w,{type:THREE.HalfFloatType,depthBuffer:false}), a = target(), b = target(), stage = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1,1,1,-1,0,1)
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:slots(old),vertexShader:'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }',fragmentShader:`varying vec2 at;\n${coastShader}\n${floodShader}\n${common}\n${foams[kind].shader}\nvoid main() { vec2 p = at*8.-vec2(1.,3.); gl_FragColor = vec4(${glsl},1.); }`}))
+    quad.frustumCulled = false; stage.add(quad)
+    G.setRenderTarget(a); G.render(stage,eye); G.setRenderTarget(null)
+    quad.material = Object.assign(new NodeMaterial(),{fog:false,vertexNode:vec4(positionGeometry.xy,0,1)})
+    quad.material.fragmentNode = Fn(() => { const p = uv().mul(8).sub(vec2(1,3)).toVar(); return vec4(node(froth(kind,slots(now)),p),1) })()
+    R.setRenderTarget(b); R.render(stage,eye); R.setRenderTarget(null)
+    const [x,y] = [glRead(G,a.texture),await take(b.texture)], c = compare(x,y)
+    out.seen[name] = {there:c.much,tone:c.age,shade:c.strand}
+  }
   return {...out,cells:[old.map.renderTarget.width+'x'+old.map.renderTarget.height,old.runs.renderTarget.width+'x'+old.runs.renderTarget.height],surging:surge.uniforms.surging.value,gl:[G.getContext().getError(),how === 'handler' ? R.getContext().getError() : 0],wrong:[wrong.length,...new Set(wrong)].slice(0,3)}
 }
