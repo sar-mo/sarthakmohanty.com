@@ -248,6 +248,7 @@ nameToggle()
 const panel = panels({eyes, prepare:() => { if (shown > 3) eyes.prepare().catch(() => {}) }, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind,
   // Nothing else goes on meanwhile, or it would be measured too, and the detail would go down.
   async measure(told) {
+    if (shown < 4) throw new Error('still loading')
     const {prices} = await import('./interface/prices.js')
     renderer.setAnimationLoop(null)
     try { return await prices({renderer,scene,post,told,draw}) } finally { renderer.setAnimationLoop(frame) }

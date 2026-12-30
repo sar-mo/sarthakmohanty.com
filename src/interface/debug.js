@@ -115,6 +115,9 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
   button('.prices','measure',async made => {
     if (made.disabled) return
     made.disabled = true
+    // What cost most comes first, and that may have changed since the last time.
+    for (const label of find('.bill').querySelectorAll('dt')) delete values[label.textContent]
+    find('.bill').replaceChildren()
     try {
       const {whole,script,parts,gpu} = await measure(share => { made.textContent = `${share}%` })
       const ms = value => `${value.toFixed(2)} ms`

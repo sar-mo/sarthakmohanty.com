@@ -3,6 +3,8 @@
  * with a part and without it, taking turns, and the difference is what that part costs. Parts hide
  * behind one another, so they need not add up. Only `#debug` asks for it.
  */
+import { within } from '../drawing/ready.js'
+
 const times = 8, turns = 11
 const middle = list => list.sort((a,b) => a-b)[list.length >> 1]
 
@@ -61,7 +63,7 @@ export async function prices({renderer, scene, post, draw, told}) {
       await new Promise(next => setTimeout(next))
     }
   } finally { renderer.render = render }
-  const adapter = await navigator.gpu?.requestAdapter().catch(() => null)
+  const adapter = await within(Promise.resolve(navigator.gpu?.requestAdapter()).catch(() => null),2)
   return {
     whole:middle(whole),
     script:middle(script),
