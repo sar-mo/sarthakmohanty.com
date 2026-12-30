@@ -215,11 +215,10 @@ export function meadow({before, between, blink, body, clocks, dab, during, ease,
       intent.fuss = true
       intent.nod = -.35
       const way = either(1)
-      for (let i = 0; i < 2; i++) {
-        intent.face = intent.yaw = facing+way*(i+1)*Math.PI
-        intent.height = -.08-.08*i
-        yield* rest(.6)
-      }
+      yield* ease(1.3,k => {
+        intent.face = intent.yaw = facing+way*k*2*Math.PI
+        intent.height = -.16*k
+      })
       intent.nod = null
       intent.face = intent.yaw = facing
       yield* rest(.2)
