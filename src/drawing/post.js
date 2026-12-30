@@ -455,8 +455,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       own.resize(width,height)
       for (const glow of glows) glow.setSize(Math.ceil(width/2),Math.ceil(height/2))
     },
-    /* Through somebody else's eyes, if there is a second camera. */
-    render(time, focus, {eye} = {}) {
+    /* Through somebody else's eyes, if there is a second camera. `dim` while what is only for those is not there yet. */
+    render(time, focus, {eye, dim = false} = {}) {
       shared.clock.value = time
       shared.centre.value.copy(focus)
       const slide = enlarge.uniforms.slide.value.set(0,0)
@@ -485,8 +485,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       // Everything is where it is for all of these, so that is worked out once and not for each.
       scene.updateMatrixWorld()
       scene.matrixWorldAutoUpdate = false
-      if (eye) own.within(eye,time)
-      else own.from(camera,time)
+      if (eye && !dim) own.within(eye,time)
+      else if (!eye) own.from(camera,time)
       renderer.setRenderTarget(frame)
       // The shadows are a third of all there is to draw. On a phone they are made every other time.
       renderer.shadowMap.autoUpdate = !coarse || !shaded || inwards !== !!eye

@@ -4,8 +4,8 @@ import { within } from './ready.js'
 /*
  * All that is only drawn for whoever looks out of his own eyes. What a shader does for that stands
  * in `#ifdef INSIDE`, and is not in the program at all while somebody looks on from above. Things
- * that are only there for him join the world once somebody may ask for him. Nobody is let in until
- * the graphics card has built all of it; see eyes.js.
+ * that are only there for him join the world once somebody may ask for him. Until the
+ * graphics card has built all of it he only sees a blur; see eyes.js.
  */
 const worn = new Set(), waiting = [], unmade = [], brought = new Set()
 // A layer for drawing one thing by itself, and the one he is on, see twin.js.
@@ -110,10 +110,14 @@ export const inside = {
       const pieces = [...views.values()].map(thing => () => draw(thing)), rest = [...waters.values()].map(thing => () => draw(thing,post.own.around))
       pieces.push(...passes.map(material => () => pass(material)),...more.map(({once}) => () => once(renderer,paint,draw)))
       if (renderer.ahead) {
-        const all = []
+        const all = [], busy = new Set()
         for (const piece of [...pieces,...rest]) {
-          all.push(renderer.ahead(piece).then(() => { ready += .9/(pieces.length+rest.length) }))
+          const one = renderer.ahead(piece).then(() => { ready += .9/(pieces.length+rest.length); busy.delete(one) })
+          all.push(one)
+          busy.add(one)
           await turn()
+          // With too many of them on its hands the card has no time left for the picture.
+          while (busy.size > 3) await Promise.race(busy)
         }
         await within(Promise.all(all),20)
       } else {
@@ -126,6 +130,11 @@ export const inside = {
         for (const thing of views.values()) {
           dressed(thing.material,() => compile(thing,camera,scene,post.frame))
           await turn()
+        }
+        // Mostly the same ones again for the water, but not all of them.
+        for (const [i,thing] of [...waters.values()].entries()) {
+          dressed(thing.material,() => compile(thing,camera,scene,post.own.around))
+          if (i%4 === 3) await turn()
         }
         // What is done to the whole picture has no light on it and no fog.
         for (const material of passes) {

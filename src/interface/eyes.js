@@ -29,7 +29,9 @@ export function eyes(scene, above, shutters, calm) {
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
   const steps = []
-  let shut = 0, wish = false, changing = false, closing = false, waiting = false, back = null, light = 1, before = null
+  let shut = 0, wish = false, changing = false, closing = false, back = null, light = 1, before = null
+  // Whether his sight is still being made, how blurred it is, and whether his lids keep still.
+  let drowsy = false, blurred = 0, held = false
   // The ground around him, without its small bumps.
   const floor = ({x,z}) => (height(x-.8,z)+height(x+.8,z)+height(x,z-.8)+height(x,z+.8))/4
   const easing = (rate, dt) => 1-Math.exp(-rate*dt)
@@ -80,25 +82,32 @@ export function eyes(scene, above, shutters, calm) {
     })
   }
 
-  /* The lids close over it at once. If not all is there yet they stay shut, and say how far it is.
-     Whoever thinks better of it meanwhile is let out again. */
+  /* The lids close over it at once. If not all is there yet he comes to slowly: he sees what there is,
+     as a blur that clears the more of it is made, and one more blink brings the rest. Whoever thinks
+     better of it meanwhile is let out again. */
   async function change() {
+    const blink = async (value, dim) => {
+      closing = true
+      await shutters.close(light)
+      closing = false
+      drowsy = dim
+      if (dim) { shut = .45; blurred = 1; held = true }
+      api.on = value
+      await api.drawn(1)
+    }
     changing = true
     shutters.lay(light)
-    closing = true
-    await shutters.close(light)
-    closing = false
-    if (wish) {
-      const made = api.prepare(true).catch(() => {})
-      waiting = api.made() < 1
-      if (waiting) await Promise.race([made,new Promise(done => { back = done })])
-      waiting = false
-      shutters.say(null)
+    let made = !wish || api.made() === 1
+    if (!made) {
+      await blink(true,true)
+      const all = api.prepare(true).catch(() => {}).then(() => { made = true })
+      await shutters.open()
+      held = false
+      while (wish && !made) await Promise.race([all,new Promise(done => { back = done })])
       // The rest of it can take its time again.
-      if (!wish) api.prepare(false).catch(() => {})
+      if (!made) api.prepare(false).catch(() => {})
     }
-    api.on = wish
-    await api.drawn(1)
+    await blink(wish && made,false)
     shutters.open()
     changing = false
     if (wish !== on) change()
@@ -126,8 +135,8 @@ export function eyes(scene, above, shutters, calm) {
     },
     /* Whether his lids are on their way down. */
     get closing() { return closing },
-    /* Whether somebody waits behind them, and sees nothing else. */
-    get waiting() { return waiting },
+    /* Whether he only sees what can be seen from above as well. */
+    get drowsy() { return drowsy },
     /* Puts the camera where he would look from, to try it out, and says which way that is. */
     borrow(head) {
       head.localToWorld(camera.position.copy(lens))
@@ -286,11 +295,11 @@ export function eyes(scene, above, shutters, calm) {
     /* His lids, last of all. */
     over(dt, {time, asleep, light:much}) {
       light = much
-      // The last tenth is one look at all of it, and done at once.
-      if (waiting) shutters.say(api.made()/.9)
       // He blinks, but nobody notices their own. Only sleep closes them, all but a slit that goes
       // with his breath.
-      const goal = asleep ? .9+.035*Math.sin(time*1.4) : 0
+      const left = on && drowsy ? 1-Math.min(1,api.made()/.9) : 0, goal = asleep ? .9+.035*Math.sin(time*1.4) : held ? shut : .45*left
+      blurred += ((on ? drowsy ? .3+.7*left : 0 : 0)-blurred)*easing(drowsy ? 5 : 6,dt)
+      shutters.blur(on ? blurred : 0)
       shut += (goal-shut)*easing(asleep ? 1.6 : 6,dt)
       shutters.rest(on && shut > .004 ? shut : 0)
     }

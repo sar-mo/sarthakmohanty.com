@@ -312,7 +312,7 @@ function eyeAt() {
   return {...eye, across:{x:side.x-eye.x, y:side.y-eye.y}, down:{x:low.x-eye.x, y:low.y-eye.y}}
 }
 // How long the shore has been waiting for its turn.
-const draw = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
+const draw = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, dim:eyes.drowsy})
 let ebb = 0
 // The whole coast near him, and whether any of it is in front of his eyes.
 const strand = new THREE.Box3(), inFront = new THREE.Frustum(), through = new THREE.Matrix4()
@@ -392,7 +392,7 @@ function frame(now) {
   sparks.scale.value = glowing.scale.value = drops.scale.value = eyes.on ? eyes.grain(watcher) : watcher.grain*glanced
   // From further back there is sea in the picture sooner.
   adrift.always = sea.always = eyes.on || watcher.wide/glanced > 1.05
-  distance.visible = sea.far = eyes.on
+  distance.visible = sea.far = eyes.on && !eyes.drowsy
   light.update(dt,time,focus,eyes.on ? eyes.facing : null,camera)
   if (light.night > .5 !== dark) { document.body.classList.toggle('night',dark = light.night > .5); nameToggle() }
   camera.updateMatrixWorld()
@@ -412,7 +412,7 @@ function frame(now) {
     const crane = ['hatch','chick'].includes(mind.activity) && robot.pacing < .6 ? .45 : 0
     eyes.update(dt,time,{head, at:player, driven, feet:feet(), pace:robot.pacing, going:robot.going, room:robot.room, down, crane, shaking:wetness.shaking})
   }
-  nearing.look(eyes.on && head ? eyes.camera : null,dt)
+  nearing.look(eyes.on && !eyes.drowsy && head ? eyes.camera : null,dt)
   fit(eyes.on && head ? eyes.camera.position : null)
   fire.update(dt,head,firing && driven,eyes.on ? eyes.camera : null)
   // The hum of it winding up lifts every head for a moment before the shot.
@@ -454,7 +454,7 @@ function frame(now) {
   }
   foam.brook(renderer,dt,focus,eyes.on ? 16 : camera.right/Math.min(1,glance.zoom)+3)
   spots.update(dt)
-  if (!eyes.waiting) draw()
+  draw()
   eyes.over(dt,{time, asleep:!!mind?.asleep, light:1-.6*light.night})
   drawn?.()
   // The first few pictures are still for the graphics card to catch its breath.
@@ -469,7 +469,7 @@ function frame(now) {
 const ready = readying({renderer,scene,camera,post,portrait,aside:shore})
 eyes.prepare = now => inside.build({renderer,scene,camera:eyes.camera,post,now,quiet:() => !driven && !eyes.closing, paint:draw, last() {
   // Once all of it, painted over before anybody sees it.
-  if (eyes.on || !head) return
+  if (eyes.on && !eyes.drowsy || !head) return
   const near = facing => { light.update(.001,time,focus,facing,camera); oak.update(.001,time,player,head,gusts,walk.feet) }
   const facing = eyes.borrow(head)
   nearing.look(eyes.camera,.016)
