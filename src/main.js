@@ -26,7 +26,7 @@ import { afar } from './plants/afar.js'
 import { dandelions } from './plants/dandelions.js'
 import { grass } from './plants/grass.js'
 import { meadow } from './plants/meadow.js'
-import { post as roundPost, rockCollision } from './world/solids.js'
+import { rockCollision } from './world/solids.js'
 import { nearing } from './plants/near.js'
 import { picture } from './drawing/picture.js'
 import { pads, tree } from './plants/tree.js'
@@ -178,21 +178,11 @@ const spots = spotting({eye:() => eyes.on ? eyes.camera : camera, canvas:rendere
   away:() => door.open, click:at => listen.tiny('shutter',at,1)})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
-  player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, overhead:oak.boughs, ignore:plank.core, edge, sparks, watcher,
+  player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, overhead:oak.boughs, edge, sparks, watcher,
   onEdge(point) { mind.bonk(point); eyes.knock(direction.x,direction.z,1); listen.say('startled',player,4) },
   onCollide(thing, force) {
     eyes.knock(direction.x,direction.z,force)
-    if (thing === oak.obstacle) oak.bump(direction.x,direction.z,.45+.75*force)
-    else if (thing === wild?.kinds.garden?.scarecrow?.obstacle) {
-      // Light, and only tied on: round he goes, away from the shoulder.
-      const {at,knock} = wild.kinds.garden.scarecrow
-      const side = direction.x*(player.z-at.z)-direction.z*(player.x-at.x)
-      knock((side < 0 ? -1 : 1)*(3+7*force))
-      listen.creak(at)
-    } else {
-      if (thing === buried.board.obstacle) buried.board.knock(direction.x,direction.z,1.4+2.6*force)
-      listen.knock(force,thing.center)
-    }
+    if (!thing.bumped?.(direction,force,player)) listen.knock(force,thing.center)
     // Everyone nearby feels it, and whoever is sitting up there more than most.
     life.startle(thing.center,3+5*force,'thump',.3+.6*force)
     if (force > .5) watcher.jolt(.22*force,direction.x*.08,direction.z*.08)
@@ -214,9 +204,8 @@ const arrival = loadRobot().then(made => {
   post.own.of(him,walk.limbs,head)
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
-  // On its own it walks around its pile, though a driver can plow through.
   mind = alive({
-    robot:him, head, jaw, player, view, yaw:robot.heading, obstacles:[...obstacles,roundPost(stones.pile,.25),plank.obstacle],
+    robot:him, head, jaw, player, view, yaw:robot.heading, obstacles, room:[stones.room,plank.room],
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:(mood, gap = 1) => listen.say(mood,player,gap), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
@@ -279,12 +268,8 @@ async function populate() {
     wind:gusts, detail:() => keepUp.level, say:listen, view, obstacles,
     robot:{at:player, get feet() { return feet() }, get head() { return head }, get pace() { return robot.pacing }, get driven() { return driven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
   })
-  const solid = Object.values(made.kinds).flatMap(kind => kind.obstacles ?? [])
-  // He can brush through the outer leaves of the hibiscus, but not the middle.
-  if (made.kinds.hibiscus?.at) solid.push(Object.assign(roundPost(made.kinds.hibiscus.at,.65),{berth:.75}))
-  solid.push(...made.kinds.garden?.rails ?? [])
-  obstacles.push(...solid)
-  mind.meet(made.world,solid)
+  for (const {obstacles:brought = [], rails = []} of Object.values(made.kinds)) obstacles.push(...brought,...rails)
+  mind.meet(made.world)
   wild = made
   coming?.begin()
 }

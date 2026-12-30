@@ -24,11 +24,13 @@ import { spring } from './spring.js'
  * per frame. Springs turn the intent into motion, so any behavior can be
  * interrupted at any moment without a visible cut.
  */
-export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, view, yaw, pebbles, tree, swing, clocks,
+export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:solid, room, view, yaw, pebbles, tree, swing, clocks,
   puddles, sea, weather, soak, drips, bow, finds = [], say, dab, burst, jaw, wind, sky, random = Math.random,
   player}) {
   const between = (a,b) => a + random()*(b-a)
   const either = value => random() < .5 ? value : -value
+  // By himself he walks round his pile and out of reach of the swing. A driver can plow through.
+  const obstacles = {every:test => solid.every(test) && room.every(test)}
   const viewYaw = Math.atan2(-view.x,-view.z)
   // Somewhere off in the meadow. It looks at the visitor once, on arrival, and
   // when it has something to be sorry for; the rest of the time it is busy.
@@ -396,11 +398,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     },
 
     /* The others have moved in. */
-    meet(world, solid = []) {
+    meet(world) {
       now.wild = world
-      // Some, like the rocks over the burrows, were only put on the shared list,
-      // and he has his own copy of that: without them he walks into the ledge.
-      for (const thing of [...world.obstacles ?? [],...solid]) if (!obstacles.includes(thing)) obstacles.push(thing)
     },
 
     /* The kick from a shot: chassis thrown back over planted feet. */

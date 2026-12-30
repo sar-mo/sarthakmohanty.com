@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { height, path, cairn } from './terrain.js'
+import { post } from './solids.js'
 
 const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const drag = 1.9
@@ -52,6 +53,8 @@ export function pebbles(zoo, obstacles, random = Math.random) {
   }
   const api = {
     stones, pile, placed, seat,
+    /* For anyone who can choose where to walk. */
+    room:post(pile,.25),
     /* The next one the tower needs, if it is close enough to bother with. */
     next(point) {
       // Each size has its place, so a gap has to be filled in order.

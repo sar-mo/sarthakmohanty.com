@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { height, sand, seaward } from '../world/terrain.js'
+import { post } from '../world/solids.js'
 import { regrow } from '../world/burn.js'
 import { bumblebees } from '../animals/bees.js'
 import { inside } from '../drawing/inside.js'
@@ -521,6 +522,8 @@ export function hibiscus(world) {
   }
   let slow = 0, visit = between(10,40), drop = 6
   return {
+    // He can brush through the outer leaves, but not the middle.
+    obstacles:[Object.assign(post(at,.65),{berth:.75})],
     at, radius, fallen, tremble, perches, sites, bees, loose, shed,
     get open() { return sites.filter(site => site.open > .7) },
     update(dt, time) {

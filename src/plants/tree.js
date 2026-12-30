@@ -397,12 +397,12 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   let due = []
   let idle = 2
 
-  return {
+  const api = {
     base, crown, girth, trunk:[bark], leaves, loose, group,
     // For whoever eats them.
     toadstools:caps.map(([x,z],i) => ({x,z,get size() { return stand[i] }})),
     leaf:{geometry:single,material:fallen.material,tones},
-    obstacle:post(base,girth+.18), boughs,
+    obstacle:Object.assign(post(base,girth+.18),{bumped:(way,force) => { api.bump(way.x,way.z,.45+.75*force); return true }}), boughs,
     /* Would the canopy hide something standing here? */
     covers(point, margin = 0) {
       local.set(point.x,height(point.x,point.z)+1,point.z).sub(crown)
@@ -530,4 +530,5 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
       if (changed) fallen.instanceMatrix.needsUpdate = true
     }
   }
+  return api
 }

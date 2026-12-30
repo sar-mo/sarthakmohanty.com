@@ -312,7 +312,14 @@ export function garden(world) {
 
   const scarecrow = strawman(world,stand,dice,age)
   // His arms are out: no head comes nearer than their reach.
-  scarecrow.obstacle = Object.assign(post(new THREE.Vector3(stand.x,stand.y,stand.z),.16),{berth:.7})
+  scarecrow.obstacle = Object.assign(post(new THREE.Vector3(stand.x,stand.y,stand.z),.16),{berth:.7,
+    // Light, and only tied on: round he goes, away from the shoulder.
+    bumped(way, force, from) {
+      const {at} = scarecrow, side = way.x*(from.z-at.z)-way.z*(from.x-at.x)
+      scarecrow.knock((side < 0 ? -1 : 1)*(3+7*force))
+      say?.creak?.(at)
+      return true
+    }})
   obstacles.push(scarecrow.obstacle)
 
   /* ---- Keeping it all going ---- */

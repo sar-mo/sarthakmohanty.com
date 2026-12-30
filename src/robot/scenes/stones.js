@@ -5,7 +5,7 @@ import { height } from '../../world/terrain.js'
 /*
  * His pile of stones.
  */
-export function stones({between, blink, either, flock, free, intent, jaw, look, now, obstacles, pebbles, perk,
+export function stones({between, blink, either, flock, free, intent, jaw, look, now, pebbles, perk,
   player, random, reach, rest, say, travel, view, viewYaw}) {
   return {
     // Carry stones home in its jaw, one at a time, and balance them. It has no
@@ -22,7 +22,7 @@ export function stones({between, blink, either, flock, free, intent, jaw, look, 
         const goal = new THREE.Vector3()
         const front = Math.atan2(view.x,view.z)
         const away = 1.36, close = .76
-        const heap = obstacles.find(rock => flat(rock.center,pile) < .01)
+        const heap = pebbles.room
         // Somewhere to stand that shows its face, without going far for it.
         const beside = point => {
           let best = Infinity

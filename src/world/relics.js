@@ -330,7 +330,8 @@ export function relics(scene, sky, coarse) {
       mesh.geometry.translate(-at.x,-at.y,-at.z)
       mesh.position.copy(at)
       block(at.x+.12,at.z-.04,.34)
-      Object.assign(board,{at,mesh,obstacle:obstacles.at(-1)})
+      Object.assign(board,{at,mesh})
+      obstacles.at(-1).bumped = (way, force) => { board.knock(way.x,way.z,1.4+2.6*force) }
       // A tap sets it twanging, whoever does the tapping.
       things.at(-1).tap = board.knock
     }

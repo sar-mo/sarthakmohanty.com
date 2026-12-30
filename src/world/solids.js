@@ -5,7 +5,9 @@ import { bounds, steps } from './terrain.js'
  * Whatever nobody walks through. Each has a `center`, a `radius` that all of it is within, and
  * gap(): how far outside it a spot is, and with a `normal`, which way is out. That is its real size.
  * Whoever asks knows how big he is himself. `crest` is how high up it ends, for a head that could go
- * by above it, and `berth` how far his head keeps from it, where that is not as usual.
+ * by above it, and `berth` how far his head keeps from it, where that is not as usual. bumped()
+ * is for one that does something when he runs into it, and says whether that is all there is to
+ * hear. One that he can shove() gives way instead.
  */
 /* Is there room for something this big? */
 export const roomAt = (solids, x, z, size = 0) => solids.every(thing => thing.gap(x,z) > size)

@@ -107,7 +107,7 @@ export function swing(zoo, tree) {
   const api = {
     way, seat, speed, rest,
     /* Room for the plank to move, for anyone who can choose where to walk. */
-    obstacle:post(rest.clone().setY(0),.35),
+    room:post(rest.clone().setY(0),.35),
     /* Nobody fits between the ropes. */
     core:Object.assign(post(rest.clone().setY(0),.02),{berth:.7,
       // Leaned on with a forehead, for as long as it is within reach of it.

@@ -153,7 +153,7 @@ export function oak({above, beneath, blink, body, either, free, intent, jolt, no
         intent.eye = 1.3
         intent.shift = 0
         intent.height = -.12
-        intent.past = swing.obstacle
+        intent.past = swing.room
         intent.goal = at(side,1.1)
         intent.speed = 1.4
         intent.reach = .03

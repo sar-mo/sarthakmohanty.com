@@ -16,7 +16,7 @@ const patience = 3.5
 // How far his lens is ahead of him, and how much room it needs round it.
 const nose = .95, slim = .25
 
-export function driving({player, facing, move, obstacles, overhead = [], ignore, edge, sparks, watcher, onCollide, onEdge}) {
+export function driving({player, facing, move, obstacles, overhead = [], edge, sparks, watcher, onCollide, onEdge}) {
   // Speed and direction, and how far he got in the last frame, per second.
   const drive = new THREE.Vector3(), going = new THREE.Vector3()
   const way = new THREE.Vector3(), sample = new THREE.Vector3(), rebound = new THREE.Vector3(), previous = player.clone()
@@ -99,7 +99,7 @@ export function driving({player, facing, move, obstacles, overhead = [], ignore,
     return beyond
   }
   function collide(speed, time) {
-    const thing = butted ?? obstacles.find(thing => thing !== ignore && thing.gap(player.x,player.z) < hull+.08)
+    const thing = butted ?? obstacles.find(thing => !thing.shove && thing.gap(player.x,player.z) < hull+.08)
     if (!thing) return
     const again = thing === against && time-touched < .6
     against = thing
