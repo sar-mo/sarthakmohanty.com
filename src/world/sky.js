@@ -87,8 +87,8 @@ export function daylight(scene, coarse) {
   const tinted = new THREE.Color()
   const stand = hours()
   uniforms.dome.value = ['zenith','middle','glow','counter','lit','shade','under'].map(kind => stand.now[kind])
-  let forced = null
-  let pinned = null
+  // Two hours to hold it at: it eases to the one the button asks for, and jumps to the other.
+  let forced = null, pinned = null
   let day = null
   let golden = 0
   let early = 0
@@ -119,7 +119,6 @@ export function daylight(scene, coarse) {
       // The ground in the four corners, in a dip and on a hill.
       for (let i = 0; i < 8; i++) {
         corner.set(i & 1 ? camera.right : camera.left,i & 2 ? camera.top : camera.bottom,0).divideScalar(camera.zoom)
-        corner.z = 0
         corner.applyMatrix4(camera.matrixWorld)
         corner.addScaledVector(ahead,(focus.y+(i & 4 ? 2.2 : -2.4)-corner.y)/ahead.y)
         const a = corner.dot(side), b = corner.dot(rise), c = corner.dot(from)
@@ -158,8 +157,8 @@ export function daylight(scene, coarse) {
   }
 
   function clockHour() {
-    if (pinned !== null) return pinned
-    if (forced) return forced === 'day' ? 13 : 0
+    const held = pinned ?? forced
+    if (held !== null) return held
     if (asked >= 0 && asked <= 24) return asked
     const now = new Date()
     return now.getHours()+now.getMinutes()/60
@@ -210,10 +209,10 @@ export function daylight(scene, coarse) {
     /* Is it dark, or on its way there? */
     get dark() { return weights().day < .5 },
     toggle() {
-      const wanted = this.dark ? 'day' : 'night'
+      const wanted = !this.dark
       forced = pinned = null
       // Follow the clock again whenever it already agrees.
-      if (this.dark !== (wanted === 'night')) forced = wanted
+      if (this.dark !== wanted) forced = wanted ? 0 : 13
     },
     /* `facing` is which way somebody down there is looking, or null. */
     update(dt, time, focus, facing = null, camera) {
