@@ -2,7 +2,7 @@ import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { Discard, Fn, If, attribute, cameraViewMatrix, dot, floor, fract, instanceColor, materialColor, mix, normalView, normalize, positionLocal, positionView, varying, vec2, vec3, vec4, vertexColor } from 'three/tsl'
 import { instanceMatrix } from '../drawing/nodes.js'
 import { nearness } from './near.js'
-import { pixel } from './read.js'
+import { pixel, upright } from './read.js'
 import { skyLight } from './sky.js'
 
 /* What near.js and blooms.js do to things that grow, in the language that WebGPU can read too. Change both. */
@@ -20,6 +20,7 @@ export function skyward(options, much, slots, {fine = false, glow = 0} = {}) {
   const root = instanceMatrix.element(3).xyz, tier = varying(closeTo(root,4,5.4)), lit = varying(against(root).mul(shadowAt(root.add(toSun.mul(.2)))))
   const tone = vertexColor().rgb.mul(instanceColor)
   material.normalNode = normalize(mix(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,much))
+  material.receivedShadowPositionNode = upright()
   const still = glow ? tone.mul(night).mul(glow) : null, through = tone.mul(direct).mul(lit).mul(.75)
   const leaning = Fn(() => {
     if (fine) instanceColor.assign(mix(instanceColor,vec3(1),attribute('plain','float')))

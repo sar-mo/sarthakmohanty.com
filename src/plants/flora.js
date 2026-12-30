@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { burnShader, charred, regrow } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
+import { greenMaterial } from './greens.js'
 import { givesWay, near, nearing, nearShader } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { trailShader } from '../world/trail.js'
@@ -30,11 +31,12 @@ export function flora(scene, burn, sky, trail) {
   const leans = Array.from({length:most}, () => new THREE.Vector4())
   // Where something is shouldering through: x, z, how far around it, how hard.
   const push = Array.from({length:pushers}, () => new THREE.Vector4(0,0,1,0))
+  const slots = {...burn.uniforms,...sky,...near,trailMap:{value:trail.map},wearMap:{value:trail.wear},time,rest,leans:{value:leans},push:{value:push}}
   // `fine` ones are drawn one by one, and only for whoever stands beside them. See closeup() below.
   const grown = fine => {
     const material = inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,...solid}),fine)
     material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms,burn.uniforms,sky,near,{trailMap:{value:trail.map},wearMap:{value:trail.wear},time,rest,leans:{value:leans},push:{value:push}})
+      Object.assign(shader.uniforms,slots)
       shader.vertexShader = `
         attribute vec3 shut;
         ${fine ? `attribute mat4 place;
@@ -125,7 +127,14 @@ export function flora(scene, burn, sky, trail) {
     material.customProgramCacheKey = () => 'flora'+fine
     return material
   }
-  const material = grown(false), closely = grown(true)
+  let material = grown(false), closely = grown(true)
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    window.greens = [[material,inside.wears(greenMaterial(slots,false,pushers))],[closely,inside.wears(greenMaterial(slots,true,pushers),true)]]
+    window.greenSlots = slots
+    if (!trial) [material,closely] = window.greens.map(([,neu]) => neu)
+  }
   const spot = new THREE.Matrix4(), turn = new THREE.Matrix3(), quarter = new THREE.Quaternion(), angles = new THREE.Euler(0,0,0,'YXZ')
   const point = new THREE.Vector3(), scale = new THREE.Vector3(), tint = new THREE.Color()
   const stalks = []

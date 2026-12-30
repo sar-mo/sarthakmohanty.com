@@ -1,5 +1,5 @@
 import { DepthTexture, LessEqualCompare, Matrix4, Texture, Vector2, Vector3, Vector4 } from 'three/webgpu'
-import { Fn, clamp, cos, dot, float, floor, fract, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, sin, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { clamp, cos, dot, float, floor, fract, ivec2, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionWorld, renderGroup, screenCoordinate, screenSize, sin, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { byHand } from '../drawing/shadows.js'
 
 /*
@@ -49,8 +49,7 @@ export const pixel = vec2(screenCoordinate.x,float(screenSize.y).sub(screenCoord
 let sunShade = null
 const lift = live({get value() { return sunShade?.normalBias ?? 0 }},'float')
 export const upright = more => {
-  // What has no normals at all, and is only flat, is not moved in GLSL either.
-  const at = Fn(({geometry}) => geometry.hasAttribute('normal') ? positionWorld.add(normalize(modelWorldMatrix.mul(vec4(normalLocal,0)).xyz).mul(lift)) : positionWorld)()
+  const at = positionWorld.add(normalize(modelWorldMatrix.mul(vec4(normalLocal,0)).xyz).mul(lift))
   return varying(more ? at.add(more) : at).sub(normalWorld.mul(lift))
 }
 /* How three softens the sun's shadow, turned the same way at every pixel as in its GLSL. */
