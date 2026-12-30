@@ -2,7 +2,10 @@ import { Fn, If, Loop, dot, float, floor, fract, length, max, min, mix, mod, sel
 import { dice, soft } from '../foam.js'
 import { asked, hearty, plain, spilt, tones, tongues } from './hearty.js'
 
-/* The same as in world/foams/paper.js. Change both. */
+/*
+ * Sheets of cut paper with scalloped edges, and a bluer sheet of the same shape under each, a
+ * little to one side. They shrink and come apart, and only small rounds of it are left behind.
+ */
 export { hearty }
 // How far outside all of the rounds of one size this is, how far outside their shadows, and
 // whether it is on the shaded rim of the topmost.

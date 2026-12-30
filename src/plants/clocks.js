@@ -6,7 +6,7 @@ import { nearness } from '../shading/near.js'
 import { live, many } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 
-/* The three things dandelions.js draws, made of nodes. Change both. */
+/* The three things dandelions.js draws: stalks, heads, and seeds in the air. */
 export function clockMaterials(slots, {stages, landing, breeze}) {
   const {night, ambient, direct, gust, cloudLight, shadowAt, lampLight, flyLight, gustAt} = skyLight(slots)
   const {burnAt, charred} = burning(slots), {closeTo, aside} = nearness(slots)
@@ -37,7 +37,7 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
   const lightOn = p => ambient.mul(.72).add(direct.mul(shadowAt(p)).mul(mix(.45,1,cloudLight(p))).mul(.62))
     .add(vec3(1,.62,.34).mul(lampLight(p)).mul(.85)).add(vec3(.75,.85,.2).mul(flyLight(p)).mul(1.2))
   const drawn = p => cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(p,1))
-  // Unlike a ShaderMaterial it would take the fog of the scene by itself.
+  // It would take the fog of the scene by itself.
   const made = (options, within, above) => {
     const material = Object.assign(new NodeMaterial(),{fog:false},options)
     /* Whether somebody looks at it from among them; see inside.js. */
@@ -104,7 +104,7 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
     }
     return min(1,sum)
   }
-  // Points count from the bottom here, and GLSL from the top.
+  // Points count from the bottom here.
   const across = () => vec2(pointUV.x,pointUV.y.oneMinus()).mul(2).sub(1).toVar()
   const disc = eyes => Fn(() => {
     const q = across(), r = length(q).toVar(), turn = atan(q.y,q.x).toVar(), color = vec4(0).toVar()

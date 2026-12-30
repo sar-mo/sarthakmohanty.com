@@ -2,7 +2,10 @@ import { Fn, If, Loop, exp, float, floor, length, log, max, min, mix, mod, selec
 import { dice, soft } from '../foam.js'
 import { asked, hearty, lip, plain, spilt, tones } from './hearty.js'
 
-/* The same as in world/foams/net.js. Change both. */
+/*
+ * A net. Round holes open in it, large ones and small ones, and grow until only threads are
+ * left between them, thickest where three meet. Then the threads tear, and the knots go last.
+ */
 export { hearty }
 // How near the seam between two holes this is: nought in the middle of one, .7 on a seam
 // and more in a knot.

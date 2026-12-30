@@ -1,9 +1,6 @@
-import { asked, itself, nodes } from '../nodes/trial.js'
-
 /*
- * Who draws it all. That is WebGPU where it is any good, and else WebGL with the same shaders, which
- * are made of nodes. To compare: `?webgpu` insists on the first, `?tsl` on the second, and `?webgl`
- * has WebGL draw with the GLSL they were made after. See trial.js.
+ * Who draws it all. That is WebGPU where it is any good, and else WebGL. The shaders are the same for
+ * both. `?webgl` insists on the second, to see how that does.
  */
 
 /* Three also takes a graphics card that can do only part of it, or none at all, played by the
@@ -15,20 +12,18 @@ async function strong() {
   return !!card && !(card.info?.isFallbackAdapter ?? card.isFallbackAdapter)
 }
 
-/* Whether it is drawn by WebGPU's renderer, over whatever that then draws with. */
-export let onGPU = asked.has('webgpu')
-// The world has its own depth. What reaches the page is one flat picture, and needs none.
-const plain = () => import('./webgl.js').then(({WebGLRenderer}) => () => new WebGLRenderer({antialias:false,depth:false}))
+/* Whether it is WebGPU that draws. */
+export let onGPU = false
+const plain = () => import('./webgl.js').then(({webgl}) => webgl)
 async function choose() {
-  const good = (onGPU || itself) && await strong()
-  if (itself) onGPU = good
-  return onGPU ? import('./webgpu.js').then(({webgpu}) => () => webgpu(!good || asked.get('webgpu') === 'gl')) : plain()
+  onGPU = !new URLSearchParams(location.search).has('webgl') && await strong()
+  return onGPU ? import('./webgpu.js').then(({webgpu}) => webgpu) : plain()
 }
 // Asked for right away, see start.js.
-const coming = Promise.all([choose(),nodes()])
+const coming = choose()
 coming.catch(() => {})
 export async function renderers() {
-  const [make] = await coming
+  const make = await coming
   if (!onGPU) return make()
   // It may promise much and then not start.
   try { return await make() } catch (error) {

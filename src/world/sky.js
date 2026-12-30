@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { shadowLookup } from '../drawing/shadows.js'
 import { shading } from '../drawing/rows.js'
 import { hours } from './hours.js'
 
@@ -283,54 +282,3 @@ export function daylight(scene, coarse) {
   }
 }
 
-export const skyShader = `
-  uniform float night, dusk, dawn, shafts, mist, shadowReady, lamp, rain, soaked, brim, cover;
-  uniform vec3 ambient, direct, toSun, lampAt, lampTo;
-  uniform sampler2D cloudMap;
-  uniform vec2 cloudDrift;
-  uniform vec4 shadeDrift;
-  ${shadowLookup}
-  uniform mat4 shadowMatrix;
-  uniform vec4 gust;
-  uniform vec4 flies[8];
-  uniform vec4 fires[6];
-  // How much light gets through overhead, followed down the sun's slant.
-  float skyGap(vec3 p) {
-    vec2 q = (p.xz-toSun.xz/toSun.y*p.y)*.043;
-    return textureLod(cloudMap,q+shadeDrift.xy,0.).r*.62+textureLod(cloudMap,q*2.3+shadeDrift.zw,0.).r*.38;
-  }
-  float cloudLight(vec3 p) { return smoothstep(.34+.24*cover,.6+.26*cover,skyGap(p)); }
-  float shadowAt(vec3 p) {
-    if (shadowReady < .5) return 1.;
-    vec3 s = (shadowMatrix*vec4(p,1.)).xyz;
-    if (any(lessThan(s,vec3(0.))) || any(greaterThan(s,vec3(1.)))) return 1.;
-    return litBy(vec3(s.xy,s.z-.0015));
-  }
-  float lampLight(vec3 p) {
-    vec3 v = p-lampAt;
-    float d = length(v);
-    return lamp*smoothstep(.8,.98,dot(v/max(d,.01),lampTo))/(1.+d*d*.045);
-  }
-  float flyLight(vec3 p) {
-    if (night < .05) return 0.;
-    float sum = 0.;
-    for (int i = 0; i < 8; i++) {
-      vec3 v = p-flies[i].xyz;
-      sum += flies[i].w*exp(-dot(v,v)*1.1);
-    }
-    return sum;
-  }
-  float fireLight(vec3 p) {
-    float sum = 0.;
-    for (int i = 0; i < 6; i++) {
-      if (fires[i].w < .01) continue;
-      vec3 v = p-fires[i].xyz;
-      sum += fires[i].w/(1.+dot(v,v)*2.6);
-    }
-    return max(0.,sum-.07);
-  }
-  float gustAt(vec2 p) {
-    float s = dot(p,gust.xy)-gust.z;
-    return gust.w*(1.-smoothstep(-1.2,1.8,s))*exp(min(s,0.)*.17);
-  }
-`

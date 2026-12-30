@@ -28,10 +28,6 @@ export const flood = {value:0}
 export const seaward = (x, z) => offshore(x, z) + flood.value * 11
 // Where the water's edge is now, between waves.
 export const waterline = z => shoreline(z) + flood.value * 11
-export const floodShader = `
-  uniform float flood;
-  float seaward(vec2 p) { return offshore(p)+flood*11.; }
-`
 
 // The bed, from the shallows up to where the meadow takes over.
 function beach(s, z) {
@@ -44,15 +40,6 @@ export function sand(x, z) {
   const s = offshore(x, z)
   return 1 - smooth(-.7, .6, -s - 5.1 - .9 * inlet(z) - .75 * Math.sin(z * .83 + x * .4) - .4 * Math.sin(z * 2.1 - x * .7) - .2 * Math.sin(z * 4.7 + x * 1.9))
 }
-export const coastShader = `
-  float inlet(float z) { float d = (z-17.1)/2.3; return exp(-d*d); }
-  float shoreline(float z) { return -20.6+1.15*sin(z*.17+.6)+.5*sin(z*.43+2.1)+1.35*inlet(z); }
-  float offshore(vec2 p) { return shoreline(p.y)-p.x; }
-  float sandAt(vec2 p) {
-    float s = offshore(p);
-    return 1.-smoothstep(-.7,.6,-s-5.1-.9*inlet(p.y)-.75*sin(p.y*.83+p.x*.4)-.4*sin(p.y*2.1-p.x*.7)-.2*sin(p.y*4.7+p.x*1.9));
-  }
-`
 
 /*
  * A thin stream, from beyond the eastern edge down to the sea. It widens where
@@ -100,43 +87,6 @@ function carve(x, z, y) {
   const t = smooth(0,reach(x,z),e)
   return (top+.3*e)*(1-t)+y*t
 }
-export const streamShader = `
-  float bell(float x, float m, float w) { float d = (x-m)/w; return exp(-d*d); }
-  float runAt(float x) { return 15.8+1.3*sin(x*.28)+.5*sin(x*.61)-${turn.by.toFixed(2)}*smoothstep(${turn.from.toFixed(2)},${turn.to.toFixed(2)},x); }
-  float breadthAt(float x) { return .88+.17*sin(x*1.1)+.07*sin(x*2.7+1.)+1.65*bell(x,-11.,2.1)+.52*bell(x,-.2,1.6)+.5*bell(x,26.1,.8)+.4*bell(x,-6.9,.9)+1.3*(1.-smoothstep(-20.5,-15.8,x)); }
-  float streamLevel(float x) {
-    float high = -.56-.008*max(0.,20.-max(x,-8.));
-    if (x > -7.) high += ${falls.map(f => `${f.drop.toFixed(2)}*smoothstep(${f.x.toFixed(2)},${(f.x+lip).toFixed(2)},x)`).join('+')};
-    return mix(high,${tide.toFixed(2)}+.08*(x+19.6)-.04,1.-smoothstep(-16.5,-13.5,x));
-  }
-  float streamDepth(float x) { return .24+.4*bell(x,-11.,2.4)+.24*bell(x,26.,.9)-.15*(1.-smoothstep(-17.,-14.,x)); }
-  // How much of the water here is the sea's, from 0 to 1. Where they mix it goes in drifts.
-  float saltAt(vec2 p, float t) {
-    return p.x > -12. ? 0. : 1.-smoothstep(-18.6,-13.2,p.x+.5*sin(p.y*1.7+p.x*.9+t*.21)+.3*sin(p.y*3.1-p.x*1.6-t*.33));
-  }
-  // Which way it runs here, as a slope of z over x.
-  float streamTurn(float x) {
-    float t = clamp((x-${turn.from.toFixed(2)})/${(turn.to-turn.from).toFixed(2)},0.,1.);
-    return .364*cos(x*.28)+.305*cos(x*.61)-${(turn.by*6/(turn.to-turn.from)).toFixed(4)}*t*(1.-t);
-  }
-  float streamLevelAt(vec2 p) {
-    if (p.x < -9. || p.x > -3. && p.x < 23.) return streamLevel(p.x);
-    float h = streamTurn(p.x);
-    return streamLevel(p.x+(p.y-runAt(p.x))*h/(1.+h*h));
-  }
-  float bankAt(vec2 p) {
-    float far = abs(p.y-runAt(p.x));
-    return far > 9. ? 9. : far/length(vec2(1.,streamTurn(p.x)))-breadthAt(p.x);
-  }
-  float carved(vec2 p, float y) {
-    float e = bankAt(p);
-    if (e > 4.) return y;
-    float top = streamLevelAt(p);
-    if (e < 0.) { float d = 1.+e/breadthAt(p.x); return top-streamDepth(p.x)*(1.-d*d); }
-    float wide = 2.3+.7*sin(p.x*.7+(p.y > runAt(p.x) ? 2. : 0.))-1.1*(1.-smoothstep(-17.,-14.,p.x));
-    return mix(top+.3*e,y,smoothstep(0.,wide,e));
-  }
-`
 
 // Flat stones across the ford, in two loose lines a stride apart. Feet use them;
 // the ground mesh is too coarse to, so they are drawn on their own.
@@ -169,22 +119,6 @@ const ledgeRise = (x, z) => {
 }
 
 // The lie of the land without its small dips, for whatever has to follow it.
-export const hillShader = `
-  ${streamShader}
-  float hillAt(vec2 p) {
-    float rise = clamp((4.-p.y+.6*sin(p.x*.6))/13.,0.,1.);
-    float y = 4.5*rise*rise*(3.-2.*rise)*smoothstep(-14.,-2.5,p.x)+.24*sin(p.x*.8)*cos(p.y*.55);
-    const vec4 knolls[${knolls.length}] = vec4[](${knolls.map(k => `vec4(${k.map(v => v.toFixed(2)).join(',')})`).join(',')});
-    for (int i = 0; i < ${knolls.length}; i++) {
-      vec2 d = p-knolls[i].xy;
-      float k = max(0.,1.-dot(d,d)/knolls[i].z);
-      y += knolls[i].w*k*k*(3.-2.*k);
-    }
-    float back = 1.76-.13*(p.x-19.4)+.1*sin(p.x*2.1)-p.y;
-    if (back > 0. && back < 6.) y += ${ledge.tall.toFixed(2)}*smoothstep(0.,.75,back)*(1.-smoothstep(1.,6.,back))*(1.-smoothstep(2.3,${ledge.wide.toFixed(2)},abs(p.x-${ledge.x.toFixed(2)})));
-    return carved(p,mix(y,${tide.toFixed(2)},smoothstep(-9.5,-4.2,offshore(p))));
-  }
-`
 
 // The world is an ellipse, set west of the middle so it takes in some sea.
 const world = {x:-.9, wide:34.6, long:33}
@@ -240,26 +174,6 @@ export const surface = (x, z) => Math.max(height(x,z),tide+flood.value,bank(x,z)
 // How much fresh water a foot would go through on its way down.
 export const depthAt = (x, z) => Math.max(0,(bank(x,z) < 0 ? levelAt(x,z) : pooled(x,z))-tread(x,z))
 
-export const poolShader = `
-  const vec4 pools[${pools.length}] = vec4[](${pools.map(p => `vec4(${[p.x,p.z,p.rx,p.rz].map(v => v.toFixed(3)).join(',')})`).join(',')});
-  float poolAt(vec2 p) {
-    float q = 81.;
-    for (int i = 0; i < ${pools.length}; i++) {
-      vec2 delta = (p-pools[i].xy)/pools[i].zw;
-      q = min(q,dot(delta,delta));
-    }
-    return sqrt(q);
-  }
-  // The ground dips to meet each of them.
-  float dipped(vec2 p, float y) {
-    const float levels[${pools.length}] = float[](${pools.map(p => p.level.toFixed(3)).join(',')});
-    for (int i = 0; i < ${pools.length}; i++) {
-      float q = length((p-pools[i].xy)/pools[i].zw);
-      if (q < 1.) y = levels[i];
-    }
-    return y;
-  }
-`
 
 // Where the robot keeps its tower of stones, just off the trail.
 export const cairn = {x:path(1.4)-1.75, z:1.4}
@@ -279,13 +193,6 @@ export function shade(x, z) {
   const t = Math.max(0,Math.min(1,(edge-Math.hypot(x-grove.x,z-grove.z))/2.3))
   return t*t*(3-2*t)
 }
-export const shadeShader = `
-  float shadeOf(vec2 p) {
-    vec2 q = p-vec2(${grove.x},${grove.z});
-    float a = atan(q.y,q.x);
-    return smoothstep(0.,2.3,${grove.radius}*(1.+.1*sin(a*3.+1.)+.07*sin(a*5.))-length(q));
-  }
-`
 
 // How far a spot is outside the worn part of the trail. Each side wanders on
 // its own, so the trail pinches and widens the way a real one does.
@@ -298,14 +205,3 @@ export function reclaimed(x, z) {
   const n = Math.sin(x*1.9+z*.7+.6)+Math.sin(z*1.45-x*1.1+2.2)+.6*Math.sin(x*3.7+z*3.1)
   return Math.max(0,Math.min(1,(n-.55)/1.1))
 }
-export const vergeShader = `
-  float vergeAt(vec2 p) {
-    float middle = .85*sin(p.y*.36)+.3*sin(p.y*.83);
-    float side = p.x > middle ? 1. : -1.;
-    return abs(p.x-middle)-1.22-.34*sin(p.y*.83+side*1.9)-.24*sin(p.y*2.17+side*4.1)-.1*sin(p.y*5.3+p.x*2.);
-  }
-  float reclaimedAt(vec2 p) {
-    float n = sin(p.x*1.9+p.y*.7+.6)+sin(p.y*1.45-p.x*1.1+2.2)+.6*sin(p.x*3.7+p.y*3.1);
-    return clamp((n-.55)/1.1,0.,1.);
-  }
-`

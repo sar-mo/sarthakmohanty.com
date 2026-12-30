@@ -2,9 +2,9 @@ import { Continue, Discard, Fn, If, Loop, abs, attribute, cameraProjectionMatrix
 import { live, many } from '../shading/read.js'
 import { bare } from './kit.js'
 
-export function wallNodes(old, {slots, around, pitch, wide}) {
-  const {uniforms} = old, clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float'), shown = live(uniforms.shown,'float'), near = live(uniforms.near,'vec3'), hits = many(uniforms.hits,'vec4')
-  const material = bare(old), at = varyingProperty('vec3','at')
+export function wallNodes(how, {slots, around, pitch, wide}) {
+  const {uniforms} = how, clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float'), shown = live(uniforms.shown,'float'), near = live(uniforms.near,'vec3'), hits = many(uniforms.hits,'vec4')
+  const material = bare(how), at = varyingProperty('vec3','at')
   const hash = p => fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545))
   const from = (p, q) => length(vec2(mod(p.x.sub(q.x).add(around*.5),around).sub(around*.5),p.y.sub(q.y)))
   material.vertexNode = Fn(() => {

@@ -22,12 +22,6 @@ const compare = `
   #endif
 `
 
-export const shadowLookup = byHand ? `
-  uniform highp sampler2D shadowMap;
-  ${compare}
-  float litBy(vec3 s) { return litAt(shadowMap,s.xy,s.z); }` : `
-  uniform highp sampler2DShadow shadowMap;
-  float litBy(vec3 s) { return textureLod(shadowMap,s,0.); }`
 
 if (byHand) {
   const chunks = THREE.ShaderChunk

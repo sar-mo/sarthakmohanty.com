@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { glowing as additive } from '../drawing/stencil.js'
 
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
-import { either, made } from '../nodes/trial.js'
+import { beamNodes, scorchNodes, throughNodes } from '../nodes/laser.js'
 
 const chargeTime = .7
 const duration = .4
@@ -45,62 +45,15 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
   let ringAge = 9
 
   const uniforms = {width:{value:0},clock:{value:0},span:{value:1},sight:{value:0}}
-  const vertexShader = `
-    varying vec2 at;
-    uniform float span;
-    void main(){
-      vec4 p=modelViewMatrix*vec4(0.,position.y,0.,1.);
-      vec2 axis=normalize(modelViewMatrix[1].xy);
-      p.xy+=vec2(-axis.y,axis.x)*position.x*3.;
-      at=vec2(position.x*3.,uv.y*span);
-      gl_Position=projectionMatrix*p;
-    }`
-  const fragmentShader = `
-    varying vec2 at;
-    uniform float width,clock,span,sight;
-    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545);}
-    float grain(vec2 p){
-      vec2 a=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-      return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
-    }
-    void main(){
-      float r=abs(at.x), s=at.y;
-      // Narrow at the eye, swelling as it leaves.
-      float body=width*mix(.45,1.,smoothstep(0.,1.6,s));
-      float flow=grain(vec2(s*1.3-clock*34.,at.x*4.))*.65+grain(vec2(s*3.7-clock*52.,at.x*9.))*.35;
-      float edge=.1*body*(.75+.6*flow);
-      float core=1.-smoothstep(edge*.55,edge,r);
-      float sheath=exp(-r/(.21*body+.004))*(.66+.62*flow);
-      // Two filaments wound around the core.
-      float turn=s*2.3-clock*26.;
-      float swing=.33*body*(.8+.2*sin(s*.7));
-      float wind=exp(-abs(at.x-sin(turn)*swing)*30.)*(.6+.4*cos(turn))
-                +exp(-abs(at.x+sin(turn)*swing)*30.)*(.6-.4*cos(turn));
-      float heat=max(core,sheath*.72)+wind*.5*smoothstep(.25,.8,body);
-      heat*=smoothstep(0.,.12,width)*(1.-smoothstep(.7,1.5,r));
-      heat=max(heat,sight*(1.-smoothstep(.012,.03,r))*(.45+.3*step(.5,fract(s*1.6-clock*5.)))*exp(-s*.07));
-      // Step the falloff so it sits with the pixels around it.
-      float dither=(mod(floor(gl_FragCoord.x)+2.*floor(gl_FragCoord.y),4.)-1.5)*.012;
-      heat=floor(clamp(heat+dither,0.,1.)*9.+.5)/9.;
-      if(heat<.05) discard;
-      vec3 color=mix(vec3(.3,.03,.3),vec3(.9,.04,.12),smoothstep(.05,.28,heat));
-      color=mix(color,vec3(1.,.32,.04),smoothstep(.25,.55,heat));
-      color=mix(color,vec3(1.,.8,.4),smoothstep(.5,.78,heat));
-      color=mix(color,vec3(1.,.985,.93),smoothstep(.76,.95,heat));
-      gl_FragColor=vec4(color,1.);
-      #include <colorspace_fragment>
-      float cover=smoothstep(.02,.42,heat);
-      gl_FragColor=vec4(gl_FragColor.rgb*max(cover,heat*.8),cover*.92);
-    }`
   const strip = new THREE.PlaneGeometry(1,1)
-  const beamMaterial = (name, extra) => either(name,new THREE.ShaderMaterial({
-    uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  const beamMaterial = extra => beamNodes({
+    uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
     blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,...extra
-  }),made.beamNodes)
+  })
   // First what is in plain view, then what only the hillside is covering.
   // Pixels marked solid (the robot, rocks, flowers) are left alone.
   const beam = new THREE.Group()
-  for (const material of [beamMaterial('beam',{}),beamMaterial('beamHidden',{
+  for (const material of [beamMaterial({}),beamMaterial({
     depthFunc:THREE.GreaterDepth,stencilWrite:true,stencilRef:0,stencilFunc:THREE.EqualStencilFunc
   })]) {
     const mesh = new THREE.Mesh(strip,material)
@@ -121,50 +74,11 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
   const tube = new THREE.BufferGeometry()
   tube.setAttribute('position',new THREE.Float32BufferAttribute(around,3))
   tube.setIndex(faces)
-  const through = new THREE.Mesh(tube,either('through',new THREE.ShaderMaterial({
+  const through = new THREE.Mesh(tube,throughNodes({
     uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
     blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
-    vertexShader:`
-      varying vec3 at;
-      uniform float span;
-      void main() {
-        float s = .12+position.z*max(span-.12,.1);
-        at = vec3(position.xy,s);
-        gl_Position = projectionMatrix*modelViewMatrix*vec4(position.xy*(.07+.42*exp(-s*.5)),s,1.);
-      }`,
-    fragmentShader:`
-      varying vec3 at;
-      uniform float width, clock, span;
-      float dice(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545); }
-      void main() {
-        // Strokes of one colour each. They get shorter the further they are, as anything does
-        // that runs off into the distance.
-        float turn = atan(at.y,at.x)/6.2832+.5, far = log(at.z+.25), heat = 0.;
-        for (int i = 0; i < 2; i++) {
-          float lanes = i == 0 ? 34. : 19., lane = floor(turn*lanes), luck = dice(vec2(lane,float(i)+3.));
-          float go = far*(1.5+luck)-clock*(9.+7.*luck)+luck*20., bit = dice(vec2(lane,floor(go)));
-          float side = abs(fract(turn*lanes)-.5)*2., along = fract(go);
-          // Each is a long splinter, blunt behind and sharp in front.
-          float thin = 1.-smoothstep(.75,1.,side/max(.02,min(along*7.,1.-along)*(.5+.5*luck)));
-          heat = max(heat,step(.44,bit)*thin*(.5+.5*bit));
-        }
-        float close = 1.-smoothstep(.35,3.2,at.z);
-        heat = mix(max(heat,.72),heat,close)*min(1.,width);
-        // Thin where it passes his eye, or he would see nothing else.
-        heat *= mix(1.,.56,close)*smoothstep(.12,.3,at.z);
-        heat = floor(heat*8.+.5)/8.;
-        if (heat < .1) discard;
-        vec3 color = mix(vec3(.75,.03,.16),vec3(1.,.32,.04),smoothstep(.1,.42,heat));
-        color = mix(color,vec3(1.,.8,.4),smoothstep(.42,.68,heat));
-        color = mix(color,vec3(1.,.985,.93),smoothstep(.68,.9,heat));
-        gl_FragColor = vec4(color,1.);
-        #include <colorspace_fragment>
-        // Up close it adds light and hides next to nothing.
-        float cover = smoothstep(.05,.6,heat);
-        gl_FragColor = vec4(gl_FragColor.rgb*cover*mix(1.1,.8,close),cover*mix(.92,.6,close));
-      }`
-  }),made.throughNodes))
+    blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor
+  }))
   through.renderOrder = 2
   through.frustumCulled = false
   through.visible = false
@@ -188,22 +102,8 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
 
   // What an impact is made of. One of each is kept, never shown, so the first
   // one does not have to be built while someone is watching.
-  const burning = () => new THREE.ShaderMaterial({
-      transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,
-      uniforms:{age:{value:0}},
-      vertexShader:`varying vec2 p;
-        void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`varying vec2 p;uniform float age;
-        void main(){
-          float r=length(p)+.035*sin(p.x*61.)*cos(p.y*71.);
-          float heat=exp(-age*2.)*(1.-smoothstep(.05,.32,r));
-          vec3 c=vec3(.025,.01,.009)+heat*vec3(1.,.19,.01);
-          gl_FragColor=vec4(c,(1.-smoothstep(.29,.49,r))*(1.-smoothstep(2.,4.,age)));
-          #include <colorspace_fragment>
-        }`
-    })
-  // Made of nodes there is only one, and what is a mark's own goes with the mark.
-  const marked = either('scorch',burning(),made.scorchNodes), charring = marked.isNodeMaterial ? () => marked : burning
+  // There is only one of this, and what is a mark's own goes with the mark.
+  const marked = scorchNodes({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4})
   const shocking = () => new THREE.MeshBasicMaterial({color:0xffc880,...additive,depthTest:false,side:THREE.DoubleSide})
   const breaking = color => new THREE.MeshBasicMaterial({color,transparent:true,depthWrite:false})
   const spare = new THREE.Group()
@@ -219,8 +119,8 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
     const geometry = new DecalGeometry(hit.object,hit.point,rotation,
       // Round things need a smaller mark that wraps further.
       hit.object.userData.round ? new THREE.Vector3(.62,.8,.7) : new THREE.Vector3(1.35,1.35,.55))
-    const mark = new THREE.Mesh(geometry,charring())
-    mark.userData.age = mark.material.uniforms?.age ?? {value:0}
+    const mark = new THREE.Mesh(geometry,marked)
+    mark.userData.age = {value:0}
     scene.add(mark)
     marks.push(mark)
   }
@@ -470,7 +370,6 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
         mark.geometry.dispose()
         // The material stays, and with it what WebGPU keeps for each thing it has drawn with it.
         mark.dispatchEvent({type:'dispose'})
-        if (mark.material !== marked) mark.material.dispose()
         marks.splice(i,1)
       }
     }

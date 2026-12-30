@@ -53,8 +53,8 @@ export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, 
   const glow = p => ambient.mul(mix(1.25,1.9,night)).add(direct.mul(cloudLight(p)).mul(mix(2.3,.9,cover)))
     .add(vec3(1,.62,.34).mul(lampLight(p)).mul(2.2)).add(vec3(1,.45,.14).mul(fireLight(p)).mul(1.3))
   return {
-    streaks(old) {
-      const material = bare(old), along = varyingProperty('float','along'), position = positionGeometry
+    streaks(how) {
+      const material = bare(how), along = varyingProperty('float','along'), position = positionGeometry
       material.vertexNode = Fn(() => {
         const at = out.toVar()
         falling(false,({land, gone, duration, speed}) => {
@@ -88,8 +88,8 @@ export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, 
       material.fragmentNode = Fn(() => vec4(tint.rgb.mul(select(along.lessThan(.3),1.12,.94)),tint.a.mul(select(along.lessThan(.3),1,select(along.lessThan(.72),.62,.3)))))()
       return material
     },
-    splashes(old) {
-      const material = bare(old), at = varyingProperty('vec3','at'), pool = varyingProperty('float','pool'), position = positionGeometry
+    splashes(how) {
+      const material = bare(how), at = varyingProperty('vec3','at'), pool = varyingProperty('float','pool'), position = positionGeometry
       material.vertexNode = Fn(() => {
         const end = out.toVar()
         falling(true,({land, gone, onto, duration}) => {

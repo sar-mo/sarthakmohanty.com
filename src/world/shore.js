@@ -84,38 +84,3 @@ export function water(x, z, time) {
   return over > 0 ? .02+.06*smooth(0,1.2,over) : 0
 }
 
-export const shoreShader = `
-  float drawn(float n, float k) { float a = fract(n*k); return fract(a*(a+17.3)*5.7); }
-  float dueAt(float n) { return n*${period}+2.6*(drawn(n,.6180340)-.5); }
-  float slant(float n, float z) { return .1*(drawn(n,.7548777)-.45)*z+.6*sin(z*.19+6.28*drawn(n,.5698403))+.3*sin(z*.43+6.28*drawn(n,.3819660)); }
-  float strengthOf(float n, float z) {
-    return clamp((.55+.27*sin(n*.93+1.)+.5*(drawn(n,.8191725)-.5))*(1.+.3*sin(z*.17+6.28*drawn(n,.4142136))+.24*sin(z*.39+6.28*drawn(n,.7320508))),.1,1.15);
-  }
-  float washAt(float z, float t) {
-    float first = floor(t/${period})-1., edge = 0.;
-    for (int i = 0; i < 3; i++) {
-      float n = first+float(i), a = strengthOf(n,z), p = (t+slant(n,z)-dueAt(n))/(3.9+1.7*a);
-      if (p <= 0. || p >= 1.) continue;
-      float far = 2.7*(1.-1.4*max(0.,flood))*a*(1.+.2*sin(z*.9+n*2.1)+.12*sin(z*2.3+n*4.7)+.045*sin(z*6.1+n*1.3));
-      edge = max(edge,far*(p < .34 ? 1.-(1.-p/.34)*(1.-p/.34) : 1.-pow((p-.34)/.66,1.7)));
-    }
-    return edge;
-  }
-  // x: height, y: seconds since the last crest went by, z: how big it was.
-  vec3 breakerAt(float s, float z, float t) {
-    float o = max(0.,s);
-    float at = t+.7*o+2.5*(1.-exp(-o/5.))+o/(o+2.5)*(.4*sin(z*.13+o*.09+.5)+.2*sin(z*.33-o*.13+2.)-.7*(shoreline(z)+20.6));
-    float first = floor(at/${period})-1.;
-    float near = 1.-smoothstep(2.6,10.,s), gone = 1.-smoothstep(.6,3.,s);
-    float back = 1.3+.35*near+.5*gone, front = 1.2-.66*near;
-    vec3 wave = vec3(0.,99.,0.);
-    for (int i = 0; i < 3; i++) {
-      float n = first+float(i), a = strengthOf(n,z), f = at+slant(n,z)-dueAt(n);
-      wave.x += a*exp(-pow(abs(f)/(f > 0. ? back : front),1.5));
-      if (f > 0. && f < wave.y) wave.yz = vec2(f,a);
-    }
-    float tall = (.32+.3*(1.-smoothstep(3.4,11.,s)))*(.3+.7*smoothstep(.2,3.1,s))*smoothstep(-.7,.4,s);
-    wave.x = tall*min(1.25,wave.x)-.09*smoothstep(2.,10.,s);
-    return wave;
-  }
-`

@@ -3,7 +3,7 @@ import { soft } from '../foam.js'
 import { see } from '../read.js'
 import { course, strip } from '../../world/foams/measures.js'
 
-/* The same as `tideShader` in world/foams/tide.js, made of nodes: for the water and the sand, to find their place in it. Change both. */
+/* For the water and the sand, to find their place on what world/foams/tide.js draws. */
 export const onTide = (s, z) => vec2(s.sub(strip.from).div(+(strip.to-strip.from).toFixed(2)),z.div(strip.along*2).add(.5))
 export const onCourse = way => vec2(way.x.sub(course.from).div(course.to-course.from),way.y.div(+(course.wide*2).toFixed(2)).add(.5))
 // Where the water ends it holds itself up in a bead, here and there.

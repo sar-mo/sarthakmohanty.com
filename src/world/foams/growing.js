@@ -9,8 +9,8 @@ import { falls } from '../terrain.js'
 import { course, strip } from './measures.js'
 
 /*
- * What tide.js works out for the foams that live on the water, made of nodes. The same sums in the
- * same order; change both. Both kinds of water say the same things about a place, so one foam can
+ * What a foam that lives on the water has to go by, for tide.js: how fast the water goes at a place, and
+ * whether it is being whipped up. Both kinds of water say the same things about a place, so one foam can
  * live on either.
  */
 

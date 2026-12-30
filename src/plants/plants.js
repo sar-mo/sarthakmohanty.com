@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { burrows, cropped, within } from './plot.js'
-import { height, level, run, sand, shoreline } from '../world/terrain.js'
+import { level, run, sand, shoreline } from '../world/terrain.js'
 import { mix, planter, sprig, twice } from './sprig.js'
 
 const round = (a, r) => [Math.cos(a)*r,Math.sin(a)*r]

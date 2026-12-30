@@ -239,24 +239,3 @@ function write() {
   map.needsUpdate = true
 }
 
-export const surgeShader = `
-  uniform sampler2D surgeMap;
-  uniform float surging;
-  // x: how far the water is lifted, y: how much further it runs up the sand,
-  // z: how fast that is changing.
-  vec3 surgeAt(vec2 p) {
-    if (surging < .5) return vec3(0.);
-    return textureLod(surgeMap,clamp((p-vec2(${west}.,${north}.))/vec2(${wide*cell}.,${tall*cell}.),0.,1.),0.).xyz;
-  }
-  // The sea's own waves, less whatever a shot has knocked out of them.
-  vec3 wavesAt(float s, vec2 p, float t) {
-    vec3 wave = breakerAt(s,p.y,t);
-    if (surging > .5) wave.xz *= 1.-textureLod(surgeMap,clamp((p-vec2(${west}.,${north}.))/vec2(${wide*cell}.,${tall*cell}.),0.,1.),0.).w;
-    return wave;
-  }
-  vec2 surgeSlope(vec2 p) {
-    if (surging < .5) return vec2(0.);
-    const float e = .27;
-    return vec2(surgeAt(p+vec2(e,0.)).x-surgeAt(p-vec2(e,0.)).x,surgeAt(p+vec2(0.,e)).x-surgeAt(p-vec2(0.,e)).x)/(2.*e);
-  }
-`

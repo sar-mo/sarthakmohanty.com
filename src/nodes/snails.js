@@ -3,9 +3,9 @@ import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { bare } from './kit.js'
 
-export function slimeNodes(before, lasts) {
-  const {ambient, direct} = skyLight(before.uniforms), now = live(before.uniforms.now,'float')
-  const material = bare(before), old = varyingProperty('float','old'), at = varyingProperty('vec3','at')
+export function slimeNodes(how, lasts) {
+  const {ambient, direct} = skyLight(how.uniforms), now = live(how.uniforms.now,'float')
+  const material = bare(how), old = varyingProperty('float','old'), at = varyingProperty('vec3','at')
   material.vertexNode = Fn(() => {
     const starting = attribute('starting','vec4'), ending = attribute('ending','vec4'), {x, y} = positionGeometry
     const age = now.sub(mix(starting.w,ending.w,y)).div(lasts).toVar(), p = mix(starting.xyz,ending.xyz,y).add(attribute('across','vec3').mul(x)).toVar()

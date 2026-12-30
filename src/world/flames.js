@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { height, sand, wet } from './terrain.js'
 import { glowing, solid } from '../drawing/stencil.js'
 import { above } from './burn.js'
-import { either, made } from '../nodes/trial.js'
+import { coalNodes, fireNodes, shineNodes } from '../nodes/flames.js'
 
 const limit = 64
 const ash = new THREE.Color(.09,.08,.085)
@@ -38,15 +38,13 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
     shape.instanceCount = 1
     return shape
   }
-  const put = (shape, material, order, name, nodes) => {
-    const mesh = new THREE.Mesh(shape,either(name,new THREE.ShaderMaterial({uniforms:{time},side:THREE.DoubleSide,...material}),nodes))
+  const put = (shape, material, order) => {
+    const mesh = new THREE.Mesh(shape,material)
     mesh.frustumCulled = false
     mesh.renderOrder = order
     scene.add(mesh)
     return mesh
   }
-  const right = 'vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])'
-  const toEye = 'vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])'
   let seed = 911
   const fixed = () => (seed = seed*16807%2147483647)/2147483647
 
@@ -66,55 +64,8 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
       index.push(at,at+1,at+4,at,at+4,at+3)
     }
   }
-  const fire = put(instanced(points,[['luck',luck,4],['coat',coat,1]],index),{...glowing, blendDst:THREE.OneMinusSrcAlphaFactor,
-    uniforms:{time, night},
-    vertexShader:`
-      attribute vec4 place, luck;
-      attribute vec2 trait;
-      attribute float coat;
-      uniform float time, night;
-      varying vec4 tint;
-      float dice(float n) { return fract(sin(n)*43758.545); }
-      void main() {
-        float size = place.w, left = trait.y;
-        // Each tongue lives for under a second, then starts again elsewhere.
-        float beat = time*mix(1.05,1.7,luck.x)/(.75+.35*size)+luck.y*7.+trait.x*13.;
-        float t = fract(beat), again = floor(beat)+luck.z*91.+trait.x*57.;
-        float a = dice(again)*6.283, b = dice(again+3.7), c = dice(again+9.1);
-        // Small fires have fewer of them.
-        float here = step(luck.w,.3+.8*size);
-        float out_ = sqrt(b)*(.47-.09*coat);
-        vec2 spot = vec2(cos(a),sin(a))*out_*size*mix(1.,.62,t);
-        // Tallest in the middle, and shorter the paler it is.
-        float tall = size*(1.42-.31*coat)*(1.-1.35*out_)*(.42+.85*c*c);
-        float grow = smoothstep(0.,.42,t), leave = smoothstep(.5,1.,t);
-        float s = position.y;
-        // Pulls free of the ground at the end and shrinks as it climbs.
-        float lift = leave*tall*.72, reach = tall*grow*(1.-.78*leave);
-        float y = lift+s*reach;
-        float wide = size*(.125-.013*coat)*(.7+.55*b)*(1.-.62*leave)*grow;
-        float shape = pow(max(0.,sin(3.1416*pow(mix(.1,1.,s),.62))),.9)*(1.-.25*s);
-        // The air it moves through turns it about, all neighbours alike.
-        float h = y/max(size,.001);
-        float curl = sin(h*5.2-time*7.+trait.x*30.)*.6+sin(h*9.-time*11.3+luck.y*6.3)*.4;
-        float lean = (curl*.15*h+.17*h*h)*size*left;
-        float hook = (luck.x-.5)*.6*s*s*reach;
-        vec3 p = place.xyz+vec3(spot.x,y*left,spot.y)+${right}*(lean+hook+position.x*wide*shape*here*(1.+.7*(1.-left)))+${toEye}*(.1+.02*coat);
-        vec3 deep = vec3(.62,.045,.02), red = vec3(1.02,.17,.025), orange = vec3(1.3,.43,.045), gold = vec3(1.5,.86,.13), cream = vec3(1.65,1.36,.6);
-        // Hot at the root, cooling as it rises and ages.
-        float cool = clamp(s*.55+t*.6+(c-.5)*.35,0.,1.);
-        vec3 color = coat < .5 ? mix(red,deep,cool) : coat < 1.5 ? mix(orange,red,cool*.9) : coat < 2.5 ? mix(gold,orange,cool) : mix(cream,gold,cool);
-        // Eyes get used to the dark; without this it burns out to one yellow.
-        color *= mix(vec3(1.),vec3(.8,.62,.5),night);
-        // One side of the fold catches more light than the other.
-        color *= 1.+.24*position.x*(luck.z > .5 ? 1. : -1.);
-        tint = vec4(color,mix(.8,.96,min(1.,coat))*(1.-smoothstep(.82,1.,t))*smoothstep(0.,.12,s+.05*coat));
-        // One that has gone out is left off the screen altogether.
-        gl_Position = size > .001 ? projectionMatrix*viewMatrix*vec4(p,1.) : vec4(2.,2.,2.,1.);
-      }`,
-    fragmentShader:`
-      varying vec4 tint;
-      void main() { gl_FragColor = tint; }`},2,'fire',made.fireNodes)
+  const fire = put(instanced(points,[['luck',luck,4],['coat',coat,1]],index),fireNodes({...glowing, blendDst:THREE.OneMinusSrcAlphaFactor, side:THREE.DoubleSide,
+    uniforms:{time, night}}),2)
   fire.onBeforeRender = (renderer, scene, camera) => toward.setFromMatrixColumn(camera.matrixWorld,2)
 
   // What it burns: charred lumps and sticks with the heat still showing in the
@@ -140,78 +91,12 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
       order.push(first+i)
     }
   }
-  const coals = put(instanced(lumps,[['normal',normal,3],['warm',warm,1]],order),{...solid, side:THREE.FrontSide,
-    uniforms:{time, ...sky},
-    vertexShader:`
-      attribute vec4 place;
-      attribute vec2 trait;
-      attribute vec3 bed;
-      attribute float warm;
-      varying vec3 at, face;
-      varying vec2 heat;
-      void main() {
-        float c = cos(trait.x*6.28), s = sin(trait.x*6.28);
-        mat2 turn = mat2(c,s,-s,c);
-        vec3 p = position*bed.x*1.3, n = normal;
-        p.xz = turn*p.xz;
-        n.xz = turn*n.xz;
-        p.y = p.y*bed.z-.07*(1.-bed.z);
-        at = position*1.+trait.x*9.;
-        face = n;
-        heat = vec2(bed.y,warm);
-        gl_Position = projectionMatrix*viewMatrix*vec4(place.xyz+p,1.);
-      }`,
-    fragmentShader:`
-      uniform float time;
-      uniform vec3 ambient, direct, toSun;
-      varying vec3 at, face;
-      varying vec2 heat;
-      float dice(vec3 p) { return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.545); }
-      float grain(vec3 p) {
-        vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-        vec4 low = vec4(dice(i),dice(i+vec3(1,0,0)),dice(i+vec3(0,1,0)),dice(i+vec3(1,1,0)));
-        vec4 high = vec4(dice(i+vec3(0,0,1)),dice(i+vec3(1,0,1)),dice(i+vec3(0,1,1)),dice(i+vec3(1,1,1)));
-        vec4 m = mix(low,high,f.z);
-        return mix(mix(m.x,m.y,f.x),mix(m.z,m.w,f.x),f.y);
-      }
-      void main() {
-        vec3 n = normalize(face);
-        // Ash settles on top.
-        vec3 color = mix(vec3(.05,.036,.04),vec3(.34,.3,.3),smoothstep(.45,.95,n.y)*smoothstep(.35,.7,grain(at*21.)));
-        color *= ambient+direct*max(0.,dot(n,toSun));
-        float breath = .72+.28*sin(time*2.1+heat.y*6.3+at.x*3.);
-        float crack = 1.-abs(2.*grain(at*13.)-1.);
-        float low = 1.-.55*max(0.,n.y);
-        float glow = heat.x*breath*low*(smoothstep(.72,.97,crack)*1.3+.12*heat.y);
-        color += mix(vec3(.8,.07,.01),vec3(1.7,.62,.1),clamp(glow,0.,1.))*glow;
-        gl_FragColor = vec4(color,1.);
-        #include <colorspace_fragment>
-      }`},0,'coals',made.coalNodes)
+  const coals = put(instanced(lumps,[['normal',normal,3],['warm',warm,1]],order),coalNodes({...solid, uniforms:{time, ...sky}}),0)
   coals.geometry.setAttribute('bed',bed)
 
-  const cards = (low, material) => put(instanced([-1,low,0, 1,low,0, 1,1,0, -1,1,0],[],[0,1,2,0,2,3]),material,1,'shine',made.shineNodes)
+  const cards = (low, material) => put(instanced([-1,low,0, 1,low,0, 1,1,0, -1,1,0],[],[0,1,2,0,2,3]),shineNodes({uniforms:{time}, side:THREE.DoubleSide, ...material}),1)
   // What it throws on the grass around it.
-  const glow = cards(-1,{...glowing, depthTest:false,
-    vertexShader:`
-      attribute vec4 place;
-      attribute vec2 trait;
-      varying vec2 at;
-      varying float strong;
-      uniform float time;
-      void main() {
-        at = position.xy;
-        strong = trait.y*min(1.,place.w*1.2)*(.85+.15*sin(time*11.+trait.x*40.)*sin(time*6.3+trait.x*17.));
-        vec3 upward = vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
-        vec3 p = place.xyz+vec3(0.,.22*place.w,0.)+(${right}*at.x+upward*at.y*.75)*(.35+1.25*place.w);
-        gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
-      }`,
-    fragmentShader:`
-      varying vec2 at;
-      varying float strong;
-      void main() {
-        float away = max(0.,1.-length(at));
-        gl_FragColor = vec4(vec3(1.,.36,.07),.1*strong*away*away);
-      }`})
+  const glow = cards(-1,{...glowing, depthTest:false})
 
   const pool = Array.from({length:limit}, (_,i) => ({x:0, y:0, z:0, age:0, wait:0, lasts:0, size:0, seed:i*.37%1, out:9, burning:false, holds:false, due:0}))
   const mist = new THREE.Color()

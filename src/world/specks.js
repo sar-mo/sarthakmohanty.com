@@ -6,12 +6,12 @@ import { nearness } from '../shading/near.js'
 import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 
-/* What motes.js draws, made of nodes. Change both. */
+/* What floats in the light, for motes.js. */
 export function speckMaterial(slots) {
   const {night, rain, direct, toSun, shadowAt, cloudLight} = skyLight(slots), {lensAt, lensTo} = nearness(slots)
   const time = live(slots.time,'float'), tall = live(slots.tall,'float'), tone = varyingProperty('vec4','tone')
   const material = new NodeMaterial()
-  // Unlike a ShaderMaterial it would take the fog of the scene by itself.
+  // It would take the fog of the scene by itself.
   Object.assign(material,glowing,{fog:false})
   material.vertexNode = Fn(() => {
     const seed = attribute('seed','vec4'), luck = seed.w, own = fract(luck.mul(57.3)).toVar(), dark = smoothstep(.45,.85,night).toVar()

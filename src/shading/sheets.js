@@ -2,7 +2,7 @@ import { Fn, If, Loop, all, array, float, greaterThan, length, lessThan, mul, ve
 import { columns, rows, waters } from '../world/water.js'
 import { kept, map, see } from './read.js'
 
-/* The same as at the end of water.js, in the language that WebGPU can read too. Change both. */
+/* The ripples that water.js keeps, for whoever draws a puddle or the stream. */
 export const rippled = kept(['waves'],slots => {
   const waves = map(slots.waves)
   const levelAt = Fn(([p]) => {

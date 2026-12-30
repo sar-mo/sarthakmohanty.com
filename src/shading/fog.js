@@ -1,7 +1,7 @@
 import { cameraProjectionMatrix, mix, smoothstep, varyingProperty, vec4 } from 'three/tsl'
 import { live } from './read.js'
 
-/* Whether it is seen from above, by a camera without perspective, as isOrthographic says in GLSL. */
+/* Whether it is seen from above, by a camera without perspective. */
 export const flat = cameraProjectionMatrix.element(3).w.greaterThan(.5)
 /* The scene's fog, for a vertex shader that puts things in place itself. It tells `fogDepth` how far off they are. */
 const slotted = new WeakMap()

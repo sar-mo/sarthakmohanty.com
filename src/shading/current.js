@@ -3,7 +3,8 @@ import { breadthAt, runAt } from './land.js'
 import { kept, live, see } from './read.js'
 import { skyLight } from './sky.js'
 
-/* The same as in stream.js, in the language that WebGPU can read too. Change both. */
+/* The surface of the stream is laid on in short strokes that lie along the current and go with it, and
+   each is one colour, the way the sea is painted. Small folds run through them. */
 export const currents = kept(['clock',...skyLight.needs],slots => {
   const clock = live(slots.clock,'float'), {cloudMap} = skyLight(slots)
   const strokeAt = Fn(([p,size,drift]) => {

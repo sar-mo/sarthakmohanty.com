@@ -2,12 +2,13 @@ import { Fn, all, bool, float, greaterThan, lessThan, vec2, vec3, vec4 } from 't
 import { offshore } from './land.js'
 import { kept, map, see } from './read.js'
 
-/* The same as in trail.js, runoff.js and the strip of beach in sea.js, in the language that WebGPU can read too. Change both. */
+/* Whatever leaves a mark on the ground: the trail, the runoff, and the strip of beach that sea.js keeps. */
 export const trails = kept(['trailMap'],slots => {
   const trailMap = map(slots.trailMap)
   const shakenAt = Fn(([p]) => {
     return see(trailMap,p.div(72).add(.5)).a
   },{p: 'vec2',return: 'float'})
+  // xy: which way it lies, z: how flat.
   const trailAt = Fn(([p]) => {
     const t = see(trailMap,p.div(72).add(.5)).rgb.toVar()
     return vec3(t.xy.mul(2).sub(1).mul(t.z),t.z)
@@ -23,6 +24,7 @@ export const worn = kept(['wearMap'],slots => {
 })
 export const running = kept(['runoffMap'],slots => {
   const runoffMap = map(slots.runoffMap)
+  // x: how deep in a hollow, y: how much runs past, zw: which way.
   const runoffAt = Fn(([p]) => {
     const r = see(runoffMap,p.sub(vec2(-24,-40)).div(vec2(60,80))).toVar()
     return vec4(r.xy,r.zw.mul(2).sub(1))

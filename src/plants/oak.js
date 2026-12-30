@@ -7,7 +7,7 @@ import { live, upright } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { clearOf, dithered } from '../shading/skyward.js'
 
-/* What tree.js paints, made of nodes. Change both. `tall` is where the crown is, up the trunk. */
+/* The oak and what grows under it, for tree.js. `tall` is where the crown is, up the trunk. */
 export function oakMaterials(slots, tall) {
   const {night, cover, direct, toSun, cloudLight, gustAt} = skyLight(slots), {closeTo, aside} = nearness(slots)
   const time = live(slots.time,'float'), stirring = live(slots.stirring,'float'), veil = live(slots.veil,'float'), rattle = live(slots.rattle,'float'), sway = live(slots.sway,'vec2'), lag = live(slots.lag,'vec2')
@@ -25,6 +25,7 @@ export function oakMaterials(slots, tall) {
       const off = vec2(abs(fract(p.x).sub(.5)),abs(fract(row).sub(.5))).toVar()
       return vec2(min(smoothstep(.3,.5,off.x).oneMinus(),smoothstep(.465,.5,off.y.add(sin(p.x.mul(17)).mul(.03))).oneMinus().mul(.58).add(.42)),dice(vec2(column,floor(row))))
     },{p_:'vec2',return:'vec2'})
+    // Rooted: the higher up, the further it goes.
     material.positionNode = Fn(() => {
       const p = positionLocal.toVar(), high = max(0,positionGeometry.y).div(tall).toVar()
       p.xz.addAssign(sway.mul(high).mul(high))

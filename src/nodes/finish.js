@@ -13,13 +13,13 @@ const blotch = Fn(([p]) => {
   return mix(mix(mix(at(0,0,0),at(1,0,0),f.x),mix(at(0,1,0),at(1,1,0),f.x),f.y),mix(mix(at(0,0,1),at(1,0,1),f.x),mix(at(0,1,1),at(1,1,1),f.x),f.y),f.z)
 },{p:'vec3',return:'float'})
 
-export function enamelNodes(old, wetness) {
-  const drench = live(wetness.drench,'float'), waded = live(wetness.waded,'float'), material = lit(old)
+export function enamelNodes(plain, wetness) {
+  const drench = live(wetness.drench,'float'), waded = live(wetness.waded,'float'), material = lit(plain)
   const spot = varying(attribute('spot','vec3')), half = varying(attribute('halfSize','vec3')), marks = varying(attribute('marks','vec4')), down = varying(attribute('dust','float'))
   const washed = property('float','washed')
   // The colors of what was welded together are done here, before the marks go on.
   material.vertexColors = false
-  const tone = old.vertexColors ? materialColor.rgb.mul(vertexColor().rgb) : materialColor.rgb
+  const tone = plain.vertexColors ? materialColor.rgb.mul(vertexColor().rgb) : materialColor.rgb
   const finished = paint => {
     const slope = fwidth(spot).toVar(), px = clamp(max(slope.x,max(slope.y,slope.z)),.004,.06).toVar()
     const n = abs(normalize(cross(dFdx(spot),dFdy(spot)))).toVar(), most = max(n.x,max(n.y,n.z)).toVar()

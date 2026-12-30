@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { height, sand, seaward } from '../world/terrain.js'
-import { burnShader, regrow } from '../world/burn.js'
+import { regrow } from '../world/burn.js'
 import { bumblebees } from '../animals/bees.js'
-import { solid } from '../drawing/stencil.js'
 import { inside } from '../drawing/inside.js'
-import { clearOf, near, nearShader } from './near.js'
-import { either, made } from '../nodes/trial.js'
+import { near } from './near.js'
+import { shade } from '../nodes/kit.js'
+import { shrubMaterials } from './shrub.js'
 
 const spot = {x:-14.4, z:5.2}
 const tall = 2.2, radius = 1.3
@@ -85,28 +85,7 @@ function bloom() {
 }
 
 // How the bush gives. The same again in plain code, further down, for the bees.
-const bending = `
-  uniform float time;
-  uniform vec3 foot, lean;
-  uniform vec4 press;
-  vec3 bent(vec3 p) {
-    float h = max(0.,p.y-foot.y)/${tall.toFixed(1)}, b = h*sqrt(h), ph = p.x*2.1+p.y*1.3+p.z*1.7;
-    vec2 d = lean.xy*b+b*.018*vec2(sin(time*1.7+ph),cos(time*1.3+ph));
-    d += lean.z*b*vec2(sin(time*8.+ph*1.6),sin(time*9.5+ph*2.1));
-    vec2 off = p.xz-press.xy;
-    float l = length(off);
-    d += off/max(l,.05)*press.z*(1.-smoothstep(.2,1.5,l))*(.35+.65*h);
-    return vec3(d.x,-.22*dot(d,d),d.y);
-  }
-`
 // Sunlight that comes out of the other side of something thin.
-const through = amount => `
-  #include <lights_fragment_end>
-  {
-    vec3 beam = directionalLights[0].direction;
-    float behind = max(0.,-dot(normal,beam)), facing = pow(max(0.,dot(-normalize(vViewPosition),beam)),2.);
-    reflectedLight.directDiffuse += directionalLights[0].color*RECIPROCAL_PI*(behind*(.6+facing))*sunny*${amount}*(1.-charring);
-  }`
 
 /* Leaves and stems. Each corner knows where its leaf is joined on. */
 function shrub(sites, random, coarse) {
@@ -242,58 +221,12 @@ export function hibiscus(world) {
 
   const uniforms = {time:{value:0}, foot:{value:at}, lean:{value:new THREE.Vector3()}, press:{value:new THREE.Vector4(99,99,0,0)}, dew:{value:0}, toSun:sky.toSun}
   const lean = uniforms.lean.value, press = uniforms.press.value, dew = uniforms.dew
-  const paint = (material, head, body) => {
-    material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms,burn.uniforms,uniforms,near)
-      shader.vertexShader = head+shader.vertexShader
-      body(shader)
-    }
-    // Told apart by what goes in front, or three would share one program.
-    material.customProgramCacheKey = () => material.type+head.length
-    return material
-  }
-  const swap = (shader, stage, from, to) => { shader[stage] = shader[stage].replace(from,to) }
   // From within the bush: twigs give way, and nothing is drawn right at his eye.
-  const parted = root => `#ifdef INSIDE\ntransformed += aside(${root}.xz,transformed,1.8)*.7;\n#endif`
-  const unblotted = `#ifdef INSIDE\n${clearOf}\n#endif\n`
-  const ash = 'diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.03,.024,.026),charring);'
 
   /* ---- Leaves and stems ---- */
-  const foliage = `
-    attribute vec3 joint;
-    attribute float leafy;
-    uniform vec3 toSun;
-    varying float charring, sunny, leafiness;
-    ${burnShader}
-    ${bending}
-    #ifdef INSIDE
-    ${nearShader}
-    #endif
-    vec3 grown(vec3 p) {
-      vec2 fire = burnAt(joint.xz);
-      charring = charred(fire.x)*smoothstep(.12,.45,fire.y);
-      leafiness = leafy;
-      sunny = leafy*smoothstep(-.1,.6,dot(normalize(joint-foot-vec3(0.,1.1,0.)),toSun));
-      vec3 q = mix(p,joint,charring*.93*leafy)+bent(joint);
-      // Leaves turn a little on their stalks as well.
-      q.y += leafy*distance(p,joint)*(.05*sin(time*2.3+joint.x*9.+joint.z*7.)+lean.z*1.6*sin(time*8.5+joint.x*31.+joint.y*23.));
-      return q;
-    }
-  `
-  const leafing = paint(inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.4,...solid})),foliage,shader => {
-    swap(shader,'vertexShader','#include <begin_vertex>',`vec3 transformed = grown(position);\n${parted('joint')}`)
-    shader.fragmentShader = 'uniform float dew;\nvarying float charring, sunny, leafiness;\n'+shader.fragmentShader
-    swap(shader,'fragmentShader','#include <color_fragment>',`#include <color_fragment>
-      ${unblotted}
-      diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*.75+vec3(.05,.075,.07),dew*leafiness);
-      ${ash}`)
-    swap(shader,'fragmentShader','#include <roughnessmap_fragment>','float roughnessFactor = mix(1.,roughness,leafiness*(1.-charring));')
-    // Lit from both sides alike; see flora.js.
-    swap(shader,'fragmentShader','#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;')
-    swap(shader,'fragmentShader','#include <lights_fragment_end>',through('diffuseColor.rgb*vec3(1.5,1.3,.4)*.8'))
-  })
+  const [leafing,flowering] = shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk}).map(material => inside.wears(material))
   const bush = new THREE.Mesh(leaves,leafing)
-  bush.customDepthMaterial = paint(new THREE.MeshDepthMaterial({side:THREE.DoubleSide}),foliage,shader => swap(shader,'vertexShader','#include <begin_vertex>','vec3 transformed = grown(position);'))
+  bush.customDepthMaterial = shade(leafing.castShadowPositionNode)
   bush.castShadow = bush.receiveShadow = true
   scene.add(bush)
 
@@ -306,128 +239,11 @@ export function hibiscus(world) {
     return list
   })
   const [holder,turned,looks,traits] = lists
-  const opening = `
-    attribute vec2 kind;
-    attribute vec4 holder;  // where it is joined on, and its size
-    attribute vec4 turned;  // which way it faces
-    attribute vec4 looks;   // open, wilted, how far the petals show, tone
-    attribute vec4 traits;  // somebody inside, how ragged, only one petal, fallen
-    uniform vec3 toSun;
-    varying vec4 silk;
-    varying vec2 worn;
-    varying float charring, sunny;
-    ${burnShader}
-    ${bending}
-    #ifdef INSIDE
-    ${nearShader}
-    #endif
-    vec3 spun(vec3 v) { return v+2.*cross(turned.xyz,cross(turned.xyz,v)+turned.w*v); }
-    vec3 petalAt(float s, float t, float k, float frill) {
-      float open = looks.x, wilt = looks.y, show = looks.z, shut = 1.-open;
-      // Corners round off, so the end is broad but not square.
-      float edge = s*s, u = t*(1.-.2*edge*edge*t-.05*edge*t);
-      // Something has been at the edge of one petal, on some of them.
-      float luck = fract(traits.y*7.3+k*.37);
-      u *= 1.-.2*step(.72,luck)*(1.-smoothstep(0.,.45,abs(s-luck*1.6+.9)))*t;
-      float turn = k*1.2566+.12*t+shut*u*(1.2+2.1*wilt);
-      // The middle line of a petal is part of a circle: a little inward and it
-      // is a bud, outward and it is a funnel with its lip turned back.
-      float a = mix(mix(.3,.17,wilt),.62,open), b = mix(mix(-.3,-.13,wilt),1.86+.3*fract(luck*5.)+1.2*wilt,open), c = b-a;
-      if (abs(c) < .01) c = .01;
-      float size = mix(mix(.2,.8,show),1.,open)*(1.-.06*wilt);
-      float lean = a+c*u;
-      float r = size*(cos(a)-cos(lean))/c+mix(mix(.05,.035,wilt),.02,open), y = size*(sin(lean)-sin(a))/c+.1*open;
-      r *= 1.+1.3*traits.x*shut*smoothstep(.15,.6,t);
-      float wide = .5*(.3+.7*pow(sin(1.5708*min(1.,u*1.22)),1.35))*(1.-.1*t*t);
-      vec2 out1 = vec2(cos(turn),sin(turn)), over = vec2(-out1.y,out1.x);
-      float x = s*wide;
-      // Each lies over one neighbour and under the other, like a pinwheel.
-      float rise = .2*x-.55*x*x*(1.-.7*t)+frill*.05;
-      vec3 laid = vec3(out1*(r-cos(lean)*rise)+over*x,y+sin(lean)*rise).xzy;
-      float around = turn+s*1.4;
-      vec3 rolled = vec3(cos(around),0.,sin(around))*max(.004,r+.016*s*(.3+t)+.008*frill*(shut*wilt+open));
-      rolled.y = y+.02*frill*wilt;
-      return mix(rolled,laid,smoothstep(.12,.85,open));
-    }
-    void bloomed(out vec3 p, out vec3 n) {
-      float open = looks.x, wilt = looks.y, show = looks.z;
-      silk = vec4(0.); worn = vec2(wilt,looks.w);
-      vec3 q = position;
-      n = normal;
-      if (kind.x < .5) {
-        q = petalAt(position.x,position.y,position.z,kind.y);
-        vec3 dx = petalAt(position.x+.08,position.y,position.z,kind.y)-petalAt(position.x-.08,position.y,position.z,kind.y);
-        vec3 dy = petalAt(position.x,position.y+.05,position.z,kind.y)-petalAt(position.x,max(0.,position.y-.05),position.z,kind.y);
-        n = normalize(cross(dy,dx)+vec3(0.,1e-5,0.));
-        silk = vec4(position.xy,1.,position.z);
-      } else if (kind.x < 1.5) {
-        // Tucked in while the petals are shut.
-        float h = position.y, l = mix(.55*show,1.08,smoothstep(0.,.7,open))*(1.-.1*wilt*(1.-open));
-        q = vec3(position.xz*mix(.35,1.,open),h*l+.02).xzy;
-        q.z += .17*h*h*l*open;
-      } else {
-        // A bud is mostly calyx, closed over the petals.
-        q.xz *= mix(1.,mix(.35,.85,show),(1.-open)*smoothstep(.08,.28,q.y));
-        q.xz *= mix(1.25,1.,smoothstep(0.,.5,show));
-        // Pushed back behind them once they are out.
-        float tip = smoothstep(.1,.3,q.y)*open;
-        q.xz *= (1.+.9*tip)*(1.-.3*open*smoothstep(0.,.08,q.y)); q.y -= .13*tip;
-        // The stalk comes up out of the leaves in a curve.
-        if (q.y < -.1) q.z -= .7*q.y*q.y;
-      }
-      if (traits.z > .5) q = kind.x < .5 && position.z < .5 ? q-vec3(.45,.25,0.) : vec3(0.);
-      else q.y = traits.w > .5 ? max(q.y,-.05)-.3 : q.y+${stalk.toFixed(2)};
-      vec2 fire = burnAt(holder.xz);
-      charring = charred(fire.x)*smoothstep(.12,.45,fire.y);
-      sunny = mix(smoothstep(-.35,.35,dot(normalize(holder.xyz-foot-vec3(0.,1.1,0.)),toSun)),1.,traits.w);
-      p = holder.xyz+spun(q)*holder.w*(1.-.85*charring)+bent(holder.xyz)*(1.-traits.w);
-      n = spun(n);
-    }
-  `
-  const flowering = paint(inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.68,...solid})),opening,shader => {
-    swap(shader,'vertexShader','#include <beginnormal_vertex>','vec3 formed, objectNormal;\nbloomed(formed,objectNormal);')
-    swap(shader,'vertexShader','#include <begin_vertex>',`vec3 transformed = formed;\n${parted('holder')}`)
-    shader.fragmentShader = `
-      uniform float dew;
-      varying vec4 silk;
-      varying vec2 worn;
-      varying float charring, sunny;
-    `+shader.fragmentShader
-    swap(shader,'fragmentShader','#include <color_fragment>',`#include <color_fragment>
-      ${unblotted}
-      float bead = 0.;
-      if (silk.z > .5) {
-        float s = silk.x, t = silk.y;
-        vec3 coral = mix(vec3(.95,.235,.15),vec3(.97,.32,.22),worn.y);
-        // Lighter where it thins toward the edge, crimson down in the throat.
-        coral = mix(coral,vec3(1.,.5,.37),smoothstep(.4,1.,t)*.6+.25*s*s*t);
-        float line = abs(fract(s*3.+.5)-.5)*2.;
-        float vein = (1.-smoothstep(.1,.42,line))*(1.-smoothstep(.3,.85,t));
-        float throat = 1.-smoothstep(.17,.56,t-.18*vein);
-        vec3 c = mix(coral,vec3(.27,.008,.035),throat);
-        c = mix(c,vec3(.5,.03,.06),vein*.45);
-        // Yesterday's: darker, bluer, a little dry at the lip.
-        c = mix(c,vec3(.36,.045,.1)*(1.-.3*t),worn.x*.8);
-        // Dew stands on them in beads until the morning is well along.
-        vec2 cell = vec2(s*3.5+silk.w*5.3,t*5.+worn.y*9.), mid = fract(cell)-.5;
-        float pick = fract(sin(dot(floor(cell),vec2(12.99,78.23)))*43758.5);
-        bead = dew*step(.72,pick)*(1.-smoothstep(.2,.34,length(mid-(pick-.86)*1.2)))*smoothstep(.3,.5,t);
-        c = mix(c,c*.6+vec3(.2,.17,.18),bead*.8);
-        diffuseColor.rgb = c;
-      } else diffuseColor.rgb *= 1.-.3*worn.x;
-      ${ash}`)
-    swap(shader,'fragmentShader','#include <roughnessmap_fragment>','float roughnessFactor = mix(roughness,.12,bead);')
-    swap(shader,'fragmentShader','#include <lights_fragment_end>',through('silk.z*diffuseColor.rgb*vec3(1.25,.95,.8)'))
-  })
   const flowers = new THREE.Mesh(shape,flowering)
-  flowers.customDepthMaterial = paint(new THREE.MeshDepthMaterial({side:THREE.DoubleSide}),opening,shader => swap(shader,'vertexShader','#include <begin_vertex>','vec3 transformed, unused;\nbloomed(transformed,unused);'))
+  flowers.customDepthMaterial = shade(flowering.castShadowPositionNode)
   flowers.castShadow = flowers.receiveShadow = true
   flowers.frustumCulled = false
   scene.add(flowers)
-  let shrubs;
-  [bush,flowers].forEach((mesh, i) => {
-    mesh.material = either(['bush','hibiscus'][i],mesh.material,() => inside.wears((shrubs ??= made.shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk}))[i]))
-  })
 
   /* ---- Time ---- */
   const today = new Date()

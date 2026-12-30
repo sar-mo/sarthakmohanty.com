@@ -10,7 +10,8 @@ import { skyLight } from '../shading/sky.js'
 import { clearOf, dithered } from '../shading/skyward.js'
 import { regrow } from '../world/burn.js'
 
-/* What grass.js draws, made of nodes. Change both. `fine` is for the slender ones right in front of him. */
+/* A blade of grass, for grass.js. From his eyes they have two sides and a rib, light comes through
+   them, and one sees the wind come. `fine` is for the slender ones right in front of him. */
 export function bladeMaterial(slots, fine = false) {
   const {night, dusk, dawn, rain, soaked, ambient, direct, toSun, cloudMap, gust, cloudLight, shadowAt, lampLight, flyLight, fireLight, gustAt} = skyLight(slots)
   const {clock, blastAge, blastLight, blastPush, burnAt, charred, fromBeam} = burning(slots), {closeTo, aside, against} = nearness(slots)

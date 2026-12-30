@@ -1,12 +1,10 @@
 import * as THREE from 'three'
-import { breadth, coastShader, falls, floodShader, height, levelAt, run, seaward, shoreline, tide, waterline } from '../terrain.js'
-import { crests, shoreShader } from '../shore.js'
-import { surge, surgeShader } from '../surge.js'
+import { breadth, falls, height, levelAt, run, seaward, shoreline, waterline } from '../terrain.js'
+import { crests } from '../shore.js'
+import { surge } from '../surge.js'
 import { off, wake } from '../streambed.js'
 import { spray } from './spray.js'
-import { skyShader } from '../sky.js'
-import { field } from '../../drawing/stencil.js'
-import { either, made } from '../../nodes/trial.js'
+import { patMaterial } from './pats.js'
 
 /*
  * Foam as things afloat: some hundreds of pats of it, each cut in a few flat faces. A
@@ -41,68 +39,7 @@ function afloat({renderer, scene, sky, sea, shore, brook, sparks, coarse}) {
   shape.setAttribute('lies',lies)
   shape.setAttribute('looks',looks)
   shape.instanceCount = 0
-  let material = new THREE.ShaderMaterial({
-    fog:true, ...field, side:THREE.DoubleSide,
-    uniforms:{...sky,...shore.uniforms,...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)},
-    vertexShader:`
-      #include <fog_pars_vertex>
-      // Where it is, how wide and which way round. How tall, how pale, whether in the stream,
-      // and how high what is under it.
-      attribute vec4 lies, looks;
-      uniform float seaTime;
-      varying vec3 at;
-      varying float pale;
-      ${coastShader}
-      ${floodShader}
-      ${shoreShader}
-      ${surgeShader}
-      void main() {
-        vec2 p = lies.xy;
-        float s = seaward(p), y, own = lies.w*7.;
-        if (looks.z > .5) y = looks.w;
-        else {
-          vec3 wave = s > -.5 ? wavesAt(s,p,seaTime) : vec3(0.);
-          vec3 surge = surgeAt(p);
-          float over = washAt(p.y,seaTime)+surge.y+s, bed = looks.w;
-          y = max(${tide}+flood+wave.x+surge.x*smoothstep(0.,.8,s),bed+(over > 0. ? .025+.055*smoothstep(0.,1.2,over) : 0.));
-          float lean = max(0.,wave.x);
-          p.x += lean*(.3+.75*lean*(1.-smoothstep(3.,7.,s))*smoothstep(1.2,3.,s))*smoothstep(0.,1.2,s);
-        }
-        // No two are cut alike.
-        float a = atan(position.z,position.x);
-        vec2 q = position.xz*(1.+.1*sin(a*2.+own)+.1*sin(a*3.+own*2.3))*lies.z*vec2(1.25,.85);
-        q = mat2(cos(lies.w),sin(lies.w),-sin(lies.w),cos(lies.w))*q;
-        at = vec3(p.x+q.x,y+.004+position.y*looks.x*(1.+.25*sin(a+own)),p.y+q.y);
-        pale = looks.y;
-        vec4 mvPosition = viewMatrix*vec4(at,1.);
-        gl_Position = projectionMatrix*mvPosition;
-        // The sheet of water is only as exact as its mesh. A little closer to the eye, and
-        // they are never under it.
-        vec4 closer = projectionMatrix*(mvPosition+vec4(isOrthographic ? vec3(0.,0.,.13) : -.13*normalize(mvPosition.xyz),0.));
-        gl_Position.z = closer.z/closer.w*gl_Position.w;
-        #include <fog_vertex>
-      }`,
-    fragmentShader:`
-      #include <fog_pars_fragment>
-      varying vec3 at;
-      varying float pale;
-      ${skyShader}
-      void main() {
-        vec3 normal = normalize(cross(dFdx(at),dFdy(at)));
-        if (dot(normal,isOrthographic ? vec3(.2723,.5083,.8170) : cameraPosition-at) < 0.) normal = -normal;
-        float lit = shadowAt(at)*mix(.35,1.,cloudLight(at));
-        float tone = pale+.34*dot(normal,toSun)+.3*normal.y;
-        vec3 white = mix(vec3(.5,.69,.75),vec3(.9,.92,.87),floor(clamp(tone,0.,.99)*4.)/3.)*(ambient*.95+direct*lit*.72);
-        white += (white*2.1+.02)*vec3(.75,.85,.2)*flyLight(at);
-        white += (white*1.6+.03)*vec3(1.,.62,.34)*lampLight(at)*2.;
-        white += (white+.03)*vec3(1.,.4,.12)*fireLight(at)*mix(.8,1.6,night);
-        gl_FragColor = vec4(white,1.);
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }`
-  })
-  material = renderer.isWebGPURenderer ? made.patMaterial(material.uniforms,scene) : either('pats',material,old => made.patMaterial(old.uniforms,scene))
-  const mesh = new THREE.Mesh(shape,material)
+  const mesh = new THREE.Mesh(shape,patMaterial({...sky,...shore.uniforms,...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)},scene))
   mesh.frustumCulled = false
   mesh.renderOrder = 1
   scene.add(mesh)
@@ -258,7 +195,7 @@ function afloat({renderer, scene, sky, sea, shore, brook, sparks, coarse}) {
     }
   }
   return {
-    clear() { scene.remove(mesh); shape.dispose(); material.dispose() },
+    clear() { scene.remove(mesh); shape.dispose(); mesh.material.dispose() },
     render(renderer, dt, {z}, reach) {
       from = z-reach
       to = z+reach
@@ -290,16 +227,4 @@ function afloat({renderer, scene, sky, sea, shore, brook, sparks, coarse}) {
   }
 }
 
-export const rafts = {
-  shader:`
-  #define FOAM_KEPT
-  // They lie on the water, not in it. It only holds itself up in a bead where it ends.
-  vec3 foamOnSea(vec2 p, float s, float edge, float amount, vec3 wave, float time, vec2 sunny) {
-    float bead = .012+.06*soft(vec2(p.y*2.6,3.));
-    return s < .4 && edge > .12 && s+edge < bead ? vec3(1.,1.,0.) : vec3(0.);
-  }
-  vec3 foamOnBrook(vec2 way, float amount, float time, vec2 sunny) { return vec3(0.); }
-  vec2 foamOnSand(vec2 p, float amount) { return vec2(0.); }
-  `,
-  makes:afloat
-}
+export const rafts = {makes:afloat}

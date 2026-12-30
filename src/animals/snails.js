@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { bank, breadth, height, path, pools, run, sand, wet } from '../world/terrain.js'
+import { bank, breadth, height, pools, run, sand, wet } from '../world/terrain.js'
 import { boulderSpots } from '../plants/boulders.js'
-import { inPlot, tilled } from '../plants/plot.js'
+import { tilled } from '../plants/plot.js'
 import { gathered } from '../plants/flora.js'
 import { hoop, skin, solid, stick } from './shellwork.js'
-import { either, made } from '../nodes/trial.js'
+import { slimeNodes } from '../nodes/snails.js'
 
 /*
  * Snails. While it is dry each is shut up tight somewhere off the ground, and only a
@@ -191,30 +191,10 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
   const attribute = (name, wide) => { const one = new THREE.InstancedBufferAttribute(new Float32Array(limit*wide).fill(-999),wide).setUsage(THREE.DynamicDrawUsage); strip.setAttribute(name,one); return one }
   const starting = attribute('starting',4), ending = attribute('ending',4), across = attribute('across',3), now = {value:0}
   strip.instanceCount = limit
-  const slime = new THREE.Mesh(strip,either('slime',new THREE.ShaderMaterial({
+  const slime = new THREE.Mesh(strip,slimeNodes({
     uniforms:{...sky,now}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
-    vertexShader:`
-      attribute vec4 starting, ending;
-      attribute vec3 across;
-      uniform float now;
-      varying float old;
-      varying vec3 at;
-      void main() {
-        old = (now-mix(starting.w,ending.w,position.y))/${lasts}.;
-        at = mix(starting.xyz,ending.xyz,position.y)+across*position.x;
-        gl_Position = old > 1. ? vec4(2.,2.,2.,1.) : projectionMatrix*viewMatrix*vec4(at,1.);
-      }`,
-    fragmentShader:`
-      uniform vec3 ambient, direct;
-      varying float old;
-      varying vec3 at;
-      void main() {
-        // It dries in patches, and what is left of it glints in patches too.
-        float patchy = .5+.5*sin(at.x*23.+sin(at.z*19.)*2.), left = 1.-smoothstep(.3+.4*patchy,.55+.45*patchy,old);
-        gl_FragColor = vec4((ambient*1.1+direct*.6)*vec3(.86,.95,1.05)*(.85+.3*patchy),.5*left);
-      }`
-  }),old => made.slimeNodes(old,lasts)))
+    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
+  },lasts))
   slime.frustumCulled = false
   slime.renderOrder = 1
   scene.add(slime)

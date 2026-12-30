@@ -15,7 +15,7 @@ import { waves } from '../shading/waves.js'
 import { foam } from './foam.js'
 import { tide } from './terrain.js'
 
-/* The sea that sea.js draws, made of nodes. Change both. */
+/* The look of the sea, for sea.js. */
 export function brineMaterial(options, slots, scene, strip) {
   const {night, dusk, dawn, shafts, rain, ambient, direct, toSun, cloudMap, shadowAt, cloudLight, gustAt, flyLight, lampLight, fireLight} = skyLight(slots)
   const {flood, seaward, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots), {chopAt, swellAt, strayAt, steepIn, steepAt} = swelling(slots), {skimAt} = heavens(slots)
@@ -242,6 +242,7 @@ export function brineMaterial(options, slots, scene, strip) {
     color.addAssign(mix(direct,vec3(1,.31,.05),dusk).mul(glint.mul(mix(mix(15,8,dusk),3.5,night)).add(shimmer.mul(.22))).mul(dab.oneMinus()))
 
     color.addAssign(color.mul(2.1).add(.02).mul(vec3(.75,.85,.2)).mul(flyLight(at)))
+    // Not so much that it burns out, or there would be nothing left to see of it.
     color.addAssign(color.mul(1.6).add(.03).mul(vec3(1,.62,.34)).mul(lampLight(at)).mul(hearty ? dab.mul(-.8).add(1.4) : dab.add(1.4)))
     color.addAssign(color.add(.03).mul(vec3(1,.4,.12)).mul(fireLight(at)).mul(mix(.8,1.6,night)))
     // On the darkest nights something in the water answers a footstep.

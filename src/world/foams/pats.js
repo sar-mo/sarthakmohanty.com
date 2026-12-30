@@ -7,13 +7,15 @@ import { skyLight } from '../../shading/sky.js'
 import { waves } from '../../shading/waves.js'
 import { tide } from '../terrain.js'
 
-/* What rafts.js draws, made of nodes. Change both. */
+/* The look of a raft of foam, for rafts.js. */
 export function patMaterial(slots, scene) {
   const {seaward, wavesAt, surgeAt, washAt, flood} = waves(slots), {night, ambient, direct, toSun, shadowAt, cloudLight, flyLight, lampLight, fireLight} = skyLight(slots)
   const seaTime = live(slots.seaTime,'float'), at = varyingProperty('vec3','at'), pale = varyingProperty('float','pale'), {fogDepth, fogged} = fogging(scene)
   const material = new NodeMaterial()
   Object.assign(material,field,{side:DoubleSide,fog:false})
   material.vertexNode = Fn(() => {
+    // Where it is, how wide and which way round. How tall, how pale, whether in the stream,
+    // and how high what is under it.
     const lies = attribute('lies','vec4'), looks = attribute('looks','vec4'), position = positionGeometry
     const p = lies.xy.toVar(), s = seaward(p).toVar(), y = looks.w.toVar(), own = lies.w.mul(7).toVar()
     If(looks.z.lessThanEqual(.5),() => {

@@ -7,9 +7,9 @@ import { bare } from './kit.js'
 const row = k => vec3(cameraViewMatrix.element(0).element(k),cameraViewMatrix.element(1).element(k),cameraViewMatrix.element(2).element(k))
 const putAt = p => cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(p,1))
 
-export function fireNodes(old) {
-  const time = live(old.uniforms.time,'float'), night = live(old.uniforms.night,'float')
-  const material = bare(old), tint = varyingProperty('vec4','tint')
+export function fireNodes(how) {
+  const time = live(how.uniforms.time,'float'), night = live(how.uniforms.night,'float')
+  const material = bare(how), tint = varyingProperty('vec4','tint')
   const dice = n => fract(sin(n).mul(43758.545))
   material.vertexNode = Fn(() => {
     const place = attribute('place','vec4'), luck = attribute('luck','vec4'), trait = attribute('trait','vec2'), coat = attribute('coat','float'), position = positionGeometry
@@ -51,9 +51,9 @@ export function fireNodes(old) {
   return material
 }
 /* What it burns. */
-export function coalNodes(old) {
-  const {ambient, direct, toSun} = skyLight(old.uniforms), time = live(old.uniforms.time,'float')
-  const material = bare(old), at = varyingProperty('vec3','at'), face = varyingProperty('vec3','face'), heat = varyingProperty('vec2','heat')
+export function coalNodes(how) {
+  const {ambient, direct, toSun} = skyLight(how.uniforms), time = live(how.uniforms.time,'float')
+  const material = bare(how), at = varyingProperty('vec3','at'), face = varyingProperty('vec3','face'), heat = varyingProperty('vec2','heat')
   const dice = p => fract(sin(dot(p,vec3(127.1,311.7,74.7))).mul(43758.545))
   const grain = Fn(([p]) => {
     const i = floor(p).toVar(), f = fract(p).toVar()
@@ -88,9 +88,9 @@ export function coalNodes(old) {
   return material
 }
 /* What it throws on the grass around it. */
-export function shineNodes(old) {
-  const time = live(old.uniforms.time,'float')
-  const material = bare(old), at = varyingProperty('vec2','at'), strong = varyingProperty('float','strong')
+export function shineNodes(how) {
+  const time = live(how.uniforms.time,'float')
+  const material = bare(how), at = varyingProperty('vec2','at'), strong = varyingProperty('float','strong')
   material.vertexNode = Fn(() => {
     const place = attribute('place','vec4'), trait = attribute('trait','vec2'), {x, y} = positionGeometry
     at.assign(positionGeometry.xy)

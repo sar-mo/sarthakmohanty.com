@@ -9,7 +9,7 @@ import { foam } from './foam.js'
 import { wake as wakes } from './streambed.js'
 import { falls } from './terrain.js'
 
-/* The stream that stream.js draws, made of nodes. Change both. */
+/* The look of the stream, for stream.js. */
 export function brookMaterial(options, slots, scene) {
   const {brim, ambient, direct, toSun, cloudMap, shadowAt, cloudLight, lampLight, fireLight} = skyLight(slots), {fogDepth, fogged} = fogging(scene)
   const clock = live(slots.clock,'float'), wakeMap = map(slots.wakeMap), bores = many(slots.bores,'vec2')
@@ -27,6 +27,9 @@ export function brookMaterial(options, slots, scene) {
     return see(cloudMap,q).r.mul(.6).add(see(cloudMap,q.mul(vec2(2.7,2.1)).add(vec2(clock.mul(.06).mul(min(quick,1.3)),.37))).r.mul(.4))
   },{p:'vec2',return:'float'})
   // How high a wave from the sea stands here, and how near its front this is.
+  // A wave that comes in at the mouth does not stop there. It goes on up the stream as a low
+  // swell with a ragged front, slower and flatter all the way, and dies out in the pond.
+  // x is how high it stands here, and y how near its front this is.
   const boreAt = Fn(([way]) => {
     const sum = vec2(0).toVar()
     Loop(3,({i}) => {

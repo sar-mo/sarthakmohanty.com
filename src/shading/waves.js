@@ -2,7 +2,7 @@ import { Continue, Fn, If, Loop, abs, add, clamp, exp, float, floor, fract, max,
 import { shoreline, offshore } from './land.js'
 import { kept, live, map, see } from './read.js'
 
-/* The same as in shore.js and surge.js, in the language that WebGPU can read too. Change both. */
+/* The waves at the shore. shore.js and surge.js have the same sums for the page: change both. */
 export const waves = kept(['flood','surgeMap','surging'],slots => {
   const flood = live(slots.flood,'float'), surgeMap = map(slots.surgeMap), surging = live(slots.surging,'float')
   const seaward = Fn(([p]) => {
@@ -36,6 +36,7 @@ export const waves = kept(['flood','surgeMap','surging'],slots => {
     })
     return edge
   },{z: 'float',t: 'float',return: 'float'})
+  // x: height, y: seconds since the last crest went by, z: how big it was.
   const breakerAt = Fn(([s,z,t]) => {
     const o = max(0,s).toVar()
     const at = t.add(mul(.7,o)).add(mul(2.5,sub(1,exp(o.negate().div(5))))).add(o.div(o.add(2.5)).mul(mul(.4,sin(z.mul(.13).add(o.mul(.09)).add(.5))).add(mul(.2,sin(z.mul(.33).sub(o.mul(.13)).add(2)))).sub(mul(.7,shoreline(z).add(20.6))))).toVar()
@@ -58,12 +59,15 @@ export const waves = kept(['flood','surgeMap','surging'],slots => {
     wave.x.assign(tall.mul(min(1.25,wave.x)).sub(mul(.09,smoothstep(2,10,s))))
     return wave
   },{s: 'float',z: 'float',t: 'float',return: 'vec3'})
+  // x: how far the water is lifted, y: how much further it runs up the sand,
+  // z: how fast that is changing.
   const surgeAt = Fn(([p]) => {
     If(surging.lessThan(.5),() => {
       return vec3(0)
     })
     return see(surgeMap,clamp(p.sub(vec2(-39,-30)).div(vec2(26,60)),0,1)).xyz
   },{p: 'vec2',return: 'vec3'})
+  // The sea's own waves, less whatever a shot has knocked out of them.
   const wavesAt = Fn(([s,p,t]) => {
     const wave = breakerAt(s,p.y,t).toVar()
     If(surging.greaterThan(.5),() => {

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { ours, suit } from './depth.js'
 import { sight } from './sight.js'
-import { both, instead, made } from '../nodes/trial.js'
+import { developing } from './passes.js'
 
 /*
  * A photograph is a piece of what is on the page: the same moment from the same place,
@@ -19,22 +19,8 @@ export function portraits({renderer, scene, post, scales, night}) {
   frame.depthTexture = new THREE.DepthTexture(across,down,THREE.UnsignedInt248Type)
   frame.depthTexture.format = THREE.DepthStencilFormat
   const paper = target(1,{type:THREE.UnsignedByteType}), dots = new Uint8Array(across*down*4)
-  const develop = new THREE.ShaderMaterial({
-    depthTest:false, depthWrite:false, uniforms:{image:{value:finished.texture},night},
-    vertexShader:'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy,0.,1.); }',
-    fragmentShader:`
-      varying vec2 at;
-      uniform sampler2D image;
-      uniform float night;
-      void main() {
-        vec3 color = max(vec3(0.),texture2D(image,at).rgb)*mix(1.,${flash},night);
-        // Prints come out with a little more to them than the air there had.
-        color = max(vec3(0.),mix(vec3(dot(color,vec3(.3,.59,.11))),color,1.14)*vec3(1.02,1.,.96)-.012)*1.07;
-        gl_FragColor = sRGBTransferOETF(vec4(color,1.));
-      }`
-  })
+  const develop = developing(flash)({image:{value:finished.texture},night})
 
-  instead(develop,() => made.developing(flash))
   /* `camera` is the one the page is seen through, and the rest the piece of the page, in its
      pixels. `threads` are widths, in metres to a pixel, of what is always one pixel wide. */
   function take(camera, {x, y, wide, tall}, threads = []) {
@@ -42,7 +28,7 @@ export function portraits({renderer, scene, post, scales, night}) {
     const finer = across/wide*innerWidth/(post.frame.width-2)
     camera.setViewOffset(innerWidth,innerHeight,x,y,wide,tall)
     camera.updateMatrixWorld()
-    const swapped = [[shared.image,frame.texture],[shared.depth,frame.depthTexture],[compose.uniforms.glow,glows[0].texture],
+    const swapped = [[shared.image,frame.texture],[shared.depth,frame.depthTexture],[compose.slots.glow,glows[0].texture],
       // The shafts are worked out for the whole of the page.
       [shared.simple,1],[post.own.shown.ownPart,new THREE.Vector4(x/innerWidth,1-(y+tall)/innerHeight,wide/innerWidth,tall/innerHeight)],...scales.map(scale => [scale,scale.value*finer]),...threads.map(thread => [thread,thread.value/finer])].map(([slot,value]) => {
       const was = slot.value
@@ -58,7 +44,7 @@ export function portraits({renderer, scene, post, scales, night}) {
     renderer.setRenderTarget(frame)
     renderer.render(scene,camera)
     run(gather,glows[0])
-    const {along, image} = soften.uniforms
+    const {along, image} = soften.slots
     for (const reach of [1,2,3.5]) for (const [from,to,rx,ry] of [[0,1,reach*2/across,0],[1,0,0,reach*2/down]]) {
       image.value = glows[from].texture
       along.value.set(rx,ry)
@@ -89,7 +75,7 @@ export function portraits({renderer, scene, post, scales, night}) {
   }
   const looks = sight({renderer,post})
   return {
-    take, sight:looks, materials:both([develop,looks.material]),
+    take, sight:looks, materials:[develop,looks.material],
     /* Once behind the veil, so that the first photograph is as quick as the rest. */
     rehearse(camera) { take(camera,{x:0,y:0,wide:innerWidth,tall:innerHeight}); looks.rehearse(); looks.now([]) }
   }

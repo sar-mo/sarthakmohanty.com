@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import { height, sand, wet, verge, shade, glade } from '../world/terrain.js'
-import { burnShader, regrow } from '../world/burn.js'
-import { solid } from '../drawing/stencil.js'
+import { regrow } from '../world/burn.js'
 import { keep, recall } from '../keep.js'
-import { either, made } from '../nodes/trial.js'
+import { shade as cast } from '../nodes/kit.js'
+import { willowMaterial } from './willow.js'
 
 const most = 14
 const {clamp, smoothstep:smooth} = THREE.MathUtils
@@ -66,75 +66,8 @@ export function fireweed(world) {
     return list
   })
   const [root,stage,bend] = lists
-  const growing = `
-    attribute float along, kind;
-    attribute vec4 root;   // where, and how tall
-    attribute vec4 stage;  // risen, how far the flowers have got, in seed, dried up
-    attribute vec4 bend;   // leaning, turned, tone (+1 once it has caught fire)
-    varying vec3 autumn;
-    ${burnShader}
-    vec3 grown() {
-      float rise = stage.x, a = along*rise, tall = root.w;
-      vec3 q = position;
-      autumn = vec3(0.,fract(bend.w),0.);
-      if (kind > .5 && kind < 1.5) {
-        float out1 = smoothstep(along*.8,along*.8+.3,rise);
-        q *= out1*(.85+.3*autumn.y); q.y -= dot(q.xz,q.xz)*(1.2+5.*stage.w);
-        autumn.x = max(smoothstep(.1,.9,stage.z-along*.8),stage.w);
-      } else if (kind > 1.5) {
-        // Each waits its turn as a drooping bud, opens, and leaves a pod.
-        float f = (along-${low.toFixed(2)})/${(1-low).toFixed(2)}, turn = stage.y*1.7-f;
-        float seen = smoothstep(along*.75,along*.75+.25,rise), open = smoothstep(.04,.2,turn)*(1.-smoothstep(.72,.84,turn));
-        if (kind < 2.5) {
-          float bud = 1.-smoothstep(.74,.84,turn);
-          vec2 out2 = normalize(position.xz+1e-5);
-          vec3 shut = vec3(out2*.06,-.035).xzy;
-          q = mix(shut+(position-vec3(out2*length(position.xz),.02).xzy)*.34,position,open)*seen*bud;
-          autumn.z = 1.-open;
-        } else {
-          float pod = smoothstep(.1,.8,turn);
-          q *= mix(.45,1.,pod)*seen; q.y *= pod*(1.-.9*stage.z);
-          autumn.x = stage.z;
-        }
-      } else autumn.x = stage.w;
-      if (kind > 1.5) q *= .82+.33*autumn.y;
-      float c = cos(bend.z), s = sin(bend.z);
-      q.xz = mat2(c,s,-s,c)*q.xz;
-      // A shoot comes up with its head bowed.
-      float bow = (1.-smoothstep(.5,1.,rise))*a*a*.25;
-      vec2 lean = bend.xy*a*a+vec2(c,s)*(bow+.04*sin(a*5.+bend.z)*a);
-      vec2 fire = burnAt(root.xz);
-      // It comes up while the ground is still black, so only a new fire counts.
-      float burnt = step(1.,bend.w)*charred(fire.x)*smoothstep(.12,.5,fire.y);
-      autumn.x = max(autumn.x,burnt); autumn.z = max(autumn.z*(1.-burnt),0.);
-      q += vec3(lean.x,a-.35*dot(lean,lean),lean.y)*vec3(tall);
-      q.y *= 1.-.85*burnt;
-      if (burnt > .02) autumn.y = -burnt;
-      return root.xyz+q;
-    }
-  `
-  const paint = material => {
-    material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms,burn.uniforms)
-      shader.vertexShader = growing+shader.vertexShader.replace('#include <begin_vertex>','vec3 transformed = grown();')
-      shader.fragmentShader = 'varying vec3 autumn;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.46,.07,.2),autumn.z*.8);
-        diffuseColor.rgb = mix(diffuseColor.rgb,mix(vec3(.36,.1,.05),vec3(.34,.22,.11),.5+.5*autumn.y),autumn.x*.85);
-        if (autumn.y < 0.) diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.03,.024,.026),-autumn.y);`)
-        // Lit like the grass, from above, whichever side is showing.
-        .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;')
-    }
-    material.customProgramCacheKey = () => material.type+'fireweed'
-    return material
-  }
-  const mesh = new THREE.Mesh(geometry,paint(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,...solid})))
-  mesh.material = either('fireweed',mesh.material,() => made.willowMaterial(burn.uniforms,low))
-  mesh.customDepthMaterial = new THREE.MeshDepthMaterial({side:THREE.DoubleSide})
-  mesh.customDepthMaterial.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,burn.uniforms)
-    shader.vertexShader = growing+shader.vertexShader.replace('#include <begin_vertex>','vec3 transformed = grown();')
-  }
-  mesh.customDepthMaterial.customProgramCacheKey = () => 'fireweed shade'
+  const mesh = new THREE.Mesh(geometry,willowMaterial(burn.uniforms,low))
+  mesh.customDepthMaterial = cast(mesh.material.positionNode)
   mesh.castShadow = mesh.receiveShadow = true
   mesh.frustumCulled = false
   mesh.visible = false

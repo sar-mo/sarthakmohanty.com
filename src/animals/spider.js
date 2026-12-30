@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from '../world/terrain.js'
-import { skyShader } from '../world/sky.js'
 import { webSpan } from '../plants/plot.js'
-import { either, made } from '../nodes/trial.js'
+import { silkNodes } from '../nodes/spider.js'
 
 const {clamp, smoothstep, lerp} = THREE.MathUtils
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -97,62 +96,6 @@ function weaver(zoo) {
   return {root, body, back, palps, legs}
 }
 
-const silk = `
-  attribute vec3 from, to;
-  // How much of it shows, how wet, its luck, and how stout. Beads are -1.
-  attribute vec4 trait;
-  uniform float grain, clock;
-  uniform vec3 eye;
-  varying vec4 tint;
-  varying vec3 spot;
-  ${skyShader}
-  void main() {
-    gl_Position = vec4(2.,2.,2.,1.);
-    tint = vec4(0.);
-    spot = vec3(0.);
-    if (trait.x < .01) return;
-    vec3 along = to-from, mid = (from+to)*.5;
-    float l = length(along);
-    bool bead = trait.w < 0.;
-    if (l < .0005 && !bead) return;
-    float lit = shadowAt(mid)*mix(.35,1.,cloudLight(mid));
-    if (position.z < .5) {
-      if (bead) return;
-      // Always about one pixel of the picture wide, and fainter instead of finer.
-      vec4 a = viewMatrix*vec4(from,1.), b = viewMatrix*vec4(to,1.);
-      vec2 way = normalize(b.xy-a.xy+vec2(1e-5,0.));
-      vec4 p = mix(a,b,position.x);
-      p.xy += (vec2(-way.y,way.x)*position.y+way*(position.x-.5)*.4)*grain*.52;
-      gl_Position = projectionMatrix*p;
-      // A thread shines only while it lies square between the eye and the sun,
-      // so single ones light up and go out as the web turns in the air.
-      float slant = dot(along/l,normalize(normalize(eye)+toSun));
-      float glint = exp(-slant*slant*90.)*lit;
-      vec3 color = vec3(.86,.85,.82)*(ambient*1.05+direct*lit*.85);
-      color += direct*glint*(.6+.5*trait.z);
-      color += vec3(.5,.56,.6)*trait.y*dawn*.5;
-      color += vec3(1.,.62,.34)*lampLight(mid)*1.6+vec3(1.,.4,.1)*fireLight(mid);
-      // Where the picture is too coarse to part them, together they would make a sheet.
-      float room = trait.w < 1. ? min(1.,.02/grain) : min(1.,.026/grain);
-      tint = vec4(color,trait.w*(.34*room+.45*glint+.1*trait.y*room)*trait.x);
-    } else {
-      // Three small drops to a thread at most, each forming in its own time.
-      float n = position.z-1., luck = fract(trait.z*7.31+n*.377);
-      float full = bead ? 1. : smoothstep(luck*.8,luck*.8+.2,trait.y);
-      if (full < .02 || bead && n > .5 || !bead && fract(luck*17.3) > .008/grain) return;
-      vec3 at = bead ? from : mix(from,to,(n+.5+.5*(luck-.5))/3.);
-      at.y -= grain*.18;
-      vec4 p = viewMatrix*vec4(at,1.);
-      p.xy += position.xy*(bead ? max(trait.y,grain*.5)*vec2(1.,1.12) : vec2(grain*(.42+.36*luck*luck)*full));
-      p.z += .012;
-      gl_Position = projectionMatrix*p;
-      spot = vec3(position.xy,1.);
-      // Each one finds the sun for a moment as the web stirs, then loses it.
-      float wink = pow(.5+.5*sin(clock*(.35+.5*luck)+trait.z*61.+n*2.4+(at.x-at.z)*9.),14.)*lit;
-      vec3 color = mix(vec3(.6,.72,.8),vec3(.92,.93,.9),luck)*(ambient*1.15+direct*lit*.5)+vec3(1.,.94,.88)*wink;
-      tint = vec4(color,trait.x*full*(bead ? .85 : .42+.5*wink));
-    }
-  }`
 
 /*
  * The web is a net of small weights and threads that only ever pull, so sagging
@@ -269,14 +212,12 @@ export function spider(world) {
   // The line it hangs by has to be seen.
   trait.array[drawn*4+3] = 1.9
   const clock = {value:0}, grain = {value:.03}
-  const net = new THREE.Mesh(mesh,either('silk',new THREE.ShaderMaterial({
-    uniforms:{...sky,clock,grain,eye:{value:world.view.clone()}}, vertexShader:silk,
+  const net = new THREE.Mesh(mesh,silkNodes({
+    uniforms:{...sky,clock,grain,eye:{value:world.view.clone()}},
     transparent:true, depthWrite:false, side:THREE.DoubleSide,
     // Leaves alpha alone: puddles are marked there.
-    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
-    fragmentShader:`varying vec4 tint; varying vec3 spot;
-      void main() { gl_FragColor = vec4(tint.rgb,tint.a*(1.-spot.z*smoothstep(.55,1.,length(spot.xy)))); }`
-  }),made.silkNodes))
+    blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
+  }))
   net.frustumCulled = false
   net.renderOrder = 2
   scene.add(net)

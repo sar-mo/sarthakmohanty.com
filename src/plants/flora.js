@@ -1,13 +1,10 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
-import { burnShader, charred, regrow } from '../world/burn.js'
-import { skyShader } from '../world/sky.js'
-import { givesWay, near, nearing, nearShader } from './near.js'
+import { charred, regrow } from '../world/burn.js'
+import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { rows } from '../drawing/rows.js'
-import { trailShader } from '../world/trail.js'
-import { solid } from '../drawing/stencil.js'
-import { either, made } from '../nodes/trial.js'
+import { greenMaterial } from './greens.js'
 
 const side = 14
 // How many stalks can move on their own account, and how many things can be
@@ -34,102 +31,7 @@ export function flora(scene, burn, sky, trail) {
   const push = Array.from({length:pushers}, () => new THREE.Vector4(0,0,1,0))
   const slots = {...burn.uniforms,...sky,...near,trailMap:{value:trail.map},wearMap:{value:trail.wear},time,rest,leans:{value:leans},push:{value:push}}
   // `fine` ones are drawn one by one, and only for whoever stands beside them. See closeup() below.
-  const grown = fine => {
-    const material = inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,...solid}),fine)
-    material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms,slots)
-      shader.vertexShader = `
-        attribute vec3 shut;
-        ${fine ? `attribute mat4 place;
-        attribute vec4 toned;
-        attribute float sway_, thin;` : `attribute vec4 root;
-        attribute vec2 trait;`}
-        uniform float time, rest;
-        uniform vec4 leans[${most}], push[${pushers}];
-        varying float charring, wetness;
-        varying vec3 through;
-        ${burnShader}
-        ${skyShader}
-        ${trailShader}
-        #ifdef INSIDE
-        varying float tier;
-        ${nearShader}
-        #endif
-      `+shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>${fine ? '\nvColor.rgb *= toned.rgb;' : ''}`)
-        .replace('#include <beginnormal_vertex>',fine ? 'vec3 objectNormal = normalize(mat3(place)*normal);' : '#include <beginnormal_vertex>').replace('#include <begin_vertex>',`
-        ${fine ? `vec4 root = vec4(place[3].xyz,sway_);
-        vec2 trait = vec2(thin,toned.w);
-        vec3 transformed = (place*vec4(position,1.)).xyz, shut = mat3(place)*shut;` : 'vec3 transformed = position;'}
-        // One gives way to the other a pixel at a time.
-        float twin = ${fine ? '1.' : 'step(1.5,trait.x)'}, lucent = trait.x-${fine ? '0.' : '2.*twin'};
-        #ifdef INSIDE
-        tier = twin*closeTo(root.xyz,5.,6.6);
-        #endif
-        float luck = fract(root.x*3.7+root.z*5.3);
-        // Each closes in its own time.
-        transformed += shut*smoothstep(luck*.5,luck*.5+.5,rest);
-        bool woody = root.w < 0.;
-        vec2 fire = burnAt(woody ? transformed.xz : root.xz);
-        charring = charred(fire.x)*smoothstep(.12,.5,fire.y);
-        wetness = soaked;
-        float sway = max(root.w,0.), tall = ${fine ? 'transformed.y' : 'position.y'}-root.y;
-        if (woody) charring *= .72;
-        else transformed = mix(transformed,root.xyz,charring*(.45+.5*sway));
-        vec2 lean;
-        vec3 laid = trailAt(root.xz);
-        if (trait.y > 0.) lean = leans[int(trait.y)-1].xy;
-        else {
-          // Slow swells cross the field; the tips come after the stems, and every
-          // stem has a small tremble of its own.
-          float swell = textureLod(cloudMap,root.xz*.05-vec2(time*.045,-time*.016),0.).r;
-          float squall = gustAt(root.xz), run = root.x*.94-root.z*.34;
-          lean = vec2(.94,-.34)*(smoothstep(.35,.75,swell)*.2+.05*sin(time*1.9-run*1.3-tall*1.1)+.022*sin(time*(4.1+luck)+luck*40.-tall*2.));
-          lean += vec2(.34,.94)*.03*sin(time*(1.3+luck*.6)+luck*30.);
-          lean += gust.xy*squall*(.5+.12*sin(time*15.+root.x*2.))+laid.xy*.6;
-          // Tall ones part around a body and shiver after it has gone by.
-          for (int i = 0; i < ${pushers}; i++) if (push[i].w > .01) {
-            vec2 off = root.xz-push[i].xy;
-            float d = length(off), near = 1.-smoothstep(.25,1.,d/push[i].z);
-            lean += off/max(d,.05)*near*push[i].w*smoothstep(.25,.8,tall)*(.8+.25*sin(time*(13.+luck*5.)+luck*20.));
-          }
-        }
-        lean *= sway;
-        transformed.xz += lean*tall*(1.-charring);
-        transformed.y -= (laid.z*sway*.5*step(trait.y,.5)+min(.6,dot(lean,lean)*.5))*tall*(1.-charring);
-        // Rain weighs down whatever bends, and every hit makes it nod.
-        if (soaked > .01) {
-          float beat = clock*(1.6+luck)+luck*31., hit = step(fract(sin(floor(beat)*12.9+root.x*7.)*4375.5),.55*rain)*exp(-fract(beat)*6.);
-          transformed.y -= sway*tall*(.07*soaked+.09*hit)*(1.-charring);
-        }
-        // Late and early light comes in low, through the leaves instead of off them.
-        float low = max(dusk,dawn);
-        float past = 0.;
-        #ifdef INSIDE
-        if (!woody) transformed += aside(root.xz,transformed,2.)*sway;
-        past = against(root.xyz);
-        #endif
-        through = lucent > 0. ? direct*lucent*(.1+.55*low+1.1*past)*shadowAt(transformed+toSun*.12)*mix(.3,1.,cloudLight(root.xyz)) : vec3(0.);
-      `)
-      // Its plainer self casts the shadow, and would cast it on this one too.
-      if (fine) shader.vertexShader = shader.vertexShader.replace('#include <shadowmap_vertex>','worldPosition.xyz += toSun*.34;\n#include <shadowmap_vertex>')
-      shader.fragmentShader = `
-        #ifdef INSIDE
-        uniform vec3 lensTo;
-        varying float tier;
-        #endif
-        varying float charring, wetness;
-        varying vec3 through;
-      `+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n#ifdef INSIDE\n'+givesWay(fine)+'\n#endif\ndiffuseColor.rgb = mix(diffuseColor.rgb*mix(vec3(1.),vec3(.8,.86,.82),wetness),vec3(.03,.024,.026),charring);')
-        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.45,wetness);')
-        // Lit from both sides alike: leaves let the light through.
-        .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif (!gl_FrontFacing) normal = -normal;\n#ifdef INSIDE\n// Seen from the side they would be all shade.\nif (lensTo.z > .5) normal = normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,'+(fine ? '.2' : '.45')+'));\n#endif')
-        .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*(.35+diffuseColor.rgb)*through;')
-    }
-    material.customProgramCacheKey = () => 'flora'+fine
-    return material
-  }
-  const material = either('flora',grown(false),() => inside.wears(made.greenMaterial(slots,false,pushers)))
-  const closely = either('fine flora',grown(true),() => inside.wears(made.greenMaterial(slots,true,pushers),true))
+  const material = inside.wears(greenMaterial(slots,false,pushers)), closely = inside.wears(greenMaterial(slots,true,pushers),true)
   const spot = new THREE.Matrix4(), turn = new THREE.Matrix3(), quarter = new THREE.Quaternion(), angles = new THREE.Euler(0,0,0,'YXZ')
   const point = new THREE.Vector3(), scale = new THREE.Vector3(), tint = new THREE.Color()
   const stalks = []

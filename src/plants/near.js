@@ -34,38 +34,3 @@ export const nearing = {
     to.set(ahead.x/l,ahead.z/l,1)
   }
 }
-
-export const nearShader = `
-  uniform vec4 lensAt;
-  uniform vec3 lensTo;
-  uniform vec2 brush;
-  // 1 right in front of him, 0 from \`far\` metres on, and always 0 for anybody else.
-  float closeTo(vec3 p, float from, float far) { return lensTo.z > .5 ? 1.-smoothstep(from,far,distance(p,lensAt.xyz)) : 0.; }
-  // How far something rooted here leans out of his way, at the height of p, if it is within
-  // \`reach\`. It turns aside round a spot just behind his eye, so that it slides past and never
-  // jumps from one side to the other, and shivers while he goes through.
-  vec3 aside(vec2 root, vec3 p, float reach) {
-    vec2 off = root-lensAt.xz+lensTo.xy*.3;
-    float d = length(off);
-    if (d > reach || lensTo.z < .5) return vec3(0.);
-    float up = clamp((p.y-lensAt.w)/max(.4,lensAt.y-lensAt.w),0.,1.3), much = 1.-smoothstep(.25,reach,d);
-    float shiver = 1.+brush.x*.22*sin(brush.y*21.+root.x*37.+root.y*23.);
-    much *= mix(.95*up,1.25,clamp((reach-1.7)/.7,0.,1.)*.6)*up*shiver;
-    return vec3(off.x/max(d,.12)*much,-min(1.,much*much)*.34*max(.4,up),off.y/max(d,.12)*much);
-  }
-  // Light from behind it, for whoever looks toward the sun. The lower the sun, the more.
-  float against(vec3 p) {
-    vec2 to = normalize(p.xz-cameraPosition.xz+.0001);
-    float facing = max(0.,dot(to,normalize(toSun.xz+.0001)));
-    return lensTo.z*facing*facing*(1.15-.75*toSun.y);
-  }
-`
-
-/* The same for every one of them, in the fragment shader. Whatever is right at the lens is left out,
-   pixel by pixel; it would only be a blot. */
-export const clearOf = `
-  float dice = fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
-  if (1./gl_FragCoord.w < .3+.22*dice) discard;
-`
-/* And one of a pair gives way to the other. */
-export const givesWay = fine => `${clearOf}\nif (tier ${fine ? '<=' : '>'} dice) discard;`

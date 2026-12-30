@@ -60,7 +60,7 @@ Touching an animal takes its picture and puts it in the field book: `interface/s
 `world/weather.js` decides when it rains and how hard, and keeps count of what has fallen: `rain` coming down, `cover` overhead, `wet` ground, and `brim`, how much stands on it. Every shader that has the sky has these. Anything new that lives outdoors should have an opinion about rain, and about the minutes after it.
 
 - `foam.js` is all the white water: hard edges in a few flat tones, never a haze. It can be drawn in several ways, one to a file in `foams/`, and `#debug` changes between them. Skin, ribbons and rafts are carried along by the water, and cost nothing until they are chosen. Water is painted in short strokes of one colour each.
-- `rain.js` is the drops, `runoff.js` finds the hollows where puddles stand, `damp.js` is the wet ground, and `robot/wet.js` is how wet he is.
+- `rain.js` is the drops, `runoff.js` finds the hollows where puddles stand, `nodes/damp.js` is wet stone, and `robot/wet.js` is how wet he is.
 - `prints.js` is what his feet leave in mud, and `drips.js` is what the oak lets go of. Toadstools swell, worms come up, and birds come down for both.
 - About a quarter of the showers by day are sunshowers, and in most of the others the clouds part once. A sunshower has shut cloud with a few holes in it (`thinAt` in `heavens.js`), which open and close as they drift. It is thinner around the sun, which shines into it, and light comes down in shafts through holes and thin places.
 - Things that only happen because it rained: the snails come out (`animals/snails.js`), and so do the worms.
@@ -80,7 +80,8 @@ Touching an animal takes its picture and puts it in the field book: `interface/s
 - Clicking is for the visitor. It never pulls him out of what he is doing.
 - Everything appears at once, when all of it is ready. Until then his eye opens in `index.html`, by what `door.loaded()` is told and nothing else, and lands on his real one.
 - Comments say why, in plain words. Two spaces, single quotes, no semicolons.
-- `terrain.js` has the ground twice, for the page and for the graphics card. Change both.
+- Shaders are written once, in three's node language (TSL), and three turns them into what WebGPU or WebGL wants. `shading/` has what several of them share, `nodes/` the small ones, and the large ones lie beside what they are for: `soil.js` by `ground.js`, `brine.js` by `sea.js`, `blades.js` by `grass.js`. There is no GLSL, but for a few lines in `drawing/shadows.js` that mend three's own. A number in a shader comes from a `{value}` through `live()` in `shading/read.js`. A material that is more from his eyes has a `dress(eyes)`.
+- `terrain.js` has the ground for the page, and `shading/land.js` for the graphics card. Change both. So it is with `burn.js`, `shore.js`, `surge.js` and `cloudAt()`.
 
 ## Speed
 
@@ -102,6 +103,7 @@ Phones should hold 60 frames a second. Measured in December 2026, in the meadow 
 
 ## Checking
 
+- `drawing/renderer.js` settles who draws: WebGPU where it is any good, and else WebGL. `?webgl` insists on the second, and `?cold` has everything built as on a first visit. Look at both after changing a shader.
 - `pnpm check` takes a second and finds names and imports that do not exist.
 - `pnpm test` opens the site as a visitor would, and lives through some minutes of it. It takes about half a minute, and GitHub runs both on every push.
 

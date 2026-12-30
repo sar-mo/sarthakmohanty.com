@@ -21,7 +21,7 @@ export async function prices({renderer, scene, post, draw, told}) {
     if (!thing.material || thing.isSprite) return
     const {material} = thing
     const kind = material.transparent ? 'water, specks'
-      : material.isShaderMaterial || material.type === 'NodeMaterial' ? 'grass'
+      : material.type === 'NodeMaterial' ? 'grass'
       : thing.receiveShadow && thing.renderOrder === 1 ? 'ground' : 'plants, animals'
     ;(kinds[kind] ??= []).push(thing)
   })

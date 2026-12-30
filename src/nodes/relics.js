@@ -5,14 +5,14 @@ import { skyLight } from '../shading/sky.js'
 import { lit } from './kit.js'
 
 /* Glass: clear in the middle, and only really there at its edges. */
-export function paneNodes(old) {
-  const material = lit(old)
+export function paneNodes(plain) {
+  const material = lit(plain)
   material.opacityNode = pow(abs(normalView.z).oneMinus(),1.6).mul(.75).add(.2)
   return material
 }
 /* The grass of the dunes. */
-export function duneNodes(old, sky, clock) {
-  const {cloudMap, gustAt} = skyLight(sky), time = live(clock,'float'), material = lit(old)
+export function duneNodes(plain, sky, clock) {
+  const {cloudMap, gustAt} = skyLight(sky), time = live(clock,'float'), material = lit(plain)
   material.positionNode = Fn(() => {
     const p = positionLocal.toVar()
     // The same slow swells that cross the meadow, off the sea.
@@ -26,8 +26,8 @@ export function duneNodes(old, sky, clock) {
   return material
 }
 /* Blown sand. Cloud shadow goes over it exactly as it does over the ground. */
-export function driftNodes(old, sky) {
-  const {cloudLight} = skyLight(sky), material = lit(old)
+export function driftNodes(plain, sky) {
+  const {cloudLight} = skyLight(sky), material = lit(plain)
   material.colorNode = vec4(materialColor.rgb.mul(mix(.68,1.06,cloudLight(varying(positionGeometry)))),1)
   return material
 }

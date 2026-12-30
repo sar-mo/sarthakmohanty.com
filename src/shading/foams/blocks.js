@@ -3,7 +3,10 @@ import { dice, soft } from '../foam.js'
 import { flat } from '../fog.js'
 import { asked, hearty, lip, plain, spilt, tones } from './hearty.js'
 
-/* The same as in world/foams/blocks.js. Change both. */
+/*
+ * Square blocks, twice the size of the picture's own. The tones go with the shape of the wave,
+ * and it wears away in long drifts, from the edges.
+ */
 export { hearty }
 // Turned to lie square to the usual view, and as deep as they look tall in it.
 const right = vec2(.949,-.316), up = vec2(.316,.949)

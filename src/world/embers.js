@@ -3,7 +3,7 @@ import { flood, height, surface, tide } from './terrain.js'
 import { glowing } from '../drawing/stencil.js'
 import { above } from './burn.js'
 import { spatter } from './spatter.js'
-import { either, made } from '../nodes/trial.js'
+import { beadNodes, puffNodes, sliverNodes } from '../nodes/embers.js'
 
 const limit = 1000
 
@@ -17,25 +17,13 @@ export function embers(scene) {
     geometry.setAttribute(name,new THREE.BufferAttribute(array,count).setUsage(THREE.DynamicDrawUsage))
   }
   const scale = {value:36}
-  const points = new THREE.Points(geometry,either('puffs',new THREE.ShaderMaterial({
+  const points = new THREE.Points(geometry,puffNodes({
     uniforms:{scale}, transparent:true, depthWrite:false,
     // Premultiplied: embers add light, smoke covers.
     blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     // Droplets cross water without painting holes in the reflection mask.
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
-    vertexShader:`attribute vec4 shade; attribute float width; uniform float scale; varying vec4 tint; varying float soft, turn;
-      void main(){ turn=fract(width*7.); tint=shade; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=width*scale/(isOrthographic ? 1. : gl_Position.w); soft=step(5.,gl_PointSize); }`,
-    fragmentShader:`varying vec4 tint; varying float soft, turn;
-      void main(){ gl_FragColor=vec4(tint.rgb,1.);
-        // Anything big enough to look square, smoke mostly, is a round puff.
-        vec2 q = gl_PointCoord-.5;
-        // Billows: a few round lobes, lighter on their upper sides.
-        float lobes = .45+.022*sin(atan(q.y,q.x)*3.+turn*9.)+.02*sin(atan(q.y,q.x)*2.-turn*5.);
-        float puff = mix(1.,smoothstep(lobes,lobes-.34,length(q)),soft);
-        gl_FragColor.rgb *= mix(1.,1.35-1.3*q.y-.7*length(q),soft);
-        #include <colorspace_fragment>
-        gl_FragColor=vec4(gl_FragColor.rgb*max(tint.a,step(tint.a,-.001)*-tint.a),max(tint.a,0.))*puff; }`
-  }),made.puffNodes))
+    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
+  }))
   // Sparks are slivers drawn along the way they fly, white hot to dull red.
   const flight = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
   const speed = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
@@ -45,22 +33,7 @@ export function embers(scene) {
   sliver.setAttribute('flight',flight)
   sliver.setAttribute('speed',speed)
   sliver.instanceCount = 1
-  const streaks = new THREE.Mesh(sliver,either('slivers',new THREE.ShaderMaterial({...glowing, side:THREE.DoubleSide,
-    vertexShader:`attribute vec4 flight, speed; varying vec4 tint;
-      void main(){
-        vec4 at = viewMatrix*vec4(flight.xyz,1.);
-        vec2 way = (viewMatrix*vec4(speed.xyz,0.)).xy;
-        float pace = length(way);
-        way = pace > .01 ? way/pace : vec2(0.,1.);
-        float stretch = 1.+min(2.6,pace*.55);
-        at.xy += (vec2(way.y,-way.x)*position.x/sqrt(stretch)+way*position.y*.5*stretch)*flight.w;
-        float t = speed.w;
-        vec3 color = mix(vec3(2.,1.6,.8),vec3(1.9,.72,.1),smoothstep(0.,.28,t));
-        color = mix(color,vec3(1.1,.16,.03),smoothstep(.3,.8,t));
-        tint = vec4(color*(position.y > .9 ? 1.25 : .85),1.-t*t*t);
-        gl_Position = projectionMatrix*at;
-      }`,
-    fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint; }`}),made.sliverNodes))
+  const streaks = new THREE.Mesh(sliver,sliverNodes({...glowing, side:THREE.DoubleSide}))
   streaks.frustumCulled = false
   streaks.renderOrder = 4
   scene.add(streaks)
@@ -73,25 +46,9 @@ export function embers(scene) {
   drop.setIndex([0,1,2,0,2,3,0,3,4,0,4,5])
   for (const [name,attribute] of [['bead',bead],['course',course],['dye',dye]]) drop.setAttribute(name,attribute)
   drop.instanceCount = 1
-  const beads = new THREE.Mesh(drop,either('beads',new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  const beads = new THREE.Mesh(drop,beadNodes({transparent:true, depthWrite:false, side:THREE.DoubleSide,
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
-    vertexShader:`attribute vec4 bead, dye; attribute vec3 course; varying vec4 tint;
-      void main(){
-        vec4 at = viewMatrix*vec4(bead.xyz,1.);
-        vec2 way = (viewMatrix*vec4(course,0.)).xy;
-        float pace = length(way), stretch = 1.+min(1.5,pace*.42);
-        way = pace > .01 ? way/pace : vec2(0.,1.);
-        at.xy += (vec2(way.y,-way.x)*position.x/sqrt(stretch)+way*position.y*.55*stretch)*bead.w*1.25;
-        // Right in front of an eye one of them would be the whole picture.
-        if (!isOrthographic) at.xy = mix((viewMatrix*vec4(bead.xyz,1.)).xy,at.xy,smoothstep(.4,1.6,-at.z));
-        // The leading end catches the light.
-        tint = vec4(dye.rgb*(position.y > .5 ? 1.2 : position.y < -.5 ? .72 : .95),dye.a);
-        gl_Position = projectionMatrix*at;
-      }`,
-    fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint;
-      #include <colorspace_fragment>
-    }`}),made.beadNodes))
+    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor}))
   beads.frustumCulled = false
   beads.renderOrder = 3
   scene.add(beads)

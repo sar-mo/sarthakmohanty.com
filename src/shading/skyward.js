@@ -5,7 +5,9 @@ import { nearness } from './near.js'
 import { pixel, upright } from './read.js'
 import { skyLight } from './sky.js'
 
-/* What near.js and blooms.js do to things that grow, in the language that WebGPU can read too. Change both. */
+/* What is done to things that grow. Whatever way they face they are lit as if open to the sky, like the
+   grass, for the light goes through them. Otherwise they stand there like burnt sticks. From his eyes
+   the fine ones take over from the others a pixel at a time, close to him. */
 /* A throw of the dice for every pixel, and what is right at the lens left out by it. The first
    thing in a colorNode. */
 export const dithered = () => fract(fract(dot(floor(pixel),vec2(.06711056,.00583715))).mul(52.9829189)).toVar()

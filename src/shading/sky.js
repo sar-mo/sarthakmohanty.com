@@ -1,7 +1,7 @@
 import { Continue, Fn, If, Loop, add, any, dot, exp, float, greaterThan, length, lessThan, max, min, mul, smoothstep, sub, vec3, vec4 } from 'three/tsl'
 import { kept, litIn, live, many, map, see, shadeMap } from './read.js'
 
-/* The same as in sky.js, in the language that WebGPU can read too. Change both. */
+/* What every shader knows of the light and the weather. The numbers are in world/sky.js. */
 export const skyLight = kept(['night','dusk','dawn','shafts','mist','shadowReady','lamp','rain','soaked','brim','cover','ambient','direct','toSun','lampAt','lampTo','cloudMap','cloudDrift','shadeDrift','shadowMap','shadowMatrix','gust','flies','fires'],slots => {
   const night = live(slots.night,'float'), dusk = live(slots.dusk,'float'), dawn = live(slots.dawn,'float'), shafts = live(slots.shafts,'float'),
     mist = live(slots.mist,'float'), shadowReady = live(slots.shadowReady,'float'), lamp = live(slots.lamp,'float'), rain = live(slots.rain,'float'),
@@ -10,6 +10,7 @@ export const skyLight = kept(['night','dusk','dawn','shafts','mist','shadowReady
     cloudMap = map(slots.cloudMap), cloudDrift = live(slots.cloudDrift,'vec2'), shadeDrift = live(slots.shadeDrift,'vec4'),
     shadowMatrix = live(slots.shadowMatrix,'mat4'), gust = live(slots.gust,'vec4'), flies = many(slots.flies,'vec4'), fires = many(slots.fires,'vec4'),
     litBy = litIn(shadeMap(slots.shadowMap))
+  // How much light gets through overhead, followed down the sun's slant.
   const skyGap = Fn(([p]) => {
     const q = p.xz.sub(toSun.xz.div(toSun.y).mul(p.y)).mul(.043).toVar()
     return see(cloudMap,q.add(shadeDrift.xy)).r.mul(.62).add(see(cloudMap,q.mul(2.3).add(shadeDrift.zw)).r.mul(.38))

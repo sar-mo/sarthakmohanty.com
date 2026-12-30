@@ -1,5 +1,3 @@
-import { givesWay, near, nearShader } from './near.js'
-import { skyShader } from '../world/sky.js'
 import * as THREE from 'three'
 
 /*
@@ -176,35 +174,4 @@ export function fineStalk() {
   const shape = joined('stalk',part)
   shape.setAttribute('normal',new THREE.Float32BufferAttribute(position.map((_,i) => i%3 === 1 ? 1 : 0),3))
   return shape
-}
-
-/* Whatever way they face they are lit as if open to the sky, like the grass, for the light
-   goes through them. Otherwise they stand there like burnt sticks. `much` is how far.
-   `fine` ones take over from the others a pixel at a time, close to his eye. */
-export const skyward = (shader, much, sky, fine = false) => {
-  Object.assign(shader.uniforms,sky,near)
-  shader.vertexShader = `#ifdef INSIDE\nvarying float tier, lit;\n${fine ? 'attribute float plain;\n' : ''}${skyShader}\n${nearShader}\n#endif\n`+shader.vertexShader
-    .replace('#include <color_vertex>',fine ? '#include <color_vertex>\nvColor.rgb = mix(vColor.rgb,color,plain);' : '#include <color_vertex>')
-    .replace('#include <project_vertex>',`
-      #ifdef INSIDE
-      vec4 mvPosition = instanceMatrix*vec4(transformed,1.);
-      tier = 0.; lit = 0.;
-      if (lensTo.z > .5) {
-        vec3 root = instanceMatrix[3].xyz;
-        tier = closeTo(root,4.,5.4);
-        lit = against(root)*shadowAt(root+toSun*.2);
-        mvPosition.xyz += aside(root.xz,mvPosition.xyz,2.4);
-      }
-      mvPosition = modelViewMatrix*mvPosition;
-      gl_Position = projectionMatrix*mvPosition;
-      #else
-      #include <project_vertex>
-      #endif`)
-  shader.fragmentShader = `#ifdef INSIDE\nvarying float tier, lit;\nuniform vec3 direct;\n#endif\n`+shader.fragmentShader.replace('#include <normal_fragment_begin>',
-    `#include <normal_fragment_begin>\nnormal = normalize(mix(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,${much.toFixed(2)}));`)
-    .replace('#include <color_fragment>',`#include <color_fragment>
-      #ifdef INSIDE
-      ${givesWay(fine)}
-      #endif`)
-    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef INSIDE\ntotalEmissiveRadiance += vColor.rgb*direct*lit*.75;\n#endif')
 }

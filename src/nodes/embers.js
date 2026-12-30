@@ -4,8 +4,8 @@ import { live } from '../shading/read.js'
 import { bare, level } from './kit.js'
 
 /* Smoke, steam and petals. */
-export function puffNodes(old) {
-  const material = bare(old), scale = live(old.uniforms.scale,'float')
+export function puffNodes(how) {
+  const material = bare(how), scale = live(how.uniforms.scale,'float')
   const tint = varyingProperty('vec4','tint'), soft = varyingProperty('float','soft'), turn = varyingProperty('float','turn')
   material.vertexNode = Fn(() => {
     const width = attribute('width','float')
@@ -31,8 +31,8 @@ export function puffNodes(old) {
   return material
 }
 /* Sparks. */
-export function sliverNodes(old) {
-  const material = bare(old), tint = varyingProperty('vec4','tint')
+export function sliverNodes(how) {
+  const material = bare(how), tint = varyingProperty('vec4','tint')
   material.vertexNode = Fn(() => {
     const flight = attribute('flight','vec4'), speed = attribute('speed','vec4'), position = positionGeometry
     const at = cameraViewMatrix.mul(vec4(flight.xyz,1)).toVar(), way = cameraViewMatrix.mul(vec4(speed.xyz,0)).xy.toVar(), pace = length(way).toVar()
@@ -48,8 +48,8 @@ export function sliverNodes(old) {
   return material
 }
 /* Drops of water in the air. */
-export function beadNodes(old) {
-  const material = bare(old), tint = varyingProperty('vec4','tint')
+export function beadNodes(how) {
+  const material = bare(how), tint = varyingProperty('vec4','tint')
   material.vertexNode = Fn(() => {
     const bead = attribute('bead','vec4'), dye = attribute('dye','vec4'), position = positionGeometry
     const at = cameraViewMatrix.mul(vec4(bead.xyz,1)).toVar(), middle = at.xy.toVar(), way = cameraViewMatrix.mul(vec4(attribute('course','vec3'),0)).xy.toVar()

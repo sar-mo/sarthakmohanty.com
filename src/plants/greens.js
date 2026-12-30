@@ -9,7 +9,7 @@ import { live, many, see, upright } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { dithered, givesWay } from '../shading/skyward.js'
 
-/* What flora.js paints on all that grows and stays where it is, made of nodes. Change both. */
+/* The look of all that grows and stays where it is, for flora.js. */
 export function greenMaterial(slots, fine, pushers) {
   const {dusk, dawn, rain, soaked, direct, toSun, cloudMap, gust, cloudLight, shadowAt, gustAt} = skyLight(slots)
   const {clock, burnAt, charred} = burning(slots), {lensTo, closeTo, aside, against} = nearness(slots), {trailAt} = trails(slots)

@@ -7,8 +7,7 @@ import { live, upright } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { clearOf, dithered } from '../shading/skyward.js'
 
-/* What hibiscus.js draws, made of nodes. Change both. Their shadows are still drawn in GLSL, as all
-   of them are. `tall` is the bush, `stalk` how far a flower stands off its twig. */
+/* The leaves and the flowers of the bush, for hibiscus.js. `tall` is the bush, `stalk` how far a flower stands off its twig. */
 export function shrubMaterials(slots, sun, {tall, stalk}) {
   const {burnAt, charred} = burning(slots), {aside} = nearness(slots), {toSun} = skyLight(slots)
   const time = live(slots.time,'float'), foot = live(slots.foot,'vec3'), lean = live(slots.lean,'vec3'), press = live(slots.press,'vec4'), dew = live(slots.dew,'float')

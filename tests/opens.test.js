@@ -29,7 +29,7 @@ const opens = async page => {
 test('the site opens', {concurrency:process.env.CI ? 1 : 3}, async t => {
   await Promise.all([
     // As it is now, the way it is going to be, and that without WebGPU: see src/drawing/renderer.js.
-    ...[{size:'desk',hour:13},{size:'phone',hour:21},{size:'desk',hour:13,way:'&webgl'},{size:'phone',hour:21,way:'&tsl'}].map(how => t.test(`${how.size} at ${how.hour}${how.way ?? ''}`,() => visit(how,async page => {
+    ...[{size:'desk',hour:13},{size:'phone',hour:21},{size:'desk',hour:13,way:'&webgl'},{size:'phone',hour:21,way:'&webgl'}].map(how => t.test(`${how.size} at ${how.hour}${how.way ?? ''}`,() => visit(how,async page => {
       await opens(page)
       assert.deepEqual(page.errors,[])
     }))),

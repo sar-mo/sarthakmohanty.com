@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { inside } from '../drawing/inside.js'
-import { bank, breadth, height, offshore, path, run } from './terrain.js'
+import { breadth, height, offshore, path, run } from './terrain.js'
 
 const smooth = THREE.MathUtils.smoothstep
 

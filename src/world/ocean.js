@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { made } from '../nodes/trial.js'
+import { heaving } from './swell.js'
 
 const size = 64
 const bits = 6
@@ -131,7 +131,7 @@ export function ocean(random) {
     /* Leaves it to the graphics card from now on, if that can. It starts afresh. */
     hand(renderer) {
       if (!renderer.backend?.isWebGPUBackend) return
-      ;({maps,slopes,draw} = made.heaving(renderer,{size,bits,patch,scale,seed,speed,kx,kz}))
+      ;({maps,slopes,draw} = heaving(renderer,{size,bits,patch,scale,seed,speed,kx,kz}))
       now = next = 0
       draw(0,0)
       draw(beat,1)
@@ -154,33 +154,3 @@ export function ocean(random) {
   }
 }
 
-export const oceanShader = `
-  uniform sampler2D swellA, swellB;
-  uniform float swellMix;
-  vec4 swellIn(vec2 p) { return mix(textureLod(swellA,p,0.),textureLod(swellB,p,0.),swellMix); }
-  // How much of the chop there is, this far from the waterline.
-  float chopAt(float s) { return 1.-exp(-max(0.,s)/8.); }
-  // x: height, yz: sideways push, w: foam.
-  vec4 swellAt(vec2 p) {
-    vec4 one = swellIn(p/${patch}.);
-    vec4 two = swellIn(mat2(.8,.6,-.6,.8)*p/${(patch*.41).toFixed(3)}+.37);
-    two.yz = mat2(.8,-.6,.6,.8)*two.yz;
-    return one+two*vec4(.34,.34,.34,.35);
-  }
-  // The square of water, the clouds' shade and the breeze all come round again after some 23
-  // units, and whoever looks along the sea would see it. So each place out there reads them
-  // from a little to one side, never the same way twice. z: how ruffled it is there, -1 to 1.
-  vec3 strayAt(vec2 p, float s, float time) {
-    vec2 way = vec2(sin(p.y*.061+1.9*sin(p.x*.023+p.y*.017)),sin(p.x*.047+p.y*.021+1.7*sin(p.y*.027)+2.));
-    float lull = sin(dot(p,vec2(.071,.039))+2.6*way.x-time*.05)+sin(dot(p,vec2(-.023,.094))+2.1*way.y+time*.035);
-    return vec3(way*smoothstep(2.,22.,s),lull*.5);
-  }
-  uniform sampler2D steepA, steepB;
-  // xy: how steep, from one side of the square to the other, z: foam.
-  vec3 steepIn(vec2 p) { return mix(textureLod(steepA,p,0.),textureLod(steepB,p,0.),swellMix).xyz*vec3(${size}.,${size}.,1.); }
-  // The slope and the foam of the same two seas.
-  vec3 steepAt(vec2 p) {
-    vec3 one = steepIn(p/${patch}.), two = steepIn(mat2(.8,.6,-.6,.8)*p/${(patch*.41).toFixed(3)}+.37);
-    return vec3(one.xy/${patch}.+mat2(.8,-.6,.6,.8)*two.xy*${(.34/(patch*.41)).toFixed(5)},one.z+two.z*.35);
-  }
-`

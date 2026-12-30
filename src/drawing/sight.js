@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { kept } from './depth.js'
-import { instead, made } from '../nodes/trial.js'
+import { asking } from './passes.js'
 
 /*
  * Whether somebody can really be seen, among all that grass. The outline of an animal is
@@ -14,21 +14,7 @@ export function sight({renderer, post}) {
   const asked = new THREE.DataTexture(ask,cells,cells*most,THREE.RGBAFormat,THREE.FloatType)
   const answer = new THREE.WebGLRenderTarget(cells,cells*most,{depthBuffer:false})
   const {shared, run} = post.parts
-  const material = new THREE.ShaderMaterial({
-    depthTest:false, depthWrite:false, uniforms:{asked:{value:asked}, depth:{value:post.frame.depthTexture}, eyeAt:shared.eyeAt, range:shared.range},
-    vertexShader:'void main() { gl_Position = vec4(position.xy,0.,1.); }',
-    fragmentShader:`
-      uniform sampler2D asked, depth;
-      uniform vec4 eyeAt;
-      uniform vec2 range;
-      float metres(float d) { return eyeAt.w > .5 ? range.x*range.y/(range.y-d*(range.y-range.x)) : range.x+d*(range.y-range.x); }
-      void main() {
-        vec4 here = texelFetch(asked,ivec2(gl_FragCoord.xy),0);
-        float between = metres(here.z)-metres(texture2D(depth,here.xy).r);
-        gl_FragColor = vec4(here.w*step(abs(between),.05));
-      }`
-  })
-  instead(material,() => made.asking)
+  const material = asking({asked:{value:asked}, depth:{value:post.frame.depthTexture}, eyeAt:shared.eyeAt, range:shared.range})
   const point = new THREE.Vector3(), spots = [], grid = new Float32Array(cells*cells)
 
   /* Its outline on the page, in the pixels of the page: how far it reaches, how far away it

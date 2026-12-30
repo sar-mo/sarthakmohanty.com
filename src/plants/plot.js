@@ -53,14 +53,3 @@ export function tilled(x, z) {
   for (let row = 0; row < 4; row++) d = Math.min(d,Math.abs(v-crook(row,u))+(row === 3 ? Math.max(0,u-dugTo) : 0))
   return (1-smooth(.26,.5,d))*(1-smooth(2.9,3.4,Math.abs(u)))
 }
-export const plotShader = `
-  float tilledAt(vec2 p) {
-    vec2 o = p-vec2(${plot.x.toFixed(2)},${plot.z.toFixed(2)});
-    if (abs(o.x) > 4.6 || abs(o.y) > 3.6) return 0.;
-    float u = o.x*${c.toFixed(5)}-o.y*${s.toFixed(5)}, v = o.x*${s.toFixed(5)}+o.y*${c.toFixed(5)};
-    vec4 row = vec4(0.,1.,2.,3.);
-    vec4 d = abs(v-(vec4(${beds.map(v => v.toFixed(2)).join(',')})+.12*sin(u*1.05+row*2.1)+.05*sin(u*2.6+row)));
-    d.w += max(0.,u-${dugTo});
-    return (1.-smoothstep(.26,.5,min(min(d.x,d.y),min(d.z,d.w))))*(1.-smoothstep(2.9,3.4,abs(u)));
-  }
-`

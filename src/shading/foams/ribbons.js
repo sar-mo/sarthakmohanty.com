@@ -4,8 +4,9 @@ import { kept, map, see } from '../read.js'
 import { waves } from '../waves.js'
 import { beaded, bared, courseMetre, onCourse, onTide, tideMetre, tumbling } from './ontide.js'
 
-/* What world/foams/ribbons.js does, made of nodes. Change both. First what becomes of a spot. */
+/* What it is, stands in world/foams/ribbons.js. First what becomes of a spot. */
 export function growRibbons({at, s, z, covered, flow, beaten, grain, swells, now, worse, dt, was, span, fine}) {
+  // x: how much there is. y: its age. z: which strand it belongs to, for as long as it lasts.
   const from = at.sub(flow.mul(dt).div(span)), p = vec2(s,z).div(fine).toVar(), small = sqrt(float(fine))
   const here = see(was,from).toVar(), much = here.x.toVar(), age = here.y.add(worse.mul(select(covered,1,1.3)).div(small)).toVar(), strand = here.z.toVar()
   much.mulAssign(exp(dt.negate().mul(select(covered,.06,.2)).div(small)))

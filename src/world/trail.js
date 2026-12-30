@@ -151,13 +151,3 @@ export function trails() {
   }
 }
 
-export const trailShader = `
-  uniform sampler2D trailMap, wearMap;
-  float wornAt(vec2 p) { return textureLod(wearMap,p/${size}.+.5,0.).r; }
-  float shakenAt(vec2 p) { return textureLod(trailMap,p/${size}.+.5,0.).a; }
-  // xy: which way it lies, z: how flat.
-  vec3 trailAt(vec2 p) {
-    vec3 t = textureLod(trailMap,p/${size}.+.5,0.).rgb;
-    return vec3((t.xy*2.-1.)*t.z,t.z);
-  }
-`

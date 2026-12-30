@@ -1,7 +1,10 @@
 import { Fn, If, Loop, exp, float, floor, max, min, select, smoothstep, sqrt, vec2, vec3 } from 'three/tsl'
 import { dice, soft } from '../foam.js'
 
-/* The same as in world/foams/hearty.js. Change both. */
+/*
+ * What the ones below have in common. A `hearty` one has the beach remember which bit of water each
+ * bit of foam was on, so that it is carried along whole, and has more of the waves go white.
+ */
 export const hearty = true
 // What `form` is wherever nobody works it out.
 export const plain = float(.8)
@@ -40,5 +43,8 @@ export const lip = Fn(([p, s, edge, amount, wide]) => {
   return select(up.lessThan(.1).or(back.greaterThan(wide.mul(up).add(.03))),vec3(0),vec3(1,select(back.lessThan(up.mul(.035).add(.01)),.1,1),0))
 },{p:'vec2',s:'float',edge:'float',amount:'float',wide:'float',return:'vec3'})
 
-// What every foamOnSea of these is asked.
+// What every foamOnSea of these is asked. `ride` is the place in the water that is here now, which goes up
+// the sand and back with it. `form` is how much light the side of the wave gets: little on the front of a
+// breaker, and plenty on top. `brink` is how near this is to the top of a steep front, whatever its size.
+// They give what `laid` says as w: how much there really is, for where it is too far off to draw.
 export const asked = {p:'vec2',s:'float',edge:'float',amount:'float',wave:'vec3',time:'float',sunny:'vec2',ride:'vec2',form:'float',brink:'float',return:'vec4'}

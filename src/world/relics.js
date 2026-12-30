@@ -2,9 +2,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height, sand, shoreline, tide } from './terrain.js'
 import { post } from '../plants/meadow.js'
-import { skyShader } from './sky.js'
 import { solid, field } from '../drawing/stencil.js'
-import { either, made } from '../nodes/trial.js'
+import { driftNodes, duneNodes, paneNodes } from '../nodes/relics.js'
 
 const {lerp, clamp, smoothstep} = THREE.MathUtils
 const vec = (x, y, z) => new THREE.Vector3(x,y,z)
@@ -388,10 +387,7 @@ export function relics(scene, sky, coarse) {
 
     // Clear in the middle, and only really there at its edges.
     const pane = new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,depthWrite:false,roughness:.4,...solid})
-    pane.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\ndiffuseColor.a = .2+.75*pow(1.-abs(normal.z),1.6);')
-    }
-    settle(glass,either('glass',pane,made.paneNodes),{shadow:false}).renderOrder = 2
+    settle(glass,paneNodes(pane),{shadow:false}).renderOrder = 2
   }
 
   /* ---- Shells, sea glass, small stones. ---- */
@@ -461,20 +457,7 @@ export function relics(scene, sky, coarse) {
       spots.push([x,height(x,z),z,span(.62,1.08)])
     }
     const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1,...field})
-    material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms,sky,{time:clock})
-      shader.vertexShader = `uniform float time;\n${skyShader}\n`+shader.vertexShader.replace('#include <project_vertex>',`
-        vec4 mvPosition = instanceMatrix*vec4(transformed,1.);
-        // The same slow swells that cross the meadow, off the sea.
-        float swell = smoothstep(.35,.75,textureLod(cloudMap,mvPosition.xz*.05-vec2(time*.045,-time*.016),0.).r);
-        float bend = position.y*position.y*.55;
-        mvPosition.xyz += bend*vec3(.94,-.16,-.34)*(.12+.5*swell+.07*sin(time*2.6+mvPosition.x*2.1+mvPosition.z*1.3)+1.3*gustAt(mvPosition.xz));
-        mvPosition = modelViewMatrix*mvPosition;
-        gl_Position = projectionMatrix*mvPosition;`)
-      // Lit as a stand of grass, not blade by blade.
-      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
-    }
-    const mesh = new THREE.InstancedMesh(shape,either('dunes',material,old => made.duneNodes(old,sky,clock)),spots.length), transform = new THREE.Object3D()
+    const mesh = new THREE.InstancedMesh(shape,duneNodes(material,sky,clock),spots.length), transform = new THREE.Object3D()
     spots.forEach(([x,y,z,size],i) => {
       transform.position.set(x,y-.03,z)
       transform.rotation.y = random()*6.3
@@ -514,12 +497,7 @@ export function relics(scene, sky, coarse) {
     shape.computeVertexNormals()
     const material = new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,roughness:1,...field})
     // Cloud shadow goes over it exactly as it does over the ground.
-    material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms,sky)
-      shader.vertexShader = 'varying vec3 vAt;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAt = position;')
-      shader.fragmentShader = `varying vec3 vAt;\n${skyShader}\n`+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= mix(.68,1.06,cloudLight(vAt));')
-    }
-    const mesh = new THREE.Mesh(shape,either('drifts',material,old => made.driftNodes(old,sky)))
+    const mesh = new THREE.Mesh(shape,driftNodes(material,sky))
     mesh.receiveShadow = true
     mesh.renderOrder = 1
     group.add(mesh)

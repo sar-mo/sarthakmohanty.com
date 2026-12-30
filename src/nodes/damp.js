@@ -4,7 +4,7 @@ import { skyLight } from '../shading/sky.js'
 import { lit } from './kit.js'
 
 const dice = p => fract(sin(dot(p,vec3(127.1,311.7,74.7))).mul(43758.545))
-// The grain of rock, for whoever stands beside it. In GLSL it is in underfoot.js.
+// The grain of rock, for whoever stands beside it.
 const rockDice = Fn(([at]) => {
   const p = fract(at.mul(vec3(.1031,.103,.0973))).toVar()
   p.addAssign(dot(p,p.yzx.add(33.33)))
@@ -17,8 +17,8 @@ const rockGrain = Fn(([p]) => {
 },{p:'vec3',return:'float'})
 
 /* `slots` is the sky, and for `grained` what is near as well. */
-export function dampNodes(old, slots, {dark = .7, gloss = .4, grained = false} = {}) {
-  const {soaked, rain} = skyLight(slots), material = lit(old), wetHere = property('float','wetHere'), at = positionWorld
+export function dampNodes(plain, slots, {dark = .7, gloss = .4, grained = false} = {}) {
+  const {soaked, rain} = skyLight(slots), material = lit(plain), wetHere = property('float','wetHere'), at = positionWorld
   const tone = eyes => Fn(() => {
     const color = materialColor.rgb.toVar()
     if (eyes) {

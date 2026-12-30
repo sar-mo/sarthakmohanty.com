@@ -3,10 +3,10 @@ import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { bare } from './kit.js'
 
-export function silkNodes(old) {
-  const {uniforms} = old, {ambient, direct, dawn, toSun, shadowAt, cloudLight, lampLight, fireLight} = skyLight(uniforms)
+export function silkNodes(how) {
+  const {uniforms} = how, {ambient, direct, dawn, toSun, shadowAt, cloudLight, lampLight, fireLight} = skyLight(uniforms)
   const grain = live(uniforms.grain,'float'), clock = live(uniforms.clock,'float'), eye = live(uniforms.eye,'vec3')
-  const material = bare(old), tint = varyingProperty('vec4','tint'), spot = varyingProperty('vec3','spot')
+  const material = bare(how), tint = varyingProperty('vec4','tint'), spot = varyingProperty('vec3','spot')
   material.vertexNode = Fn(() => {
     // How much of it shows, how wet, its luck, and how stout. Beads are -1.
     const from = attribute('from','vec3'), to = attribute('to','vec3'), trait = attribute('trait','vec4'), position = positionGeometry

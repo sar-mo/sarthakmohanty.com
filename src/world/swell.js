@@ -3,8 +3,9 @@ import { Fn, If, cos, globalId, instancedArray, int, invocationLocalIndex, ivec2
 
 /*
  * The open water of ocean.js, worked out by the graphics card where that can work without drawing.
- * The same sums. Change both. All four fields go through the transform at once here, two in each half
- * of a vec4: height and the push along x, the push along z and nothing.
+ * ocean.js has the same sums for where it cannot: change both. All four fields go through the
+ * transform at once here, two in each half of a vec4: height and the push along x, the push along z
+ * and nothing.
  */
 export function heaving(renderer, {size, bits, patch, scale, seed, speed, kx, kz}) {
   const count = size*size, waves = new Float32Array(count*4), ways = new Float32Array(count*2)

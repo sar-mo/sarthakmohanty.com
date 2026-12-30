@@ -1,10 +1,11 @@
 import { Fn, If, abs, clamp, dot, float, ivec2, length, max, select, smoothstep, sub, vec2, vec3 } from 'three/tsl'
 import { fetch, kept, live, map } from './read.js'
 
-/* The same as in burn.js, in the language that WebGPU can read too. Change both. */
+/* Fire and what it leaves. burn.js has the same sums for the page: change both. */
 export const burning = kept(['scorch','clock','singed','blast','blastAge','blastLight','blastPush'],slots => {
   const scorch = map(slots.scorch), clock = live(slots.clock,'float'), singed = live(slots.singed,'float'), blast = live(slots.blast,'vec4'),
     blastAge = live(slots.blastAge,'float'), blastLight = live(slots.blastLight,'float'), blastPush = live(slots.blastPush,'float')
+  // x: seconds since ignition, y: strength.
   const burnAt = Fn(([p]) => {
     If(singed.lessThan(.5).or(max(abs(p.x),abs(p.y)).greaterThan(48.8)),() => {
       return vec2(99,0)

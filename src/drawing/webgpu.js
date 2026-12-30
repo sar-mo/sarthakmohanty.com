@@ -1,15 +1,14 @@
 import { DoubleSide, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh } from 'three'
 import { NodeMaterial, WebGPURenderer } from 'three/webgpu'
 import { Fn, pointUV, positionLocal, screenSize, shadow, varyingProperty, vec2, vertexIndex } from 'three/tsl'
-import { tabled as listed, wide } from './nodes.js'
+import { wide } from './nodes.js'
 import { casting } from '../shading/read.js'
 import { byHand, shadowType } from './shadows.js'
 import { quicken } from './quick.js'
 
 /*
- * Trial: the same world drawn by WebGPU, with `?webgpu`, or by the same renderer over WebGL, with
- * `?webgpu=gl`. It only knows shaders made of nodes. What has none yet is left out, and says so in
- * `window.left`. The rest of this is for what WebGPU does not have, or does another way.
+ * The world drawn by WebGPU. All of this is for what it does not have, or does another way than
+ * the WebGL renderer that the rest was written for.
  */
 const corner = varyingProperty('vec2','dotCorner')
 
@@ -49,7 +48,7 @@ pointUV.generate = builder => corner.build(builder)
 // Names that things have in our shaders and may not have in WebGPU's.
 const reserved = /\b(abstract|active|as|async|attribute|auto|await|become|cast|catch|class|common|compile|demote|do|enum|explicit|export|extends|extern|external|filter|final|finally|friend|from|get|goto|half|handle|impl|implements|import|inline|instanceof|interface|layout|lowp|macro|match|meta|mod|module|move|mut|namespace|new|nil|noexcept|null|of|operator|package|partition|pass|patch|precise|precision|protected|pub|public|ref|register|resource|self|set|shared|sizeof|smooth|static|super|target|template|this|throw|trait|try|type|typedef|typeof|union|unsafe|use|using|varying|virtual|volatile|where|with|writeonly|yield)\b/g
 
-// Three writes a table of numbers out wherever it is looked at, on every round of a loop. See nodes.js.
+// Three writes a table of numbers out wherever it is looked at, on every round of a loop.
 const table = /array< ((?:vec[234]<)?[fiu]32>?), (\d+) >\( ((?:vec[234]<[fiu]32>\( [-\d., eu]+ \)|[-\d.eu]+)(?:, (?:vec[234]<[fiu]32>\( [-\d., eu]+ \)|[-\d.eu]+))*) \)/g
 function tabled(shader) {
   const known = new Map()
@@ -57,11 +56,8 @@ function tabled(shader) {
   return text+[...known].map(([numbers,name]) => `\nconst ${name} = ${numbers};`).join('')
 }
 
-/* A shader for WebGL, or a change to one of three's. */
-const foreign = material => material.isShaderMaterial || !material.isNodeMaterial && Object.hasOwn(material,'onBeforeCompile')
-
-export async function webgpu(over) {
-  const renderer = new WebGPURenderer({antialias:false,depth:false,forceWebGL:over})
+export async function webgpu() {
+  const renderer = new WebGPURenderer({antialias:false,depth:false})
   // Our own last pass turns the colors into what a screen wants.
   renderer.outputColorSpace = LinearSRGBColorSpace
   renderer.shadowMap.enabled = true
@@ -69,7 +65,8 @@ export async function webgpu(over) {
   // The first few say it all.
   const wrong = window.wrong = []
   await renderer.init()
-  over = !renderer.backend.isWebGPUBackend
+  // Three would go on with WebGL by itself. We have a better one for that, see renderer.js.
+  if (!renderer.backend.isWebGPUBackend) { renderer.dispose(); throw new Error('no WebGPU after all') }
   // The graphics card can be taken away, run full, or not take a shader of ours. The page then starts
   // over with WebGL, and stays with it for this visit.
   let leaving = false
@@ -77,9 +74,6 @@ export async function webgpu(over) {
     if (leaving) return
     leaving = true
     try { sessionStorage.setItem('lost','1') } catch {}
-    const there = new URL(location.href)
-    for (const name of ['webgpu','tsl']) there.searchParams.delete(name)
-    history.replaceState(null,'',there)
     location.reload()
   }
   const lost = renderer.onDeviceLost
@@ -89,13 +83,13 @@ export async function webgpu(over) {
   // Like the other renderer: into `given`, from the bottom row up.
   const read = renderer.readRenderTargetPixelsAsync
   Object.assign(renderer,{async readRenderTargetPixelsAsync(target, x, y, w, h, given) {
-    const rows = await read.call(renderer,target,x,over ? y : target.height-y-h,w,h), row = rows.length/h
-    for (let i = 0; i < h; i++) given.set(rows.subarray(i*row,(i+1)*row),(over ? i : h-1-i)*row)
+    const rows = await read.call(renderer,target,x,target.height-y-h,w,h), row = rows.length/h
+    for (let i = 0; i < h; i++) given.set(rows.subarray(i*row,(i+1)*row),(h-1-i)*row)
     return given
   }})
 
-  // It would draw solid things by how near they are and nothing else. Over WebGL that costs a quarter more
-  // than what the other renderer does, which is by material first. The ground still goes last.
+  // It would draw solid things by how near they are and nothing else. By material first is
+  // cheaper, and what the other renderer does. The ground still goes last.
   renderer.setOpaqueSort((a, b) => a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder || a.material.id-b.material.id || a.z-b.z || a.id-b.id)
 
   // Here every light has its own say in whether its shadows are drawn again. And they would be drawn
@@ -128,7 +122,7 @@ export async function webgpu(over) {
     }
   }
 
-  const left = window.left = new Map(), draw = renderer.renderObject
+  const draw = renderer.renderObject
   renderer.renderObject = function (object, scene, camera, geometry, material, group, lights, clipping, pass) {
     const before = casting.on
     casting.on = !!scene.overrideMaterial?.isShadowPassMaterial
@@ -137,7 +131,6 @@ export async function webgpu(over) {
   }
   function show(object, scene, camera, geometry, material, group, lights, clipping, pass) {
     if (object.unseen === camera) return
-    if (foreign(material)) { if (!left.has(material)) left.set(material,object); return }
     // Shadows are cast from where a thing stands still, unless it has a material of its own for that.
     if (casting.on && !material.castShadowPositionNode && material.positionNode && !object.customDepthMaterial) material.castShadowPositionNode = positionLocal
     if (!object.isPoints) return draw.call(this,object,scene,camera,geometry,material,group,lights,clipping,pass)
@@ -153,26 +146,25 @@ export async function webgpu(over) {
     let camera = null
     Object.defineProperty(builder,'camera',{get:() => camera,set(value) { camera = value && Object.create(value,{isOrthographicCamera:{value:false}}) }})
     // Ours are also compared inside branches, and in vertex shaders, where only the plain way is allowed.
-    builder.generateTextureCompare = (_, name, at, depth) => over ? `textureLod( ${name}, vec3( ${at}, ${depth} ), 0. )` : `textureSampleCompareLevel( ${name}, ${name}_sampler, ${at}, ${depth} )`
+    builder.generateTextureCompare = (_, name, at, depth) => `textureSampleCompareLevel( ${name}, ${name}_sampler, ${at}, ${depth} )`
     const build = builder.build
     builder.build = function (...how) {
       const built = build.apply(this,how)
       if (!this.vertexShader) return built
-      for (const stage of ['vertexShader','fragmentShader']) this[stage] = over ? listed(this[stage]) : this[stage].replace(reserved,'$&_')
-      if (!over) for (const stage of ['vertexShader','fragmentShader']) this[stage] = tabled(this[stage])
+      for (const stage of ['vertexShader','fragmentShader']) this[stage] = tabled(this[stage].replace(reserved,'$&_'))
       const matrix = this.vertexShader.match(/\w+\.cameraProjectionMatrix/)?.[0] ?? 'cameraProjectionMatrix'
-      this.vertexShader = this.vertexShader.replace(/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => over ? `${to}${matrix}[ 2 ][ 3 ] == 0. ? vec3( 0., 0., 1. ) : ${sum};` : `${to}select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. );`)
+      this.vertexShader = this.vertexShader.replace(/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => `${to}select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. );`)
       if (import.meta.env.DEV) for (const stage of ['vertexShader','fragmentShader']) {
         const text = this[stage]
         // What is put right above goes by how three writes it. When that changes nothing would say so.
         if (/v_positionViewDirection = /.test(text) && !/\[ 2 \]\[ 3 \] == 0/.test(text)) console.error('webgpu.js: the way to the eye is written in some other way now')
-        if (!over && /array< (vec[234]<)?[fiu]32>?, \d+ >\( (vec[234]<[fiu]32>\( )?[-\d.]+/.test(text.replace(/\nconst table\d+ = .*/g,''))) console.error('webgpu.js: a table of numbers is still written out where it is read')
+        if (/array< (vec[234]<)?[fiu]32>?, \d+ >\( (vec[234]<[fiu]32>\( )?[-\d.]+/.test(text.replace(/\nconst table\d+ = .*/g,''))) console.error('webgpu.js: a table of numbers is still written out where it is read')
       }
       return built
     }
     return builder
   }
-  const begins = over ? () => nowhere : further(backend)
+  const begins = further(backend)
   quicken(renderer,begins)
 
   // Whatever `draw` draws with is asked for all at once and built beside each other, and the page goes

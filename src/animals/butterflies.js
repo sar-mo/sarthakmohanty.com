@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from '../world/terrain.js'
 import { menagerie } from './zoo.js'
-import { either, made } from '../nodes/trial.js'
+import { wingNodes } from '../nodes/butterflies.js'
 
 const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -72,10 +72,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
     ['#ff9440','#5a2f2b'],['#ff9440','#5a2f2b'],['#8fb4ff','#e8f1ff'],['#fff6dc','#e9c89a'],['#ffd34f','#fff1c4'],['#8fb4ff','#e8f1ff'],['#ff9440','#5a2f2b']]
   // Light comes through the wings, so they are never quite in shadow.
   const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9})
-  material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*.24;')
-  }
-  const zoo = menagerie(scene,{parts:coats.length*7,vertices:900,material:either('wings',material,made.wingNodes)})
+  const zoo = menagerie(scene,{parts:coats.length*7,vertices:900,material:wingNodes(material)})
   const flock = coats.map(([main,accent]) => {
     const group = new THREE.Group()
     const wings = sides.map(shapes => {

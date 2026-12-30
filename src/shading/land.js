@@ -1,6 +1,6 @@
 import { Fn, If, Loop, abs, add, array, atan, clamp, cos, dot, exp, float, length, max, min, mix, mul, select, sin, smoothstep, sqrt, sub, vec2, vec4 } from 'three/tsl'
 
-/* The same as in terrain.js and plot.js, in the language that WebGPU can read too. Change both. */
+/* The lie of the land. terrain.js and plot.js have the same sums for the page: change both. */
 export const pools = array([vec4(.851,7.3,1.85,1.22),vec4(-.939,10.9,2.1,1.4),vec4(-.783,5.3,.8,.54),vec4(.991,-11.6,2,1.32),vec4(-.569,27,1.7,1.1),vec4(26.2,-8.6,1.5,1.1)])
 export const inlet = Fn(([z]) => {
   const d = z.sub(17.1).div(2.3).toVar()
@@ -36,9 +36,11 @@ export const streamLevel = Fn(([x]) => {
 export const streamDepth = Fn(([x]) => {
   return add(.24,mul(.4,bell(x,-11,2.4))).add(mul(.24,bell(x,26,.9))).sub(mul(.15,sub(1,smoothstep(-17,-14,x))))
 },{x: 'float',return: 'float'})
+// How much of the water here is the sea's, from 0 to 1. Where they mix it goes in drifts.
 export const saltAt = Fn(([p,t]) => {
   return select(p.x.greaterThan(-12),0,sub(1,smoothstep(-18.6,-13.2,p.x.add(mul(.5,sin(p.y.mul(1.7).add(p.x.mul(.9)).add(t.mul(.21))))).add(mul(.3,sin(p.y.mul(3.1).sub(p.x.mul(1.6)).sub(t.mul(.33))))))))
 },{p: 'vec2',t: 'float',return: 'float'})
+// Which way it runs here, as a slope of z over x.
 export const streamTurn = Fn(([x]) => {
   const t = clamp(x.sub(23.5).div(7.5),0,1).toVar()
   return mul(.364,cos(x.mul(.28))).add(mul(.305,cos(x.mul(.61)))).sub(mul(4.16,t).mul(sub(1,t)))
@@ -90,6 +92,7 @@ export const poolAt = Fn(([p]) => {
   })
   return sqrt(q)
 },{p: 'vec2',return: 'float'})
+// The ground dips to meet each of them.
 export const dipped = Fn(([p,y_immutable]) => {
   const y = y_immutable.toVar()
   const levels = array([-.147,-.207,.087,4.62,.019,4.441])

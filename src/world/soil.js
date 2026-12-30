@@ -12,9 +12,8 @@ import { waves } from '../shading/waves.js'
 import { foam } from './foam.js'
 
 /*
- * The ground once more, in the shading language that both WebGL and WebGPU can be made from. A
- * trial: ground.js still has the one in GLSL, and only `?tsl` lays this one. `?tsl=ab` lays the old
- * one and leaves both in `soils`, to compare. Same sums, same order.
+ * The look of the ground, for ground.js: soil, sand, the bed of the water, the trail, scorch marks
+ * and puddles.
  */
 export function soilMaterial(options, slots) {
   const {night, rain, soaked, brim, cover, ambient, direct, toSun, cloudLight, shadowAt, lampLight, flyLight, fireLight} = skyLight(slots)
@@ -23,11 +22,14 @@ export function soilMaterial(options, slots) {
   const [turfMap,bedMap,shoreMap,printMap] = [slots.turfMap,slots.bedMap,slots.shoreMap,slots.printMap].map(slot => map(slot))
   const field = varying(vec3(positionGeometry.x,positionGeometry.z,positionGeometry.y.negate()))
   const soilTone = property('vec3','soilTone'), smolder = property('vec3','smolder'), wet = property('float','wet'), under = property('float','under')
+  // How black, how hot, how long a puddle stays boiled away here, and how
+  // much soot is still afloat once the water has come back.
   const soot = Fn(([p]) => {
     const f = burnAt(p).toVar()
     const lit = f.y.mul(step(0,f.x)).toVar()
     return vec4(charred(f.x).mul(f.y),lit.mul(exp(f.x.negate().mul(1.5))),lit.mul(smoothstep(0,.25,f.x)).mul(sub(1,smoothstep(1.8,6.5,f.x))),lit.mul(sub(1,smoothstep(4,21,f.x))))
   },{ p: 'vec2',return: 'vec4' })
+  // The map is coarse, so blend its four nearest cells.
   const smoothSoot = Fn(([p]) => {
     const c = float(.11722488).toVar()
     const g = p.div(c).sub(.5).toVar()
@@ -35,6 +37,7 @@ export function soilMaterial(options, slots) {
     const a = floor(g).add(.5).mul(c).toVar()
     return mix(mix(soot(a),soot(a.add(vec2(c,0))),f.x),mix(soot(a.add(vec2(0,c))),soot(a.add(vec2(c))),f.x),f.y)
   },{ p: 'vec2',return: 'vec4' })
+  // Round, each in its own time, and wider the more has fallen.
   const dabs = Fn(([p]) => {
     const home = floor(p).toVar()
     const luck = hash(home).toVar()
@@ -54,12 +57,15 @@ export function soilMaterial(options, slots) {
       turf.assign(vec4(vergeAt(p),reclaimedAt(p),tilledAt(p),shadeOf(p)))
       bed.assign(vec4(sandAt(p),bankAt(p),poolAt(p),1))
     })
+    // Each kind of ground is only worked out where some of it shows.
     const sandy = bed.x.toVar()
     const froth = float(0).toVar()
     const come = float(0).toVar()
     const damp = float(0).toVar()
     const bare = float(1).toVar()
     const cover_ = float(0).toVar()
+    // The first drops each leave a dark spot. The spots join up, and when it dries it
+    // dries in patches. Under the oak little of it ever gets this far.
     const roof = turf.w.toVar()
     const wetted = float(0).toVar()
     If(soaked.greaterThan(0),() => {
@@ -71,6 +77,7 @@ export function soilMaterial(options, slots) {
       const moss = turf.y.mul(smoothstep(.35,.95,n.add(mul(.25,turf.y)))).toVar()
       const lawn = mix(vec3(.075,.13,.04),vec3(.25,.31,.085),n.mul(.7)).toVar()
       if (eyes) {
+        // Out past the edge the grass gives out, and the ground is painted like it from there on.
         const outer = smoothstep(44,58,max(abs(p.x),abs(p.y))).toVar()
         If(outer.greaterThan(0),() => {
           const drier = sub(.55,mul(.31,sin(p.x.mul(.55).add(p.y.mul(.31)).add(1.2)))).sub(mul(.24,sin(p.y.mul(.73).sub(p.x.mul(.4))))).toVar()
@@ -85,14 +92,17 @@ export function soilMaterial(options, slots) {
       bare.assign(sub(1,cover_))
       soilTone.assign(mix(vec3(.48,.33,.19).mul(add(.75,mul(.36,n))),lawn,cover_))
       soilTone.assign(mix(soilTone,vec3(.46,.33,.2).mul(add(.75,mul(.36,n))),sub(1,smoothstep(.6,1.35,length(p.sub(vec2(-1.064,1.4))).add(mul(.5,n.sub(.6)))))))
+      // Where the animals have made a way of their own.
       const way = wornAt(p).toVar()
       If(way.greaterThan(.02),() => {
         soilTone.assign(mix(soilTone,vec3(.4,.29,.17).mul(add(.75,mul(.36,n))),smoothstep(.25,.9,way.add(mul(.35,n.sub(.65)))).mul(.85)))
       })
+      // The old garden's beds, dark and crumbly, going back to grass in places.
       const dug = turf.z.toVar()
       If(dug.greaterThan(0),() => {
         soilTone.assign(mix(soilTone,vec3(.27,.175,.105).mul(add(.62,mul(.6,n))),smoothstep(.1,.6,dug.add(mul(.5,n.sub(.65))))))
       })
+      // Leaf litter: overlapping flecks, thickest near the trunk.
       const litter = roof.toVar()
       const fleck = mat2(vec2(.8,.6),vec2(-.6,.8)).mul(p).mul(6.5).toVar()
       const pick = hash(floor(fleck)).toVar()
@@ -101,6 +111,7 @@ export function soilMaterial(options, slots) {
       leaves.assign(mix(leaves,vec3(.74,.47,.12),step(.86,pick)))
       soilTone.assign(mix(soilTone,leaves,smoothstep(.15,.95,litter.add(mul(.5,n.sub(.65))).add(mul(.35,pick2.sub(.5))))))
     })
+    // Sand: pale and plain, darker where the sea has just been.
     If(sandy.greaterThan(.001),() => {
       const s = offshore(p).toVar()
       const ripple = sin(s.mul(7).add(mul(1.6,sin(p.y.mul(1.3).add(s.mul(.7))))).add(n.mul(3))).mul(sub(1,smoothstep(-2.6,-1.6,s))).toVar()
@@ -113,6 +124,7 @@ export function soilMaterial(options, slots) {
         const memory = see(shoreMap,q).toVar()
         damp.assign(memory.w)
         froth.assign(kept ? 1 : memory.z)
+        // A print is only ever seen by its lit and shaded sides.
         const e = vec2(.045).toVar()
         const marked = see(printMap,q).xy.toVar()
         const print = marked.x.toVar()
@@ -120,10 +132,13 @@ export function soilMaterial(options, slots) {
         const lean = vec2(see(printMap,onStrip(p.add(vec2(e.x,0)))).x.sub(print),see(printMap,onStrip(p.add(vec2(0,e.y)))).x.sub(print)).toVar()
         grit.mulAssign(clamp(sub(1,dot(lean,normalize(toSun.xz.add(vec2(.0001)))).mul(mix(.75,.35,night))).add(min(print,0).mul(.2)),.5,1.35))
       })
+      // Soaked sand is dark and cool, then goes pale in patches as it dries.
       const drying = smoothstep(.16,.62,damp.add(mul(.16,n.sub(.65)))).toVar()
       grit.assign(mix(grit,grit.mul(vec3(.55,.5,.46)),drying))
+      // Pale sand would burn out under its eye at night.
       grit.divAssign(add(1,mul(1.3,lampLight(field))))
       soilTone.assign(mix(soilTone,grit,smoothstep(.3,.62,sandy.add(mul(.35,n.sub(.65))))))
+      // Rain goes straight in: it darkens sand, and never makes it shine.
       soilTone.assign(mix(soilTone,soilTone.mul(vec3(.66,.61,.57)),wetted.mul(sandy).mul(sub(1,drying))))
       damp.assign(smoothstep(.55,1,damp).mul(sandy))
     })
@@ -134,6 +149,7 @@ export function soilMaterial(options, slots) {
         const sunward = normalize(toSun.xz.add(.0001)).toVar()
         const open_ = bare.mul(sub(1,smoothstep(0,.35,roof))).mul(sub(1,smoothstep(.1,.4,sandy))).mul(smoothstep(-.02,.1,shallow)).mul(by).toVar()
         If(open_.greaterThan(.01),() => {
+          // Trodden earth: a crust that has cracked into flakes, grit, and what has been dropped on it.
           const crust = grain(p.mul(vec2(9,13)).add(mul(2,grain(p.mul(4))))).toVar()
           const grit_ = grain(p.mul(vec2(61,53))).toVar()
           const crack = abs(grain(p.mul(vec2(5,6)).add(mul(.6,grain(p.mul(19))))).sub(.5)).toVar()
@@ -159,6 +175,7 @@ export function soilMaterial(options, slots) {
         If(sandy.greaterThan(.3),() => {
           const dryish = by.mul(smoothstep(.3,.7,sandy)).mul(smoothstep(-.3,.2,shallow)).toVar()
           const run_ = offshore(p).toVar()
+          // The wind lays it in small waves, one side of each in the light.
           const wave = sin(run_.add(mul(.12,sin(p.y.mul(2.3)))).add(mul(.22,grain(p.mul(1.7)))).mul(31)).toVar()
           const calm = smoothstep(.35,.65,grain(p.mul(.6).add(9))).mul(sub(1,damp)).toVar()
           soilTone.mulAssign(add(1,dryish.mul(mul(.075,wave).mul(calm).add(mul(.2,smoothstep(.7,.8,grain(p.mul(vec2(57,63)))).sub(sub(1,smoothstep(.2,.3,grain(p.mul(vec2(57,63)))))))))))
@@ -174,6 +191,7 @@ export function soilMaterial(options, slots) {
     If(black.greaterThan(0),() => {
       soilTone.assign(mix(soilTone,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p.mul(11)).mul(.55)),black.mul(.9)))
     })
+    // Mud along the stream, and under it a bed of silt and small stones.
     const side = bed.y.toVar()
     If(sandy.greaterThan(0).and(side.lessThan(1.6)),() => {
       soilTone.mulAssign(mix(vec3(1),vec3(.6,.55,.5),sandy.mul(sub(1,damp)).mul(sub(1,smoothstep(-.1,1.3,side.add(mul(.7,n.sub(.65))))))))
@@ -186,6 +204,7 @@ export function soilMaterial(options, slots) {
         const pick = hash(floor(lie)).toVar()
         const round = length(fract(lie).sub(.5)).toVar()
         const stone = mix(vec3(.24,.21,.16),vec3(.52,.48,.4),pick).toVar()
+        // Loose sand has fewer of them in it.
         pick.mulAssign(sub(1,mul(.6,sandy)))
         const silt = mix(vec3(.2,.16,.095).mul(add(.7,mul(.5,n))),stone,sub(1,smoothstep(.36,.5,round)).mul(step(.45,pick))).toVar()
         soilTone.assign(mix(soilTone,silt,sub(1,smoothstep(-.06,.12,side.add(mul(.12,n.sub(.65))))).mul(sub(1,mul(.85,sandy)))))
@@ -193,19 +212,24 @@ export function soilMaterial(options, slots) {
       soilTone.mulAssign(mix(1,.72,sub(1,mul(.8,sandy)).mul(sub(1,smoothstep(.02,.34,side.add(mul(.2,n.sub(.65))))))))
     })
     If(wetted.greaterThan(0),() => {
+      // Bare earth drinks it and goes dark and rich, fallen leaves deepen, and the roots of
+      // the grass hardly change.
       soilTone.mulAssign(mix(vec3(1),mix(vec3(.82,.86,.84),mix(vec3(.5,.46,.45),vec3(.74,.62,.52),roof),bare),wetted.mul(sub(1,sandy)).mul(sub(1,black))))
     })
+    // Cloud shadow drifts over; puddles darken the mud around them.
     soilTone.mulAssign(mix(.68,1.06,cloudLight(field)))
     const q = bed.z.toVar()
     If(q.lessThan(1.7),() => {
       q.addAssign(mul(.32,grain(p.mul(2.6)).sub(.5)).add(mul(.08,grain(p.mul(9)).sub(.5))))
     })
+    // It rises in the puddles there are, and finds every other hollow.
     const rills = float(0).toVar()
     If(brim.greaterThan(.01),() => {
       q.subAssign(brim.mul(.3).mul(sub(1,smoothstep(1.2,1.7,q))))
       const r = runoffAt(p.add(mul(.18,vec2(grain(p.mul(2.1)).sub(.5),grain(p.mul(2.1).add(5)).sub(.5))))).toVar()
       const open_ = max(smoothstep(.35,.75,bare),0).mul(sub(1,smoothstep(.1,.4,sandy))).mul(sub(1,mul(.9,roof))).mul(smoothstep(.1,.5,side)).toVar()
       q.assign(min(q,sub(1.5,mul(.85,smoothstep(-.02,.3,r.x.add(mul(.1,grain(p.mul(6)).sub(.5))).sub(sub(1,brim.mul(.8))))).mul(open_))))
+      // What cannot stand runs on down in threads, as long as more is coming.
       rills.assign(smoothstep(.36,.62,r.y.add(mul(.12,grain(p.mul(vec2(5,5))).sub(.5)))).mul(open_).mul(smoothstep(.1,.5,rain)).mul(brim).mul(sub(1,smoothstep(0,.4,r.x))))
       If(rills.greaterThan(.01),() => {
         const way = r.zw.mul(1.7).toVar()
@@ -218,11 +242,15 @@ export function soilMaterial(options, slots) {
     soilTone.mulAssign(mix(.52,1,smoothstep(.95,1.4,q)))
     wet.assign(max(max(sub(1,smoothstep(.93,1,q)),damp.mul(.34)),max(wetted.mul(bare).mul(sub(1,sandy)).mul(sub(1,roof)).mul(add(.1,mul(.2,brim).mul(smoothstep(.45,.8,n)))),rills.mul(.55))))
     const puddle = sub(1,smoothstep(.93,1,q)).toVar()
+    // The bottom of a puddle does not shine. The water over it does that.
     under.assign(sub(1,mul(.8,puddle).mul(sub(1,smoothstep(1.12,1.26,bed.z)))))
     If(fire.z.greaterThan(0),() => {
+      // A shot boils its way through a puddle. The burnt bed shows until the
+      // water closes over it from both sides, and leaves its soot on top.
       wet.mulAssign(sub(1,smoothstep(.16,.4,fire.z.add(mul(.34,grain(p.mul(3.1)).sub(.5))))))
     })
     soilTone.assign(mix(soilTone,vec3(.075,.062,.045),min(wet,puddle).mul(.4)))
+    // What the wash leaves behind on the sand.
     If(froth.greaterThan(.02).and(seaward(p).lessThan(.3)),() => {
       const raft = (hearty ? foamOnSand(p,froth,foamSpot(p).sub(vec2(come,0))) : foamOnSand(p,froth)).toVar()
       soilTone.assign(mix(soilTone,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x))
@@ -241,6 +269,7 @@ export function soilMaterial(options, slots) {
       smolder.assign(vec3(1,.2,.02).mul(fire.y).mul(veins.mul(1.9).mul(patches).add(mul(.3,fire.y).mul(patches)).add(.08)).mul(sub(1,wet)))
     })
     smolder.addAssign(soilTone.mul(vec3(.75,.85,.2)).mul(flyLight(field)).mul(1.6))
+    // Wet grit catches the light a grain at a time.
     If(wetted.greaterThan(.3),() => {
       const bit = floor(p.mul(24)).toVar()
       const gleam = step(.982,hash(bit)).mul(add(.5,mul(.5,sin(clock.mul(1.7).add(hash(bit.add(3)).mul(40)))))).toVar()

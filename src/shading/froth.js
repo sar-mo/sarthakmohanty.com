@@ -9,9 +9,10 @@ import * as strokes from './foams/strokes.js'
 import * as woodcut from './foams/woodcut.js'
 
 /*
- * The foams of world/foam.js once more, made of nodes. Each has the same four functions as the GLSL.
- * What stood in a global there is asked for here instead: a `hearty` one gets `ride`, `form` and `brink`
- * after the usual arguments and gives `laid` back as w. A foam with a life of its own is a function
+ * How each of the foams of world/foam.js is drawn. All have the four functions that are named there. A
+ * `hearty` one gets `ride`, `form` and `brink` after the usual arguments and gives `laid` back as w, see
+ * foams/hearty.js. `foamSpot` is where to ask how much there is: blocks each ask once, for all of
+ * themselves. A foam with a life of its own is a function
  * of the slots it reads (foamMap, brookFoam) that gives the same four, and says `kept`.
  */
 const foams = {current, blocks, net, paper, rafts, ribbons, skin, strokes, woodcut}

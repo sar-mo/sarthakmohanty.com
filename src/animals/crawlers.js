@@ -4,7 +4,7 @@ import { gathered } from '../plants/flora.js'
 import { patterned, sheer } from './spider.js'
 import { antShape, ladybirdShapes, pillbugShapes } from './tinyshapes.js'
 import { solid } from '../drawing/stencil.js'
-import { either, made } from '../nodes/trial.js'
+import { antNodes } from '../nodes/crawlers.js'
 
 const {clamp, smoothstep, lerp} = THREE.MathUtils
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -50,23 +50,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   const gait = new THREE.InstancedBufferAttribute(new Float32Array(many*3),3).setUsage(THREE.DynamicDrawUsage)
   shape.setAttribute('gait',gait)
   const material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.6,side:THREE.DoubleSide,...solid})
-  material.onBeforeCompile = shader => {
-    shader.vertexShader = 'attribute vec2 limb;\nattribute vec3 gait;\n'+shader.vertexShader
-      // Only the load takes the colour of what it came from.
-      .replace('#include <color_vertex>','#include <color_vertex>\nif (limb.y < .5) vColor.rgb = color.rgb;')
-      .replace('#include <begin_vertex>',`
-        vec3 transformed = position;
-        float reach = min(1.,abs(position.x)*24.)*abs(limb.x), swing = sin(gait.x)*limb.x;
-        transformed.z += reach*swing*.015;
-        transformed.y += reach*max(0.,cos(gait.x)*limb.x)*.011;
-        // The feelers are never still, and go up when it wonders about something.
-        float feel = limb.y < -.5 ? clamp((-.066-position.z)*22.,0.,1.) : 0.;
-        transformed.x += feel*sign(position.x)*(.006*sin(gait.x*.31+sign(position.x))+.012*gait.z);
-        transformed.y += feel*(.007*sin(gait.x*.43+position.x*40.)+.034*gait.z);
-        transformed.z += feel*.02*gait.z;
-        if (limb.y > .5) transformed = mix(vec3(0.,.022,-.08),transformed,gait.y);`)
-  }
-  const mesh = new THREE.InstancedMesh(shape,either('ants',material,made.antNodes),many)
+  const mesh = new THREE.InstancedMesh(shape,antNodes(material),many)
   mesh.receiveShadow = true
   mesh.frustumCulled = false
   const tones = ['#e8857a','#f0c795','#c9d27a'].map(tone => new THREE.Color(tone))

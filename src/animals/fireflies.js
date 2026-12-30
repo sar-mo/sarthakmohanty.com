@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { joined, rod } from './tinyshapes.js'
 import { glowing, solid } from '../drawing/stencil.js'
-import { either, made } from '../nodes/trial.js'
+import { flyNodes, haloNodes } from '../nodes/fireflies.js'
 
 const lights = 8 // Matches the array in sky.js.
 const trail = 84
@@ -62,20 +62,6 @@ export function fireflies(scene, sky, flock, coarse) {
   const all = [...flock,...strays]
   const dark = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.7,side:THREE.DoubleSide,...solid})
   const beating = {value:0}
-  dark.onBeforeCompile = shader => {
-    shader.uniforms.beating = beating
-    shader.vertexShader = 'uniform float beating;\nvarying float warm;\n'+shader.vertexShader
-      // Its wings are a blur to anybody but a camera.
-      .replace('#include <begin_vertex>',`vec3 transformed = position;
-        transformed.y += max(0.,abs(position.x)-.055)*1.1*sin(beating+instanceMatrix[3].x*40.);
-        #ifdef USE_INSTANCING_COLOR
-          // The lamp lights up its own belly and legs.
-          warm = instanceColor.r*smoothstep(-.075,.03,position.z)*smoothstep(.03,-.012,position.y);
-        #endif`)
-      .replace('#include <color_vertex>','#include <color_vertex>\nvColor.rgb = color.rgb;')
-    shader.fragmentShader = 'varying float warm;\n'+shader.fragmentShader
-      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.,.62,.16)*warm*(.12+diffuseColor.rgb)*.9;')
-  }
   const swarm = (shape, material) => {
     const mesh = new THREE.InstancedMesh(shape,material,all.length)
     mesh.setColorAt(0,gold)
@@ -83,7 +69,7 @@ export function fireflies(scene, sky, flock, coarse) {
     scene.add(mesh)
     return mesh
   }
-  const bodies = swarm(body,either('flies',dark,old => made.flyNodes(old,beating))), lamps = swarm(lamp,new THREE.MeshBasicMaterial({vertexColors:true}))
+  const bodies = swarm(body,flyNodes(dark,beating)), lamps = swarm(lamp,new THREE.MeshBasicMaterial({vertexColors:true}))
   const stand = new THREE.Matrix4(), large = new THREE.Vector3(), paint = new THREE.Color(), corner = new THREE.Vector3(), upright = new THREE.Euler(0,0,0,'YXZ')
   function show(i, turn, size, color, glow) {
     stand.compose(all[i].position,turn,large.setScalar(size))
@@ -101,25 +87,9 @@ export function fireflies(scene, sky, flock, coarse) {
   geometry.setAttribute('position',place)
   geometry.setAttribute('look',look)
   const scale = {value:36}
-  const points = new THREE.Points(geometry,either('halos',new THREE.ShaderMaterial({
-    uniforms:{scale}, ...glowing,
-    vertexShader:`attribute vec4 look; uniform float scale; varying vec4 kind; varying float tight;
-      void main(){ kind=look; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); float metre=scale/(isOrthographic ? 1. : gl_Position.w); gl_PointSize=max(1.5,look.y*metre);
-        // From afar the lamp is a pixel or two wide, however small it really is.
-        tight=max(.034,1.5/metre)*2./look.y; }`,
-    fragmentShader:`varying vec4 kind; varying float tight;
-      void main(){
-        float r=length(gl_PointCoord-.5)*2.;
-        vec3 color=mix(vec3(1.,.62,.16),vec3(.66,.92,.2),kind.z);
-        // Bright close round it and soon hardly there, as light in damp air is.
-        float halo=(.75*exp(-r*6.5)+.2*exp(-r*2.6))*smoothstep(1.,.55,r);
-        float core=1.-smoothstep(tight*.3,tight,r);
-        float thread=1.-smoothstep(.3,1.,r);
-        vec3 lit=kind.w < 0. ? color*thread : color*halo*.8+mix(color,vec3(1.,.95,.7),.6)*core*kind.w;
-        gl_FragColor=vec4(lit*kind.x,1.);
-        #include <colorspace_fragment>
-      }`
-  }),made.haloNodes))
+  const points = new THREE.Points(geometry,haloNodes({
+    uniforms:{scale}, ...glowing
+  }))
   points.frustumCulled = false
   points.renderOrder = 3
   scene.add(points)

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { height } from './terrain.js'
-import { either, made } from '../nodes/trial.js'
+import { streakNodes } from '../nodes/streaks.js'
 
 const strips = 16
 const along = 72
@@ -28,39 +28,12 @@ export function streaks(scene, sky, view, random = Math.random) {
   geometry.setAttribute('birth',birth)
   geometry.setIndex(index)
   const uniforms = {clock:{value:0}, night:sky.night, view:{value:view.clone()}}
-  const mesh = new THREE.Mesh(geometry,either('strokes',new THREE.ShaderMaterial({
+  const mesh = new THREE.Mesh(geometry,streakNodes({
     uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     // Leaves the alpha channel alone: puddles are marked there.
     blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
-    vertexShader:`
-      attribute vec3 way;
-      attribute vec4 stroke;
-      attribute vec2 birth;
-      uniform float clock;
-      uniform vec3 view;
-      varying float across, body;
-      void main() {
-        // The stroke is a window that slides along its path.
-        float head = (clock-birth.x)*birth.y;
-        float x = (head-stroke.x)/stroke.w;
-        body = x > 0. && x < 1. ? pow(max(0.,sin(3.14159*pow(x,.62))),.8) : 0.;
-        body *= smoothstep(0.,.1,stroke.x)*(1.-smoothstep(.86,1.,stroke.x));
-        across = stroke.y;
-        vec3 side = cross(way,isOrthographic ? view : cameraPosition-position);
-        side /= max(length(side),.001);
-        gl_Position = projectionMatrix*viewMatrix*vec4(position+side*stroke.y*stroke.z*(.25+.75*body),1.);
-      }`,
-    fragmentShader:`
-      uniform float night;
-      varying float across, body;
-      void main() {
-        float a = body*(1.-smoothstep(.25,1.,abs(across)));
-        if (a < .004) discard;
-        a *= mix(.62,.3,night);
-        gl_FragColor = vec4(mix(vec3(1.,.995,.96),vec3(.62,.75,1.),night)*a,a*.8);
-      }`
-  }),made.streakNodes))
+    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
+  }))
   mesh.frustumCulled = false
   mesh.renderOrder = 4
   mesh.visible = false

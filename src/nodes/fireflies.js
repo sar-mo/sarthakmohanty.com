@@ -4,9 +4,9 @@ import { live } from '../shading/read.js'
 import { bare, lit } from './kit.js'
 
 /* The light round them, and the threads. */
-export function haloNodes(old) {
-  const scale = live(old.uniforms.scale,'float')
-  const material = bare(old), kind = varyingProperty('vec4','kind'), tight = varyingProperty('float','tight')
+export function haloNodes(how) {
+  const scale = live(how.uniforms.scale,'float')
+  const material = bare(how), kind = varyingProperty('vec4','kind'), tight = varyingProperty('float','tight')
   material.vertexNode = Fn(() => {
     const look = attribute('look','vec4'), at = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionGeometry,1)).toVar()
     // From above w is 1.
@@ -27,8 +27,8 @@ export function haloNodes(old) {
   })()
   return material
 }
-export function flyNodes(old, beating) {
-  const material = lit(old), warm = varyingProperty('float','warm'), beat = live(beating,'float')
+export function flyNodes(plain, beating) {
+  const material = lit(plain), warm = varyingProperty('float','warm'), beat = live(beating,'float')
   material.positionNode = Fn(() => {
     const p = positionGeometry.toVar()
     // Its wings are a blur to anybody but a camera.

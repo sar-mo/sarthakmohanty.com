@@ -3,47 +3,32 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bank, height, shade, path, run, breadth, sand, steps, wet, bounds } from '../world/terrain.js'
 import { streambed } from '../world/streambed.js'
 import { solid } from '../drawing/stencil.js'
-import { damp } from '../drawing/damp.js'
-import { grained } from '../world/underfoot.js'
 import { charred, regrow } from '../world/burn.js'
 import { cropped, within } from './plot.js'
 import { boulderSpots, cobble, hewn } from './boulders.js'
-import { fineStalk, poppy, skyward, stalk, susan, tulip } from './blooms.js'
+import { fineStalk, poppy, stalk, susan, tulip } from './blooms.js'
 import { near, nearing } from './near.js'
 import { rows } from '../drawing/rows.js'
 import { inside } from '../drawing/inside.js'
-import { either, made } from '../nodes/trial.js'
+import { dampNodes } from '../nodes/damp.js'
+import { skyward } from '../shading/skyward.js'
 
 export function meadow(scene, sky) {
   let seed = 35
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const transform = new THREE.Object3D()
   const palette = ['#fbf0cf', '#f4b94e', '#e98468'], kinds = [tulip,susan,poppy]
-  const stones = new THREE.InstancedMesh(cobble(4,false), new THREE.MeshStandardMaterial({flatShading:true}), 290)
-  const stems = new THREE.InstancedMesh(stalk(), new THREE.MeshStandardMaterial({color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}), 2500)
-  inside.wears(stems.material).onBeforeCompile = shader => skyward(shader,1,sky)
-  const petal = inside.wears(new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}))
+  const pebbly = new THREE.MeshStandardMaterial({flatShading:true})
+  const stones = new THREE.InstancedMesh(cobble(4,false),sky ? dampNodes(pebbly,sky,{dark:.64,gloss:.42}) : pebbly,290)
+  const slots = {...sky,...near}, green = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}, leafy = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
+  // The `fine` ones are those he stands among, better made. As many as there are in the thick of it.
+  const worn = (look, much, how) => inside.wears(skyward(look,much,slots,how),how.fine)
+  const stems = new THREE.InstancedMesh(stalk(),worn(green,1,{}),2500), fineStems = new THREE.InstancedMesh(fineStalk(),worn(green,1,{fine:true}),220)
+  // Petals hold a little of the day's light after dark.
+  const petal = worn(leafy,.46,{glow:.13}), finePetal = worn(leafy,.46,{fine:true,glow:.13})
   const blooms = kinds.map(kind => new THREE.InstancedMesh(kind.shape(),petal,1100))
   const picked = kinds.map(() => 0)
-  // Petals hold a little of the day's light after dark.
-  const dyeing = fine => shader => {
-    skyward(shader,.46,sky,fine)
-    shader.fragmentShader = 'uniform float night;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb*night*.13;')
-  }
-  petal.onBeforeCompile = dyeing(false)
-  // Those he stands among, better made. As many as there are in the thick of it.
-  const fineStems = new THREE.InstancedMesh(fineStalk(),inside.wears(stems.material.clone(),true),220)
-  fineStems.material.onBeforeCompile = shader => skyward(shader,1,sky,true)
-  const finePetal = inside.wears(petal.clone(),true)
-  finePetal.onBeforeCompile = dyeing(true)
-  for (const material of [fineStems.material,finePetal]) material.customProgramCacheKey = () => 'fine'
   const fine = [fineStems,...kinds.map(kind => new THREE.InstancedMesh(kind.fine(),finePetal,120))], whole = [stems,...blooms]
-  // The same made of nodes; see nodes/trial.js.
-  const slots = {...sky,...near}, green = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}, leafy = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
-  const ported = new Map([[stems.material,['stems',green,1,{}]],[petal,['petals',leafy,.46,{glow:.13}]],[fineStems.material,['fine stems',green,1,{fine:true}]],[finePetal,['fine petals',leafy,.46,{fine:true,glow:.13}]]]
-    .map(([old,[name,look,much,how]]) => [old,either(name,old,() => inside.wears(made.skyward(look,much,slots,how),!!how.fine))]))
-  for (const mesh of [...whole,...fine]) mesh.material = ported.get(mesh.material)
   for (const mesh of fine) {
     mesh.setColorAt(0,new THREE.Color())
     mesh.frustumCulled = mesh.visible = false
@@ -95,7 +80,6 @@ export function meadow(scene, sky) {
       changed(mesh.instanceColor,0,mesh.count)
     }
   }
-  if (sky) stones.material = either('pebbles',damp(stones.material,sky,{dark:.64,gloss:.42}),old => made.dampNodes(old,sky,{dark:.64,gloss:.42}))
   stones.castShadow = true
   function place(mesh,index,x,y,z,w,h,d,color,spin) {
     transform.position.set(x,y,z)
@@ -353,10 +337,7 @@ export function meadow(scene, sky) {
   }
   scene.add(stones,...whole)
   let rocky = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid})
-  if (sky) {
-    damp(rocky,sky,{dark:.62,gloss:.4}); grained(rocky)
-    rocky = either('rocks',rocky,old => inside.wears(made.dampNodes(old,{...sky,...near},{dark:.62,gloss:.4,grained:true})))
-  }
+  if (sky) rocky = inside.wears(dampNodes(rocky,{...sky,...near},{dark:.62,gloss:.4,grained:true}))
   const squares = new Map()
   for (const piece of pieces) {
     piece.computeBoundingBox()

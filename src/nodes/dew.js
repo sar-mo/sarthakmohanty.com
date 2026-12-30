@@ -6,10 +6,10 @@ import { live, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { bare } from './kit.js'
 
-export function dewNodes(old, box) {
-  const {uniforms} = old, {dawn, soaked, rain, cover, cloudMap, shadowAt, cloudLight} = skyLight(uniforms), {shakenAt} = trails(uniforms)
+export function dewNodes(how, box) {
+  const {uniforms} = how, {dawn, soaked, rain, cover, cloudMap, shadowAt, cloudLight} = skyLight(uniforms), {shakenAt} = trails(uniforms)
   const scale = live(uniforms.scale,'float'), time = live(uniforms.time,'float'), middle = live(uniforms.middle,'vec3')
-  const material = bare(old), shine = varyingProperty('vec4','shine')
+  const material = bare(how), shine = varyingProperty('vec4','shine')
   material.vertexNode = Fn(() => {
     const luck = attribute('luck','vec2'), out = vec4(2,2,2,1).toVar(), size = float(1).toVar()
     shine.assign(vec4(0))

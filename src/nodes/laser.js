@@ -9,9 +9,9 @@ const grain = Fn(([p]) => {
   return mix(mix(hash(a),hash(a.add(vec2(1,0))),f.x),mix(hash(a.add(vec2(0,1))),hash(a.add(1)),f.x),f.y)
 },{p:'vec2',return:'float'})
 
-export function beamNodes(old) {
-  const {uniforms} = old, width = live(uniforms.width,'float'), clock = live(uniforms.clock,'float'), span = live(uniforms.span,'float'), sight = live(uniforms.sight,'float')
-  const material = bare(old), at = varyingProperty('vec2','at')
+export function beamNodes(how) {
+  const {uniforms} = how, width = live(uniforms.width,'float'), clock = live(uniforms.clock,'float'), span = live(uniforms.span,'float'), sight = live(uniforms.sight,'float')
+  const material = bare(how), at = varyingProperty('vec2','at')
   material.vertexNode = Fn(() => {
     const p = modelViewMatrix.mul(vec4(0,positionGeometry.y,0,1)).toVar(), axis = normalize(modelViewMatrix.element(1).xy).toVar()
     p.xy.addAssign(vec2(axis.y.negate(),axis.x).mul(positionGeometry.x).mul(3))
@@ -46,9 +46,9 @@ export function beamNodes(old) {
   return material
 }
 /* For whoever looks out of the lens it leaves by. */
-export function throughNodes(old) {
-  const {uniforms} = old, width = live(uniforms.width,'float'), clock = live(uniforms.clock,'float'), span = live(uniforms.span,'float')
-  const material = bare(old), at = varyingProperty('vec3','at')
+export function throughNodes(how) {
+  const {uniforms} = how, width = live(uniforms.width,'float'), clock = live(uniforms.clock,'float'), span = live(uniforms.span,'float')
+  const material = bare(how), at = varyingProperty('vec3','at')
   material.vertexNode = Fn(() => {
     const s = positionGeometry.z.mul(max(span.sub(.12),.1)).add(.12).toVar()
     at.assign(vec3(positionGeometry.xy,s))
@@ -82,9 +82,9 @@ export function throughNodes(old) {
   return material
 }
 /* The mark it leaves. All of them wear this one, and each has its own `age` in its userData. */
-export function scorchNodes(old) {
+export function scorchNodes(how) {
   const age = uniform(0).onObjectUpdate(({object}) => object.userData.age?.value ?? 0)
-  const material = bare(old), p = varyingProperty('vec2','p')
+  const material = bare(how), p = varyingProperty('vec2','p')
   material.vertexNode = Fn(() => {
     p.assign(uv().sub(.5))
     return cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionGeometry,1))

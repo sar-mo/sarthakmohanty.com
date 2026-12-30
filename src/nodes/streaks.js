@@ -2,9 +2,9 @@ import { Discard, Fn, If, abs, attribute, cameraPosition, cameraProjectionMatrix
 import { live } from '../shading/read.js'
 import { bare, level } from './kit.js'
 
-export function streakNodes(old) {
-  const {uniforms} = old, clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float'), view = live(uniforms.view,'vec3')
-  const material = bare(old), across = varyingProperty('float','across'), body = varyingProperty('float','body')
+export function streakNodes(how) {
+  const {uniforms} = how, clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float'), view = live(uniforms.view,'vec3')
+  const material = bare(how), across = varyingProperty('float','across'), body = varyingProperty('float','body')
   material.vertexNode = Fn(() => {
     const stroke = attribute('stroke','vec4'), birth = attribute('birth','vec2')
     // The stroke is a window that slides along its path.

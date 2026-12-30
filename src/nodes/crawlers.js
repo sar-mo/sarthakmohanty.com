@@ -2,8 +2,8 @@ import { Fn, abs, attribute, clamp, cos, instanceColor, max, min, mix, positionG
 import { instanceMatrix } from '../drawing/nodes.js'
 import { lit } from './kit.js'
 
-export function antNodes(old) {
-  const material = lit(old)
+export function antNodes(plain) {
+  const material = lit(plain)
   material.positionNode = Fn(() => {
     const limb = attribute('limb','vec2'), gait = attribute('gait','vec3'), at = positionGeometry, p = at.toVar()
     // Only the load takes the colour of what it came from.

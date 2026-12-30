@@ -3,8 +3,8 @@ import { Fn, clamp, cos, dot, float, floor, fract, int, ivec2, mix, modelWorldMa
 import { byHand } from '../drawing/shadows.js'
 
 /*
- * How everything in here gets at numbers and pictures. Both are read where the shaders in GLSL
- * keep them too, {value}, at the moment of drawing. So there is one of each, whoever uses it.
+ * How everything in here gets at numbers and pictures. Both are read from
+ * where the page keeps them, {value}, at the moment of drawing. So there is one of each, whoever uses it.
  */
 const kinds = {float:Number, vec2:Vector2, vec3:Vector3, vec4:Vector4, mat4:Matrix4}
 // WebGPU sends x, y and z, and a color has none of them.
@@ -71,18 +71,18 @@ export const litIn = map => {
 /* gl_FragCoord.xy, which counts from the bottom. */
 export const pixel = vec2(screenCoordinate.x,float(screenSize.y).sub(screenCoordinate.y))
 /* Three keeps the shadow off a thing by its normal, but by the one a material makes up for itself if it
-   has a normalNode. In GLSL that is always the real one, and this is a receivedShadowPositionNode that
+   has a normalNode. It has to be the real one, and this is a receivedShadowPositionNode that
    puts it right. `more` is how far to look for the shade from somewhere else, in metres. `place`
-   is where it stands without its swaying, for what GLSL only sways in `project_vertex`: its shade stays behind. */
+   is where it stands without its swaying, for what the wind moves: its shade stays behind. */
 let sunShade = null
 const lift = live({get value() { return sunShade?.normalBias ?? 0 }},'float')
 export const upright = (more, place) => {
   const from = place ? modelWorldMatrix.mul(vec4(place,1)).xyz : positionWorld
-  // What has no normals at all, and is only flat, is not moved in GLSL either.
+  // What has no normals at all, and is only flat, is not moved either.
   const at = Fn(({geometry}) => geometry.hasAttribute('normal') ? from.add(normalize(modelWorldMatrix.mul(vec4(normalLocal,0)).xyz).mul(lift)) : from)()
   return varying(more ? at.add(more) : at).sub(normalWorld.mul(lift))
 }
-/* How three softens the sun's shadow, turned the same way at every pixel as in its GLSL. */
+/* How three softens the sun's shadow where it draws by itself, turned the same way at every pixel. */
 export function soften(shadow) {
   sunShade = shadow
   shadow.filterNode = ({depthTexture, shadowCoord}) => {

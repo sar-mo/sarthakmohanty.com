@@ -101,11 +101,3 @@ export function runoff() {
   }
 }
 
-export const runoffShader = `
-  uniform sampler2D runoffMap;
-  // x: how deep in a hollow, y: how much runs past, zw: which way.
-  vec4 runoffAt(vec2 p) {
-    vec4 r = textureLod(runoffMap,(p-vec2(${west}.,${north}.))/vec2(${wide}.,${long}.),0.);
-    return vec4(r.xy,r.zw*2.-1.);
-  }
-`

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { depthAt, pools, pond, run, stepped, surface, tread as height, wet as wetness } from './terrain.js'
+import { depthAt, pools, pond, run, stepped, surface, wet as wetness } from './terrain.js'
 import { pressed, splashing } from './splash.js'
 import { above } from './burn.js'
 
@@ -251,18 +251,3 @@ export function water(sky, sparks, stones) {
   }
 }
 
-export const waterShader = `
-  uniform sampler2D waves;
-  const vec3 sheets[${waters.length}] = vec3[](${waters.map(p => `vec3(${[p.x,p.z,p.cell].map(v => v.toFixed(3)).join(',')})`).join(',')});
-  float levelAt(vec2 p) {
-    for (int i = 0; i < ${waters.length}; i++) {
-      vec2 g = (p-sheets[i].xy)/(vec2(${columns}.,${rows}.)*sheets[i].z)+.5;
-      if (all(greaterThan(g,vec2(.01))) && all(lessThan(g,vec2(.99)))) return textureLod(waves,vec2(g.x,(g.y+float(i))/${waters.length}.),0.).r;
-    }
-    return 0.;
-  }
-  vec2 slopeAt(vec2 p) {
-    vec2 slope = vec2(levelAt(p+vec2(.045,0.))-levelAt(p-vec2(.045,0.)),levelAt(p+vec2(0.,.045))-levelAt(p-vec2(0.,.045)))/.09;
-    return slope/(1.+1.4*length(slope));
-  }
-`

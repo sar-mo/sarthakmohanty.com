@@ -93,28 +93,3 @@ export function burnField() {
   }
 }
 
-export const burnShader = `
-  uniform sampler2D scorch;
-  uniform float clock, singed;
-  uniform vec4 blast;
-  uniform float blastAge;
-  uniform float blastLight;
-  uniform float blastPush;
-  // x: seconds since ignition, y: strength.
-  vec2 burnAt(vec2 p) {
-    if (singed < .5 || max(abs(p.x),abs(p.y)) > ${size/2-.2}) return vec2(99.,0.);
-    vec2 cell = texelFetch(scorch, ivec2(clamp((p/${size}.+.5)*${cells}.,vec2(0.),vec2(${cells-1}.))), 0).rg;
-    return vec2(clock-cell.x, clock < cell.x ? 0. : cell.y);
-  }
-  float charred(float age) {
-    return smoothstep(0.,.3,age)*(1.-smoothstep(${regrow.start.toFixed(1)},${regrow.end.toFixed(1)},age));
-  }
-  float fromBeam(vec2 p, out vec2 away) {
-    vec2 ab = blast.zw-blast.xy;
-    vec2 d = p-blast.xy;
-    d -= ab*clamp(dot(d,ab)/max(dot(ab,ab),.001),0.,1.);
-    float l = length(d);
-    away = d/max(l,.01);
-    return l;
-  }
-`

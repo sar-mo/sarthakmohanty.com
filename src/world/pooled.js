@@ -6,7 +6,7 @@ import { fogging } from '../shading/fog.js'
 import { poolAt } from '../shading/land.js'
 import { skyLight } from '../shading/sky.js'
 
-/* The tops of the puddles that puddles.js draws, made of nodes. Change both. */
+/* The tops of the puddles, for puddles.js. */
 export function pooledMaterial(options, slots, scene) {
   const {brim, ambient, direct, shadowAt, cloudLight, lampLight, fireLight} = skyLight(slots), {burnAt} = burning(slots), {fogDepth, fogged} = fogging(scene)
   const field = varyingProperty('vec3','field'), material = new NodeMaterial()

@@ -4,8 +4,7 @@ import { solid } from '../drawing/stencil.js'
 import { burning } from '../shading/burn.js'
 import { upright } from '../shading/read.js'
 
-/* What fireweed.js draws, made of nodes. Change both. `low` is where along the stem the flowers
-   start. Its shadow is still drawn in GLSL, as all of them are. */
+/* The look of a fireweed, for fireweed.js. `low` is where along the stem the flowers start. */
 export function willowMaterial(slots, low) {
   const {burnAt, charred} = burning(slots), autumn = varyingProperty('vec3','autumn')
   const material = new MeshStandardNodeMaterial({side:DoubleSide,roughness:.9,...solid})

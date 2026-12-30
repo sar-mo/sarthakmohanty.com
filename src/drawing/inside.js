@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { within } from './ready.js'
 
 /*
- * All that is only drawn for whoever looks out of his own eyes. What a shader does for that stands
- * in `#ifdef INSIDE`, and is not in the program at all while somebody looks on from above. Things
+ * All that is only drawn for whoever looks out of his own eyes. A material that has more to it
+ * for him has a `dress(eyes)`, and is another shader while somebody looks on from above. Things
  * that are only there for him join the world once somebody may ask for him. Until the
  * graphics card has built all of it he only sees a blur; see eyes.js.
  */
@@ -12,21 +12,15 @@ const worn = new Set(), waiting = [], unmade = [], brought = new Set()
 const alone = 9, his = 1
 let on = false, joined = false, built = null, hurried = false, ready = 0
 const more = []
-const dress = (material, much) => {
-  if (material.dress) return material.dress(much)
-  if (much) material.defines.INSIDE = ''
-  else delete material.defines.INSIDE
-  material.needsUpdate = true
-}
+const dress = (material, much) => material.dress?.(much)
 const join = () => {
   while (unmade.length) unmade.shift()()
   joined = true
   for (const [parent,things] of waiting.splice(0)) parent.add(...things)
 }
 export const inside = {
-  /* For a material that has an INSIDE to it. `always` is for one that is never seen from above. */
+  /* For a material that can `dress` for him. `always` is for one that is never seen from above. */
   wears(material, always = false) {
-    material.defines = {...material.defines}
     if (always || on) dress(material,true)
     if (!always) worn.add(material)
     return material

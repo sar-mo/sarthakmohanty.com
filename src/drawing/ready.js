@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { chosen } from '../nodes/trial.js'
 
 /* Some things never arrive and never fail either. Nothing here is worth waiting for forever. */
 export const within = (wait, seconds) => Promise.race([wait,new Promise(done => setTimeout(done,seconds*1000))])
@@ -21,9 +20,9 @@ export async function finished({backend, getContext}) {
 export function readying({renderer, scene, camera, post, portrait, aside}) {
   const flat = material => new THREE.Mesh(new THREE.PlaneGeometry(2,2),material)
   const passes = new THREE.Scene()
-  for (const material of [...post.materials,...portrait.materials,...(renderer.isWebGPURenderer ? [] : [aside.material])]) passes.add(flat(material))
+  for (const material of [...post.materials,...portrait.materials,...(renderer.isWebGPURenderer ? [] : [aside.material(renderer)])]) passes.add(flat(material))
   // The last pass draws straight to the page, which takes a shader of its own.
-  const onPage = new THREE.Scene().add(flat(chosen(post.last)))
+  const onPage = new THREE.Scene().add(flat(post.last))
   // Has the graphics card build whatever is in the scene, without the page waiting
   // for it. Drawn straight away, each shader would hold everything up in turn.
   async function build(...scenes) {

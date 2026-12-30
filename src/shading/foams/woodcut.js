@@ -3,7 +3,10 @@ import { dice, soft } from '../foam.js'
 import { shoreline } from '../land.js'
 import { asked, hearty, lip, plain, spilt, tones } from './hearty.js'
 
-/* The same as in world/foams/woodcut.js. Change both. */
+/*
+ * Cut in wood: a few lines along the wave that swell and narrow. Where it breaks they close up
+ * into one white shape, and as it ages each draws out to a point.
+ */
 export { hearty }
 // The narrowest a line may be before it would break up into dots.
 export const cut = Fn(([at, amount, least, form]) => {

@@ -3,7 +3,10 @@ import { dice, soft } from '../foam.js'
 import { shoreline } from '../land.js'
 import { asked, hearty, lip, plain, spilt, tones } from './hearty.js'
 
-/* The same as in world/foams/strokes.js. Change both. */
+/*
+ * Laid on with a broad brush, in a few long strokes along the wave with the water left dark
+ * between them. As it ages each stroke is shorter and drier.
+ */
 export { hearty }
 // x is whether there is a stroke here, y its luck, and z how near its lower side.
 export const coat = Fn(([q, amount, seed]) => {

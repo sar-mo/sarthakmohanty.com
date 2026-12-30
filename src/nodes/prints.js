@@ -3,9 +3,9 @@ import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { bare } from './kit.js'
 
-export function printNodes(old, lasts) {
-  const {soaked, toSun, brim} = skyLight(old.uniforms), now = live(old.uniforms.now,'float')
-  const material = bare(old), at = varyingProperty('vec2','at'), turned = varyingProperty('vec2','turned'), deep = varyingProperty('float','deep')
+export function printNodes(how, lasts) {
+  const {soaked, toSun, brim} = skyLight(how.uniforms), now = live(how.uniforms.now,'float')
+  const material = bare(how), at = varyingProperty('vec2','at'), turned = varyingProperty('vec2','turned'), deep = varyingProperty('float','deep')
   material.vertexNode = Fn(() => {
     const where = attribute('where','vec4'), how = attribute('how','vec4'), s = sin(where.w).toVar(), c = cos(where.w).toVar()
     const off = mat2(vec2(c,s.negate()),vec2(s,c)).mul(positionGeometry.xz).mul(.19).toVar()

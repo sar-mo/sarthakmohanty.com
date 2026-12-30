@@ -4,10 +4,11 @@ import { kept, map, see } from '../read.js'
 import { waves } from '../waves.js'
 import { beaded, bared, courseMetre, onCourse, onTide, tideMetre, tumbling } from './ontide.js'
 
-/* What world/foams/skin.js does, made of nodes. Change both. First what becomes of a spot. */
+/* What it is, stands in world/foams/skin.js. First what becomes of a spot. */
 export function growSkin({at, s, z, covered, flow, beaten, grain, swells, now, worse, dt, pop, was, cell, span, grid, fine}) {
   // It keeps its place along the coast, so that its bubbles can be told apart by it.
   flow.y.mulAssign(1-swells)
+  // x: the skin. y: its age. z: how far out it was laid, for as long as it lasts.
   const from = at.sub(flow.mul(dt).div(span)).toVar(), p = vec2(s,z).div(fine).toVar(), skinAt = q => see(was,q).x
   const here = see(was,from).toVar(), skin = here.x.toVar(), age = here.y.add(worse.mul(select(covered,1,1.5)).div(sqrt(float(fine)))).toVar()
   const beside = skinAt(from.add(vec2(cell.x,0))).add(skinAt(from.sub(vec2(cell.x,0)))).add(skinAt(from.add(vec2(0,cell.y)))).add(skinAt(from.sub(vec2(0,cell.y)))).toVar()
