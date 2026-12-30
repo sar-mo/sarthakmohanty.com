@@ -13,6 +13,19 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   const front = Math.atan2(view.x,view.z), toUs = new THREE.Vector3(view.x,0,view.z).normalize()
   // This far out from something, in that direction.
   const around = (at, angle, far, target = new THREE.Vector3()) => target.set(at.x+Math.sin(angle)*far,0,at.z+Math.cos(angle)*far)
+  // To either side.
+  const both = turns => turns.flatMap(turn => [-turn,turn])
+  // The best place by something: of these turns away from the viewer and these distances,
+  // the one that costs least and will do. Null if none will.
+  function place(at, turns, fars, cost, fits) {
+    const spot = new THREE.Vector3(), best = new THREE.Vector3()
+    let least = Infinity
+    for (const turn of turns) for (const far of fars) {
+      const price = cost(around(at,front+turn,far,spot),turn,far)
+      if (price < least && fits(spot)) { least = price; best.copy(spot) }
+    }
+    return least < Infinity ? best : null
+  }
   const free = (point, margin = 0) => roams(point) &&
     obstacles.every(rock => rock === intent.past || rock.gap(point.x,point.z) > hull+margin) && !tree.covers(point,.9)
   // Whether most of him would show from the camera, looking past whatever is in between on a line
@@ -131,5 +144,5 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   // Where a butterfly goes that is to lead him to the oak: round the front of it, and up into the leaves.
   const beneath = ({at}) => ({at, near:3.1, over:above({x:at.x+toUs.x*1.7,z:at.z+toUs.z*1.7},2.3), look:tree.crown})
 
-  return {front, toUs, around, above, beneath, towards, free, visible, route, ease, rest, until, travel, before, before_, during, reach}
+  return {front, toUs, around, both, place, above, beneath, towards, free, visible, route, ease, rest, until, travel, before, before_, during, reach}
 }

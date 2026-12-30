@@ -7,7 +7,7 @@ import { flat, wrap } from '../range.js'
  * puddles or for a roof, and neither turns out quite as he had it planned.
  */
 export function rain({above, around, before_, beneath, blink, body, dab, drips, ease, either, free, front, head, intent, jolt, now,
-  perk, player, puddles, raining, rest, say, shake, soak, towards, travel, tree, viewYaw, visible, weather}) {
+  perk, place, player, puddles, raining, rest, say, shake, soak, towards, travel, tree, viewYaw, visible, weather}) {
   let felt = 0
   const crown = new THREE.Vector3()
   const top = (side = 0) => head.localToWorld(crown.set(side,.93,-.15))
@@ -30,17 +30,9 @@ export function rain({above, around, before_, beneath, blink, body, dab, drips, 
     return best
   }
   // Under the leaves, but out in front of them, where he can still be seen.
-  function roof() {
-    const spot = new THREE.Vector3(), stand = new THREE.Vector3()
-    let best = Infinity
-    for (let i = -10; i <= 10; i++) for (const far of [1.75,2,2.25,2.5]) {
-      const angle = front+i*.14
-      around(tree.base,angle,far,spot)
-      const cost = Math.abs(i)*.1+Math.abs(far-2)
-      if (cost < best && tree.roof(spot.x,spot.z,.3) && free(spot,.04)) { best = cost; stand.copy(spot) }
-    }
-    return best < Infinity ? stand : null
-  }
+  const ways = Array.from({length:21},(_,i) => (i-10)*.14)
+  const roof = () => place(tree.base,ways,[1.75,2,2.25,2.5],(_,turn,far) => Math.round(Math.abs(turn)/.14)*.1+Math.abs(far-2),
+    spot => tree.roof(spot.x,spot.z,.3) && free(spot,.04))
   // Both front feet down at once, as hard as he can, or as hard as he dares.
   function* stamp(at, force) {
     intent.height = -.24-.2*force

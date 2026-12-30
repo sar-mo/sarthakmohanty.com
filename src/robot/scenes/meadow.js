@@ -6,8 +6,8 @@ import { inPlot, within } from '../../plants/plot.js'
 /*
  * Things to do in the grass and among the flowers.
  */
-export function meadow({above, around, before, between, blink, body, clocks, dab, during, ease, either, free, front, inhale, intent,
-  invite, jolt, look, now, perk, pivot, player, puddles, random, rest, say, shake, toUs, towards, travel, tree, until, viewYaw,
+export function meadow({above, around, before, between, blink, body, both, clocks, dab, during, ease, either, free, front, inhale, intent,
+  invite, jolt, look, now, perk, pivot, place, player, puddles, random, rest, say, shake, toUs, towards, travel, tree, until, viewYaw,
   visible}) {
   // The nearest puddle big enough to see itself in, from the side where the
   // visitor sees it too.
@@ -298,15 +298,9 @@ export function meadow({above, around, before, between, blink, body, clocks, dab
       *act({flower}) {
         const {at, near} = flower
         // Beside it and a little back, so that it looks our way over the flowers.
-        const stand = new THREE.Vector3(), spot = new THREE.Vector3()
-        let best = Infinity
-        for (const side of [-1,1]) for (const turn of [2.2,2.05,2.35,1.9,1.6,1.3]) {
-          const angle = front+side*turn
-          around(at,angle,near,spot)
-          const cost = flat(spot,player)+Math.abs(turn-2.2)*5
-          if (cost < best && free(spot,.05) && visible(spot)) { best = cost; stand.copy(spot) }
-        }
-        if (best === Infinity) return
+        const stand = place(at,both([2.2,2.05,2.35,1.9,1.6,1.3]),[near],(spot,turn) => flat(spot,player)+Math.abs(Math.abs(turn)-2.2)*5,
+          spot => free(spot,.05) && visible(spot))
+        if (!stand) return
         if (!(yield* travel(stand,2.6,.15))) return
         const low = at.y-height(at.x,at.z) < .5
         intent.gaze = at

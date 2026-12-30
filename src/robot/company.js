@@ -11,7 +11,7 @@ import { height } from '../world/terrain.js'
 const creep = 1.2
 const berth = friend => Math.max(2,friend.bears(creep)+.5)
 
-export function company({blink, body, dab, during, ease, either, free, front, intent, jolt, last, now, perk, player, random,
+export function company({blink, body, both, dab, during, ease, either, free, intent, jolt, last, now, perk, place, player, random,
   rest, say, toUs, towards, travel, tree, viewYaw, visible}) {
   // Whom he went to see last.
   let watched = null
@@ -83,19 +83,17 @@ export function company({blink, body, dab, during, ease, either, free, front, in
   }
   const leaf = new THREE.Vector3()
   function stance(friend) {
-    const {at} = friend, keep = berth(friend)
-    const stand = new THREE.Vector3(), spot = new THREE.Vector3()
-    let best = 14
-    for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
-      const angle = front+side*turn, x = at.x-Math.sin(angle)*keep, z = at.z-Math.cos(angle)*keep
-      const cost = Math.hypot(x-player.x,z-player.z)*.7+4*Math.abs(turn-.9)+(visible(spot.set(x,0,z)) ? 0 : 2.5)+(leafy(x,z,at) ? 9 : 0)
-      if (within(x,z) > -.6) continue
-      // Not through the middle of them.
+    const {at} = friend
+    // Not through the middle of them.
+    const past = ({x,z}) => {
       const dx = x-player.x, dz = z-player.z, t = clamp(((at.x-player.x)*dx+(at.z-player.z)*dz)/(dx*dx+dz*dz || 1),0,1)
-      if (cost >= best || Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) < friend.bears(creep) || !free(spot.set(x,0,z),.05)) continue
-      best = cost; stand.set(x,0,z)
+      return Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) >= friend.bears(creep)
     }
-    return best < 14 ? stand : null
+    return place(at,both([.75,1.1,1.45,.4,1.75,2.1]),[-berth(friend)],(spot,turn) => {
+      const cost = flat(spot,player)*.7+4*Math.abs(Math.abs(turn)-.9)+(visible(spot) ? 0 : 2.5)+(leafy(spot.x,spot.z,at) ? 9 : 0)
+      // Rather nowhere than anywhere.
+      return cost < 14 ? cost : Infinity
+    },spot => within(spot.x,spot.z) <= -.6 && past(spot) && free(spot,.05))
   }
   function* visit(friend) {
     const {at} = friend, keep = berth(friend)

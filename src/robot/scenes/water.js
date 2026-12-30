@@ -9,8 +9,8 @@ import { hull, roomAt } from '../../world/solids.js'
 // The stretch of beach with nothing on it to trip over.
 const open = [-9.5,4.6]
 
-export function water({above, around, before, before_, between, blink, dab, during, ease, either, finds, front, intent, jolt, now, obstacles,
-  perk, player, puddles, rest, say, sea, shake, toUs, towards, travel, view, viewYaw, visible}) {
+export function water({above, before, before_, between, blink, dab, during, ease, either, finds, intent, jolt, now, obstacles,
+  perk, place, player, puddles, rest, say, sea, shake, toUs, towards, travel, view, viewYaw, visible}) {
   const found = []
   return {
     // The sea keeps coming at it and then thinking better of it.
@@ -127,18 +127,13 @@ export function water({above, around, before, before_, between, blink, dab, duri
         intent.roll = 0
         // The far side of it, so that it lies between him and the visitor, or as
         // near to that as there is room for.
-        const stand = new THREE.Vector3(), spot = new THREE.Vector3()
-        let best = Infinity
-        for (let i = 0; i < 24; i++) for (const far of big ? [1.7,2.1,2.5,2.9] : [1.25,1.5]) {
-          const angle = front+i*Math.PI/12
-          around(look,angle,far,spot)
-          // A little to one side is better than square behind it.
-          const turn = Math.abs(wrap(angle-front))
-          const cost = 1.3*Math.abs(turn-2.3)+.22*flat(spot,player)+.7*far+(visible(spot) ? 0 : 3)
+        // A little to one side is better than square behind it.
+        const stand = place(look,Array.from({length:24},(_,i) => i*Math.PI/12),big ? [1.7,2.1,2.5,2.9] : [1.25,1.5],
+          (spot,turn,far) => 1.3*Math.abs(Math.abs(wrap(turn))-2.3)+.22*flat(spot,player)+.7*far+(visible(spot) ? 0 : 3),
           // One of them lies a little outside his patch. For that he will go.
-          if (cost < best && roomAt(obstacles,spot.x,spot.z,hull+.05) && seaward(spot.x,spot.z) < .3) { best = cost; stand.copy(spot) }
-        }
-        if (best === Infinity) return
+          spot => roomAt(obstacles,spot.x,spot.z,hull+.05) && seaward(spot.x,spot.z) < .3)
+        if (!stand) return
+        const spot = new THREE.Vector3()
         if (!(yield* travel(stand,3,.12))) return
         intent.face = towards(look)
         const side = either(1)
