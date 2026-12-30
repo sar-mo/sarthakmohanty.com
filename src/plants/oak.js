@@ -2,6 +2,7 @@ import { DoubleSide, MeshStandardNodeMaterial } from 'three/webgpu'
 import { Discard, Fn, If, abs, attribute, cameraPosition, clamp, cos, diffuseColor, dot, float, floor, fract, length, materialColor, max, min, mix, modelWorldMatrix, normalLocal, normalViewGeometry, normalize, positionGeometry, positionLocal, positionWorld, select, sin, smoothstep, varying, vec2, vec3, vec4, vertexColor } from 'three/tsl'
 import { instanceMatrix } from '../drawing/nodes.js'
 import { solid } from '../drawing/stencil.js'
+import { dice } from '../shading/dice.js'
 import { nearness } from '../shading/near.js'
 import { live, upright } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
@@ -15,7 +16,6 @@ export function oakMaterials(slots, tall) {
   /* ---- Bark: long plates with deep furrows between them, broken across here and there ---- */
   function bark(eyes) {
     const material = new MeshStandardNodeMaterial({flatShading:true,roughness:1,...solid}), at = varying(attribute('rough','vec2'),'barkAt')
-    const dice = p => fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545))
     // How high it is there, and which plate it is on.
     const furrowed = Fn(([p_]) => {
       const p = p_.toVar()

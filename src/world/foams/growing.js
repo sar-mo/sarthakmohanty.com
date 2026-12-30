@@ -1,6 +1,6 @@
 import { NoBlending, NodeMaterial } from 'three/webgpu'
 import { Continue, Fn, If, Loop, abs, array, clamp, cos, dFdx, exp, float, length, max, min, mix, mul, positionGeometry, select, sin, smoothstep, sub, uv, vec2, vec3, vec4 } from 'three/tsl'
-import { soft } from '../../shading/foam.js'
+import { soft } from '../../shading/dice.js'
 import { breadthAt, shoreline, streamTurn } from '../../shading/land.js'
 import { live, many, map, see } from '../../shading/read.js'
 import { waves } from '../../shading/waves.js'

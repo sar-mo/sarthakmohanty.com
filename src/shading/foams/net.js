@@ -1,5 +1,5 @@
 import { Fn, If, Loop, exp, float, floor, length, log, max, min, mix, mod, select, sin, smoothstep, vec2, vec3, vec4 } from 'three/tsl'
-import { dice, soft } from '../foam.js'
+import { dice, soft } from '../dice.js'
 import { asked, hearty, lip, plain, spilt, tones } from './hearty.js'
 
 /*

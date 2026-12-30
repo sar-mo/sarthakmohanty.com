@@ -1,5 +1,5 @@
 import { Fn, If, Loop, exp, float, floor, max, min, select, smoothstep, sqrt, vec2, vec3 } from 'three/tsl'
-import { dice, soft } from '../foam.js'
+import { dice, soft } from '../dice.js'
 
 /*
  * What the ones below have in common. A `hearty` one has the beach remember which bit of water each

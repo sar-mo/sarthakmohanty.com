@@ -1,13 +1,7 @@
-import { Discard, Fn, If, Loop, abs, atan, cameraProjectionMatrix, clamp, cos, dot, exp, float, floor, fract, length, log, max, min, mix, mod, modelViewMatrix, normalize, positionGeometry, select, sin, smoothstep, step, uniform, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Discard, Fn, If, Loop, abs, atan, cameraProjectionMatrix, clamp, cos, exp, float, floor, fract, length, log, max, min, mix, mod, modelViewMatrix, normalize, positionGeometry, select, sin, smoothstep, step, uniform, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { dice, soft } from '../shading/dice.js'
 import { live, pixel } from '../shading/read.js'
 import { bare } from './kit.js'
-
-const hash = p => fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545))
-const grain = Fn(([p]) => {
-  const a = floor(p).toVar(), f = fract(p).toVar()
-  f.assign(f.mul(f).mul(vec2(3).sub(f.mul(2))))
-  return mix(mix(hash(a),hash(a.add(vec2(1,0))),f.x),mix(hash(a.add(vec2(0,1))),hash(a.add(1)),f.x),f.y)
-},{p:'vec2',return:'float'})
 
 export function beamNodes(how) {
   const {uniforms} = how, width = live(uniforms.width,'float'), clock = live(uniforms.clock,'float'), span = live(uniforms.span,'float'), sight = live(uniforms.sight,'float')
@@ -22,7 +16,7 @@ export function beamNodes(how) {
     const r = abs(at.x).toVar(), s = at.y
     // Narrow at the eye, swelling as it leaves.
     const body = width.mul(mix(.45,1,smoothstep(0,1.6,s))).toVar()
-    const flow = grain(vec2(s.mul(1.3).sub(clock.mul(34)),at.x.mul(4))).mul(.65).add(grain(vec2(s.mul(3.7).sub(clock.mul(52)),at.x.mul(9))).mul(.35)).toVar()
+    const flow = soft(vec2(s.mul(1.3).sub(clock.mul(34)),at.x.mul(4))).mul(.65).add(soft(vec2(s.mul(3.7).sub(clock.mul(52)),at.x.mul(9))).mul(.35)).toVar()
     const edge = body.mul(.1).mul(flow.mul(.6).add(.75)).toVar(), core = smoothstep(edge.mul(.55),edge,r).oneMinus()
     const sheath = exp(r.negate().div(body.mul(.21).add(.004))).mul(flow.mul(.62).add(.66))
     // Two filaments wound around the core.
@@ -59,8 +53,8 @@ export function throughNodes(how) {
     // that runs off into the distance.
     const turn = atan(at.y,at.x).div(6.2832).add(.5).toVar(), far = log(at.z.add(.25)).toVar(), heat = float(0).toVar()
     Loop(2,({i}) => {
-      const lanes = select(i.equal(0),34,19).toVar(), lane = floor(turn.mul(lanes)).toVar(), luck = hash(vec2(lane,float(i).add(3))).toVar()
-      const go = far.mul(luck.add(1.5)).sub(clock.mul(luck.mul(7).add(9))).add(luck.mul(20)).toVar(), bit = hash(vec2(lane,floor(go))).toVar()
+      const lanes = select(i.equal(0),34,19).toVar(), lane = floor(turn.mul(lanes)).toVar(), luck = dice(vec2(lane,float(i).add(3))).toVar()
+      const go = far.mul(luck.add(1.5)).sub(clock.mul(luck.mul(7).add(9))).add(luck.mul(20)).toVar(), bit = dice(vec2(lane,floor(go))).toVar()
       const side = abs(fract(turn.mul(lanes)).sub(.5)).mul(2), along = fract(go).toVar()
       // Each is a long splinter, blunt behind and sharp in front.
       const thin = smoothstep(.75,1,side.div(max(.02,min(along.mul(7),along.oneMinus()).mul(luck.mul(.5).add(.5))))).oneMinus()

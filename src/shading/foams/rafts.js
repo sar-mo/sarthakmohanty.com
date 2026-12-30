@@ -1,5 +1,6 @@
 import { Fn, select, vec2, vec3 } from 'three/tsl'
-import { foamOverStep, soft } from '../foam.js'
+import { soft } from '../dice.js'
+import { foamOverStep } from '../foam.js'
 
 /* See world/foams/rafts.js. They lie on the water, not in it. It only holds itself up in a bead where it ends. */
 export const kept = true

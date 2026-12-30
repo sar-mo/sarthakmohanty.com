@@ -1,4 +1,5 @@
 import { Fn, If, abs, add, clamp, cos, dot, float, floor, fract, max, mix, mul, select, sin, smoothstep, step, sub, vec2, vec3 } from 'three/tsl'
+import { dice as hash } from './dice.js'
 import { kept, map, see } from './read.js'
 
 /*
@@ -9,9 +10,6 @@ import { kept, map, see } from './read.js'
  */
 export const graining = kept(['grainMap'],slots => {
   const grainMap = map(slots.grainMap)
-  const hash = Fn(([p]) => {
-    return fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545))
-  },{p: 'vec2',return: 'float'})
   // Blended between four squares, which the graphics card does by itself.
   const grain = Fn(([p]) => {
     const a = floor(p).toVar()

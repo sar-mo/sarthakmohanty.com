@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { NodeMaterial } from 'three/webgpu'
-import { Fn, dot, floor, fract, min, positionGeometry, sin, step, vec2, vec4 } from 'three/tsl'
+import { Fn, floor, min, positionGeometry, step, vec4 } from 'three/tsl'
+import { dice } from '../shading/dice.js'
 import { bankAt, edge, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt } from '../shading/land.js'
 import { pixel } from '../shading/read.js'
 
@@ -30,7 +31,7 @@ export function etch(renderer) {
   const bed = draw(cells,{},Fn(() => { const p = lie(); return vec4(sandAt(p),bankAt(p),min(9,poolAt(p)),1) })())
   const grain = draw(grains,{format:THREE.RedFormat,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping},Fn(() => {
     const at = floor(pixel), p = at.sub(step(grains/2,at).mul(grains)).toVar()
-    return vec4(fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545)),0,0,1)
+    return vec4(dice(p),0,0,1)
   })())
   quad.geometry.dispose()
   renderer.setRenderTarget(before)

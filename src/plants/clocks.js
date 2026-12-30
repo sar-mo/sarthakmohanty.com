@@ -2,6 +2,7 @@ import { NodeMaterial } from 'three/webgpu'
 import { Discard, Fn, If, abs, asin, atan, attribute, cameraProjectionMatrix, cameraViewMatrix, cos, dot, exp, float, floor, fract, length, max, min, mix, pointUV, positionGeometry, select, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { pointSize } from '../drawing/nodes.js'
 import { burning } from '../shading/burn.js'
+import { dice } from '../shading/dice.js'
 import { flat } from '../shading/fog.js'
 import { nearness } from '../shading/near.js'
 import { live, many } from '../shading/read.js'
@@ -74,7 +75,6 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
     pointSize.assign(scale.mul(here).mul(max(.075,max(flower.mul(trait.x.mul(.05).add(.2)),trait.y.mul(2.1).mul(puff)))).div(at.w))
     return at
   })()
-  const dice = p => fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545))
   // Three rounds of thin rays, one over the other, with blunt tips.
   const rays = (r, turn, luck) => {
     const flower = vec4(0).toVar()

@@ -1,5 +1,6 @@
 import { Fn, If, Loop, abs, clamp, exp, exp2, float, floor, fract, fwidth, length, log2, max, min, mix, mod, select, smoothstep, sqrt, step, vec2, vec3, vec4 } from 'three/tsl'
-import { dice, foamOverStep, soft } from '../foam.js'
+import { dice, soft } from '../dice.js'
+import { foamOverStep } from '../foam.js'
 import { kept, map, see } from '../read.js'
 import { waves } from '../waves.js'
 import { beaded, bared, courseMetre, onCourse, onTide, tideMetre, tumbling } from './ontide.js'

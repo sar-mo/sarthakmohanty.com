@@ -1,15 +1,8 @@
-import { Fn, If, Loop, add, clamp, dot, float, floor, fract, max, min, mix, mod, mul, select, sin, smoothstep, sqrt, sub, vec2, vec3 } from 'three/tsl'
+import { Fn, If, Loop, add, clamp, dot, float, floor, max, min, mix, mod, mul, select, sin, smoothstep, sqrt, sub, vec2, vec3 } from 'three/tsl'
+import { dice, soft } from './dice.js'
 
 /* The usual foam. The others are in foams/. */
-export const dice = Fn(([p]) => {
-  return fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545))
-},{p: 'vec2',return: 'float'})
-export const soft = Fn(([p]) => {
-  const a = floor(p).toVar()
-  const f = fract(p).toVar()
-  f.assign(f.mul(f).mul(sub(3,mul(2,f))))
-  return mix(mix(dice(a),dice(a.add(vec2(1,0))),f.x),mix(dice(a.add(vec2(0,1))),dice(a.add(1)),f.x),f.y)
-},{p: 'vec2',return: 'float'})
+
 // A raft of clumps, each with an edge and a side in the light. Where it is thick they lie close.
 // As it thins, holes open in the middle of them until only lace is left, and then that breaks.
 // It is there or it is not: it never turns to mist.

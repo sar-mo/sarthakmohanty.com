@@ -1,5 +1,5 @@
 import { If, bool, max, select, smoothstep, step, vec2 } from 'three/tsl'
-import { soft } from '../foam.js'
+import { soft } from '../dice.js'
 import { see } from '../read.js'
 import { course, strip } from '../../world/foams/measures.js'
 
