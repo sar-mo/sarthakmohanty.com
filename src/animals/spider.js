@@ -403,7 +403,7 @@ export function spider(world) {
   function schedule() {
     draft()
     jobs = []
-    done = 0
+    done = pause = 0
     broken = false
     // Brisker than life: something new to see every second or two.
     const add = (to, {quick = .42, wait = 0, ...more} = {}) => jobs.push({to,quick:quick*1.75,wait:wait*.55,...more})
@@ -716,7 +716,6 @@ export function spider(world) {
       if ((looking -= dt) > 0) { if (looking%2.4 < dt) strum(facing+between(-1,1),.006); return }
       looking = between(1.5,3)
       schedule()
-      pause = 0
       setOff('spin')
     } else if (state === 'home') {
       if (walk(dt,...heart,.45)) { setOff('hub'); wantFacing = -Math.PI/2+between(-.12,.12) }
@@ -731,7 +730,6 @@ export function spider(world) {
       // Every night, whole or not, it takes in the old web and makes another.
       renewal = 1500
       schedule()
-      pause = 0
       setOff('spin')
     } else if ((resting -= dt) < 0) {
       // Head down at the hub, a foot on every thread. Now and then it checks one.
