@@ -333,7 +333,7 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
     zoo.add(root)
     wings.forEach((hinge,i) => gauze.hang(root,hinge,shapes.clear[i],'#e6dcd0'))
     const flower = pick({x:n*5-4,z:4},0,9) ?? tall[n]
-    const bug = {root,cases,wings,flower,state:n%2 ? 'climb' : 'top',up:n%2 ? .5 : 1,round:between(0,6),open:0,spread:0,timer:between(6,14),hop:0,rise:0,velocity:new THREE.Vector3(),next:null,at:root.position,seed:between(0,9)}
+    const bug = {root,cases,wings,flower,state:n%2 ? 'climb' : 'top',up:n%2 ? .5 : 1,round:between(0,6),open:0,spread:0,timer:between(6,14),hop:0,rise:0,velocity:new THREE.Vector3(),slip:new THREE.Vector3(),next:null,at:root.position,seed:between(0,9)}
     life.claim(flower,bug)
     life.add({kind:'ladybird',at:root.position,size:.16,get doing() { return bug.state },
       get shown() { return root.visible },
@@ -371,7 +371,7 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
           bug.next.seat(push,up).sub(at)
           push.y += Math.min(.7,Math.hypot(push.x,push.z)*.35)
           const d = push.length()
-          if (d < .1) { bug.flower = bug.next; bug.state = 'top'; bug.up = 1; bug.round = Math.atan2(-bug.velocity.x,-bug.velocity.z); bug.timer = between(8,18); bug.flower.nudge(bug.velocity.x*1.2,bug.velocity.z*1.2) }
+          if (d < .1) { bug.slip.copy(push).negate(); bug.flower = bug.next; bug.state = 'top'; bug.up = 1; bug.round = Math.atan2(-bug.velocity.x,-bug.velocity.z); bug.timer = between(8,18); bug.flower.nudge(bug.velocity.x*1.2,bug.velocity.z*1.2) }
           else {
             // Heavy for its wings: it wallows.
             push.multiplyScalar(Math.min(1.5,.5+d*1.4)/d)
@@ -424,6 +424,7 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
             at.x += c*(.02+.5*on*(1-on)); at.z += s*(.02+.5*on*(1-on))
             at.lerp(push,on)
             at.y += bug.rise
+            at.add(bug.slip.multiplyScalar(Math.exp(-12*dt)))
             ahead.set(lerp(0,c,on),lerp(-1,0,on),lerp(0,s,on))
             up.lerp(side.set(c,0,s),1-on).normalize()
             side.crossVectors(up,ahead).normalize()

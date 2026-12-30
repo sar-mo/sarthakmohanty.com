@@ -32,7 +32,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     root.scale.setScalar(1.25)
     zoo.add(root)
     for (const {joint,clear} of wings) gauze.hang(root,joint,clear,n ? '#ffe9c4' : '#d9f0f4')
-    const fly = {root, head, wings, own, at:root.position, velocity:new THREE.Vector3(), aim:new THREE.Vector3(), state:'perch', perch:null, timer:between(3,8), darts:0, yaw:between(-3,3), turn:0, low:0, flutter:0, dip:false, seed:n*4+1}
+    const fly = {root, head, wings, own, at:root.position, velocity:new THREE.Vector3(), slip:new THREE.Vector3(), aim:new THREE.Vector3(), state:'perch', perch:null, timer:between(3,8), darts:0, yaw:between(-3,3), turn:0, low:0, flutter:0, dip:false, seed:n*4+1}
     rest(fly)
     if (fly.perch) { fly.at.copy(fly.perch.at); fly.state = 'perch' }
     else { fly.at.copy(own[0].at); fly.aim.copy(fly.at); fly.aim.y += .3 }
@@ -85,6 +85,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     perch.sit(.25)
     at.copy(perch.at)
     at.y += .045-.3*fly.low
+    at.add(fly.slip.multiplyScalar(Math.exp(-14*dt)))
     // Quick looks about, each held for a while.
     const glance = Math.sin(Math.floor(time*.9+fly.seed)*12.99)*.7
     fly.turn += (glance-fly.turn)*(1-Math.exp(-14*dt))
@@ -114,7 +115,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     fly.low = 0
     way.setFromEuler(euler.set(clamp(-fast*.07,-.35,0),fly.yaw,clamp(off*.5,-.5,.5)))
     if (state === 'land') {
-      if (far < .04) { fly.state = 'perch'; fly.timer = between(5,12); velocity.set(0,0,0); fly.perch.sit(1) }
+      if (far < .04) { fly.state = 'perch'; fly.timer = between(5,12); velocity.set(0,0,0); fly.slip.subVectors(at,goal); fly.perch.sit(1) }
     } else if (still) {
       if ((fly.timer -= dt) > 0) return
       if (state === 'look' || fly.darts-- <= 0 || poor()) rest(fly)
