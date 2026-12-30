@@ -122,6 +122,12 @@ export function swing(zoo, tree) {
     pace:direction => speed.x*direction.x+speed.z*direction.z,
     /* Something small landing on it, or leaving. */
     nudge(force) { for (const {velocity} of ends) velocity.addScaledVector(way,force) },
+    /* A shot going by takes it along a little, and pushes it off to its side. */
+    shock(beam) {
+      const along = beam.nearest(seat), {x,z} = beam.at(along), dx = seat.x-x, dz = seat.z-z, y = seat.y-beam.from.y-beam.way.y*along
+      const d = Math.hypot(dx,y,dz) || .01, near = 1-d/2.6
+      if (near > 0) for (const {velocity} of ends) velocity.addScaledVector(beam.way,1.6*near).add(pull.set(dx/d,0,dz/d).multiplyScalar(2.2*near))
+    },
     update(dt, time, shapes, gusts) {
       const steps = Math.ceil(dt*120), h = dt/steps
       const wind = gusts.at(rest)

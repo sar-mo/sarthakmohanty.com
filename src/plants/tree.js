@@ -434,6 +434,22 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
       const [x,y,z,wide] = anyone(), a = random()*2*Math.PI, r = wide*(.45+.5*random())
       return spot.set(base.x+x+Math.cos(a)*r,base.y+y-.3,base.z+z+Math.sin(a)*r)
     },
+    /* Those lying within reach of a touch hop aside. */
+    puff(at, reach) {
+      for (const leaf of loose) if (leaf.stage === 'rest') {
+        const x = leaf.at.x-at.x, z = leaf.at.z-at.z, d = Math.hypot(x,z) || .01
+        if (d < reach) toss(leaf,x/d*between(.4,1.1),between(.5,1.1),z/d*between(.4,1.1))
+      }
+    },
+    /* A shot whirls up whatever lies under it. */
+    shock(beam) {
+      for (const leaf of loose) if (leaf.stage === 'rest') {
+        const [along,aside] = beam.past(leaf.at), near = 1-Math.abs(aside)/1.7
+        if (near < 0 || along < 0 || along > beam.length || beam.over(along) > 3.4) continue
+        const out = Math.sign(aside)*between(.8,2.4)*near, on = between(.6,2)*near
+        toss(leaf,beam.way.x*on-beam.way.z*out,between(.7,2.6)*(.4+near),beam.way.z*on+beam.way.x*out)
+      }
+    },
     get riders() { return loose.filter(leaf => leaf.stage === 'stuck').length },
     update(dt, time, player, head, gusts, feet = [player]) {
       swell(dt)

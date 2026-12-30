@@ -5,7 +5,7 @@ import { beam as past } from '../world/beam.js'
 import { fleck, wallAt } from '../world/barrier.js'
 
 /* Everything a shot does to the world around it. */
-export function shot({camera, watcher, burn, sparks, flowers, edge, puddles, life, sea, adrift, clocks, oak, buried, stones, blaze, obstacles, listen, mind}) {
+export function shot({camera, watcher, burn, sparks, flowers, edge, puddles, life, sea, adrift, clocks, oak, plank, buried, stones, blaze, obstacles, listen, mind}) {
   // Where something is in the picture, in metres.
   const seen = (point, lift = .3) => {
     const [a,b,c,,d,e,f] = camera.matrixWorld.elements
@@ -37,6 +37,8 @@ export function shot({camera, watcher, burn, sparks, flowers, edge, puddles, lif
     life.shot(beam)
     sea.shock(beam,adrift)
     clocks.shock(beam)
+    oak.shock(beam)
+    plank.shock(beam)
     if (hit && Math.hypot(hit.x-oak.base.x,hit.z-oak.base.z) < 1) oak.bump(direction.x,direction.z,2.2)
     // The skateboard is lower than the beam, which goes well over it when it is
     // aimed right at it. So this goes by whether the two cross in the picture.

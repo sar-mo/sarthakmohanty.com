@@ -64,6 +64,7 @@ export function poking({eye, burn, flowers, clocks, flock, life, oak, plank, pud
       stones.disturb(at,.45,Math.random()-.5,Math.random()-.5,1.3)
       listen.touch(at)
     }
+    oak.puff(at,.8)
     clocks.puff(at,1,Math.random()*2-1,Math.random()*2-1)
     for (const flower of flowers) if (near(flower,1.5)) {
       const dx = flower.x-at.x, dz = flower.z-at.z, d = Math.hypot(dx,dz) || 1
