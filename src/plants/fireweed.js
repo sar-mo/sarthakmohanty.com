@@ -197,8 +197,7 @@ export function fireweed(world) {
       if ((visit -= dt) < 0) {
         visit = between(20,50)
         const plant = spires[Math.floor(Math.random()*spires.length)]
-        const fly = plant && flock.flock.find(fly => fly.state === 'fly' && !fly.fear && !fly.guide && !fly.seat && fly.position.distanceTo(plant.at) < 9)
-        if (fly) fly.flower = plant.flower
+        if (plant) flock.invite(plant.flower,plant.at)
       }
     }
   }

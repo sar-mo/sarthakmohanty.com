@@ -495,8 +495,7 @@ export function hibiscus(world) {
   // A butterfly passing by finds one of these as good as any other flower.
   function invite() {
     const site = sites[Math.floor(Math.random()*sites.length)]
-    const fly = site.flower.health && !site.bee && world.flock.flock.find(fly => fly.state === 'fly' && !fly.fear && !fly.guide && !fly.seat && fly.position.distanceTo(site.at) < 9)
-    if (fly) fly.flower = site.flower
+    if (site.flower.health && !site.bee) world.flock.invite(site.flower,site.at)
   }
   // He can brush through the outer leaves, but not the middle.
   world.obstacles.push(Object.assign(post(at,.65),{berth:.75}))

@@ -317,6 +317,11 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
     flock, update,
     /* More flowers have come up. */
     welcome(more) { blooms.push(...more) },
+    /* Whoever is on the wing near there, with nothing better to do, tries this flower next. */
+    invite(flower, at) {
+      const fly = flock.find(fly => fly.state === 'fly' && !fly.fear && !fly.guide && !fly.seat && fly.position.distanceTo(at) < 9)
+      if (fly) fly.flower = flower
+    },
     /* This one is off that way, unhurried, for as long as it takes. */
     lead(fly, point, left = 12) {
       if (fly.state === 'dance') return false
