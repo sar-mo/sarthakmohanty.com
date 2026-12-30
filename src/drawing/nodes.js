@@ -1,13 +1,13 @@
 import { WebGLNodesHandler } from 'three/addons/tsl/WebGLNodesHandler.js'
 import { ShaderChunk } from 'three'
 import { GLSLNodeBuilder, InterpolationSamplingMode, InterpolationSamplingType, Node, PropertyNode, ReferenceAttributeNode } from 'three/webgpu'
-import { instanceColor, mat3, normalLocal, positionLocal, property, transformNormal } from 'three/tsl'
+import { instanceColor, mat3, modelWorldMatrix, normalLocal, positionLocal, property, transformNormal } from 'three/tsl'
 
 /*
  * What lets the WebGL renderer draw materials made of nodes, by three, with five things put right:
  * batches can be drawn, instanced meshes may share their geometry and their material, points have
- * a size, what is the same for a whole picture is sent once for it instead of once for every
- * thing in it, and shaders can be built ahead of time.
+ * a size, numbers are sent the way they are for GLSL instead of all of them again for every
+ * thing there is, and shaders can be built ahead of time.
  */
 // An attribute the mesh has, and not its geometry. The renderer looks for these two by name.
 class Held extends Node {
@@ -46,6 +46,10 @@ class Centroid extends PropertyNode {
 }
 export const centroid = (type, name) => new Centroid(type,name)
 
+const number = ({type}) => !/texture/i.test(type)
+// Under these names the renderer sends them by itself.
+const sentAnyway = node => node === modelWorldMatrix.uniformNode ? 'modelMatrix' : {cameraProjectionMatrix:'projectionMatrix',cameraViewMatrix:'viewMatrix',cameraPosition:'cameraPosition'}[node.name]
+
 class Builder extends GLSLNodeBuilder {
   addNode(node) {
     // The renderer draws the shadows itself.
@@ -59,6 +63,16 @@ class Builder extends GLSLNodeBuilder {
   generateTextureCompare(map, name, at, depth, ...more) {
     return this.shaderStage === 'vertex' ? `textureLod( ${name}, vec3( ${at}, ${depth} ), 0. )` : super.generateTextureCompare(map,name,at,depth,...more)
   }
+  // Numbers are plain uniforms, as in GLSL. Three would keep them in buffers, and write into those
+  // between any two things it draws.
+  getUniforms(stage) {
+    const all = this.uniforms[stage]
+    this.uniforms[stage] = all.filter(one => !number(one))
+    const pictures = super.getUniforms(stage)
+    this.uniforms[stage] = all
+    return all.filter(number).map(({name, type, node}) => type === 'buffer' ? `uniform ${this.getType(node.bufferType)} ${name}[${node.bufferCount}];\n` : `uniform ${this.getVectorType(type)} ${name};\n`).join('')+pictures
+  }
+  getUniformFromNode(node, type, stage, name) { return super.getUniformFromNode(node,type,stage,sentAnyway(node) ?? name) }
   // A matrix takes up four places, and three counts one. The driver can count for itself.
   getAttributes(stage) { return super.getAttributes(stage).replace(/layout\( location = \d+ \) /g,'') }
 }
@@ -84,12 +98,24 @@ export class Nodes extends WebGLNodesHandler {
   picture = 1
   seen = null
   built = new WeakMap()
+  shared = new WeakMap()
   constructor() {
     super()
-    const each = this.onBeforeRenderCallback, handler = this
+    const handler = this, {nodeFrame} = this
     this.onBeforeRenderCallback = function (renderer, scene, camera, geometry, object) {
       if (camera !== handler.seen) { handler.seen = camera; handler.picture++ }
-      each.call(this,renderer,scene,camera,geometry,object)
+      nodeFrame.camera = camera
+      nodeFrame.material = this
+      nodeFrame.object = object
+      const one = handler.programCache.get(this)?.get(renderer.properties.get(this).currentProgram)
+      if (one) {
+        if (one.picture !== handler.picture) {
+          one.picture = handler.picture
+          for (const each of one.shared) if (each.picture !== handler.picture) { each.picture = handler.picture; each.node.update(nodeFrame) }
+        }
+        for (const node of one.each) node.update(nodeFrame)
+      }
+      if (this.shaded !== object.receiveShadow) { this.shaded = object.receiveShadow; this.needsUpdate = true }
     }
   }
   renderStart(...all) { this.picture++; super.renderStart(...all) }
@@ -122,8 +148,10 @@ export class Nodes extends WebGLNodesHandler {
       .replace('void main() {',() => ShaderChunk.batching_pars_vertex+'\nvoid main() {')
     // Three makes every point one pixel wide at the end, after whatever was said before.
     if (builder.vertexShader.split('gl_PointSize').length > 2) builder.vertexShader = builder.vertexShader.replace('gl_PointSize = 1.0;','')
-    if (!globalThis.untabled) for (const part of ['vertexShader','fragmentShader']) builder[part] = tabled(builder[part])
+    builder.vertexShader = builder.vertexShader.replace(/(\tv_positionViewDirection = )([^;]+);/,'$1projectionMatrix[2][3] == 0. ? vec3(0.,0.,1.) : $2;')
+    for (const part of ['vertexShader','fragmentShader']) builder[part] = tabled(builder[part])
     this.updateShaderParameters(builder,parameters)
+    for (const name of ['modelMatrix','projectionMatrix','viewMatrix','cameraPosition']) delete parameters.uniforms[name]
     if (builder.bufferAttributes.length) this.updateGeometryAttributes(builder,object.geometry)
     Object.assign(nodeFrame,{material,object})
     material._latestBuilder = builder
@@ -141,22 +169,38 @@ export class Nodes extends WebGLNodesHandler {
       material._latestBuilder = builder
       kept.uniforms = uniforms
     }
+    const known = this.programCache.get(material)?.has(program)
     super.onUpdateProgram(material,program,kept)
+    if (!known) this.sort(material,program,this.programCache.get(material).get(program))
   }
-  collectUniformsGroups(builder) {
-    const groups = super.collectUniformsGroups(builder)
-    for (const group of groups) {
-      const all = group.uniforms
-      if (group.name !== 'render' && !all.every(({groupNode}) => groupNode?.name === 'render')) continue
-      let sent = 0
-      // Whoever asks before it has a size is only measuring it.
-      Object.defineProperty(group,'uniforms',{get:() => {
-        if (group.__size === undefined) return all
-        if (sent === this.picture) return []
-        sent = this.picture
-        return all
-      }})
+  /* What of it is the same for the whole picture, what for the material, and what for each thing. */
+  sort(material, program, one) {
+    const {uniforms, updateNodes} = one, {map} = program.getUniforms(), {gl} = this.renderer.backend, {vertex, fragment} = material._latestBuilder.uniforms
+    const numbers = [...vertex,...fragment].filter(number), used = numbers.filter(({name}) => map[name] && uniforms[name])
+    const idle = new Set(numbers.map(({node}) => node))
+    for (const {node} of used) idle.delete(node)
+    const wanted = updateNodes.filter(node => !node.isUniformGroup && !idle.has(node) && !sentAnyway(node) && node !== modelWorldMatrix)
+    const ofMaterial = wanted.filter(from => from.isMaterialReferenceNode && !from.node.isTextureNode)
+    // Not of anything that is drawn, but of the sun's shadow, say.
+    const still = wanted.filter(node => node.updateType !== 'object' || node.object)
+    one.shared = still.map(node => { if (!this.shared.has(node)) this.shared.set(node,{node,picture:0}); return this.shared.get(node) })
+    one.each = wanted.filter(node => !ofMaterial.includes(node) && !still.includes(node))
+    const each = []
+    for (const {name, node} of used) {
+      const from = ofMaterial.find(from => from.node === node)
+      // All materials have the same node for their color, so each is asked itself.
+      if (from) uniforms[name] = {get value() { return from.getValueFromReference(material) }}
+      // And what `live` reads is there already, the way it is for GLSL.
+      else if (node.slot) uniforms[name] = node.slot
+      else if (node.own || one.each.includes(node)) each.push([map[name],node])
     }
-    return groups
+    if (!each.length) return
+    // Three asks how many buffers there are once the program is in use and just before it draws:
+    // the one moment to send what is different for every single thing.
+    material.uniformsGroups = one.uniformsGroups = {forEach() {},get length() {
+      for (const [slot, node] of each) slot.setValue(gl,node.value)
+      return 0
+    }}
   }
+  collectUniformsGroups() { return [] }
 }

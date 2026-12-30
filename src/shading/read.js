@@ -14,9 +14,9 @@ const tied = (node, slot, empty) => {
 }
 const once = make => { const made = new WeakMap(); return (slot, ...more) => { if (!slot) return; if (!made.has(slot)) made.set(slot,make(slot,...more)); return made.get(slot) } }
 /* The same for everything in one picture: sent once for it, and not for every single thing. */
-export const live = once((slot, type) => tied(uniform(new kinds[type](),type),slot,null).setGroup(renderGroup))
+export const live = once((slot, type) => Object.assign(tied(uniform(new kinds[type](),type),slot,null).setGroup(renderGroup),{slot}))
 /* For what an object changes in its own onBeforeRender, while others wear the same material. */
-export const own = (slot, type) => tied(uniform(new kinds[type](),type),slot,null)
+export const own = (slot, type) => Object.assign(tied(uniform(new kinds[type](),type),slot,null),{own:true})
 // For whatever is not there yet when the shader is built.
 const none = new Texture(), noShade = new DepthTexture(1,1)
 noShade.compareFunction = byHand ? null : LessEqualCompare
