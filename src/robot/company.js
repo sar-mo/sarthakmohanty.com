@@ -6,9 +6,10 @@ import { height } from '../world/terrain.js'
 /*
  * Other animals: who is worth a visit, where to stand, and how to play along.
  */
-// Who it likes to watch, and how close it dares to come.
-const shy = {rabbit:3.5, bird:3.6, gull:4, crab:3.5, duck:4.1, duckling:4, snail:2}
-const kinds = Object.keys(shy)
+// On tiptoe, and how near he comes that way: they mind the hurry more than they mind him, and he
+// stays a little further off than they would let him.
+const creep = 1.2
+const berth = friend => Math.max(2,friend.bears(creep)+.5)
 
 export function company({blink, body, dab, during, ease, either, free, intent, jolt, last, now, perk, player, random,
   rest, say, travel, tree, view, viewYaw, visible}) {
@@ -82,8 +83,8 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     return !!tree && [0,out].some(k => tree.covers(leaf.set(x+(at.x-x)*k,0,z+(at.z-z)*k),1.1))
   }
   const leaf = new THREE.Vector3()
-  function stance({kind,at}) {
-    const keep = shy[kind] ?? 3.5
+  function stance(friend) {
+    const {at} = friend, keep = berth(friend)
     const stand = new THREE.Vector3(), spot = new THREE.Vector3(), front = Math.atan2(view.x,view.z)
     let best = 14
     for (const turn of [.75,1.1,1.45,.4,1.75,2.1]) for (const side of [-1,1]) {
@@ -92,13 +93,13 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
       if (within(x,z) > -.6) continue
       // Not through the middle of them.
       const dx = x-player.x, dz = z-player.z, t = clamp(((at.x-player.x)*dx+(at.z-player.z)*dz)/(dx*dx+dz*dz || 1),0,1)
-      if (cost >= best || Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) < keep*.72 || !free(spot.set(x,0,z),.05)) continue
+      if (cost >= best || Math.hypot(player.x+dx*t-at.x,player.z+dz*t-at.z) < friend.bears(creep) || !free(spot.set(x,0,z),.05)) continue
       best = cost; stand.set(x,0,z)
     }
     return best < 14 ? stand : null
   }
   function* visit(friend) {
-    const {at} = friend, keep = shy[friend.kind] ?? 3.5
+    const {at} = friend, keep = berth(friend)
     intent.gaze = at
     intent.eye = 1.4
     intent.roll = either(.16)
@@ -107,16 +108,14 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     intent.roll = 0
     intent.height = -.16
     const stand = stance(friend)
-    // Quick while it is far off, and on tiptoe for the last of it: they mind the
-    // hurry more than they mind him. Near enough will do, but not with his back
-    // to the viewer: then he goes the rest of the way round.
-    const slow = {bird:1.35, rabbit:1.35, gull:1.6}[friend.kind] ?? 1
+    // Quick while it is far off, and on tiptoe for the last of it. Near enough
+    // will do, but not with his back to the viewer: then he goes the rest of the way round.
     const seen = () => (at.x-player.x)*view.x+(at.z-player.z)*view.z > .5*flat(at,player)*Math.hypot(view.x,view.z)
     let crept = 0
-    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < keep*.7 || crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8,1.4),dt => {
+    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < friend.bears(creep)+.15 || crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8,1.4),dt => {
       const near = flat(at,player) < keep+2
       if (near) crept += dt
-      intent.speed = near ? slow : 2.4
+      intent.speed = near ? creep : 2.4
       intent.height = near ? -.24 : -.05
     })
     else if (flat(at,player) > keep+.6) {
@@ -202,11 +201,11 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
   // Worth walking up to: someone who is up, about, able to answer, and not
   // already leaving. A crab down its hole and a gull out at sea are on the list too.
   function willing(friend) {
-    return friend.free && within(friend.at.x,friend.at.z) < -.6 && inSight(friend) &&
+    return friend.bears && friend.free && within(friend.at.x,friend.at.z) < -.6 && inSight(friend) &&
       (flat(friend.at,player) < 6 && !leafy(player.x,player.z,friend.at) || !!stance(friend))
   }
   function nearby() {
-    const friend = now.wild?.life.near(player,11,kinds,watched,willing)
+    const friend = now.wild?.life.near(player,11,null,watched,willing)
     // Coming out of the garden he is on top of the rabbits before they can get used to him.
     return now.lately === 'twin' && friend?.kind === 'rabbit' ? null : friend
   }
@@ -228,7 +227,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
           if (!inSight(friend)) intent.beside = null
           if ((tell -= dt) > 0 || !inSight(friend)) return
           tell = .25
-          if (friend.visited) friend.visited(flat(friend.at,player) < (shy[friend.kind] ?? 3.5)+2.5)
+          if (friend.visited) friend.visited(flat(friend.at,player) < berth(friend)+2.5)
           else friend.startled?.(player,0,'hello')
         })
       }

@@ -706,7 +706,7 @@ export function gulls(world, beach) {
       const care = me.bears(pace)
       if (d < care) return flush(robot.at)
       // Not yet worth flying for. It walks off, with an eye on him.
-      if (d < care+1.1 && pace > .2 && kind === 'sand' && !goal && me.doing !== 'pinched') {
+      if (d < care+1.1 && pace > .2 && guest <= 0 && kind === 'sand' && !goal && me.doing !== 'pinched') {
         const z = clamp(at.z+(at.z-robot.at.z)/d*1.4,-19,21), x = clamp(at.x+(at.x-robot.at.x)/d*.8,waterline(z)+.4,shoreline(z)+4.6)
         if (free(x,z,.5)) { start(walk(x,z,.75,.1,3)); heed(robot.at) }
       } else if (d < 6 && Math.random() < .08) heed(robot.at)

@@ -177,6 +177,8 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
         if (snail.alarm <= 0 && snail.out > .5 && flat(robot.at,snail.at) < 7) say?.tiny?.('tap',snail.at,.5)
         snail.alarm = Math.max(snail.alarm,1.2+Math.min(2,force)*1.6)
       },
+      // It only minds his feet.
+      bears:() => .7,
       // Both up as high as they go, and then one down, and the other.
       reply() { if (!snail.free) return 0; snail.wave = 1.9; snail.held = 2.2; return 1.9 },
       visited(near) { snail.seen = 1; if (near) snail.held = .7 }
