@@ -7,7 +7,11 @@ import { byHand } from '../drawing/shadows.js'
  * keep them too, {value}, at the moment of drawing. So there is one of each, whoever uses it.
  */
 const kinds = {float:Number, vec2:Vector2, vec3:Vector3, vec4:Vector4, mat4:Matrix4}
-const tied = (node, slot, empty) => Object.defineProperty(node,'value',{get:() => slot.value ?? empty,set() {}})
+// WebGPU sends x, y and z, and a color has none of them.
+const tied = (node, slot, empty) => {
+  const plain = new Vector3()
+  return Object.defineProperty(node,'value',{get() { const now = slot.value ?? empty; return now?.isColor ? plain.set(now.r,now.g,now.b) : now },set() {}})
+}
 const once = make => { const made = new WeakMap(); return (slot, ...more) => { if (!slot) return; if (!made.has(slot)) made.set(slot,make(slot,...more)); return made.get(slot) } }
 /* The same for everything in one picture: sent once for it, and not for every single thing. */
 export const live = once((slot, type) => tied(uniform(new kinds[type](),type),slot,null).setGroup(renderGroup))
