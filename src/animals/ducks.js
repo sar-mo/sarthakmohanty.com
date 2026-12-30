@@ -522,8 +522,8 @@ export function ducks(world) {
     w.pitch = b.slope+.05*Math.sin(clock*1.7+b.seed)*rock; w.roll = b.lean+.09*Math.sin(clock*1.26+b.seed*2)*rock
     if (wet > .5) { w.neck = .22; w.crane = .88 }
     else if (b.v > .1) { w.neck = .3+.12*b.tilt*b.tilt; w.pitch += .03 }
-    if (b.rush && b.act === 'idle') poses.rush(b,b.t,w)
-    else poses[b.act](b,b.t,w)
+    const now = b.rush && b.act === 'idle' ? 'rush' : b.act
+    poses[now](b,b.t,w)
     // Feathers lift in a gust, and everyone sits lower.
     if (b.gust > .15) { w.puff += .07*b.gust*(1+Math.sin(clock*31+b.seed)); w.roll += .05*Math.sin(clock*17+b.seed); w.fan += .3*b.gust; w.crane *= .85 }
     if (b === mother && b.chill > .2) w.puff += .05
@@ -531,7 +531,10 @@ export function ducks(world) {
     w.rise += Math.abs(b.tilt)*b.kind.tall*.06
     const k = ease(w.quick,dt)
     for (const name of fields) p[name] += (w[name]-p[name])*k
-    p.beat = w.beat
+    // Wings halfway through a beat when it thinks of something else come down from there.
+    if (b.did !== now) { b.held = p.beat-w.beat; b.did = now }
+    b.held *= Math.exp(-13*dt)
+    p.beat = w.beat+b.held
     p.twist = -b.tilt*.13+(wet > .5 ? .035*Math.sin(b.paddle)*Math.min(1,b.v*3) : 0)
     if (b.bend) { p.roll += b.bend; b.bend *= Math.exp(-5*dt) }
     b.show(b.yaw)
