@@ -513,7 +513,7 @@ export function spider(world) {
   function invite(what) {
     // Something sticky has to be there to hold it.
     const open = winding.filter(({id}) => held[id] === 1)
-    if (guest.phase !== 'away' || open.length < 30) return false
+    if (guest.phase !== 'away' || open.length < 30) return
     const {k,r} = open[Math.floor(Math.random()*open.length)]
     Object.assign(guest,{kind:what,knot:coil+r*turns+k,phase:'fly',timer:0,wrapped:0,loop:between(0,9)})
     dress(what)
@@ -522,7 +522,6 @@ export function spider(world) {
     else inWorld(Math.random() < .5 ? 10 : -9,between(1.2,2.2),guest.at,between(1.5,5))
     guest.velocity.set(0,0,0)
     guest.root.visible = true
-    return true
   }
   function release() {
     if (guest.knot >= 0) load[guest.knot] = 0
@@ -813,7 +812,7 @@ export function spider(world) {
     spin.set(0,-.012,.155).applyQuaternion(she.root.quaternion).add(she.root.position)
   }
 
-  life.add({kind:'spider', at:she.root.position, size:.2, mood, get shown() { return she.root.visible },
+  life.add({kind:'spider', at:she.root.position, size:.2, get shown() { return she.root.visible },
     get doing() { return state }, startled(from, force, by) {
     const dx = from.x-middle.x, dz = from.z-middle.z, d = Math.hypot(dx,dz)
     if (by === 'shot' && d < 1.3) tear(inWorld(heart[0]+clamp(dx*U.x+dz*U.z,-.35,.35),heart[1]+.05,other),d < .7 ? 1.3 : .7)
@@ -849,13 +848,8 @@ export function spider(world) {
   }
 
   return {
-    /* Where the web is, and how much of it is broken, from 0 to 1. */
-    web:{at:middle, get torn() { return torn }},
     /* How many metres there are to a pixel, which is how wide a thread is. */
     grain,
-    tear, invite, flee, shake:rattle, guest,
-    get doing() { return state },
-    get step() { return done+'/'+jobs.length },
     update(dt, time) {
       near = picture.sees(middle)
       net.visible = she.root.visible = near
