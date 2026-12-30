@@ -187,6 +187,8 @@ export function driving({player, facing, move, obstacles, overhead = [], ignore,
         lean(steering && pressed > 0 ? outward*7 : 0,dt,time)
         if (facing !== null) heading += wrap(facing-heading)*(1-Math.exp(-7*dt))
         else if (steering) heading = Math.atan2(-direction.x,-direction.z)
+        // He goes on from how he stands now, not from how he stood before.
+        if (mind) mind.heading = heading
       } else {
         // Take over from whatever it was doing, at the speed it was doing it.
         mind ? drive.copy(mind.velocity) : drive.set(0,0,0)

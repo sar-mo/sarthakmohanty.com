@@ -33,12 +33,12 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
       for (const side of [1,-1,1,-1]) { intent.roll = .36*side; intent.height = -.22; yield* rest(.16); intent.height = -.04; yield* rest(.12) }
     } else if (kind === 'gull') {
       // Head down, then thrown right back to shout about it.
-      intent.lean = .2; intent.height = -.3; intent.pitch = -.3
+      intent.lean = .2; intent.height = -.3; intent.nod = -.3
       yield* rest(.35)
-      intent.lean = -.12; intent.height = .1; intent.pitch = .5
+      intent.lean = -.12; intent.height = .1; intent.nod = .5
       say?.('happy')
       for (let i = 0; i < 3; i++) { perk(.9); yield* rest(.17) }
-      intent.pitch = null
+      intent.nod = null
     } else if (kind === 'bird') {
       // Three notes, or something like them.
       for (const tilt of [.2,-.2,.12]) { intent.roll = tilt; perk(1.1); say?.('happy'); yield* rest(.26) }

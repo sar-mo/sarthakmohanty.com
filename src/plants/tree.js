@@ -308,6 +308,8 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     .map(([a,r],i) => [...ring(a,r),[1.7,1.15,.8,1.5,.95,1.35,.9,.65,1.05,.7,.75,1.1,.8,.6][i]])
   const early = 8
   let risen = 0, shownAt = -1
+  // How large each of them is just now. Some are not there at all until it rains.
+  const stand = caps.map(() => 0)
   const swell = dt => {
     const {value:damp} = sky.soaked
     risen = Math.min(1,Math.max(0,risen+(damp > .35 ? dt/45 : -dt/420)))
@@ -317,7 +319,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
       const k = Math.min(1,Math.max(0,risen*1.7-(i%5)*.16)), up = k*k*(3-2*k)
       transform.position.set(x,height(x,z)-.02,z)
       transform.rotation.set(0,i*1.9,0)
-      transform.scale.setScalar(Math.max(.0001,size*(i < early ? 1+.4*up : 1.15*up)))
+      transform.scale.setScalar(Math.max(.0001,stand[i] = size*(i < early ? 1+.4*up : 1.15*up)))
       transform.updateMatrix()
       toadstools.setMatrixAt(i,transform.matrix)
     })
@@ -398,7 +400,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   return {
     base, crown, girth, trunk:[bark], leaves, loose, group,
     // For whoever eats them.
-    toadstools:caps.map(([x,z,size]) => ({x,z,size})),
+    toadstools:caps.map(([x,z],i) => ({x,z,get size() { return stand[i] }})),
     leaf:{geometry:single,material:fallen.material,tones},
     obstacle:post(base,girth+.98), boughs,
     /* Would the canopy hide something standing here? */

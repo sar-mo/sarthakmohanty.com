@@ -220,13 +220,13 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     // the direction of whatever it has gone longest without.
     if (rests < 1 && spell <= 0 || sum < (rests < 1 ? .03 : .0015)) {
       const far = Object.entries(things).filter(([name,thing]) => thing && name !== 'chase' && name !== lately && thing.want > .3 && flat(thing.at,player) > 3)
-        .sort((a,b) => b[1].want*(.6+random()*.4)-a[1].want*(.6+random()*.4))[0]
+        .map(([,{at,want}]) => ({at,want:want*(.6+random()*.4)})).sort((a,b) => b.want-a.want)[0]
       const ways = ['scan','stroll'].filter(name => since(name) > 8)
       const quiet = sum < .05 && rests < 1 ? 'stroll' : ways[Math.floor(random()*ways.length)] ?? 'stroll'
       // Now and then it takes two of these before it finds something.
       rests++
       spell = 3+Math.floor(random()*3)
-      return start(quiet,quiet === 'stroll' ? far?.[1].at : undefined)
+      return start(quiet,quiet === 'stroll' ? far?.at : undefined)
     }
     let pick = random()*sum
     const [name,thing] = Object.entries(things).find(([,thing]) => thing?.score && (pick -= thing.score**1.4) <= 0) ?? []

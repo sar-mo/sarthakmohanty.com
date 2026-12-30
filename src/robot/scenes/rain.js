@@ -136,7 +136,8 @@ export function rain({before_, blink, body, dab, drips, ease, either, free, head
         before_(toe,side)
         intent.paw = toe
         yield* rest(.32)
-        yield* ease(.16,k => { toe.y -= .03*k })
+        const high = toe.y
+        yield* ease(.16,k => { toe.y = high-.17*k })
         puddles.push(toe.x,toe.z,.14,1.4)
         puddles.splash(toe.x,toe.z,5)
         dab?.(toe)

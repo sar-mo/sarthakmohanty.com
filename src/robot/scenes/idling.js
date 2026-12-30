@@ -14,8 +14,8 @@ export function idling({before, between, blink, ease, either, elsewhere, flock, 
         ...flock.flock.filter(fly => fly.state !== 'perch' && flat(fly.position,player) < 7).slice(0,2).map(fly => fly.position),
         ...tree && flat(tree.crown,player) < 11 && flat(tree.crown,player) > 4.5 ? [tree.crown] : [],
         ...pebbles?.placed() > 1 && flat(pebbles.pile,player) < 6 ? [pebbles.seat(pebbles.placed()-1,new THREE.Vector3())] : []
-      ].filter(point => point !== now.seen).sort(() => random()-.5).slice(0,2)
-      for (const point of sights) {
+      ].filter(point => point !== now.seen).map(point => ({point,luck:random()})).sort((a,b) => a.luck-b.luck).slice(0,2)
+      for (const {point} of sights) {
         now.seen = point
         intent.gaze = point
         intent.fuss = true

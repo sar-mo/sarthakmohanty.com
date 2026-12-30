@@ -79,7 +79,7 @@ export async function wildlife(world) {
   deal(part)
   world.flora.settle()
   const all = Object.entries(kinds)
-  const cost = {}
+  const cost = {}, failed = new Set()
   return {
     kinds, cost, world,
     /* `far` is from how far off the smallest of them have to be there, if it is further than usual. */
@@ -92,7 +92,8 @@ export async function wildlife(world) {
       life.now.dawn = sky.dawn.value
       for (const [name,kind] of all) {
         const from = import.meta.env.DEV ? performance.now() : 0
-        kind.update?.(dt,time)
+        // Each is a guest here. One that fails stands still, and the rest live on.
+        if (!failed.has(name)) try { kind.update?.(dt,time) } catch (error) { failed.add(name); console.error(name,error) }
         if (import.meta.env.DEV) cost[name] = (cost[name] ?? 0)*.98+.02*(performance.now()-from)
       }
       world.flora.update(time,dt,world)

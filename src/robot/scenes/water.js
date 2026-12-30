@@ -57,7 +57,8 @@ export function water({before, before_, between, blink, dab, during, ease, eithe
         intent.pitch = -.14
         intent.height = -.04
         yield* rest(i ? .15 : .32)
-        yield* ease(.13,t => { toe.y -= .045*t })
+        const from = toe.y
+        yield* ease(.13,t => { toe.y = from-.2*t })
         sea.push(toe.x,toe.z,.2,2.2)
         sea.drops(toe.x,toe.z,18,1.3,2.8)
         dab?.(toe)
@@ -141,7 +142,7 @@ export function water({before, before_, between, blink, dab, during, ease, eithe
         intent.paw = toe
         yield* rest(i ? .16 : .4)
         yield* ease(.12,t => { toe.y = look.y+.4-.38*t })
-        dab?.(toe)
+        dab?.(toe,'sand')
         find.tap?.(way.x,way.z,i ? 4.5 : 1.6)
       }
       intent.paw = null
@@ -202,7 +203,8 @@ export function water({before, before_, between, blink, dab, during, ease, eithe
         intent.paw = toe
         intent.gaze = toe
         yield* rest(.3)
-        yield* ease(.16,k => { toe.y -= .13*k; intent.roll = -.42*side*k; intent.height = -.12-.2*k })
+        const from = toe.y
+        yield* ease(.16,k => { toe.y = from-.74*k; intent.roll = -.42*side*k; intent.height = -.12-.2*k })
         puddles?.push(toe.x,toe.z,.24,2.6)
         puddles?.splash?.(toe.x,toe.z,34)
         dab?.(toe)
