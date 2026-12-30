@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { height, sand, seaward } from '../world/terrain.js'
+import { height, sand } from '../world/terrain.js'
 import { post } from '../world/solids.js'
 import { regrow } from '../world/burn.js'
 import { bumblebees } from '../animals/bees.js'
@@ -320,7 +320,6 @@ export function hibiscus(world) {
     if (rag.petal) rag.rest.setFromAxisAngle(axis.set(Math.cos(a),0,Math.sin(a)),between(-.2,.2)).multiply(q.setFromAxisAngle(level,a))
     else face(axis.set(Math.cos(a),between(0,.3),Math.sin(a)).normalize(),rag.rest)
   }
-  const shove = {x:0,z:0}
   function carry(rag, dt, time) {
     const {at:p, speed} = rag, gust = wind?.at(p) ?? 0
     rag.age += dt
@@ -345,16 +344,10 @@ export function hibiscus(world) {
     rag.turn.slerp(rag.rest,1-Math.exp(-7*dt))
     const over = sea?.water(p.x,p.z) ?? 0, floor = height(p.x,p.z)
     if (rag.state === 'float' || over > .02) {
-      // Afloat: it goes where the water goes; see flotsam.js.
       if (rag.state !== 'float') { rag.state = 'float'; speed.set(0,0,0) }
       if (over > .012) {
-        speed.x += (sea.drag(p.x,p.z)*(seaward(p.x,p.z) < 1.8 ? 1 : .55)+.05*Math.sin(time*.3+rag.yaw)-speed.x)*(1-Math.exp(-5*dt))
-        speed.z += (.1*Math.sin(time*.23+rag.yaw)+.12*speed.x*Math.sin(p.z*1.3)-speed.z)*(1-Math.exp(-2*dt))
-        sea.flow(p.x,p.z,shove)
-        speed.x += shove.x*dt*5; speed.z += shove.z*dt*2
         rag.rest.premultiply(q.setFromAxisAngle(level,(speed.x*.8+.1*Math.sin(rag.yaw))*dt))
-        p.x += speed.x*dt; p.z += speed.z*dt
-        p.y += (height(p.x,p.z)+over+.03-p.y)*(1-Math.exp(-14*dt))
+        sea.carry(p,speed,rag.yaw,dt)
       } else { speed.multiplyScalar(Math.exp(-9*dt)); p.y += (floor+.04-p.y)*(1-Math.exp(-10*dt)) }
       if ((rag.soaked += dt) > 110) rag.going = true
       return

@@ -1,7 +1,6 @@
 import * as THREE from 'three'
-import { deep, height, seaward, waterline } from './terrain.js'
+import { deep, height, waterline } from './terrain.js'
 
-const shove = {x:0, z:0}
 
 /*
  * Leaves that have ended up in the sea. The wash picks them up, carries them in
@@ -74,14 +73,6 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
         } else {
           if (over > .012) {
             // Afloat: it goes where the water goes, turning as it does.
-            const s = seaward(at.x,at.z)
-            speed.x += (sea.drag(at.x,at.z)*(s < 1.8 ? 1 : .55)+.05*Math.sin(time*.3+leaf.phase)-speed.x)*(1-Math.exp(-5*dt))
-            speed.z += (.1*Math.sin(time*.23+leaf.phase*2)+.12*speed.x*Math.sin(at.z*1.3)-speed.z)*(1-Math.exp(-2*dt))
-            // A passing wave carries it to and fro.
-            sea.flow(at.x,at.z,shove)
-            speed.x += shove.x*dt*5
-            speed.z += shove.z*dt*2
-            if (s > deep+2.5) speed.x += dt*.5
             leaf.spin += (speed.x*.9-leaf.spin)*dt*1.5
             turn.y += leaf.spin*dt
             turn.z = .16*Math.sin(time*2.1+leaf.phase)
@@ -89,9 +80,7 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
               const dx = at.x-foot.x, dz = at.z-foot.z, d = Math.hypot(dx,dz)
               if (d < .42) { speed.x += dx/(d+.01)*(.42-d)*26*dt; speed.z += dz/(d+.01)*(.42-d)*26*dt }
             }
-            at.x += speed.x*dt
-            at.z += speed.z*dt
-            at.y += (height(at.x,at.z)+over+.02-at.y)*(1-Math.exp(-14*dt))
+            sea.carry(at,speed,leaf.phase,dt)
           } else {
             // Stranded, and stuck down by the wet.
             speed.multiplyScalar(Math.exp(-9*dt))

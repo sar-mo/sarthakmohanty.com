@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { bank, flood, height, levelAt, offshore, seaward, shoreline, tide, waterline } from './terrain.js'
+import { bank, deep, flood, height, levelAt, offshore, seaward, shoreline, tide, waterline } from './terrain.js'
 import { breaker, breaking, wash as washed, water as standing, strip } from './shore.js'
 import { ocean } from './ocean.js'
 import { surge } from './surge.js'
@@ -18,6 +18,7 @@ const most = 8
 const clamp = THREE.MathUtils.clamp
 
 // The sea's own waves, and the ones a shot sends through them.
+const shove = {x:0, z:0}
 const wash = (z, time) => washed(z,time)+surge.lap(z)
 function water(x, z, time) {
   const over = standing(x,z,time)
@@ -172,13 +173,22 @@ export function sea(scene, sky, shore, sparks, coarse) {
     water:(x,z) => water(x,z,time),
     /* Now, or so many seconds from now. */
     wash:(z, later = 0) => wash(z,time+later),
-    /* Which way the wash is carrying things here, up the sand or back. */
-    drag:(x,z) => {
-      const s = seaward(x,z)
-      if (s > 1.8) return .16+.5*(breaker(s,z,time) > .1 ? 1 : 0)
-      return (wash(z,time)-wash(z,time-.05))/.05*(1-THREE.MathUtils.smoothstep(s,-.2,1.8))
+    /* Takes along whatever floats here, in and out with the wash. `phase` keeps two of them apart. */
+    carry(at, speed, phase, dt) {
+      const {x,z} = at, s = seaward(x,z)
+      const drag = s > 1.8 ? (.16+.5*(breaker(s,z,time) > .1 ? 1 : 0))*.55
+        : (wash(z,time)-wash(z,time-.05))/.05*(1-THREE.MathUtils.smoothstep(s,-.2,1.8))
+      speed.x += (drag+.05*Math.sin(time*.3+phase)-speed.x)*(1-Math.exp(-5*dt))
+      speed.z += (.1*Math.sin(time*.23+phase*2)+.12*speed.x*Math.sin(z*1.3)-speed.z)*(1-Math.exp(-2*dt))
+      // A passing wave carries it to and fro.
+      surge.flow(x,z,shove)
+      speed.x += shove.x*dt*5+(s > deep+2.5 ? dt*.5 : 0)
+      speed.z += shove.z*dt*2
+      at.x += speed.x*dt
+      at.z += speed.z*dt
+      at.y += (height(at.x,at.z)+water(x,z,time)+.02-at.y)*(1-Math.exp(-14*dt))
     },
-    push:shore.push, web:shore.web, drops, flow:surge.flow,
+    push:shore.push, web:shore.web, drops,
     /* The graphics card does the swell from here on, where it can. */
     hand:swell.hand,
     /* Rocks and such, which stay where they are. */
