@@ -1,4 +1,4 @@
-import { Fn, If, abs, add, clamp, cos, dot, float, floor, fract, max, mix, mul, select, sin, smoothstep, step, sub, vec2, vec3 } from 'three/tsl'
+import { Fn, If, abs, add, clamp, cos, dot, floor, fract, max, mix, mul, select, sin, smoothstep, step, sub, vec2, vec3 } from 'three/tsl'
 import { dice as hash } from './dice.js'
 import { kept, map, see } from './read.js'
 

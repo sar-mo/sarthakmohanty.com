@@ -1,4 +1,4 @@
-import { Fn, If, abs, clamp, dot, exp, float, ivec2, length, max, mix, select, smoothstep, step, sub, vec2, vec3 } from 'three/tsl'
+import { Fn, If, abs, clamp, dot, exp, ivec2, length, max, mix, select, smoothstep, step, sub, vec2, vec3 } from 'three/tsl'
 import { fetch, kept, live, map } from './read.js'
 import { burnt, regrow } from '../world/burn.js'
 

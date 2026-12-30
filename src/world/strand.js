@@ -1,5 +1,5 @@
 import { Color, HalfFloatType, LinearFilter, Mesh, NoBlending, NodeMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, StorageTexture } from 'three/webgpu'
-import { Continue, Fn, If, Loop, abs, clamp, cos, dot, exp, float, globalId, ivec2, length, mat2, max, min, mix, mul, outputStruct, positionGeometry, select, sin, smoothstep, step, struct, sub, texture, textureStore, uint, uniform, uv, vec2, vec4 } from 'three/tsl'
+import { Continue, Fn, If, Loop, abs, clamp, cos, dot, exp, globalId, ivec2, length, mat2, max, min, mix, mul, outputStruct, positionGeometry, select, sin, smoothstep, step, struct, sub, texture, textureStore, uint, uniform, uv, vec2, vec4 } from 'three/tsl'
 import { foam } from './foam.js'
 import { shoreline } from '../shading/land.js'
 import { live, many, map, see } from '../shading/read.js'
@@ -10,10 +10,10 @@ import { waves } from '../shading/waves.js'
  * drawing anything; where there is only WebGL a square is drawn into them.
  */
 function remembering(slots, {strip, cell, wide, tall}, {hearty, kept}) {
-  const {flood, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots), step_ = vec2(1/wide,1/tall)
+  const {flood, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots)
   const seaTime = live(slots.seaTime,'float'), dt = live(slots.dt,'float')
   const [hits,soles,webs,stands] = [slots.hits,slots.soles,slots.webs,slots.stands].map(slot => many(slot,'vec4'))
-  const across = vec2(step_.x,0), along_ = vec2(0,step_.y), span = +(strip.to-strip.from).toFixed(2)
+  const across = vec2(1/wide,0), along_ = vec2(0,1/tall), span = +(strip.to-strip.from).toFixed(2)
   const turned = (sole, d) => { const c = cos(sole.z), n = sin(sole.z); return mat2(vec2(c,n),vec2(n.negate(),c)).mul(d) }
   // Both pages for one place. `was` and `marks` are how they were a moment ago.
   return (at, was, marks) => {

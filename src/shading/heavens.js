@@ -1,4 +1,4 @@
-import { Break, Continue, Fn, If, Loop, abs, add, array, atan, bool, clamp, cos, cross, div, dot, exp, float, floor, fract, length, log2, mat2, max, min, mix, mod, mul, normalize, pow, select, sin, smoothstep, sqrt, step, sub, tan, uint, vec2, vec3, vec4 } from 'three/tsl'
+import { Break, Continue, Fn, If, Loop, abs, add, array, atan, clamp, cos, cross, div, dot, exp, float, floor, fract, length, log2, mat2, max, min, mix, mod, mul, normalize, pow, select, sin, smoothstep, sqrt, step, sub, tan, uint, vec2, vec3, vec4 } from 'three/tsl'
 import { banks as rows } from '../world/clouds.js'
 import { skyLight } from './sky.js'
 import { kept, live, many, map, see } from './read.js'
@@ -8,7 +8,7 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
   const zenith = live(slots.zenith,'vec3'), dome = many(slots.dome,'vec3'), orb = live(slots.orb,'vec4'), luna = live(slots.luna,'vec4'),
     skies = many(slots.skies,'vec4'), rays = live(slots.rays,'vec2'), heapMap = map(slots.heapMap), bellyMap = map(slots.bellyMap),
     billowMap = map(slots.billowMap),
-    {night, dusk, dawn, brim, cover, ambient, direct, toSun, cloudMap, cloudDrift, gust} = skyLight(slots)
+    {night, dusk, dawn, cover, ambient, direct, toSun, cloudMap, cloudDrift, gust} = skyLight(slots)
   const banks = array(rows.map(row => vec4(...row)))
   const starDice = Fn(([p]) => {
     return fract(sin(dot(p,vec3(127.1,311.7,74.7))).mul(43758.5453))

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { flood, run } from '../terrain.js'
+import { run } from '../terrain.js'
 import { surge } from '../surge.js'
 import { course, strip } from './measures.js'
 import { spray } from './spray.js'
@@ -11,9 +11,6 @@ import { growing } from './growing.js'
  * how it grows old. It is measured from the water's edge out, and along the coast.
  */
 const rows = 320
-
-
-
 
 /* Two pictures that take turns, each drawn from the other. Only the part in use is drawn. */
 export function tank(wide, tall, material, uniforms) {
@@ -50,7 +47,7 @@ export function tank(wide, tall, material, uniforms) {
 }
 
 /* The strip itself, and the stream. `grow` says what becomes of each spot. */
-export function tide({renderer, sea, shore, brook, clock, sky, sparks, coarse}, grow, cell = coarse ? .06 : .042) {
+export function tide({sea, shore, brook, clock, sky, sparks, coarse}, grow, cell = coarse ? .06 : .042) {
   const wide = Math.round((strip.to-strip.from)/cell), tall = Math.round(strip.along*2/cell)
   const data = new Uint16Array(rows*4), edges = new THREE.DataTexture(data,1,rows,THREE.RGBAFormat,THREE.HalfFloatType)
   edges.minFilter = edges.magFilter = THREE.LinearFilter

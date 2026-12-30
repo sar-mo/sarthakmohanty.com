@@ -75,5 +75,5 @@ export const waves = kept(['flood','combers','surgeMap','surging'],slots => {
     const e = float(.27).toVar()
     return vec2(surgeAt(p.add(vec2(e,0))).x.sub(surgeAt(p.sub(vec2(e,0))).x),surgeAt(p.add(vec2(0,e))).x.sub(surgeAt(p.sub(vec2(0,e))).x)).div(mul(2,e))
   },{p: 'vec2',return: 'vec2'})
-  return {flood, surgeMap, surging, seaward, comber, washAt, breakerAt, surgeAt, wavesAt, surgeSlope}
+  return {flood, seaward, washAt, surgeAt, wavesAt, surgeSlope}
 })

@@ -1,4 +1,4 @@
-import { Fn, If, add, cameraPosition, clamp, distance, dot, float, length, max, min, mix, mul, normalize, select, sin, smoothstep, sub, vec3 } from 'three/tsl'
+import { Fn, If, add, cameraPosition, clamp, distance, dot, length, max, min, mix, mul, normalize, select, sin, smoothstep, sub, vec3 } from 'three/tsl'
 import { skyLight } from './sky.js'
 import { kept, live } from './read.js'
 

@@ -164,7 +164,7 @@ function sound(time, all) {
 // The gap goes in at the pace of the wave it was cut from.
 function carry(dt) {
   const fade = Math.exp(-dt*.1)
-  for (let j = Math.max(0,top); j <= Math.min(tall-1,low); j++) for (let k = j*wide+wide-1; k > j*wide; k--) {
+  for (let j = top; j <= low; j++) for (let k = j*wide+wide-1; k > j*wide; k--) {
     if (calm[k] < .002 && calm[k-1] < .002) { calm[k] = 0; continue }
     calm[k] = (calm[k]+(calm[k-1]-calm[k])*pace[k]*dt/cell)*fade
   }

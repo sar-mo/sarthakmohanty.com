@@ -1,4 +1,4 @@
-import { Fn, all, bool, float, greaterThan, lessThan, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, all, greaterThan, lessThan, vec2, vec3, vec4 } from 'three/tsl'
 import * as runoff from '../world/runoff.js'
 import { strip } from '../world/shore.js'
 import { size } from '../world/trail.js'

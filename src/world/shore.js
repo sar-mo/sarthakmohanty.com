@@ -84,7 +84,8 @@ export function crests(z, time, told) {
 /* How much water stands over the ground here. Nought on dry sand. */
 export function water(x, z, time) {
   const s = seaward(x,z)
-  if (s < -5 || s > 0) return s > 0 ? Math.max(.02,tide+flood.value+breaker(s,z,time)-height(x,z)) : 0
+  if (s > 0) return Math.max(.02,tide+flood.value+breaker(s,z,time)-height(x,z))
+  if (s < -5) return 0
   const over = wash(z,time)+s
   return over > 0 ? .02+.06*smooth(0,1.2,over) : 0
 }

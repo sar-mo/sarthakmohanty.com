@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { deep, height, waterline } from './terrain.js'
 
-
 /*
  * Leaves that have ended up in the sea. The wash picks them up, carries them in
  * and out and leaves some of them behind on the sand until it next gets that

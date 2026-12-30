@@ -13,7 +13,7 @@ export function splashing(sparks, shade) {
   const jets = []
   return {
     /* `depth` in metres, `force` from 0 to 1, and which way and how fast it came. */
-    at(x, y, z, {force, depth, dx = 0, dz = 0}) {
+    at(x, y, z, {force, depth, dx, dz}) {
       const shallow = 1-smoothstep(depth,.04,.24), tongues = 2+Math.floor(Math.random()*5), turn = between(0,6.3), wild = between(.75,1.3)
       const count = Math.round((3+62*force*force)*lerp(1,.75,shallow)*wild), pace = Math.hypot(dx,dz) || 1, lean = Math.min(1.6,pace*.28)*Math.min(1,force*1.5)
       for (let i = 0; i < count; i++) {
@@ -42,7 +42,7 @@ export function splashing(sparks, shade) {
         const jet = jets[i]
         if ((jet.wait -= dt) > 0) continue
         jets.splice(i,1)
-        push?.(jet.x,jet.z,.1,-1.6*jet.force)
+        push(jet.x,jet.z,.1,-1.6*jet.force)
         const count = 3+Math.round(7*jet.force)
         for (let n = 0; n < count; n++) {
           const k = n/count

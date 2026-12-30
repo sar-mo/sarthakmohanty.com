@@ -15,7 +15,7 @@ import { course, strip } from './measures.js'
  */
 
 function washing(slots) {
-  const {flood, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots), edges = map(slots.edges), seaTime = live(slots.seaTime,'float'), stands = many(slots.stands,'vec4')
+  const {flood, wavesAt, surgeAt, surgeSlope} = waves(slots), edges = map(slots.edges), seaTime = live(slots.seaTime,'float'), stands = many(slots.stands,'vec4')
   return at => {
     const s = mix(strip.from,strip.to,at.x).toVar(), z = at.y.mul(2).sub(1).mul(strip.along).toVar()
     const edge = see(edges,vec2(.5,at.y)).xy.toVar(), place = vec2(shoreline(z).add(flood.mul(11)).sub(s),z).toVar()

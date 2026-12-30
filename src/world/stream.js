@@ -63,7 +63,8 @@ export function stream(scene, sky, clock, stones, sparks) {
     for (due += dt*46; due > 1; due--) {
       const {x,drop} = big[Math.floor(Math.random()*big.length)], way = x-.05-.18*Math.random(), at = off(way,(Math.random()*2-1)*breadth(x)*.85)
       if (Math.random() > drop*1.3) continue
-      sparks.droplet(at.x,level(way)+.05,at.z,(Math.random()-.7)*.7,(.6+1.1*Math.random())*(.6+drop),(Math.random()-.2)*.7,sky.direct.value.clone().multiplyScalar(.3).add(sky.ambient.value),.6,.022+.02*Math.random())
+      const tone = sky.direct.value.clone().multiplyScalar(.3).add(sky.ambient.value)
+      sparks.droplet(at.x,level(way)+.05,at.z,(Math.random()-.7)*.7,(.6+1.1*Math.random())*(.6+drop),(Math.random()-.2)*.7,tone,.6,.022+.02*Math.random())
     }
   }}
 }

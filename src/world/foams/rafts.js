@@ -28,7 +28,7 @@ function pat() {
   return {at,index}
 }
 
-function afloat({renderer, scene, sky, sea, shore, brook, sparks, coarse}) {
+function afloat({scene, sky, sea, shore, brook, sparks, coarse}) {
   const count = coarse ? 460 : 1300
   const shape = new THREE.InstancedBufferGeometry()
   const {at, index} = pat()

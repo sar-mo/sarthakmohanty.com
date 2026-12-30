@@ -77,7 +77,6 @@ export function coast(coarse) {
   }
 }
 
-
 /* The water itself, and everything that gets wet in it. */
 export function sea(scene, sky, shore, sparks, coarse) {
   let seed = 9091
@@ -143,7 +142,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const splash = splashing(sparks,shade)
   const drops = (x, z, amount, out, up) => splash.burst(x,height(x,z)+Math.max(.03,water(x,z,time)),z,amount,out,up)
   const landed = sparks.landed
-  sparks.landed = (x,z) => { landed?.(x,z); if (water(x,z,time) > .01) shore.push(x,z,.09,.5) }
+  sparks.landed = (x,z) => { landed(x,z); if (water(x,z,time) > .01) shore.push(x,z,.09,.5) }
   // Which of his feet were in it a moment ago. Coming out they drip.
   const wet = []
   let feet = [], waded = 0, count = null, reached = 1, along = 0
@@ -151,7 +150,6 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const boils = []
 
   return {
-    uniforms,
     /* Whether any of it is in the picture. */
     get seen() {
       if (picture.camera?.isPerspectiveCamera) return picture.meets(everywhere)
@@ -202,9 +200,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
       const first = spots[0].s
       surge.strike(beam.from,beam.way,first,spots.at(-1).s,time)
       boils.push({spots,age:0,due:0})
-      for (const {x,z} of spots) leaves?.burst(x,z,3)
+      for (const {x,z} of spots) leaves.burst(x,z,3)
       for (const {x,z,s} of spots) falls.push({x,z,wait:(s-first)*.02,dx:beam.way.x,dz:beam.way.z,tall:.45+.55*Math.min(1,(s-first)*.6)})
-      return spots
     },
 
     /* The open water. Only asked for while somebody can see it. */
