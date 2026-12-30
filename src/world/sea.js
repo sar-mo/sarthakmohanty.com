@@ -11,7 +11,8 @@ import { above } from './burn.js'
 import { dimpleShader } from './rain.js'
 import { pressed, splashing } from './splash.js'
 import { field } from '../drawing/stencil.js'
-import { either, made } from '../nodes/trial.js'
+import { rows } from '../drawing/rows.js'
+import { either } from '../nodes/trial.js'
 
 // The strip of beach that remembers things: from far up the sand to the edge of
 // the world, along the whole coast. Measured across from the usual waterline.
@@ -545,7 +546,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const across = [-9]
   while (across.at(-1) < 44) across.push(across.at(-1)+Math.min(1.1,(coarse ? .15 : .1)+Math.max(0,across.at(-1)-4)*.035))
   const step = coarse ? .42 : .3, length = 11
-  const meshes = [], outer = []
+  const inshore = new Map(), beyond = new Map()
   function lay(span, from, length, step, list) {
     const position = [], bed = [], fresh = [], index = [], rows = Math.round(length/step)
     for (let j = 0; j <= rows; j++) for (let i = 0; i < span.length; i++) {
@@ -563,23 +564,23 @@ export function sea(scene, sky, shore, sparks, coarse) {
     geometry.setAttribute('bed',new THREE.Float32BufferAttribute(bed,1))
     geometry.setAttribute('fresh',new THREE.Float32BufferAttribute(fresh,1))
     geometry.setIndex(index)
-    geometry.computeBoundingSphere()
-    geometry.boundingSphere.center.y = tide
-    geometry.boundingSphere.radius += 2
-    const mesh = new THREE.Mesh(geometry,material)
-    mesh.renderOrder = 1
-    scene.add(mesh)
-    list.push(mesh)
+    list.set(span[0]+','+from,geometry)
   }
   const split = across.findIndex(s => s > 18)
-  for (const span of [across.slice(0,split+1),across.slice(split)]) for (let from = -44; from < 44; from += length) lay(span,from,length,step,meshes)
+  for (const span of [across.slice(0,split+1),across.slice(split)]) for (let from = -44; from < 44; from += length) lay(span,from,length,step,inshore)
   // The rest of it, as far as the haze, for whoever looks out from the shore.
   const open = [across.at(-1),49,56,65,77,92,112]
   for (const from of [-122,44]) {
-    lay(across.filter((_,i) => i%3 === 0 || i === across.length-1),from < 0 ? -70 : from,26,1,outer)
-    lay([-9,-6,-3,0,3,6,10,15,21,28,36,...open],from < 0 ? from : 70,52,4,outer)
+    lay(across.filter((_,i) => i%3 === 0 || i === across.length-1),from < 0 ? -70 : from,26,1,beyond)
+    lay([-9,-6,-3,0,3,6,10,15,21,28,36,...open],from < 0 ? from : 70,52,4,beyond)
   }
-  lay(open,-96,192,4,outer)
+  lay(open,-96,192,4,beyond)
+  const [meshes,outer] = [inshore,beyond].map(list => {
+    const group = new THREE.Group()
+    rows(scene,list,material,{room:2-tide,parent:group,order:1,shadow:false})
+    scene.add(group)
+    return group
+  })
 
   const pale = new THREE.Color()
   const shade = (light = 1) => pale.copy(sky.direct.value).multiplyScalar(.34).add(sky.ambient.value).multiplyScalar(light).clone()
@@ -649,8 +650,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
     update(dt, player, yaw) {
       const near = this.always || player.x < -4
-      for (const mesh of meshes) mesh.visible = near
-      for (const mesh of outer) mesh.visible = this.far
+      meshes.visible = near
+      outer.visible = this.far
       if (!near) return
       time += dt
       shore.uniforms.seaTime.value = time

@@ -251,7 +251,7 @@ export function flora(scene, burn, sky, trail) {
         geometry.setIndex(square.index)
         squares.set(key,geometry)
       }
-      rows(scene,squares,material,.5)
+      rows(scene,squares,material,{room:.5})
       squares.clear()
     },
     update(now, dt = 0, world) {

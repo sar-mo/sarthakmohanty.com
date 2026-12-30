@@ -6,10 +6,10 @@ const all = [], sides = new THREE.Frustum(), seen = new THREE.Matrix4()
 /*
  * Things of one look that stand still, parted into squares of ground: `squares` has the shape of
  * each under 'x,z'. They lie in one list, square after square, so that those in the picture that
- * follow each other there are drawn in one go. Gives back what throws the shadow of them all,
- * which is never in the picture itself.
+ * follow each other there are drawn in one go. `room` is how far any of it may lean out of where it
+ * was put. Gives back what throws the shadow of them all, which is never in the picture itself.
  */
-export function rows(scene, squares, material, room = 0) {
+export function rows(scene, squares, material, {room = 0, parent = scene, order = 0, shadow = true} = {}) {
   const place = key => key.split(',').map(Number)
   const shapes = [...squares].sort(([a],[b]) => place(a)[1]-place(b)[1] || place(a)[0]-place(b)[0]).map(([,shape]) => shape)
   const list = mergeGeometries(shapes), shade = new THREE.Mesh(list,material)
@@ -23,15 +23,19 @@ export function rows(scene, squares, material, room = 0) {
     shape.computeBoundingSphere()
     own.boundingSphere = shape.boundingSphere
     own.boundingSphere.radius += room
-    mesh.receiveShadow = true
+    mesh.renderOrder = order
+    mesh.receiveShadow = shadow
     mesh.matrixAutoUpdate = false
     return {mesh,own,count}
   })
-  scene.add(...parts.map(({mesh}) => mesh),shade)
+  parent.add(...parts.map(({mesh}) => mesh))
+  if (shadow) {
+    scene.add(shade)
+    all.push({shade,parts})
+  }
   shade.castShadow = shade.receiveShadow = true
   shade.matrixAutoUpdate = shade.frustumCulled = shade.visible = false
   shade.onAfterShadow = () => { shade.visible = false }
-  all.push({shade,parts})
   const before = scene.onBeforeRender
   scene.onBeforeRender = (renderer, _, camera, target) => {
     before(renderer,_,camera,target)
