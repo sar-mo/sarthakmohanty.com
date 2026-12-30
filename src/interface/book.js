@@ -47,8 +47,12 @@ export function book({calm}) {
   const [back,on] = ['.back','.on'].map(name => sheet.querySelector(name))
   // Earlier books had other prints in them.
   for (const old of ['spotted','prints']) if (recall(old)) keep(old,undefined)
+  // And then all of them were kept as one.
+  const together = recall('fieldbook',{}), found = {}, shots = {}
+  keep('fieldbook',undefined)
+  for (const kind in together) keep('photo.'+kind,together[kind])
   // For a while some were stored before there was anything on them.
-  const found = Object.fromEntries(Object.entries(recall('fieldbook',{})).filter(([kind,shot]) => pages[kind] && shot?.print?.length > 2000)), shots = {}
+  for (const kind in pages) { const shot = recall('photo.'+kind); if (shot?.print?.length > 2000) found[kind] = shot }
   const make = (name, look = '', inside = '') => Object.assign(document.createElement(name),{className:look,innerHTML:inside})
   let at = 0, single = false, wide = 0, tall = 0, painted = new Map()
 
@@ -315,7 +319,7 @@ export function book({calm}) {
     const page = found[kind] = {x:+x.toFixed(1), z:+z.toFixed(1)}
     shots[kind] = image
     // Only what can be seen on it is worth keeping.
-    image.then(print => { page.print = print.toDataURL('image/png'); keep('fieldbook',found) },() => { delete found[kind] })
+    image.then(print => { page.print = print.toDataURL('image/png'); keep('photo.'+kind,page) },() => { delete found[kind] })
     arriving?.()
     if (sheet.open) return
     // Whoever opens the book now wants to see this one.
