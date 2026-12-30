@@ -44,7 +44,7 @@ function square(points) {
 pointUV.generate = builder => corner.build(builder)
 
 // Names that things have in our shaders and may not have in WebGPU's.
-const reserved = /\b(abstract|active|as|async|attribute|auto|await|become|cast|catch|centroid|class|common|compile|demote|do|enum|explicit|export|extends|extern|external|filter|final|finally|friend|from|get|goto|half|handle|impl|implements|import|inline|instanceof|interface|layout|lowp|macro|match|meta|mod|module|move|mut|namespace|new|nil|noexcept|null|of|operator|package|partition|pass|patch|precise|precision|protected|pub|public|ref|register|resource|self|set|shared|sizeof|smooth|static|super|target|template|this|throw|trait|try|type|typedef|typeof|union|unsafe|use|using|varying|virtual|volatile|where|with|writeonly|yield)\b/g
+const reserved = /\b(abstract|active|as|async|attribute|auto|await|become|cast|catch|class|common|compile|demote|do|enum|explicit|export|extends|extern|external|filter|final|finally|friend|from|get|goto|half|handle|impl|implements|import|inline|instanceof|interface|layout|lowp|macro|match|meta|mod|module|move|mut|namespace|new|nil|noexcept|null|of|operator|package|partition|pass|patch|precise|precision|protected|pub|public|ref|register|resource|self|set|shared|sizeof|smooth|static|super|target|template|this|throw|trait|try|type|typedef|typeof|union|unsafe|use|using|varying|virtual|volatile|where|with|writeonly|yield)\b/g
 
 /* A shader for WebGL, or a change to one of three's. */
 const foreign = material => material.isShaderMaterial || !material.isNodeMaterial && Object.hasOwn(material,'onBeforeCompile')
