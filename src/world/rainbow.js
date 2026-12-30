@@ -8,7 +8,8 @@ import { height } from './terrain.js'
  * is always in the same place, from the grass beside the trail over to the hill behind the
  * oak, and never comes along with anybody, so one can go and stand in the end of it.
  */
-const foot = {x:-3.7, z:.1}, radius = 7.6, sunk = 2.6
+const foot = {x:-3.7, z:.1}
+export const radius = 7.6, sunk = 2.6
 
 /* Light between the eye and whatever is behind it. The last pass works out where each line
    of sight goes through the bow, so it also shows in the water, and through his eyes. */

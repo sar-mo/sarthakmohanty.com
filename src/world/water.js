@@ -3,8 +3,8 @@ import { depthAt, pools, pond, run, stepped, surface, tread as height, wet as we
 import { pressed, splashing } from './splash.js'
 import { above } from './burn.js'
 
-const columns = 104
-const rows = 68
+export const columns = 104
+export const rows = 68
 // Half of what the world has. Waves this small would be gone before anyone saw them.
 const gravity = 4.6
 // Steps a second. The finest cells under the deepest water would bear half as many.
@@ -12,7 +12,7 @@ const beat = 60
 const inside = (x,z,reach = 1.06) => wetness(x,z) < reach && !stepped(x,z)
 // The puddles, then stretches of the stream: the pond, the ford, and between.
 const sheet = (x,rx,rz) => ({x,z:run(x),rx,rz,stream:true,cell:.07})
-const waters = [...pools.map(pool => ({...pool,cell:.045})),{...pond,stream:true,cell:.07},sheet(-.2,3.3,2.1),sheet(-6.2,2.9,2.1),sheet(6.6,3.4,2.1),sheet(-17.4,3.64,2.4)]
+export const waters = [...pools.map(pool => ({...pool,cell:.045})),{...pond,stream:true,cell:.07},sheet(-.2,3.3,2.1),sheet(-6.2,2.9,2.1),sheet(6.6,3.4,2.1),sheet(-17.4,3.64,2.4)]
 
 /*
  * Each puddle, and each stretch of the stream, is a small sheet of simulated water. Things push it, and the

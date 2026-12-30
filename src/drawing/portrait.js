@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { both, developing, instead } from './passes.js'
 import { sight } from './sight.js'
 
 /*
@@ -32,6 +33,7 @@ export function portraits({renderer, scene, post, scales, night}) {
       }`
   })
 
+  instead(develop,developing(flash))
   /* `camera` is the one the page is seen through, and the rest the piece of the page, in its
      pixels. `threads` are widths, in metres to a pixel, of what is always one pixel wide. */
   function take(camera, {x, y, wide, tall}, threads = []) {
@@ -79,7 +81,7 @@ export function portraits({renderer, scene, post, scales, night}) {
   }
   const looks = sight({renderer,post})
   return {
-    take, sight:looks, materials:[develop,looks.material],
+    take, sight:looks, materials:both([develop,looks.material]),
     /* Once behind the veil, so that the first photograph is as quick as the rest. */
     rehearse(camera) { take(camera,{x:0,y:0,wide:innerWidth,tall:innerHeight}); looks.now([]) }
   }

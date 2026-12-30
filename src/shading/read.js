@@ -35,11 +35,15 @@ const asDrawn = node => { node.setupUV = (_, at) => at; return node }
 export const see = (map, at, level = 0) => asDrawn(map.sample(at).level(level))
 export const fetch = (map, at) => asDrawn(map.load(at))
 /* The four nearest depths, blended, as in shadows.js. */
-export const litIn = map => s => {
-  if (!byHand) return asDrawn(map.sample(s.xy).compare(s.z))
-  const size = map.value.image, wide = vec2(size.width,size.height), p = s.xy.mul(wide).sub(.5).toVar(), f = fract(p).toVar(), i = ivec2(floor(p)).toVar()
-  const nearer = (x, y) => step(s.z,fetch(map,clamp(i.add(ivec2(x,y)),ivec2(0,0),ivec2(wide).sub(1))).r)
-  return mix(mix(nearer(0,0),nearer(1,0),f.x),mix(nearer(0,1),nearer(1,1),f.x),f.y)
+export const litIn = map => {
+  // Most shaders are built before there is a shadow map, so its size cannot be a plain number.
+  const size = new Vector2(), wide = live({get value() { const {width,height} = map.value.image; return size.set(width,height) }},'vec2')
+  return s => {
+    if (!byHand) return asDrawn(map.sample(s.xy).compare(s.z))
+    const p = s.xy.mul(wide).sub(.5).toVar(), f = fract(p).toVar(), i = ivec2(floor(p)).toVar()
+    const nearer = (x, y) => step(s.z,fetch(map,clamp(i.add(ivec2(x,y)),ivec2(0,0),ivec2(wide).sub(1))).r)
+    return mix(mix(nearer(0,0),nearer(1,0),f.x),mix(nearer(0,1),nearer(1,1),f.x),f.y)
+  }
 }
 /* gl_FragCoord.xy, which counts from the bottom. */
 export const pixel = vec2(screenCoordinate.x,float(screenSize.y).sub(screenCoordinate.y))

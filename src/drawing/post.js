@@ -9,6 +9,7 @@ import { heavensShader } from '../world/heavens.js'
 import { airShader, beamsShader } from '../world/air.js'
 import { twin } from './twin.js'
 import { inside } from './inside.js'
+import { both, chosen, composing, enlarging, gathering, instead, lensing, softening } from './passes.js'
 
 const screen = `
   varying vec2 at;
@@ -405,7 +406,12 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       #include <colorspace_fragment>
     }`)
 
-  for (const material of [gather,compose]) inside.wears(material)
+  instead(gather,gathering(coarse))
+  instead(soften,softening)
+  instead(compose,composing)
+  instead(lens,lensing(coarse))
+  instead(enlarge,enlarging)
+  for (const material of both([gather,compose])) inside.wears(material)
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2),gather)
   quad.frustumCulled = false
   const right = new THREE.Vector3()
@@ -415,7 +421,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   // Whether the last picture had fresh shadows, and whether it was out of his eyes.
   let shaded = false, inwards = false
   function run(material, into) {
-    quad.material = material
+    quad.material = chosen(material)
     renderer.setRenderTarget(into)
     renderer.render(quad,flat)
   }
@@ -424,7 +430,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     simplify(amount) { shared.simple.value = amount },
     // The pieces it is made of, for a picture of another size: see portrait.js.
     parts:{shared,gather,soften,compose,run},
-    own, frame, materials:[gather,compose,lens,soften], last:enlarge,
+    own, frame, materials:both([gather,compose,lens,soften]), last:enlarge,
     set waves(value) { compose.uniforms.waves.value = value },
     set bow({light, way, at, stands}) { Object.assign(compose.uniforms,{bow:light, bowWay:way, bowAt:at, bowEnds:stands}) },
     set glare(value) { compose.uniforms.glare.value = value },
