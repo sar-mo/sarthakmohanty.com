@@ -48,8 +48,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const atop = (target, x, y, z) => sill ? sill(target) : head.localToWorld(target.set(x,y,z))
   const perch = target => atop(target,-.1,.95,-.25)
   const fixation = {yaw, pitch:.5}
+  // When he last did what, and how long ago that is.
   const last = {}
-  let regret = null
+  const since = name => now.clock-(last[name] ?? -Infinity)
+  const raining = () => weather?.rain.value > .1
   // Flames it has tried for and cannot get at, by the fire they were then.
   const beyond = new Map()
   const ablaze = () => (blaze?.burning ?? []).filter(flame => beyond.get(flame) !== flame.seed)
@@ -57,27 +59,24 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   let breath = 0
   // Shoved from outside, in whatever direction that was.
   const jolt = {x:spring(0,1.7,.42), z:spring(0,1.7,.42)}
-  const smelled = [], found = []
   // What the scenes and the rest of him tell each other as things change.
   const now = {
     clock:0,
-    // The other animals and the hibiscus, once they have arrived, and who he is with.
-    wild:null, watched:null,
-    // One thing leads to another: what it is on its way to do next, and what it saw last.
-    next:null, seen:null,
+    // The other animals and the hibiscus, once they have arrived.
+    wild:null,
+    // The last thing he did that is worth the name.
+    lately:null,
+    // Somebody has the controls.
+    taken:false,
+    // He has set something on fire, and has not faced it yet.
+    regret:false,
     // Seconds of wagging left, how dizzy it is from 0 to 1, and when it was last shoved.
     wiggle:0, daze:0, knocked:-9,
-    dreaming:false,
-    // Which shower he has already been surprised by.
-    felt:0,
-    // How often he has been to see the chick.
-    calls:0,
     // Butterflies are welcome to land until then.
     hosting:-9
   }
   // How many more things it has in it before it wants a moment to itself.
   let spell = 3
-  let lately = null
   let rests = 0
 
   const intent = {}
@@ -88,16 +87,14 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   const stretch = {height:0, shift:0}
   let hush = 0
   let glance = {yaw:0, pitch:-.08, timer:0}
-  let controlled = false
-  // How fast his head is coming round, for whoever has the controls.
-  let swivel = 0
   // Whoever has the controls is looking out from inside, and nods his head for him.
   let inside = false
 
   const relax = () => {
     Object.assign(intent,{goal:null, speed:2, reach:.2, gaze:null, yaw:null, pitch:null, face:null,
       height:0, lean:0, neck:0, roll:0, shift:0, eye:1, fuss:false, still:false, slow:false, squint:false, lid:1,
-      paw:null, frame:null, grip:null, nod:null, low:false, past:null})
+      paw:null, frame:null, grip:null, nod:null, low:false, past:null,
+      asleep:false, beside:null, crane:0})
   }
   relax()
   const perk = amount => { body.height.velocity += amount }
@@ -110,182 +107,89 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   // each of these can use the ones before it.
   const self = {
     // The world.
-    weather, soak, drips, bow, head,
-    blaze, burst, clocks, dab, flock, flowers, obstacles, pebbles, pollen, puddles, random, say, sea, swing, tree, view, wind,
+    weather, soak, drips, bow, head, raining, sky,
+    blaze, burst, clocks, dab, finds, flock, flowers, obstacles, pebbles, pollen, puddles, random, say, sea, swing, tree, view, wind,
     // The two in it.
     player,
     // Him: what he means to do, and how he is held.
-    now, intent, last, look, body, pose, velocity, jolt, jaw, pivot, perch, atop, smelled, beyond,
+    now, intent, last, since, look, body, pose, velocity, jolt, jaw, pivot, perch, atop, beyond,
     // Small things to say.
     between, either, viewYaw, elsewhere, ablaze, perk, blink
   }
   Object.assign(self,moves(self))
   Object.assign(self,fits(self))
-  const others = company(self), grass = meadow(self), wet = rain(self), up = nest(self), march = parade(self)
-  const {route} = self, {inSight, nearby} = others, {blooming, reflecting} = grass
-  const behaviors = {
+  const {route} = self
+  const activities = {
     ...idling(self), ...butterflies(self), ...fire(self), ...stones(self), ...oak(self), ...water(self),
-    ...grass.scenes, ...others.scenes, ...wet.scenes, ...up.scenes, ...march.scenes, ...rainbowEnd(self)
+    ...meadow(self), ...company(self), ...rain(self), ...nest(self), ...parade(self), ...rainbowEnd(self)
+  }
+  for (const [name,one] of Object.entries(activities)) one.name = name
+
+  // What he goes and looks for, and what the world does to him, the most urgent first.
+  const all = Object.values(activities), firmly = one => one ? one.hold ?? 1 : 0
+  const things = all.filter(one => one.find), urges = all.filter(one => one.when).sort((a,b) => firmly(b)-firmly(a))
+
+  // Torn away from something he had barely begun, he has not done it, and will want to again.
+  // A butterfly on his head is not that sort of thing: he had been hoping for it.
+  function leave(by) {
+    if (current && firmly(by) > 2 && now.clock-current.since < 8) ({last:last[current.one.name], lately:now.lately} = current.was)
+    current?.run.return()
   }
 
-  // These do not count as having done something.
-  const quietly = ['drop','stroll','scan','pause','follow','settle','brace','home','greet']
-
-  // Nothing short of a fire gets him away from these.
-  const engrossed = ['hatch','chick','parade','rainbow']
-
-  function start(name, ...details) {
-    current?.run.return()
+  /* Has him do it, if it is there to be done. What is not given he looks for himself. */
+  function start(name, found) {
+    const one = activities[name]
+    found ??= one.find?.()
+    if (one.find && !found) return
+    leave(one)
     relax()
-    if (name !== 'follow') now.next = null
-    if (!quietly.includes(name)) lately = name
+    const was = {last:last[name], lately:now.lately}
+    if (one.find || one.counts) now.lately = name
     last[name] = now.clock
-    const run = behaviors[name](...details)
-    current = {name,run}
+    const run = one.act(found)
+    current = {one, found, run, was, since:now.clock}
     if (run.next().done) current = null
   }
 
+  // Wants to again, more and more, some time after the last time. `first` is for
+  // a visitor who has only just arrived.
+  const longing = ({name, first, every}) => last[name] === undefined ? Number(now.clock > first)
+    : THREE.MathUtils.smoothstep(since(name),every*.34,every*.72)
+
   function choose() {
-    if (Math.hypot(player.x,player.z) > home+.6 && !roams(player)) return start('home')
-    const since = name => now.clock-(last[name] ?? -99)
-    // Wants to again, more and more, some time after the last time. The first
-    // number is for a visitor who has only just arrived.
-    const wants = (name, first, gap) => last[name] === undefined ? Number(now.clock > first)
-      : THREE.MathUtils.smoothstep(since(name),gap*.34,gap*.72)
-    const stone = now.clock > 12 && pebbles?.next(player)
-    const water = reflecting(), falling = weather?.rain.value ?? 0
-    const flies = flock.flock
-      .filter(fly => !['dance'].includes(fly.state) && !fly.fear && !fly.seat && !tree?.covers(fly.position,1.2) && flat(fly.position,player) < 6 && Math.hypot(fly.position.x,fly.position.z) < home-1)
-      .sort((a,b) => flat(a.position,player)-flat(b.position,player))
-    const fly = flies[0]
-    const flower = flowers.filter(option => option.length > .66 && option.health === 1 && smelled.every(old => flat(old,option) > 3) && flat(option,player) > 1.5 && flat(option,player) < 7 &&
-      flat(option,clearing) > clearing.radius+1.6 && Math.hypot(option.x,option.z) < home-1).sort((a,b) => flat(a,player)-flat(b,player))[0]
-    const things = {
-      romp:clocks?.ripeness > .55 && {at:clearing, want:wants('romp',5,115)},
-      mirror:water && {at:water.stand, want:wants('mirror',10,120), with:water},
-      bump:tree && {at:tree.base, want:wants('bump',14,120)},
-      play:swing && {at:swing.rest, want:wants('play',22,130)},
-      stack:stone && {at:stone.position, want:.8*wants('stack',14,105), with:stone},
-      nap:tree && {at:tree.base, want:.45*wants('nap',110,260)},
-      sniff:flower && {at:flower, want:.6*wants('sniff',4,110)},
-      chase:fly && {at:fly.position, want:.7*wants('chase',3,62), with:fly}
-    }
-    things.ford = Math.abs(player.x) < 13 && player.z > 3 && {at:new THREE.Vector3(path(13),0,player.z < 15.7 ? 13 : 18.4), want:.8*wants('ford',26,170), far:8}
-    if (now.wild) {
-      const friend = nearby(), flower = blooming()
-      // Coming out of the garden he is on top of the rabbits before they can get used to him.
-      if (friend && !(lately === 'twin' && friend.kind === 'rabbit')) things.company = {at:friend.at, want:2.2*wants('company',6,86), with:friend, far:10}
-      const young = now.wild.songbirds?.young, nest = now.wild.songbirds?.nest
-      if (young && (sky?.night.value ?? 0) < .5 && falling < .1) {
-        // Once, when he has been about for a while. After that he keeps coming back.
-        if (young.phase === 'egg') things.hatch = {at:nest.at, want:1.5*wants('hatch',70,40), far:12}
-        else if (young.idle) things.chick = {at:nest.at, want:1.2*wants('chick',0,190)*THREE.MathUtils.smoothstep(since('hatch'),50,90), far:9}
-      }
-      const troop = now.wild.ducks?.troop
-      // Only when they have been left by themselves, and he is close by as it is.
-      if (troop?.ready && (last.parade === undefined || since('parade') > 300) && (last.rainbow === undefined || since('rainbow') > 120) && march.course()) things.parade = {at:troop.left[0].at, want:5, far:7}
-      if (flower) things.blossom = {at:flower.at, want:.7*wants('blossom',0,200), far:7, with:flower}
-    }
-    // Only from the side the gate is on. Round the back there is a fence.
-    const him = now.wild?.garden?.scarecrow
-    if (him && player.z < 6.5 && player.x > -4) things.twin = {at:him.at, want:wants('twin',34,320), far:11}
-    if (sea) {
-      const z = clamp(player.z,...open), shore = new THREE.Vector3(waterline(z)+3.6,0,z)
-      // Not from the far side of the meadow: that is all walk and no sea.
-      things.dare = player.x < 3 && {at:shore, want:wants('dare',16,135), far:9}
-      const find = finds.filter(find => !found.includes(find) && sea.water(find.at.x,find.at.z) < .05).sort((a,b) => flat(a.at,player)-flat(b.at,player))[0]
-      if (find && player.x < -8) things.comb = {at:find.at, want:.8*wants('comb',0,80), with:find}
-    }
-    // Rain changes what is worth doing. Nobody else is out, and there is so much water.
-    const standing = weather?.brim.value ?? 0
-    if (falling > .1 || standing > .35) {
-      const pool = wet.wade()
-      if (pool) things.stomp = {at:pool.at, want:(falling > .1 ? 3 : .8)*wants('stomp',0,150), far:14}
-    }
-    if (falling > .1) {
-      if (weather.pouring && weather.age < 24 && wet.roof()) things.shelter = {at:tree.base, want:4*wants('shelter',0,200), far:14}
-      for (const name of ['nap','chase','stack','romp','twin','mirror']) things[name] = false
-    }
-    // It will not be there for long.
-    if (bow?.ready) things.rainbow = {at:bow.ends[1], want:9*wants('rainbow',0,300), far:16}
+    const open = []
     let sum = 0
-    for (const [name,thing] of Object.entries(things)) {
-      if (!thing) continue
-      // What is close by, and what the last thing left it in the mood for.
-      thing.score = thing.want*(leads[lately]?.[name] ?? 1)/(1+(flat(thing.at,player)/(thing.far ?? 5.5))**2)
-      if (name === lately) thing.score = 0
-      sum += thing.score**1.4
+    for (const one of things) {
+      const found = !(one.dry && raining()) && one.find()
+      if (!found) continue
+      const want = (one.keen ?? 1)*(found.want ?? 1)*longing(one)
+      // What is close by, and what the last thing left him in the mood for.
+      const score = one.name === now.lately ? 0 : (want*(one.after?.[now.lately] ?? 1)/(1+(flat(found.at,player)/(one.far ?? 5.5))**2))**1.4
+      open.push({one,found,want,score})
+      sum += score
     }
     // Enough for now, or nothing worth it. A moment to itself, and then off in
     // the direction of whatever it has gone longest without.
     if (rests < 1 && spell <= 0 || sum < (rests < 1 ? .03 : .0015)) {
-      const far = Object.entries(things).filter(([name,thing]) => thing && name !== 'chase' && name !== lately && thing.want > .3 && flat(thing.at,player) > 3)
-        .map(([,{at,want}]) => ({at,want:want*(.6+random()*.4)})).sort((a,b) => b.want-a.want)[0]
+      const far = open.filter(({one,found,want}) => one.name !== now.lately && want > .3 && flat(found.at,player) > 3)
+        .map(({found:{at},want}) => ({at,want:want*(.6+random()*.4)})).sort((a,b) => b.want-a.want)[0]
       const ways = ['scan','stroll'].filter(name => since(name) > 8)
       const quiet = sum < .05 && rests < 1 ? 'stroll' : ways[Math.floor(random()*ways.length)] ?? 'stroll'
       // Now and then it takes two of these before it finds something.
       rests++
       spell = 3+Math.floor(random()*3)
-      return start(quiet,quiet === 'stroll' ? far?.at : undefined)
+      return start(quiet,far?.at)
     }
     let pick = random()*sum
-    const [name,thing] = Object.entries(things).find(([,thing]) => thing?.score && (pick -= thing.score**1.4) <= 0) ?? []
+    const {one:{name,lure},found} = open.find(({score}) => score && (pick -= score) <= 0) ?? {one:{}}
     if (!name) return start('stroll')
-    if (name === 'comb') { found.push(thing.with); if (found.length > finds.length-2) found.shift() }
     spell--
     rests = 0
-    // A little way off, with a butterfly about: that is how it finds it.
-    const away = flat(thing.at,player)
-    const guide = name !== 'chase' && name !== 'stack' && name !== 'nap' && !['comb','company','ford','blossom','twin','parade','rainbow'].includes(name) && away > 2.8 && away < 13 && since('follow') > 30 && since('chase') > 8 &&
-      flies.find(fly => flat(fly.position,player) < 5.8 && flat(fly.position,player) > .9)
-    if (guide && random() < .85) {
-      start('follow',guide,guided(name,thing))
-      if (current) now.next = {name,with:thing.with ?? (name === 'sniff' ? thing.at : undefined)}
-      return
-    }
-    start(name,thing.with ?? (name === 'sniff' ? thing.at : undefined))
+    // With a butterfly about, that is how he finds it.
+    const fly = lure && activities.follow.lead(found.at)
+    if (fly && random() < .85) start('follow',{fly, place:lure(found), then:{name,found}})
+    else start(name,found)
   }
-
-  // What each thing tends to turn into. Seeds and pollen stir up butterflies,
-  // the swing hangs from the tree, wet feet want dry grass, and so on.
-  const leads = {
-    romp:{chase:2.4, mirror:1.8, dare:2, nap:.3},
-    chase:{sniff:1.5, mirror:1.5, romp:1.5, nap:.4},
-    sniff:{chase:2.4, romp:1.4},
-    mirror:{romp:1.5, stack:1.6, chase:1.6, nap:.4},
-    bump:{play:2.4, nap:1.6, chase:.8},
-    play:{bump:1.6, nap:1.8, stack:1.3},
-    stack:{sniff:1.4, mirror:1.5, chase:1.4, nap:1.5},
-    dare:{comb:1.8, romp:1.6, nap:.3},
-    comb:{dare:1.5, comb:1},
-    nap:{play:1.5, mirror:1.6, sniff:1.4, bump:.3},
-    guest:{chase:4, sniff:1.4},
-    company:{mirror:1.5, chase:.8, bump:.4},
-    ford:{company:1.6, mirror:.5, stomp:.3},
-    stomp:{romp:1.8, dare:.4, ford:.4, mirror:.2},
-    rainbow:{romp:1.8, mirror:2, parade:0, hatch:0},
-    parade:{company:0, mirror:.4, ford:.3},
-    hatch:{bump:0, play:.4, romp:1.5},
-    chick:{bump:0, play:.8},
-    shelter:{stomp:3, bump:.2},
-    twin:{company:.3, chase:1.5},
-    blossom:{dare:1.5, comb:1.5}
-  }
-
-  // Where a butterfly has to go for it to end up in front of something.
-  function guided(name, {at, with:pool}) {
-    const point = (x,z,up) => new THREE.Vector3(x,height(x,z)+up,z)
-    const toward = new THREE.Vector3(view.x,0,view.z).normalize()
-    if (name === 'mirror') return {at, near:1.5, over:pool.water.clone().setY(pool.water.y+.8), look:pool.water}
-    if (name === 'sniff') return {at, near:2.3, over:point(at.x,at.z,1.3), look:point(at.x,at.z,.7)}
-    if (name === 'romp') return {at, near:clearing.radius+1.2, over:point(at.x,at.z,1.3), look:point(at.x,at.z,.6)}
-    if (name === 'play') return {at, near:2.7, over:point(at.x,at.z,1.8), look:swing.seat}
-    if (name === 'dare') return {at, near:4, over:point(at.x+1,at.z,1.6), look:point(at.x-4,at.z,.4)}
-    // The tree: round the front of it, and up into the leaves.
-    return {at, near:3.1, over:point(at.x+toward.x*1.7,at.z+toward.z*1.7,2.3), look:tree.crown}
-  }
-
-  const visitor = () => flock.flock.find(fly => fly.seat && (fly.state === 'perch' || fly.position.distanceTo(pivot) < 1.8))
 
   function gaze(dt) {
     let yaw = intent.yaw ?? look.yaw.value
@@ -349,30 +253,33 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
   let quiet = 0
 
   return {
-    pose, velocity, play:start, reflecting,
+    pose, velocity, play:start,
+    /* All that he can be asked to do. */
+    acts:all.filter(one => one.find || !one.act.length).map(one => one.name),
     /* A place to land, once it has been standing still for a moment. */
-    get seat() { return !controlled && now.clock < now.hosting ? perch : quiet > 1.2 && (current?.name === 'guest' || now.clock-(last.guest ?? -99) > 45) ? perch : null },
+    get seat() { return now.clock < now.hosting ? perch : quiet > 1.2 && (current?.one.name === 'guest' || since('guest') > 45) ? perch : null },
     heading:yaw,
     lantern:1,
     /* Where that can be seen from in here, or null while nobody is. */
     set sill(place) { sill = place },
-    /* Bent over the water, looking at himself. */
-    get peering() { return !controlled && current?.name === 'mirror' && !!intent.gaze && intent.face !== null },
-    get asleep() { return now.dreaming && !controlled && current?.name === 'nap' },
-    /* Whoever it is with, so that both can be kept in the picture. */
-    get beside() { return !controlled && current?.name === 'company' && now.watched && inSight(now.watched) ? now.watched.at : null },
+    get asleep() { return intent.asleep },
+    /* How far down he has to look to see what he is bent over, or null. And how far up he stretches. */
+    get down() { return intent.gaze && intent.face !== null ? current?.one.down ?? null : null },
+    get crane() { return intent.crane },
+    /* Who he is busy with, and where they are if both should be kept in the picture. */
+    get with() { return current?.found?.with },
+    get beside() { return intent.beside },
     /* How near the viewer should be to follow what it is doing. */
     get close() {
-      if (!controlled && intent.frame) return intent.frame.close
-      // From under the tree there is more to see: all the rain he is not in.
-      if (!controlled && current?.name === 'shelter') return .85
-      return controlled || !current || intent.goal && intent.speed > 1.8 ? 1 : {sniff:1.3, blossom:1.24, mirror:1.24, comb:1.24, company:1.32, stack:1.2, guest:1.35, twin:1.2, drop:1.24, stomp:1.2}[current.name] ?? 1
+      const near = intent.frame?.close ?? current?.one.close ?? 1
+      // No closer than usual until he has got there.
+      return !intent.frame && intent.goal && intent.speed > 1.8 ? Math.min(1,near) : near
     },
     /* What must not be missed: `at` a spot, `share` of the way there from him, and how `close`. */
-    get frame() { return controlled ? null : intent.frame },
+    get frame() { return intent.frame },
     /* He has been put somewhere else. Nothing on him should notice. */
     settle() { placed = false },
-    get activity() { return controlled ? 'controlled' : current?.name ?? 'idle' },
+    get activity() { return current?.one.name ?? 'idle' },
 
     /* Advance the mind and body. Returns nothing; read velocity, heading, pose. */
     update(dt, taken, charge = 0) {
@@ -380,60 +287,29 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       if (placed) head.localToWorld(pivot.set(0,.39,0))
       else pivot.copy(player).setY(1.8)
 
-      if (taken !== controlled || now.clock === dt) {
-        controlled = taken
-        // His head goes on the way it was turning.
-        if (taken) swivel = look.yaw.velocity
-        else look.yaw.velocity = swivel
-        current?.run.return()
-        current = null
-        relax()
-        now.wiggle = 0
-        if (taken) {
-          // Someone has the controls.
-          perk(1.2)
-          body.eye.velocity += 26
-        } else if (now.clock > 1) {
-          last.greet ??= now.clock
-          start('settle')
+      now.taken = taken
+      // Whatever has the firmer hold on him gets him. The visitor has the firmest.
+      let found
+      const urge = urges.find(one => firmly(one) > firmly(current?.one) && (found = one.when()))
+      if (urge) start(urge.name,found)
+      else if (!current) { if ((breath -= dt) < 0) choose() }
+      else {
+        const {done, value:next} = current.run.next(dt)
+        if (done) {
+          // A moment to itself before the next thing, unless this one leads straight on to it.
+          breath = next ? .05 : spell > 0 ? between(.12,.45) : between(.6,1.4)
+          current = null
+          relax()
+          if (next) start(next.name,next.found)
         }
       }
 
-      if (controlled) {
+      if (taken) {
         velocity.set(0,0,0)
         pose.calm = 0
         pose.fuss = false
         pose.long = inside
-        // Driven into the end of the rainbow, he cannot help showing that he likes it.
-        if (bow?.entered) { perk(2.2); body.eye.velocity += 22; now.wiggle = .7; say?.('happy') }
       } else {
-        // Nothing is more important than being on fire: whatever it is doing,
-        // and however often it is interrupted, it goes back until all are out.
-        if (current?.name !== 'guilt' && ablaze().length) {
-          start('guilt',!!regret)
-          regret = null
-        } else if (wind?.at(player) > .5 && !['brace','guilt',...engrossed].includes(current?.name)) {
-          // Blown off something it had barely begun: it will want to try again.
-          if (current && now.clock-last[current.name] < 8) delete last[current.name]
-          start('brace')
-        } else if (weather?.phase === 'gathering' && weather.age > (['scan','stroll','pause',undefined].includes(current?.name) ? 9 : 11) && now.felt !== weather.count && !['guilt','brace',...engrossed].includes(current?.name)) {
-          now.felt = weather.count
-          start('drop')
-        } else if (!['guest','nap','stack','brace',...engrossed].includes(current?.name) && now.clock-(last.guest ?? -99) > 45 && visitor()) start('guest',visitor())
-        else if (!current) {
-          // The first thing it does is notice the visitor.
-          if (last.greet === undefined) start('greet')
-          else if ((breath -= dt) < 0) choose()
-        } else if (current.run.next(dt).done) {
-          // A moment to itself before the next thing.
-          const on = now.next
-          // Straight on to the next thing while it is in the mood.
-          breath = on ? .05 : spell > 0 ? between(.12,.45) : between(.6,1.4)
-          current = null
-          if (on) { relax(); start(on.name,on.with) }
-          else
-            relax()
-        }
         gaze(dt)
 
         desired.set(0,0,0)
@@ -454,11 +330,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       }
 
       // The chassis shares part of the head's pitch, so the neck never folds.
-      const nod = controlled && !inside ? 0 : clamp(intent.lean - look.pitch.value*.38,-.28,.34)
-      const calmly = !controlled && ['scan','pause','greet','guest','settle','nap'].includes(current?.name)
+      const nod = taken && !inside ? 0 : clamp(intent.lean - look.pitch.value*.38,-.28,.34)
+      const calmly = current?.one.calm
       quiet = calmly && velocity.length() < .05 ? quiet+dt : 0
       // Creep toward whatever the chin is meant to reach.
-      if (intent.grip && !controlled) {
+      if (intent.grip) {
         const s = Math.sin(look.yaw.value), c = Math.cos(look.yaw.value)
         const dx = intent.grip.x-jaw.point.x, dz = intent.grip.z-jaw.point.z
         stretch.height = clamp(stretch.height+3.4*dt*(intent.grip.y-jaw.point.y),-.76-intent.height,.24-intent.height)
@@ -475,10 +351,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       body.lean.step(dt,nod)
       body.shift.step(dt,intent.shift+stretch.shift-.12*charge)
       const fold = Math.abs(look.pitch.value+body.lean.value)
-      body.neck.step(dt,intent.neck + (controlled && !inside ? 0 : .5*fold + .25*Math.abs(look.roll.value)))
-      hush += ((intent.still || controlled ? 0 : 1)-hush)*(1-Math.exp(-5*dt))
+      body.neck.step(dt,intent.neck + (taken && !inside ? 0 : .5*fold + .25*Math.abs(look.roll.value)))
+      hush += ((intent.still ? 0 : 1)-hush)*(1-Math.exp(-5*dt))
       now.wiggle = Math.max(0,now.wiggle-dt)
-      floorLevel += ((intent.low && !controlled ? -.8 : -.52)-floorLevel)*(1-Math.exp(-5*dt))
+      floorLevel += ((intent.low ? -.8 : -.52)-floorLevel)*(1-Math.exp(-5*dt))
       pose.height = clamp(body.height.value,floorLevel,.26) + .02*hush*Math.sin(now.clock*2.1)
       glare = charge
       pose.twist = Math.sin(now.clock*25)*.085*Math.min(1,now.wiggle*5)
@@ -488,7 +364,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       pose.shift.set(x,0,z).multiplyScalar(body.shift.value)
       pose.shift.x += clamp(jolt.x.step(dt,0),-.34,.34)
       pose.shift.z += clamp(jolt.z.step(dt,0),-.34,.34)
-      pose.paw = controlled ? null : intent.paw
+      pose.paw = intent.paw
       // Lean off the foot that is about to leave the ground.
       if (pose.paw) {
         desired.set(pose.paw.x-player.x,0,pose.paw.z-player.z).normalize()
@@ -497,7 +373,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     },
 
     /* Something got burned here. */
-    regret() { regret = true; beyond.clear() },
+    regret() { now.regret = true; beyond.clear() },
 
     /* Ran into something that is not there. */
     bonk(point) {
@@ -537,14 +413,14 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
     /* Direct mouse aim while someone is driving. From inside, `up` is how far up he looks. */
     aim(dt, target, quick = 36, up = null) {
       inside = up !== null
-      look.yaw.velocity = look.pitch.velocity = look.roll.velocity = 0
+      look.pitch.velocity = look.roll.velocity = 0
       const from = look.yaw.value
       // From inside he is where the visitor looks at once. From outside a turn has a beginning
       // and an end, and even after the pointer right round takes him more than two pictures.
       const way = target === null ? 0 : wrap(target-look.yaw.value)
-      if (inside) swivel = way*(1-Math.exp(-quick*dt))/dt
-      else swivel += (clamp(way*quick,-26,26)-swivel)*(1-Math.exp(-3.3*quick*dt))
-      look.yaw.value += swivel*dt
+      if (inside) look.yaw.velocity = way*(1-Math.exp(-quick*dt))/dt
+      else look.yaw.velocity += (clamp(way*quick,-26,26)-look.yaw.velocity)*(1-Math.exp(-3.3*quick*dt))
+      look.yaw.value += look.yaw.velocity*dt
       const settle = Math.exp(-22*dt)
       look.pitch.value = inside ? up+(look.pitch.value-up)*settle : look.pitch.value*settle
       // Tips into a turn.
@@ -572,13 +448,13 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       if (eyelid.age > .17 && eyelid.again) blink()
       eyelid.age += dt
       eyelid.next -= dt
-      if (eyelid.next < 0 && !controlled && !intent.still) {
+      if (eyelid.next < 0 && !intent.still) {
         blink(random() < .2)
         eyelid.next = between(2.2,6)
       }
-      droop += ((controlled ? 1 : intent.squint ? .42 : intent.lid)-droop)*(1-Math.exp(-(intent.lid < 1 ? 4 : 14)*dt))
+      droop += ((intent.squint ? .42 : intent.lid)-droop)*(1-Math.exp(-(intent.lid < 1 ? 4 : 14)*dt))
       const lid = droop*(eyelid.age < .17 ? 1 - .92*Math.sin(Math.PI*eyelid.age/.17) : 1)
-      const bright = Math.max(.4,body.eye.step(dt,controlled ? 1.15+1.5*glare : intent.eye))
+      const bright = Math.max(.4,body.eye.step(dt,intent.eye+1.5*glare))
       eye.scale.y = lid
       const dark = sky?.night.value ?? 0
       eye.material.emissiveIntensity = lamp.emissive*bright*(1+.5*dark)
@@ -599,12 +475,14 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles, vi
       const forward = -motion.x*s - motion.z*c
       const side = motion.x*c - motion.z*s
       whip.rotation.x = whipX.step(dt,clamp(forward*.075 + motion.y*.05,-.6,.6))
-      whip.rotation.z = whipZ.step(dt,clamp(side*.075 - look.yaw.velocity*.035,-.6,.6))
+      // Whoever drives him turns his head so fast that it would lie down flat.
+      const turning = now.taken ? 0 : look.yaw.velocity
+      whip.rotation.z = whipZ.step(dt,clamp(side*.075 - turning*.035,-.6,.6))
     },
 
     /* Whoever comes in is greeted, whatever he was doing. */
     poke() {
-      if (controlled) return
+      if (now.taken) return
       // It heard you, but there is a fire.
       if (ablaze().length) { body.eye.velocity += 12; return }
       body.eye.velocity += 18

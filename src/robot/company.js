@@ -12,6 +12,8 @@ const kinds = Object.keys(shy)
 
 export function company({blink, body, dab, during, ease, either, free, intent, jolt, last, now, perk, player, random,
   rest, say, travel, tree, view, viewYaw, visible}) {
+  // Whom he went to see last.
+  let watched = null
   // Its idea of how each of them moves.
   function* mimic(kind, round) {
     if (kind === 'rabbit') {
@@ -204,23 +206,32 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
       (flat(friend.at,player) < 6 && !leafy(player.x,player.z,friend.at) || !!stance(friend))
   }
   function nearby() {
-    return now.wild?.life.near(player,11,kinds,now.watched,willing)
+    const friend = now.wild?.life.near(player,11,kinds,watched,willing)
+    // Coming out of the garden he is on top of the rabbits before they can get used to him.
+    return now.lately === 'twin' && friend?.kind === 'rabbit' ? null : friend
   }
 
-  return {inSight, nearby, scenes:{
+  return {
     // Somebody else lives here. It gets down low and keeps very still, because
     // the last time it did not, they left.
-    *company(friend = nearby()) {
-      if (!friend) return
-      now.watched = friend
-      // Everybody can see him coming. They stay for it, if they were only pottering.
-      let tell = 0
-      yield* during(visit(friend),dt => {
-        if ((tell -= dt) > 0 || !inSight(friend)) return
-        tell = .25
-        if (friend.visited) friend.visited(flat(friend.at,player) < (shy[friend.kind] ?? 3.5)+2.5)
-        else friend.startled?.(player,0,'hello')
-      })
+    company:{
+      first:6, every:86, keen:2.2, far:10, close:1.32,
+      after:{ford:1.6, parade:0, twin:.3},
+      find() { const friend = nearby(); return friend && {at:friend.at, with:friend} },
+      *act({with:friend}) {
+        watched = friend
+        // Both of them ought to be in the picture.
+        intent.beside = friend.at
+        // Everybody can see him coming. They stay for it, if they were only pottering.
+        let tell = 0
+        yield* during(visit(friend),dt => {
+          if (!inSight(friend)) intent.beside = null
+          if ((tell -= dt) > 0 || !inSight(friend)) return
+          tell = .25
+          if (friend.visited) friend.visited(flat(friend.at,player) < (shy[friend.kind] ?? 3.5)+2.5)
+          else friend.startled?.(player,0,'hello')
+        })
+      }
     }
-  }}
+  }
 }

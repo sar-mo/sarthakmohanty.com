@@ -772,7 +772,7 @@ export function ducks(world) {
     if (flat(troop.middle,mother.at) > (troop.staged ? 12 : 8)) troop.until = Math.min(troop.until,troop.t)
     if (!troop.staged) { troop.lost = far > 8 ? troop.lost+dt : 0; if (troop.lost > 2.5) troop.until = 0; return }
     troop.lost = robot.pace > 3.4 || far > 5.5 ? troop.lost+dt : 0
-    if (troop.lost > 1.4 || robot.driven || robot.mind?.activity !== 'parade') troop.until = Math.min(troop.until,troop.t+(troop.lost > 1.4 ? 0 : 3))
+    if (troop.lost > 1.4 || robot.mind?.with !== outing) troop.until = Math.min(troop.until,troop.t+(troop.lost > 1.4 ? 0 : 3))
   }
   // One behind the other, exactly where he went.
   function heelward(b, dt) {
@@ -872,7 +872,7 @@ export function ducks(world) {
     // and in no hurry, and then somebody has to be the first to go along.
     const alone = left()
     if (clock-troop.last > 45 && (robot.pace ?? 0) < 2.2 && alone.some(b => flat(b.at,robot.at) < 3)) {
-      if ((troop.beside += .2) > .9 && robot.mind?.activity !== 'parade' && adopt(false)) return
+      if ((troop.beside += .2) > .9 && robot.mind?.with !== outing && adopt(false)) return
     } else troop.beside = 0
     // With her mind on something else she only minds what comes near herself.
     const heedless = clock-(mother.drifted ?? -99) < 25
@@ -1261,22 +1261,23 @@ export function ducks(world) {
       get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood }})
   }
 
+  /* The game of following him. */
+  const outing = {
+    get on() { return troop.on }, get ready() { const alone = left(); return alone.length > 2 && alone.some(b => flat(b.at,robot.at) < 6) }, get left() { return left() }, get tail() { return troop.list.at(-1) }, get middle() { return troop.middle }, get mood() { return mother.mood },
+    begin:() => adopt(true),
+    /* They are busy, and she goes on ahead. */
+    wait() { for (const b of left()) b.wait = Math.max(b.wait,1.5) },
+    /* She looks up. */
+    call() { troop.until = Math.min(troop.until,troop.t) },
+    /* Round him, on whichever side they are. */
+    gather() { troop.round = Math.atan2(troop.middle.x-robot.at.x,troop.middle.z-robot.at.z) },
+    /* What he does, they do. */
+    copy(name, left) { for (const b of brood) if (b.mode === 'adopt') { b.mimic = name; b.mimicFor = left; b.wait = .1+b.rank*.13 } }
+  }
   let since = 0, senseIn = 0
   return {
     family:{mother,late,brood,get tame() { return tame }},
-    /* The game of following him. */
-    troop:{
-      get on() { return troop.on }, get ready() { const alone = left(); return alone.length > 2 && alone.some(b => flat(b.at,robot.at) < 6) }, get left() { return left() }, get tail() { return troop.list.at(-1) }, get middle() { return troop.middle }, get mood() { return mother.mood },
-      begin:() => adopt(true),
-      /* They are busy, and she goes on ahead. */
-      wait() { for (const b of left()) b.wait = Math.max(b.wait,1.5) },
-      /* She looks up. */
-      call() { troop.until = Math.min(troop.until,troop.t) },
-      /* Round him, on whichever side they are. */
-      gather() { troop.round = Math.atan2(troop.middle.x-robot.at.x,troop.middle.z-robot.at.z) },
-      /* What he does, they do. */
-      copy(name, left) { for (const b of brood) if (b.mode === 'adopt') { b.mimic = name; b.mimicFor = left; b.wait = .1+b.rank*.13 } }
-    },
+    troop:outing,
     update(dt) {
       // Out of sight they live on in bigger steps.
       since += dt

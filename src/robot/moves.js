@@ -107,5 +107,13 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
     return calm >= .12
   }
 
-  return {free, visible, route, ease, rest, travel, before, before_, during, reach}
+  // This far off the ground.
+  const above = ({x,z}, up) => new THREE.Vector3(x,height(x,z)+up,z)
+  // Where a butterfly goes that is to lead him to the oak: round the front of it, and up into the leaves.
+  const beneath = ({at}) => {
+    const far = Math.hypot(view.x,view.z)
+    return {at, near:3.1, over:above({x:at.x+view.x/far*1.7,z:at.z+view.z/far*1.7},2.3), look:tree.crown}
+  }
+
+  return {above, beneath, free, visible, route, ease, rest, travel, before, before_, during, reach}
 }

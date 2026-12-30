@@ -5,9 +5,8 @@ import { foam } from '../world/foam.js'
  * is only fetched when somebody asks for it.
  */
 const places = {start:[0,4], ford:[.2,13], pond:[-8.2,12.8], beach:[-17.2,3], hibiscus:[-11.8,6.6], garden:[13.4,10.2], burrows:[18.4,4.6], tree:[4.6,2.8], hill:[1,-8]}
-const acts = ['scan','sniff','chase','romp','bump','nap','stack','play','mirror','dare','comb','ford','company','blossom','twin','drop','stomp','shelter','hatch','chick','parade','rainbow']
 
-export function panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, arrive, resize, mind, prepare, measure}) {
+export function panels({eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, gusts, edge, arrive, resize, mind, prepare, measure}) {
   let panel = null, request = null, still = false
   async function toggled() {
     const wanted = location.hash === '#debug'
@@ -32,11 +31,8 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
         speed:`${robot.pacing.toFixed(1)} m/s`,
         at:`${player.x.toFixed(1)}, ${player.z.toFixed(1)}`
       }),
-      doing() {
-        const now = mind()?.activity ?? 'loading'
-        return now === 'controlled' ? 'manual' : now
-      },
-      acts,
+      doing:() => mind()?.activity ?? 'loading',
+      acts:() => mind()?.acts ?? [],
       places:Object.keys(places),
       visit(name) { robot.place(...places[name]); robot.release(); arrive(); mind()?.play('pause') },
       // Which of them he is at, if any.
@@ -76,10 +72,8 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
     /* Has him do what was asked for, once he is his own again. */
     perform() {
       const him = mind()
-      if (!request || him.activity === 'controlled') return
-      const near = () => [...flock.flock].sort((a,b) => a.position.distanceTo(player)-b.position.distanceTo(player))[0]
-      const about = request === 'chase' ? near() : request === 'stack' ? stones.next(player) : request === 'mirror' ? him.reflecting() : undefined
-      if (about || !['chase','stack','mirror'].includes(request)) him.play(request,about)
+      if (!request || him.activity === 'manual') return
+      him.play(request)
       request = null
     }
   }

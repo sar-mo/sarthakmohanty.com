@@ -5,7 +5,7 @@ import { flat, wrap } from '../range.js'
 /*
  * Five ducklings take him for their mother. He would only like to go for a walk.
  */
-export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, travel, viewYaw, visible}) {
+export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, since, travel, viewYaw, visible}) {
   const ducks = () => now.wild?.ducks
   // A walk that starts beside them and takes the shortest way through the grass, which is
   // taller than they are, to the bare path. All that matters happens there, where they can
@@ -33,14 +33,16 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
   }
 
   return {
-    course,
-    scenes:{
-      *parade() {
-        const list = ducks() && course()
-        if (!list) return
-        const {troop, family:{mother}} = ducks()
-        const first = troop.left[0]
-        if (!first) return
+    parade:{
+      first:0, every:300, keen:5, far:7, hold:5,
+      after:{rainbow:0},
+      // Only when they have been left by themselves, and he is close by as it is.
+      find() {
+        const troop = ducks()?.troop, way = troop?.ready && since('parade') > 300 && since('rainbow') > 120 && course()
+        return way && {at:troop.left[0].at, with:troop, way}
+      },
+      *act({with:troop, way:list}) {
+        const {family:{mother}} = ducks(), [first] = troop.left
         keptAt = -9
         intent.gaze = first.at
         intent.eye = 1.3

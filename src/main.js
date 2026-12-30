@@ -217,7 +217,7 @@ const arrival = loadRobot().then(made => {
   mind = alive({
     robot:him, head, jaw, player, view, yaw:robot.heading, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle],
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
-    say:mood => listen.say(mood,player,1), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
+    say:(mood, gap = 1) => listen.say(mood,player,gap), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
   if (import.meta.env.DEV) window.robot = {foam, spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
 }, () => {
@@ -254,7 +254,7 @@ function nameToggle() {
 }
 toggle.addEventListener('click', () => { light.toggle(); nameToggle(); toggle.blur(); listen.dusk(light.dark) })
 nameToggle()
-const panel = panels({eyes, prepare:() => { if (shown > 3) eyes.prepare().catch(() => {}) }, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, flock, stones, gusts, edge, toggle, resize, mind:() => mind,
+const panel = panels({eyes, prepare:() => { if (shown > 3) eyes.prepare().catch(() => {}) }, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, gusts, edge, toggle, resize, mind:() => mind,
   // Nothing else goes on meanwhile, or it would be measured too, and the detail would go down.
   async measure(told) {
     if (shown < 4) throw new Error('still loading')
@@ -412,11 +412,7 @@ function frame(now) {
   if (eyes.on && head) {
     // He screws up his eye a little to take aim.
     eyes.camera.zoom = 1+.07*fire.charge
-    // To see all of himself in the water he has to look well down into it.
-    const down = mind.peering ? -1.12 : null
-    // And his nose only comes up to the rim of the nest.
-    const crane = ['hatch','chick'].includes(mind.activity) && robot.pacing < .6 ? .45 : 0
-    eyes.update(dt,time,{head, at:player, driven, feet:feet(), knees:walk.knees, pace:robot.pacing, going:robot.going, room:robot.room, down, crane, shaking:wetness.shaking})
+    eyes.update(dt,time,{head, at:player, driven, feet:feet(), knees:walk.knees, pace:robot.pacing, going:robot.going, room:robot.room, down:mind.down, crane:mind.crane, shaking:wetness.shaking})
   }
   nearing.look(eyes.on && !eyes.drowsy && head ? eyes.camera : null,dt)
   fit(eyes.on && head ? eyes.camera.position : null)

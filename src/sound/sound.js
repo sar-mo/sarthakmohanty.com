@@ -10,15 +10,13 @@ import { flood, stepped, tread as height, reclaimed, sand, seaward, shade, tide,
  */
 // How loud everything is together.
 const volume = 1
-// What it says when it takes to something.
-const moods = {follow:'curious', romp:'happy', chase:'happy', guilt:'startled', mirror:'curious', comb:'curious'}
 
 export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clocks, puddles, sea}) {
   const button = document.querySelector('#sound')
   let wanted = true
   try { wanted = localStorage.getItem('sound') !== 'off' } catch {}
   let ctx = null, master, air, play, swell, broken = false, woken = false, hello = Infinity, loosed = 0, worn = 0, heavy = false, where = null
-  let spoke = -9, clock = 0, doing = null, dozing = false, standing = 0, swung = -9, way = 1, still = null
+  let spoke = -9, clock = 0, standing = 0, swung = -9, way = 1, still = null
   let roofed = 0
   const down = []
   const pan = point => Math.max(-1,Math.min(1,side(point)))*.7
@@ -219,14 +217,6 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
         loosed = 0
       }
       if (plank.knock > .5) play.knock('board',Math.min(1,plank.knock*.35),pan(plank.seat))
-
-      // Says something now and then, when it takes to something new.
-      if (mind && mind.activity !== doing) {
-        if (doing === 'guilt') say('sorry',player,3)
-        else if (moods[mind.activity]) say(moods[mind.activity],player,mind.activity === 'guilt' ? 2 : 14)
-        doing = mind.activity
-      }
-      if (mind && mind.asleep !== dozing && (dozing = mind.asleep)) say('sleepy',player,3)
 
       const now = stones.placed()
       if (now > standing) play.pebble(pan(stones.pile))

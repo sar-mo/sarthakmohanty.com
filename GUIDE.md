@@ -26,14 +26,14 @@ Something new gets a file of its own. If it only needs a place in `main.js` or `
 
 ## Adding something for him to do
 
-1. Write it as a generator in `robot/scenes/`. Each `yield` is a frame and hands back `dt`. It can be stopped at any of them, so clean up in `finally`.
-2. It says what he means to do in `intent` (where to go, where to look, how to stand). That is wiped before each scene. What outlasts a scene goes in `now`. Do not name anything else `now`.
-3. In `alive.js`, put it in `choose()` with where it is and how much he wants to, and in `leads` if something tends to turn into it.
-4. Add it to `acts` in `interface/panel.js`, so that `#debug` can ask for it.
+1. It is one object in a file in `robot/scenes/`, and everything about it is in there. Nothing else has to know its name.
+2. `act` is the scene itself, a generator. Each `yield` is a frame and hands back `dt`. It can be stopped at any of them. It says what he means to do in `intent` (where to go, where to look, how to stand), and that is wiped before each scene, so there is seldom anything to clean up. What outlasts a scene goes in `now`. Do not name anything else `now`. If it returns `{name}`, that is what he goes straight on to.
+3. `find` looks whether it is there to be done, and gives back `at` (where) and whatever `act` needs. `want` in it is how good a moment this is. How often: `first` (seconds after somebody arrives), `every`, and `keen`. How far he would go for it: `far`. What puts him in the mood for it: `after`. Not in the rain: `dry`. If a butterfly may lead him there: `lure`.
+4. Or, if it comes over him instead, `when` says when.
+5. `hold` is how firmly it has him. Whatever has the firmer hold gets him: 1 is anything, 2 a nap, 3 the first drop, 4 a gust, 5 the egg, the chick, the ducklings and the rainbow, 6 a fire, and 9 the visitor. If he had only just begun, he will want to again.
+6. `#debug` can ask for it by itself.
 
-A good scene has a cause anybody can see, and an ending. Something happens every second or two, he faces the camera, and he never stands about waiting.
-
-Some things matter more than whatever else he had in mind: the egg, the chick, the ducklings, the rainbow. Those are in `engrossed` in `alive.js`, and only a fire gets him away from them. For the camera to come closer to something besides him, a scene sets `intent.frame`.
+A good scene has a cause anybody can see, and an ending. Something happens every second or two, he faces the camera, and he never stands about waiting. For the camera to come closer to something besides him, a scene sets `intent.frame`.
 
 A visitor can take over at any moment, so nobody else's story may hang on a scene. The chick and the duck each know for themselves what comes next. The scene only sets it off and watches, and if he is driven away, they finish without him.
 

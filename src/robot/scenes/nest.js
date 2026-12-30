@@ -5,9 +5,11 @@ import { wrap } from '../range.js'
  * The nest is just over his head. There is an egg in it, and it is never the same twice
  * after that. The little one runs its own life: all he does is turn up.
  */
-export function nest({atop, blink, body, ease, free, intent, look, now, perk, player, rest, say, travel,
-  tree, view, viewYaw}) {
+export function nest({atop, beneath, blink, body, ease, free, intent, look, now, perk, player, rest, say, since,
+  sky, travel, tree, view, viewYaw}) {
   const top = target => atop(target,.02,.925,.06)
+  // How often he has been to see the chick.
+  let visits = 0
   const birds = () => now.wild?.songbirds
   // Beside it and a little nearer the viewer, so that the two of them are face to face.
   function stand() {
@@ -21,14 +23,20 @@ export function nest({atop, blink, body, ease, free, intent, look, now, perk, pl
     }
     return least < Infinity ? best : null
   }
+  // Nothing to see at night. How keen he is on it is up to `much`.
+  function visiting(ready, much = () => 1) {
+    const {young, nest} = birds() ?? {}, spot = young && ready(young) && stand()
+    return spot && {at:nest.at, with:young, spot, want:(sky?.night.value ?? 0) < .5 ? much() : 0}
+  }
   // Over there, then up on tiptoe with his nose at the rim.
-  function* peer() {
-    const {at} = birds().nest, spot = stand()
-    if (!spot) return false
+  function* peer(spot) {
+    const {at} = birds().nest
     intent.gaze = at
     intent.eye = 1.3
     if (!(yield* travel(spot,2.8,.08))) return false
     birds().part(30)
+    // His nose only comes up to the rim.
+    intent.crane = .45
     intent.frame = {at:new THREE.Vector3(), close:2.3, share:.72}
     framed(at)
     intent.face = Math.atan2(player.x-at.x,player.z-at.z)
@@ -43,13 +51,15 @@ export function nest({atop, blink, body, ease, free, intent, look, now, perk, pl
   function* until(done, most, act) { for (let t = 0; t < most && !done(); t += yield) act?.(t); return done() }
 
   return {
-    stand,
-    scenes:{
-      // An egg. It moved. It moved again.
-      *hatch() {
-        if (!birds()) return
-        const {young} = birds()
-        if (!(yield* peer())) return
+    // An egg. It moved. It moved again.
+    hatch:{
+      first:70, every:40, keen:1.5, far:12, hold:5, dry:true,
+      after:{rainbow:0},
+      // Once, when he has been about for a while. After that he keeps coming back.
+      find:() => visiting(young => young.phase === 'egg'),
+      lure:beneath,
+      *act({with:young, spot}) {
+        if (!(yield* peer(spot))) return
         intent.roll = .16
         yield* rest(.7)
         intent.roll = -.12
@@ -136,21 +146,24 @@ export function nest({atop, blink, body, ease, free, intent, look, now, perk, pl
         now.wiggle = 1
         perk(2.2)
         yield* rest(1)
-      },
+      }
+    },
 
-      // It remembers him.
-      *chick() {
-        if (!birds()) return
-        const {young} = birds()
-        now.calls++
-        if (!(yield* peer())) return
+    // It remembers him.
+    chick:{
+      first:0, every:190, keen:1.2, far:9, hold:5, dry:true,
+      find:() => visiting(young => young.idle,() => THREE.MathUtils.smoothstep(since('hatch'),50,90)),
+      lure:beneath,
+      *act({with:young, spot}) {
+        if (!(yield* peer(spot))) return
+        visits++
         intent.gaze = young.eye
         young.play('peep')
         yield* rest(.5)
         say?.('happy')
         perk(1.6)
         yield* rest(.55)
-        yield* now.calls%2 ? mimic(young) : landing(young)
+        yield* visits%2 ? mimic(young) : landing(young)
       }
     }
   }

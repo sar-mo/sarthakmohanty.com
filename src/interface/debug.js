@@ -44,12 +44,14 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
   find('.fps').addEventListener('click',() => panel.classList.toggle('small'))
   const speeds = [1,.5,.25,.1].map(rate => [rate,button('.speed',rate === 1 ? 'normal' : `${rate}×`,() => { api.rate = rate; mark() })])
   const mark = () => speeds.forEach(([rate,made]) => made.setAttribute('aria-pressed',rate === api.rate))
-  const buttons = acts.map(name => [name,button('.acts',name,() => act(name))])
+  // There are none until he is here himself.
+  let buttons = []
   // What it is up to, and which button that is.
   let said
   const say = () => {
     const now = doing()
     if (now === said) return
+    if (!buttons.length) buttons = acts().map(name => [name,button('.acts',name,() => act(name))])
     said = now
     find('.doing').textContent = now
     find('.doing').classList.toggle('manual',now === 'manual')

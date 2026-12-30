@@ -6,8 +6,9 @@ import { flat, wrap } from '../range.js'
  * What rain does to him. The first drop is news. After that he either goes looking for
  * puddles or for a roof, and neither turns out quite as he had it planned.
  */
-export function rain({before_, blink, body, dab, drips, ease, either, free, head, intent, jolt, now,
-  perk, player, puddles, random, rest, say, shake, soak, travel, tree, view, viewYaw, visible, weather}) {
+export function rain({before_, beneath, blink, body, dab, drips, ease, either, free, head, intent, jolt, now,
+  perk, player, puddles, raining, random, rest, say, shake, soak, travel, tree, view, viewYaw, visible, weather}) {
+  let felt = 0
   const crown = new THREE.Vector3()
   const top = (side = 0) => head.localToWorld(crown.set(side,.93,-.15))
   // One heavy drop, all the way down onto his head.
@@ -60,11 +61,13 @@ export function rain({before_, blink, body, dab, drips, ease, either, free, head
   }
 
   return {
-    wade, roof,
-    scenes:{
-      // Something hit him. He looks up to see what it was, and is hit by another.
-      *drop() {
-        intent.goal = null
+    // Something hit him. He looks up to see what it was, and is hit by another.
+    drop:{
+      hold:3, close:1.24,
+      // Which shower he has already been surprised by.
+      when:() => weather?.phase === 'gathering' && felt !== weather.count && weather.age > 10,
+      *act() {
+        felt = weather.count
         const side = either(1)
         intent.yaw = intent.face = viewYaw+.3*side
         intent.pitch = .02
@@ -104,18 +107,21 @@ export function rain({before_, blink, body, dab, drips, ease, either, free, head
         yield* rest(.45)
         // Oh. It is that.
         const hard = weather.kind === 'downpour'
-        const next = hard && flat(tree.base,player) < 17 && roof() ? 'shelter' : wade() ? 'stomp' : null
-        if (next) now.next = {name:next}
+        const next = hard && flat(tree.base,player) < 17 && roof() ? 'shelter' : wade() && 'stomp'
         if (hard) { intent.height = -.12; intent.eye = 1.6; perk(1.4) }
         else { say?.('happy'); perk(2); now.wiggle = .6 }
         yield* rest(.35)
-      },
+        return next && {name:next}
+      }
+    },
 
-      // First a toe. Then a foot. Then all of him.
-      *stomp() {
-        const found = wade()
-        if (!found) return
-        const {pool,at} = found, toe = new THREE.Vector3(), edge = new THREE.Vector3()
+    // First a toe. Then a foot. Then all of him.
+    stomp:{
+      first:0, every:150, far:14, close:1.2,
+      after:{ford:.3, shelter:3},
+      find() { const found = wade(); return found && {...found, want:raining() ? 3 : weather.brim.value > .35 ? .8 : 0} },
+      *act({pool, at}) {
+        const toe = new THREE.Vector3(), edge = new THREE.Vector3()
         const water = new THREE.Vector3(pool.x,height(pool.x,pool.z)+.1,pool.z)
         // From behind it, so that it lies between him and the viewer.
         const from = Math.atan2(player.x-pool.x,player.z-pool.z), front = Math.atan2(view.x,view.z)
@@ -199,12 +205,16 @@ export function rain({before_, blink, body, dab, drips, ease, either, free, head
         now.wiggle = .7
         perk(2.2)
         yield* rest(.5)
-      },
+      }
+    },
 
-      // A roof, and a dry spot under it that he found all by himself.
-      *shelter() {
-        const stand = roof()
-        if (!stand) return
+    // A roof, and a dry spot under it that he found all by himself.
+    shelter:{
+      // From under the tree there is more to see: all the rain he is not in.
+      first:0, every:200, keen:4, far:14, close:.85,
+      find() { const stand = tree && roof(); return stand && {at:tree.base, stand, want:raining() && weather.pouring && weather.age < 24} },
+      lure:beneath,
+      *act({stand}) {
         intent.squint = true
         intent.height = -.2
         intent.pitch = -.2
@@ -293,8 +303,8 @@ export function rain({before_, blink, body, dab, drips, ease, either, free, head
         perk(1.8)
         yield* rest(.35)
         // He is wet through as it is. He may as well enjoy it.
-        if (wade()) now.next = {name:'stomp'}
-        else yield* shake()
+        if (wade()) return {name:'stomp'}
+        yield* shake()
       }
     }
   }
