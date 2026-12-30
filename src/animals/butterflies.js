@@ -3,8 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from '../world/terrain.js'
 import { menagerie } from './zoo.js'
-import { either } from '../nodes/trial.js'
-import { wingNodes } from '../nodes/butterflies.js'
+import { either, made } from '../nodes/trial.js'
 
 const flat = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -76,7 +75,7 @@ export function butterflies(scene, flowers, obstacles, start, random = Math.rand
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*.24;')
   }
-  const zoo = menagerie(scene,{parts:coats.length*7,vertices:900,material:either('wings',material,wingNodes)})
+  const zoo = menagerie(scene,{parts:coats.length*7,vertices:900,material:either('wings',material,made.wingNodes)})
   const flock = coats.map(([main,accent]) => {
     const group = new THREE.Group()
     const wings = sides.map(shapes => {

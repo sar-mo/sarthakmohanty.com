@@ -1,7 +1,7 @@
 import { Fn, If, abs, cameraViewMatrix, dot, float, floor, fract, length, materialColor, materialRoughness, max, mix, normalView, positionWorld, property, sin, smoothstep, vec3, vec4 } from 'three/tsl'
 import { nearness } from '../shading/near.js'
 import { skyLight } from '../shading/sky.js'
-import { lit } from './trial.js'
+import { lit } from './kit.js'
 
 const dice = p => fract(sin(dot(p,vec3(127.1,311.7,74.7))).mul(43758.545))
 // The grain of rock, for whoever stands beside it. In GLSL it is in underfoot.js.

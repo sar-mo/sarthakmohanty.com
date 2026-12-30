@@ -1,5 +1,5 @@
 import { diffuseColor } from 'three/tsl'
-import { lit } from './trial.js'
+import { lit } from './kit.js'
 
 /* Light comes through the wings, so they are never quite in shadow. */
 export function wingNodes(old) {

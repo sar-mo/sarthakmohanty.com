@@ -1,6 +1,6 @@
 import { Fn, exp, floor, max, mix, positionGeometry, sRGBTransferOETF, smoothstep, step, varyingProperty, vec3, vec4 } from 'three/tsl'
 import { live } from '../shading/read.js'
-import { bare } from './trial.js'
+import { bare } from './kit.js'
 
 export function lidNodes(old) {
   const {uniforms} = old, shut = live(uniforms.shut,'float'), glow = live(uniforms.glow,'float'), size = live(uniforms.size,'vec2')

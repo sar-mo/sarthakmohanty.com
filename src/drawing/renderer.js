@@ -1,16 +1,16 @@
 import { WebGLRenderer } from 'three'
+import { nodes } from '../nodes/trial.js'
 
 /*
  * Who draws it all. That is WebGL, and with `?webgpu` in the address, as a trial, WebGPU: that one
- * can only draw what is made of nodes, so it brings the `?tsl` along that all of those go by. This
- * has to be the first thing that main.js asks for.
+ * can only draw what is made of nodes, so it comes with all that `?tsl` has.
  */
-const asked = new URLSearchParams(location.search), trial = asked.get('webgpu')
-if (trial !== null && !asked.has('tsl')) history.replaceState(null,'',`${location.search}&tsl${location.hash}`)
+const asked = new URLSearchParams(location.search)
 
 /* Whether it is drawn by WebGPU's renderer, over whatever that then draws with. */
-export const onGPU = trial !== null
+export const onGPU = asked.has('webgpu')
 export async function renderers() {
-  if (onGPU) return (await import('./webgpu.js')).webgpu(asked)
-  return new WebGLRenderer({antialias:false})
+  const [gpu] = await Promise.all([onGPU && import('./webgpu.js'),nodes()])
+  // The world has its own depth. What reaches the page is one flat picture, and needs none.
+  return gpu ? gpu.webgpu(asked) : new WebGLRenderer({antialias:false,depth:false})
 }

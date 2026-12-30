@@ -2,9 +2,8 @@ import * as THREE from 'three'
 import { height, sand, wet, verge, shade, glade } from '../world/terrain.js'
 import { burnShader, regrow } from '../world/burn.js'
 import { solid } from '../drawing/stencil.js'
-import { willowMaterial } from './willow.js'
 import { keep, recall } from '../keep.js'
-import { either } from '../nodes/trial.js'
+import { either, made } from '../nodes/trial.js'
 
 const most = 14
 const {clamp, smoothstep:smooth} = THREE.MathUtils
@@ -129,7 +128,7 @@ export function fireweed(world) {
     return material
   }
   const mesh = new THREE.Mesh(geometry,paint(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,...solid})))
-  mesh.material = either('fireweed',mesh.material,() => willowMaterial(burn.uniforms,low))
+  mesh.material = either('fireweed',mesh.material,() => made.willowMaterial(burn.uniforms,low))
   mesh.customDepthMaterial = new THREE.MeshDepthMaterial({side:THREE.DoubleSide})
   mesh.customDepthMaterial.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,burn.uniforms)

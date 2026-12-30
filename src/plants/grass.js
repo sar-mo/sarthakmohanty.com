@@ -6,9 +6,8 @@ import { field } from '../drawing/stencil.js'
 import { trailShader } from '../world/trail.js'
 import { clearOf, near, nearShader } from './near.js'
 import { inside } from '../drawing/inside.js'
-import { bladeMaterial } from './blades.js'
 import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
-import { either } from '../nodes/trial.js'
+import { either, made } from '../nodes/trial.js'
 
 const half = 48
 const blades = 9
@@ -72,7 +71,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   }
   /* INSIDE is for looking out over it from among it: blades have two sides and a rib, light comes
      through them, and one sees the wind come. FINE is for the slender ones in between. */
-  const made = defines => new THREE.ShaderMaterial({
+  const bladed = defines => new THREE.ShaderMaterial({
     defines, uniforms, fog:true, side:THREE.DoubleSide, ...field,
     vertexShader:`
       #include <fog_pars_vertex>
@@ -240,8 +239,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       }`
   })
 
-  const material = either('grass',inside.wears(made({})),() => inside.wears(bladeMaterial(uniforms)))
-  const fine = either('fine grass',inside.wears(made({FINE:''}),true),() => inside.wears(bladeMaterial(uniforms,true),true))
+  const material = either('grass',inside.wears(bladed({})),() => inside.wears(made.bladeMaterial(uniforms)))
+  const fine = either('fine grass',inside.wears(bladed({FINE:''}),true),() => inside.wears(made.bladeMaterial(uniforms,true),true))
 
   // Sow a jittered grid, thinner on phones.
   const step = coarse ? .4 : .33

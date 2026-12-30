@@ -10,7 +10,6 @@ import { trial } from '../nodes/trial.js'
  * compare. Change both. One picture at a time: the WebGL renderer cannot have nodes draw into two.
  */
 export function etchings(renderer, {reach, cells, grains}) {
-  if (trial === null) return null
   const flat = new THREE.OrthographicCamera(-1,1,1,-1,0,1), before = renderer.getRenderTarget()
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2))
   quad.frustumCulled = false

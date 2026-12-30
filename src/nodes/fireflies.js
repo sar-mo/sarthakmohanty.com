@@ -1,7 +1,7 @@
 import { Fn, abs, attribute, cameraProjectionMatrix, diffuseColor, exp, instanceColor, length, max, mix, modelViewMatrix, pointUV, positionGeometry, select, sin, smoothstep, varyingProperty, vec3, vec4 } from 'three/tsl'
 import { instanceMatrix, pointSize } from '../drawing/nodes.js'
 import { live } from '../shading/read.js'
-import { bare, lit } from './trial.js'
+import { bare, lit } from './kit.js'
 
 /* The light round them, and the threads. */
 export function haloNodes(old) {

@@ -3,11 +3,10 @@ import { breadth, coastShader, falls, floodShader, height, levelAt, run, seaward
 import { crests, shoreShader } from '../shore.js'
 import { surge, surgeShader } from '../surge.js'
 import { off, wake } from '../streambed.js'
-import { patMaterial } from './pats.js'
 import { spray } from './spray.js'
 import { skyShader } from '../sky.js'
 import { field } from '../../drawing/stencil.js'
-import { either } from '../../nodes/trial.js'
+import { either, made } from '../../nodes/trial.js'
 
 /*
  * Foam as things afloat: some hundreds of pats of it, each cut in a few flat faces. A
@@ -102,7 +101,7 @@ function afloat({renderer, scene, sky, sea, shore, brook, sparks, coarse}) {
         #include <fog_fragment>
       }`
   })
-  material = renderer.isWebGPURenderer ? patMaterial(material.uniforms,scene) : either('pats',material,old => patMaterial(old.uniforms,scene))
+  material = renderer.isWebGPURenderer ? made.patMaterial(material.uniforms,scene) : either('pats',material,old => made.patMaterial(old.uniforms,scene))
   const mesh = new THREE.Mesh(shape,material)
   mesh.frustumCulled = false
   mesh.renderOrder = 1

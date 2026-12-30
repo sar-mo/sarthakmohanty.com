@@ -4,9 +4,8 @@ import { above, burnShader } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
 import { boulderSpots } from './boulders.js'
 import { inside } from '../drawing/inside.js'
-import { clockMaterials } from './clocks.js'
 import { near, nearShader } from './near.js'
-import { either } from '../nodes/trial.js'
+import { either, made } from '../nodes/trial.js'
 
 const seeds = 8
 // Seconds after losing its seeds: bare, then a yellow flower, then a clock.
@@ -316,8 +315,8 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         gl_FragColor = vec4(tint.rgb*mix(1.,.5,grain*(1.-parasol)),tint.a*a);
       }`
   }))
-  let made
-  const ported = i => () => { made ??= clockMaterials(uniforms,{stages,landing,breeze}); return i < 2 ? inside.wears(made[i]) : made[i] };
+  let three
+  const ported = i => () => { three ??= made.clockMaterials(uniforms,{stages,landing,breeze}); return i < 2 ? inside.wears(three[i]) : three[i] };
   [stalkMesh,discPoints,seedPoints].forEach((mesh, i) => { mesh.material = either(['stalks','clocks','seeds'][i],mesh.material,ported(i)) })
   for (const mesh of [stalkMesh,discPoints,seedPoints]) {
     mesh.frustumCulled = false

@@ -1,8 +1,7 @@
 import * as THREE from 'three'
 import { skyShader } from './sky.js'
 import { base, lookUp, painted } from './clouds.js'
-import { vaultMaterial } from './vault.js'
-import { either } from '../nodes/trial.js'
+import { either, made } from '../nodes/trial.js'
 
 /*
  * What is overhead, for whoever looks up. From above nobody ever sees it, so it costs
@@ -382,7 +381,7 @@ export function heavens(scene, sky, sun) {
         gl_FragColor = vec4(ray.y < 0. ? color-rimAt(ray)+low : color,1.);
       }`
   }))
-  mesh.material = either('sky',mesh.material,() => vaultMaterial(uniforms))
+  mesh.material = either('sky',mesh.material,() => made.vaultMaterial(uniforms))
   const turned = new THREE.Matrix4()
   const sheets = painted()
   let hidden = 0

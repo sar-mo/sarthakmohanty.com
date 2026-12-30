@@ -2,7 +2,7 @@ import { Fn, abs, materialColor, mix, modelWorldMatrix, normalView, normalViewGe
 import { instanceMatrix } from '../drawing/nodes.js'
 import { live, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
-import { lit } from './trial.js'
+import { lit } from './kit.js'
 
 /* Glass: clear in the middle, and only really there at its edges. */
 export function paneNodes(old) {

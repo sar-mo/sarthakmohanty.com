@@ -1,6 +1,6 @@
 import { Fn, If, abs, attribute, clamp, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, length, materialColor, materialRoughness, max, min, mix, normalize, property, select, smoothstep, step, varying, vec2, vec3, vec4, vertexColor } from 'three/tsl'
 import { live } from '../shading/read.js'
-import { lit } from './trial.js'
+import { lit } from './kit.js'
 
 const hash = Fn(([at]) => {
   const p = fract(at.mul(vec3(.1031,.103,.0973))).toVar()

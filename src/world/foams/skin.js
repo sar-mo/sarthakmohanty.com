@@ -1,5 +1,5 @@
-import { growSkin } from '../../shading/foams/skin.js'
 import { tide, tideShader } from './tide.js'
+import { made } from '../../nodes/trial.js'
 
 /*
  * Foam as a skin that tears. It is there or not there, with a pull along its edges like
@@ -108,5 +108,5 @@ export const skin = {
     return skinAt(brookFoam,onCourse(way),courseMetre,sunny,way.x+time*.45,.5,0.);
   }
   `,
-  makes:world => tide(world,life,growSkin)
+  makes:world => tide(world,life,made.growSkin)
 }

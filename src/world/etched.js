@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { poolShader, streamShader, vergeShader, shadeShader, coastShader } from './terrain.js'
 import { plotShader } from '../plants/plot.js'
-import { etchings } from './etchings.js'
+import { made } from '../nodes/trial.js'
 
 /*
  * What the ground is made of never changes, and working it out takes dozens of sines for every
@@ -21,7 +21,7 @@ const lieShader = `
 `
 
 export function etch(renderer) {
-  const nodes = etchings(renderer,{reach,cells,grains})
+  const nodes = made.etchings?.(renderer,{reach,cells,grains})
   if (nodes?.only) return nodes.slots
   const flat = new THREE.OrthographicCamera(-1,1,1,-1,0,1), target = renderer.getRenderTarget()
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2))

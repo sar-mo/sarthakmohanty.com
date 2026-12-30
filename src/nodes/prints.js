@@ -1,7 +1,7 @@
 import { Discard, Fn, If, abs, attribute, cameraProjectionMatrix, cameraViewMatrix, cos, dot, mat2, max, mix, normalize, positionGeometry, select, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
-import { bare } from './trial.js'
+import { bare } from './kit.js'
 
 export function printNodes(old, lasts) {
   const {soaked, toSun, brim} = skyLight(old.uniforms), now = live(old.uniforms.now,'float')

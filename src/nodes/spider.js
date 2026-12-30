@@ -1,7 +1,7 @@
 import { Fn, If, attribute, cameraProjectionMatrix, cameraViewMatrix, dot, exp, float, fract, length, max, min, mix, normalize, positionGeometry, pow, select, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
-import { bare } from './trial.js'
+import { bare } from './kit.js'
 
 export function silkNodes(old) {
   const {uniforms} = old, {ambient, direct, dawn, toSun, shadowAt, cloudLight, lampLight, fireLight} = skyLight(uniforms)

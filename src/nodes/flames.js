@@ -1,7 +1,7 @@
 import { Fn, abs, attribute, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, length, mat2, max, min, mix, normalize, positionGeometry, pow, select, sin, smoothstep, sqrt, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
-import { bare } from './trial.js'
+import { bare } from './kit.js'
 
 // Right, up and toward the eye, in the world.
 const row = k => vec3(cameraViewMatrix.element(0).element(k),cameraViewMatrix.element(1).element(k),cameraViewMatrix.element(2).element(k))

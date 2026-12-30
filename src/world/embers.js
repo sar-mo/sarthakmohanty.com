@@ -3,8 +3,7 @@ import { flood, height, surface, tide } from './terrain.js'
 import { glowing } from '../drawing/stencil.js'
 import { above } from './burn.js'
 import { spatter } from './spatter.js'
-import { either } from '../nodes/trial.js'
-import { beadNodes, puffNodes, sliverNodes } from '../nodes/embers.js'
+import { either, made } from '../nodes/trial.js'
 
 const limit = 1000
 
@@ -36,7 +35,7 @@ export function embers(scene) {
         gl_FragColor.rgb *= mix(1.,1.35-1.3*q.y-.7*length(q),soft);
         #include <colorspace_fragment>
         gl_FragColor=vec4(gl_FragColor.rgb*max(tint.a,step(tint.a,-.001)*-tint.a),max(tint.a,0.))*puff; }`
-  }),puffNodes))
+  }),made.puffNodes))
   // Sparks are slivers drawn along the way they fly, white hot to dull red.
   const flight = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
   const speed = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(THREE.DynamicDrawUsage)
@@ -61,7 +60,7 @@ export function embers(scene) {
         tint = vec4(color*(position.y > .9 ? 1.25 : .85),1.-t*t*t);
         gl_Position = projectionMatrix*at;
       }`,
-    fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint; }`}),sliverNodes))
+    fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint; }`}),made.sliverNodes))
   streaks.frustumCulled = false
   streaks.renderOrder = 4
   scene.add(streaks)
@@ -92,7 +91,7 @@ export function embers(scene) {
       }`,
     fragmentShader:`varying vec4 tint; void main(){ gl_FragColor=tint;
       #include <colorspace_fragment>
-    }`}),beadNodes))
+    }`}),made.beadNodes))
   beads.frustumCulled = false
   beads.renderOrder = 3
   scene.add(beads)

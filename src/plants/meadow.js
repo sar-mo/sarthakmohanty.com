@@ -12,9 +12,7 @@ import { fineStalk, poppy, skyward, stalk, susan, tulip } from './blooms.js'
 import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { parted } from '../drawing/plots.js'
-import { skyward as openly } from '../shading/skyward.js'
-import { either } from '../nodes/trial.js'
-import { dampNodes } from '../nodes/damp.js'
+import { either, made } from '../nodes/trial.js'
 
 export function meadow(scene, sky) {
   let seed = 35
@@ -44,7 +42,7 @@ export function meadow(scene, sky) {
   // The same made of nodes; see nodes/trial.js.
   const slots = {...sky,...near}, green = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}, leafy = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
   const ported = new Map([[stems.material,['stems',green,1,{}]],[petal,['petals',leafy,.46,{glow:.13}]],[fineStems.material,['fine stems',green,1,{fine:true}]],[finePetal,['fine petals',leafy,.46,{fine:true,glow:.13}]]]
-    .map(([old,[name,look,much,how]]) => [old,either(name,old,() => inside.wears(openly(look,much,slots,how),!!how.fine))]))
+    .map(([old,[name,look,much,how]]) => [old,either(name,old,() => inside.wears(made.skyward(look,much,slots,how),!!how.fine))]))
   for (const mesh of [...whole,...fine]) mesh.material = ported.get(mesh.material)
   for (const mesh of fine) {
     mesh.setColorAt(0,new THREE.Color())
@@ -99,7 +97,7 @@ export function meadow(scene, sky) {
       changed(mesh.instanceColor,0,mesh.count)
     }
   }
-  if (sky) stones.material = either('pebbles',damp(stones.material,sky,{dark:.64,gloss:.42}),old => dampNodes(old,sky,{dark:.64,gloss:.42}))
+  if (sky) stones.material = either('pebbles',damp(stones.material,sky,{dark:.64,gloss:.42}),old => made.dampNodes(old,sky,{dark:.64,gloss:.42}))
   stones.castShadow = true
   function place(mesh,index,x,y,z,w,h,d,color,spin) {
     transform.position.set(x,y,z)
@@ -360,7 +358,7 @@ export function meadow(scene, sky) {
   let rocky = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid})
   if (sky) {
     damp(rocky,sky,{dark:.62,gloss:.4}); grained(rocky)
-    rocky = either('rocks',rocky,old => inside.wears(dampNodes(old,{...sky,...near},{dark:.62,gloss:.4,grained:true})))
+    rocky = either('rocks',rocky,old => inside.wears(made.dampNodes(old,{...sky,...near},{dark:.62,gloss:.4,grained:true})))
   }
   const rockery = new THREE.Group(), squares = new Map()
   rockery.name = 'rocks'

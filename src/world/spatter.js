@@ -1,6 +1,5 @@
 import * as THREE from 'three'
-import { either } from '../nodes/trial.js'
-import { spatterNodes } from '../nodes/spatter.js'
+import { either, made } from '../nodes/trial.js'
 
 /*
  * Where a drop comes down. On water it leaves a ring that runs outwards, on land a
@@ -30,7 +29,7 @@ export function spatter(scene) {
         if (there < .02) discard;
         gl_FragColor = vec4(color.rgb,abs(color.a)*there);
         #include <colorspace_fragment>
-      }`}),spatterNodes))
+      }`}),made.spatterNodes))
   mesh.frustumCulled = false
   mesh.renderOrder = 2
   mesh.visible = false

@@ -1,8 +1,7 @@
 import * as THREE from 'three'
 import { coastShader, floodShader, grove, height, hillShader, poolShader, tide } from './terrain.js'
 import { skyShader } from './sky.js'
-import { either } from '../nodes/trial.js'
-import { rainNodes } from '../nodes/rain.js'
+import { either, made } from '../nodes/trial.js'
 
 const box = {x:38, z:44}, high = 9, pace = 27, fall = high/pace, spray = .3
 const f = n => n.toFixed(3)
@@ -80,7 +79,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
   }
   const n = x => +f(x)
-  const nodes = which => old => rainNodes(uniforms,{pads:pads.map(([x,y,z,r]) => [n(grove.x+x),n(base+y+.25),n(grove.z+z),n(r*.95)]),grove:{x:n(grove.x),z:n(grove.z)},box,high,pace,fall:n(fall),spray,tide:n(tide)})[which](old)
+  const nodes = which => old => made.rainNodes(uniforms,{pads:pads.map(([x,y,z,r]) => [n(grove.x+x),n(base+y+.25),n(grove.z+z),n(r*.95)]),grove:{x:n(grove.x),z:n(grove.z)},box,high,pace,fall:n(fall),spray,tide:n(tide)})[which](old)
   const make = (name, corners, vertexShader, fragmentShader) => {
     const shape = new THREE.InstancedBufferGeometry()
     shape.setAttribute('position',new THREE.Float32BufferAttribute(corners,3))

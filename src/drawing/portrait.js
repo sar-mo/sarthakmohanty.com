@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { ours, suit } from './depth.js'
-import { both, developing, instead } from './passes.js'
 import { sight } from './sight.js'
+import { both, instead, made } from '../nodes/trial.js'
 
 /*
  * A photograph is a piece of what is on the page: the same moment from the same place,
@@ -34,7 +34,7 @@ export function portraits({renderer, scene, post, scales, night}) {
       }`
   })
 
-  instead(develop,developing(flash))
+  instead(develop,() => made.developing(flash))
   /* `camera` is the one the page is seen through, and the rest the piece of the page, in its
      pixels. `threads` are widths, in metres to a pixel, of what is always one pixel wide. */
   function take(camera, {x, y, wide, tall}, threads = []) {

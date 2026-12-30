@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { kept } from './depth.js'
-import { asking, instead } from './passes.js'
+import { instead, made } from '../nodes/trial.js'
 
 /*
  * Whether somebody can really be seen, among all that grass. The outline of an animal is
@@ -28,7 +28,7 @@ export function sight({renderer, post}) {
         gl_FragColor = vec4(here.w*step(abs(between),.05));
       }`
   })
-  instead(material,asking)
+  instead(material,() => made.asking)
   const point = new THREE.Vector3(), spots = [], grid = new Float32Array(cells*cells)
 
   /* Its outline on the page, in the pixels of the page: how far it reaches, how far away it

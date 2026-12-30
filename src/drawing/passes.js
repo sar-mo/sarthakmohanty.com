@@ -9,26 +9,11 @@ import { bankAt, dipped, hillAt, saltAt, streamLevelAt } from '../shading/land.j
 import { fetch, live, map, pixel, see } from '../shading/read.js'
 import { rippled } from '../shading/sheets.js'
 import { skyLight } from '../shading/sky.js'
-import { trial } from '../nodes/trial.js'
 
 /*
- * Trial: what is done to the whole picture, made of nodes, with `?tsl`. `?tsl=ab` makes them too, but
- * they are not used as long as the old one is in `passed.off`, to compare. post.js, portrait.js and sight.js still
- * have the ones in GLSL, whose numbers these read. Same sums, same order. Change both.
+ * Trial: what is done to the whole picture, made of nodes, with `?tsl`. post.js, portrait.js and sight.js
+ * still have the ones in GLSL, whose numbers these read. Same sums, same order. Change both.
  */
-const made = new Map(), off = new Set()
-if (trial !== null) window.passed = {made,off}
-/* The one to draw with in place of `old`. */
-export const chosen = old => made.has(old) && !off.has(old) ? made.get(old) : old
-/* All there are to draw with. */
-export const both = olds => trial === 'ab' ? olds.flatMap(old => made.has(old) ? [old,made.get(old)] : old) : olds.map(chosen)
-/* `make` gets the numbers of the old one, and says what comes out at a place in the picture. */
-export function instead(old, make) {
-  if (trial !== null) made.set(old,make(old.uniforms))
-  if (trial) off.add(old)
-  return old
-}
-
 const at = uv()
 const pass = (draw, eyesToo) => {
   const material = new NodeMaterial()

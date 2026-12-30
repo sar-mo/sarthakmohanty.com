@@ -2,8 +2,7 @@ import * as THREE from 'three'
 import { height, sand, wet } from './terrain.js'
 import { glowing, solid } from '../drawing/stencil.js'
 import { above } from './burn.js'
-import { either } from '../nodes/trial.js'
-import { coalNodes, fireNodes, shineNodes } from '../nodes/flames.js'
+import { either, made } from '../nodes/trial.js'
 
 const limit = 64
 const ash = new THREE.Color(.09,.08,.085)
@@ -115,7 +114,7 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
       }`,
     fragmentShader:`
       varying vec4 tint;
-      void main() { gl_FragColor = tint; }`},2,'fire',fireNodes)
+      void main() { gl_FragColor = tint; }`},2,'fire',made.fireNodes)
   fire.onBeforeRender = (renderer, scene, camera) => toward.setFromMatrixColumn(camera.matrixWorld,2)
 
   // What it burns: charred lumps and sticks with the heat still showing in the
@@ -187,10 +186,10 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
         color += mix(vec3(.8,.07,.01),vec3(1.7,.62,.1),clamp(glow,0.,1.))*glow;
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
-      }`},0,'coals',coalNodes)
+      }`},0,'coals',made.coalNodes)
   coals.geometry.setAttribute('bed',bed)
 
-  const cards = (low, material) => put(instanced([-1,low,0, 1,low,0, 1,1,0, -1,1,0],[],[0,1,2,0,2,3]),material,1,'shine',shineNodes)
+  const cards = (low, material) => put(instanced([-1,low,0, 1,low,0, 1,1,0, -1,1,0],[],[0,1,2,0,2,3]),material,1,'shine',made.shineNodes)
   // What it throws on the grass around it.
   const glow = cards(-1,{...glowing, depthTest:false,
     vertexShader:`

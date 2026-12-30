@@ -3,10 +3,9 @@ import { coastShader, falls, flood, floodShader, run, streamShader } from '../te
 import { shoreShader } from '../shore.js'
 import { surge, surgeShader } from '../surge.js'
 import { wake } from '../streambed.js'
-import { growing } from './growing.js'
 import { course, strip } from './measures.js'
 import { spray } from './spray.js'
-import { trial } from '../../nodes/trial.js'
+import { made, trial } from '../../nodes/trial.js'
 
 /*
  * A strip of the beach on which foam lives. Every frame it is worked out from what it was a
@@ -191,7 +190,7 @@ export function tide({renderer, sea, shore, brook, clock, sky, sparks, coarse, n
   const data = new Uint16Array(rows*4), edges = new THREE.DataTexture(data,1,rows,THREE.RGBAFormat,THREE.HalfFloatType)
   edges.minFilter = edges.magFilter = THREE.LinearFilter
   const uniforms = {seaTime:{value:0}, flood, ...surge.uniforms, was:{value:null}, edges:{value:edges}, dt:{value:0}, pop:{value:0}, stands:{value:shore.stands}}
-  const make = (kind, sums, uniforms, wide, tall, span, cell, fine) => tank(wide,tall,nodes ? growing(kind,grow,uniforms,{wide,tall,span,cell,fine}) : shader(sums,wide,tall,span,cell,fine),uniforms)
+  const make = (kind, sums, uniforms, wide, tall, span, cell, fine) => tank(wide,tall,nodes ? made.growing(kind,grow,uniforms,{wide,tall,span,cell,fine}) : shader(sums,wide,tall,span,cell,fine),uniforms)
   const pool = make('sea',water,uniforms,wide,tall,[strip.to-strip.from,strip.along*2],cell,1)
 
   const small = coarse ? .045 : .032, long = Math.round((course.to-course.from)/small), across = Math.round(course.wide*2/small)

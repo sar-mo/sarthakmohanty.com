@@ -3,8 +3,7 @@ import { near, nearing, nearShader } from '../plants/near.js'
 import { skyShader } from './sky.js'
 import { inside } from '../drawing/inside.js'
 import { glowing } from '../drawing/stencil.js'
-import { speckMaterial } from './specks.js'
-import { either } from '../nodes/trial.js'
+import { either, made } from '../nodes/trial.js'
 
 /*
  * What hangs in the air round whoever stands in it. By day that is pollen and bits of down, which
@@ -60,7 +59,7 @@ export function motes({scene, sky, coarse}) {
         gl_FragColor = vec4(tone.rgb*mix(speck,lamp,tone.w),1.);
       }`
   }))
-  points.material = either('motes',points.material,old => speckMaterial(old.uniforms))
+  points.material = either('motes',points.material,old => made.speckMaterial(old.uniforms))
   points.frustumCulled = points.visible = false
   points.renderOrder = 3
   points.onBeforeRender = renderer => { tall.value = renderer.getRenderTarget()?.height ?? 400 }

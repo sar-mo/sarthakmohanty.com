@@ -2,8 +2,7 @@ import * as THREE from 'three'
 import { glowing as additive } from '../drawing/stencil.js'
 
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
-import { either } from '../nodes/trial.js'
-import { beamNodes, scorchNodes, throughNodes } from '../nodes/laser.js'
+import { either, made } from '../nodes/trial.js'
 
 const chargeTime = .7
 const duration = .4
@@ -97,7 +96,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
   const beamMaterial = (name, extra) => either(name,new THREE.ShaderMaterial({
     uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:false,side:THREE.DoubleSide,
     blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,...extra
-  }),beamNodes)
+  }),made.beamNodes)
   // First what is in plain view, then what only the hillside is covering.
   // Pixels marked solid (the robot, rocks, flowers) are left alone.
   const beam = new THREE.Group()
@@ -165,7 +164,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
         float cover = smoothstep(.05,.6,heat);
         gl_FragColor = vec4(gl_FragColor.rgb*cover*mix(1.1,.8,close),cover*mix(.92,.6,close));
       }`
-  }),throughNodes))
+  }),made.throughNodes))
   through.renderOrder = 2
   through.frustumCulled = false
   through.visible = false
@@ -204,7 +203,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
         }`
     })
   // Made of nodes there is only one, and what is a mark's own goes with the mark.
-  const marked = either('scorch',burning(),scorchNodes), charring = marked.isNodeMaterial ? () => marked : burning
+  const marked = either('scorch',burning(),made.scorchNodes), charring = marked.isNodeMaterial ? () => marked : burning
   const shocking = () => new THREE.MeshBasicMaterial({color:0xffc880,...additive,depthTest:false,side:THREE.DoubleSide})
   const breaking = color => new THREE.MeshBasicMaterial({color,transparent:true,depthWrite:false})
   const spare = new THREE.Group()

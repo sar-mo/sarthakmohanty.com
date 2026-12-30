@@ -1,6 +1,5 @@
 import * as THREE from 'three'
-import { either } from '../nodes/trial.js'
-import { lidNodes } from '../nodes/lids.js'
+import { either, made } from '../nodes/trial.js'
 
 /*
  * His two lids, for whoever looks out from behind them. They go over the finished picture,
@@ -33,7 +32,7 @@ export function lids(renderer, post) {
       gl_FragColor = vec4(mix(vec3(.03,.02,.05),shell,solid),max(shade,solid));
       #include <colorspace_fragment>
     }`
-  }),lidNodes))
+  }),made.lidNodes))
   lid.frustumCulled = false
 
   return {

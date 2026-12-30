@@ -10,7 +10,7 @@ import { airShader, beamsShader } from '../world/air.js'
 import { ours, suit } from './depth.js'
 import { twin } from './twin.js'
 import { inside } from './inside.js'
-import { both, chosen, composing, enlarging, gathering, instead, lensing, softening } from './passes.js'
+import { both, chosen, instead, made } from '../nodes/trial.js'
 
 const screen = `
   varying vec2 at;
@@ -408,11 +408,11 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       #include <colorspace_fragment>
     }`)
 
-  instead(gather,gathering(coarse))
-  instead(soften,softening)
-  instead(compose,composing)
-  instead(lens,lensing(coarse))
-  instead(enlarge,enlarging)
+  instead(gather,() => made.gathering(coarse))
+  instead(soften,() => made.softening)
+  instead(compose,() => made.composing)
+  instead(lens,() => made.lensing(coarse))
+  instead(enlarge,() => made.enlarging)
   for (const material of both([gather,compose])) inside.wears(material)
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2),gather)
   quad.frustumCulled = false

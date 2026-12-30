@@ -2,9 +2,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from '../world/terrain.js'
 import { skyShader } from '../world/sky.js'
-import { either } from '../nodes/trial.js'
-import { silkNodes } from '../nodes/spider.js'
 import { webSpan } from '../plants/plot.js'
+import { either, made } from '../nodes/trial.js'
 
 const {clamp, smoothstep, lerp} = THREE.MathUtils
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -277,7 +276,7 @@ export function spider(world) {
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
     fragmentShader:`varying vec4 tint; varying vec3 spot;
       void main() { gl_FragColor = vec4(tint.rgb,tint.a*(1.-spot.z*smoothstep(.55,1.,length(spot.xy)))); }`
-  }),silkNodes))
+  }),made.silkNodes))
   net.frustumCulled = false
   net.renderOrder = 2
   scene.add(net)

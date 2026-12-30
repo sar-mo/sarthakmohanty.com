@@ -1,6 +1,6 @@
 import { Continue, Discard, Fn, If, Loop, abs, attribute, cameraProjectionMatrix, dot, exp, float, floor, fract, length, max, min, mix, mod, modelViewMatrix, positionGeometry, select, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { live, many } from '../shading/read.js'
-import { bare } from './trial.js'
+import { bare } from './kit.js'
 
 export function wallNodes(old, {slots, around, pitch, wide}) {
   const {uniforms} = old, clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float'), shown = live(uniforms.shown,'float'), near = live(uniforms.near,'vec3'), hits = many(uniforms.hits,'vec4')

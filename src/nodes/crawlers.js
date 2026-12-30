@@ -1,6 +1,6 @@
 import { Fn, abs, attribute, clamp, cos, instanceColor, max, min, mix, positionGeometry, select, sign, sin, vec3, vec4 } from 'three/tsl'
 import { instanceMatrix } from '../drawing/nodes.js'
-import { lit } from './trial.js'
+import { lit } from './kit.js'
 
 export function antNodes(old) {
   const material = lit(old)

@@ -1,7 +1,7 @@
 import { Fn, attribute, cameraProjectionMatrix, cameraViewMatrix, mix, positionGeometry, select, sin, smoothstep, varyingProperty, vec3, vec4 } from 'three/tsl'
 import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
-import { bare } from './trial.js'
+import { bare } from './kit.js'
 
 export function slimeNodes(before, lasts) {
   const {ambient, direct} = skyLight(before.uniforms), now = live(before.uniforms.now,'float')

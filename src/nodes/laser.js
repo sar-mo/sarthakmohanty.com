@@ -1,6 +1,6 @@
 import { Discard, Fn, If, Loop, abs, atan, cameraProjectionMatrix, clamp, cos, dot, exp, float, floor, fract, length, log, max, min, mix, mod, modelViewMatrix, normalize, positionGeometry, select, sin, smoothstep, step, uniform, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { live, pixel } from '../shading/read.js'
-import { bare } from './trial.js'
+import { bare } from './kit.js'
 
 const hash = p => fract(sin(dot(p,vec2(127.1,311.7))).mul(43758.545))
 const grain = Fn(([p]) => {

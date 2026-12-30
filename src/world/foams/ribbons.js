@@ -1,5 +1,5 @@
-import { growRibbons } from '../../shading/foams/ribbons.js'
 import { tide, tideShader } from './tide.js'
+import { made } from '../../nodes/trial.js'
 
 /*
  * Foam in strands. Every breaker lays them down one behind the other along its crest, and
@@ -67,5 +67,5 @@ export const ribbons = {
     return strandAt(brookFoam,onCourse(way),courseMetre,sunny,vec2(0.,way.x+time*.45),.5);
   }
   `,
-  makes:world => tide(world,life,growRibbons)
+  makes:world => tide(world,life,made.growRibbons)
 }

@@ -1,6 +1,6 @@
 import { Discard, Fn, If, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cross, float, length, max, mix, positionGeometry, pow, select, sin, smoothstep, varyingProperty, vec3, vec4 } from 'three/tsl'
 import { live } from '../shading/read.js'
-import { bare, level } from './trial.js'
+import { bare, level } from './kit.js'
 
 export function streakNodes(old) {
   const {uniforms} = old, clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float'), view = live(uniforms.view,'vec3')

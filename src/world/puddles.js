@@ -2,8 +2,7 @@ import * as THREE from 'three'
 import { pools, poolShader } from './terrain.js'
 import { skyShader } from './sky.js'
 import { burnShader } from './burn.js'
-import { pooledMaterial } from './pooled.js'
-import { either } from '../nodes/trial.js'
+import { either, made } from '../nodes/trial.js'
 
 /* The surface of the puddles, lying over the hollows they stand in: brown and clear at the
    edge, and dark where the bottom is out of sight. The last pass puts the sky on it. */
@@ -64,6 +63,6 @@ export function puddleTops(scene, sky, burn) {
         #include <fog_fragment>
       }`
   }))
-  mesh.material = either('puddles',mesh.material,old => pooledMaterial(laid,old.uniforms,scene))
+  mesh.material = either('puddles',mesh.material,old => made.pooledMaterial(laid,old.uniforms,scene))
   scene.add(mesh)
 }

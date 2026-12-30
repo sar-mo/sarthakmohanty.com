@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { height } from './terrain.js'
-import { either } from '../nodes/trial.js'
-import { streakNodes } from '../nodes/streaks.js'
+import { either, made } from '../nodes/trial.js'
 
 const strips = 16
 const along = 72
@@ -61,7 +60,7 @@ export function streaks(scene, sky, view, random = Math.random) {
         a *= mix(.62,.3,night);
         gl_FragColor = vec4(mix(vec3(1.,.995,.96),vec3(.62,.75,1.),night)*a,a*.8);
       }`
-  }),streakNodes))
+  }),made.streakNodes))
   mesh.frustumCulled = false
   mesh.renderOrder = 4
   mesh.visible = false

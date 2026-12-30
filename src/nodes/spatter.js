@@ -1,5 +1,5 @@
 import { Discard, Fn, If, abs, attribute, cameraProjectionMatrix, cameraViewMatrix, length, mix, positionGeometry, smoothstep, step, varyingProperty, vec4 } from 'three/tsl'
-import { bare } from './trial.js'
+import { bare } from './kit.js'
 
 export function spatterNodes(old) {
   const material = bare(old), color = varyingProperty('vec4','color'), q = varyingProperty('vec2','q')

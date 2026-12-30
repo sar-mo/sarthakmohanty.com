@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { chosen } from './passes.js'
+import { chosen } from '../nodes/trial.js'
 
 /* Some things never arrive and never fail either. Nothing here is worth waiting for forever. */
 export const within = (wait, seconds) => Promise.race([wait,new Promise(done => setTimeout(done,seconds*1000))])

@@ -4,7 +4,7 @@ import { bankAt, hillAt, poolAt, sandAt, vergeAt } from '../shading/land.js'
 import { trails } from '../shading/marks.js'
 import { live, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
-import { bare } from './trial.js'
+import { bare } from './kit.js'
 
 export function dewNodes(old, box) {
   const {uniforms} = old, {dawn, soaked, rain, cover, cloudMap, shadowAt, cloudLight} = skyLight(uniforms), {shakenAt} = trails(uniforms)

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { heaving } from './swell.js'
+import { made } from '../nodes/trial.js'
 
 const size = 64
 const bits = 6
@@ -131,7 +131,7 @@ export function ocean(random) {
     /* Leaves it to the graphics card from now on, if that can. It starts afresh. */
     hand(renderer) {
       if (!renderer.backend?.isWebGPUBackend) return
-      ;({maps,slopes,draw} = heaving(renderer,{size,bits,patch,scale,seed,speed,kx,kz}))
+      ;({maps,slopes,draw} = made.heaving(renderer,{size,bits,patch,scale,seed,speed,kx,kz}))
       now = next = 0
       draw(0,0)
       draw(beat,1)

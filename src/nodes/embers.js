@@ -1,7 +1,7 @@
 import { Fn, atan, attribute, cameraProjectionMatrix, cameraViewMatrix, fract, length, max, min, mix, modelViewMatrix, pointUV, positionGeometry, select, sin, smoothstep, sqrt, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { pointSize } from '../drawing/nodes.js'
 import { live } from '../shading/read.js'
-import { bare, level } from './trial.js'
+import { bare, level } from './kit.js'
 
 /* Smoke, steam and petals. */
 export function puffNodes(old) {

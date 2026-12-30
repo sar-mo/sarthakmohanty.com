@@ -4,8 +4,7 @@ import { gathered } from '../plants/flora.js'
 import { patterned, sheer } from './spider.js'
 import { antShape, ladybirdShapes, pillbugShapes } from './tinyshapes.js'
 import { solid } from '../drawing/stencil.js'
-import { either } from '../nodes/trial.js'
-import { antNodes } from '../nodes/crawlers.js'
+import { either, made } from '../nodes/trial.js'
 
 const {clamp, smoothstep, lerp} = THREE.MathUtils
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -67,7 +66,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
         transformed.z += feel*.02*gait.z;
         if (limb.y > .5) transformed = mix(vec3(0.,.022,-.08),transformed,gait.y);`)
   }
-  const mesh = new THREE.InstancedMesh(shape,either('ants',material,antNodes),many)
+  const mesh = new THREE.InstancedMesh(shape,either('ants',material,made.antNodes),many)
   mesh.receiveShadow = true
   mesh.frustumCulled = false
   const tones = ['#e8857a','#f0c795','#c9d27a'].map(tone => new THREE.Color(tone))

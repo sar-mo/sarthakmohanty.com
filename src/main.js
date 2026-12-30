@@ -1,4 +1,3 @@
-import { onGPU, renderers } from './drawing/renderer.js'
 import { deal } from './random.js'
 import * as THREE from 'three'
 import { butterflies, pollen } from './animals/butterflies.js'
@@ -6,6 +5,7 @@ import { fireflies } from './animals/fireflies.js'
 import { living } from './animals/life.js'
 import { pace } from './drawing/pace.js'
 import { portraits } from './drawing/portrait.js'
+import { onGPU, renderers } from './drawing/renderer.js'
 import { finish } from './drawing/post.js'
 import { readying, within } from './drawing/ready.js'
 import { inside } from './drawing/inside.js'
@@ -59,8 +59,6 @@ import { puddleTops } from './world/puddles.js'
 import { rainfall } from './world/rain.js'
 import { rainbow } from './world/rainbow.js'
 import { heavens } from './world/heavens.js'
-import { Nodes } from './drawing/nodes.js'
-import { soften } from './shading/read.js'
 import { runoff } from './world/runoff.js'
 import { stream } from './world/stream.js'
 import { swing as ropeSwing } from './world/swing.js'
@@ -69,7 +67,7 @@ import { trails } from './world/trail.js'
 import { water } from './world/water.js'
 import { showers } from './world/weather.js'
 import { wind } from './world/wind.js'
-import { trial } from './nodes/trial.js'
+import { made, trial } from './nodes/trial.js'
 
 /*
  * Puts the world together, piece by piece, and then keeps it going. What any one
@@ -85,7 +83,7 @@ const renderer = await renderers()
 // Asking each shader whether it is all right makes the page wait for the answer.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = true
-if (trial !== null) renderer.setNodesHandler(new Nodes())
+if (trial !== null && !onGPU) renderer.setNodesHandler(new made.Nodes())
 renderer.shadowMap.type = shadowType
 document.body.prepend(renderer.domElement)
 const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
@@ -93,7 +91,7 @@ const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
 // The place. It is made in a few turns, so the page can show its first words meanwhile.
 const breath = () => new Promise(done => setTimeout(done))
 const light = daylight(scene,coarse)
-if (trial !== null) soften(light.sun.shadow)
+if (trial !== null) made.soften(light.sun.shadow)
 const moon = tides(flood,light)
 const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)

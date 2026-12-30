@@ -2,7 +2,7 @@ import { Discard, Fn, If, Loop, abs, array, attribute, cameraPosition, cameraPro
 import { bankAt, dipped, hillAt, offshore, poolAt, streamLevelAt } from '../shading/land.js'
 import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
-import { bare, level } from './trial.js'
+import { bare, level } from './kit.js'
 
 /* `pads` are the crown of the oak, `grove` where it stands, and the rest the numbers rain.js starts with. */
 export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, spray, tide}) {

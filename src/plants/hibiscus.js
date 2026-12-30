@@ -5,8 +5,7 @@ import { bumblebees } from '../animals/bees.js'
 import { solid } from '../drawing/stencil.js'
 import { inside } from '../drawing/inside.js'
 import { clearOf, near, nearShader } from './near.js'
-import { shrubMaterials } from './shrub.js'
-import { either } from '../nodes/trial.js'
+import { either, made } from '../nodes/trial.js'
 
 const spot = {x:-14.4, z:5.2}
 const tall = 2.2, radius = 1.3
@@ -427,7 +426,7 @@ export function hibiscus(world) {
   scene.add(flowers)
   let shrubs;
   [bush,flowers].forEach((mesh, i) => {
-    mesh.material = either(['bush','hibiscus'][i],mesh.material,() => inside.wears((shrubs ??= shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk}))[i]))
+    mesh.material = either(['bush','hibiscus'][i],mesh.material,() => inside.wears((shrubs ??= made.shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk}))[i]))
   })
 
   /* ---- Time ---- */
