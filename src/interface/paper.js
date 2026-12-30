@@ -77,7 +77,7 @@ export function page(wide, tall, spine, seed, half = 0) {
 /* ---- The map ---- */
 // How much of the world the two halves of it hold, in metres.
 const west = -29, across = 26.4
-export const frame = (half, aspect) => { const tall = across*aspect; return {x:west+(half-1)*across, z:3.4-tall/2, wide:across, tall} }
+const frame = (half, aspect) => { const tall = across*aspect; return {x:west+(half-1)*across, z:3.4-tall/2, wide:across, tall} }
 /* Where a place is on it: which half, and how far across and down, from 0 to 1. */
 export function onMap(x, z, aspect) {
   const half = x < west+across ? 1 : 2, {x:left, z:top, wide, tall} = frame(half,aspect)
@@ -112,8 +112,8 @@ function meadow(pen, w, h, half, luck) {
     const z = top+py/scale
     for (let x = left; x < left+14; x += .2) if (Math.abs(offshore(x,z)-out) < .11 && luck() < .8 && inside((x-left)*scale,py)) dab(pen,'#eef0dd',(x-left)*scale,py,2.5,1.4,1.3)
   }
-  const dot = (x, z, r, lit, dark, sides = 6, turn = luck()*6) => {
-    const [px,py] = at(x,z), R = r*scale, ring = Array.from({length:sides},(_,i) => [px+Math.cos(turn+i/sides*6.283)*R*(.85+.3*luck()),py+Math.sin(turn+i/sides*6.283)*R*(.75+.25*luck())])
+  const dot = (x, z, r, lit, dark, sides) => {
+    const turn = luck()*6, [px,py] = at(x,z), R = r*scale, ring = Array.from({length:sides},(_,i) => [px+Math.cos(turn+i/sides*6.283)*R*(.85+.3*luck()),py+Math.sin(turn+i/sides*6.283)*R*(.75+.25*luck())])
     if (!inside(px,py)) return
     shape(pen,dark,ring.map(([a,b]) => [a+.8,b+1.5]))
     shape(pen,dark,ring)

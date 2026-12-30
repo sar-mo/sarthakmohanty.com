@@ -16,7 +16,6 @@ const flat = (a, b) => Math.hypot(a.x-b.x,a.z-b.z)
  */
 export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
   const perches = banks?.perches ?? []
-  if (!perches.length) return {all:[]}
   const parts = dragonflyShapes()
   const goal = new THREE.Vector3(), push = new THREE.Vector3(), way = new THREE.Quaternion(), euler = new THREE.Euler(0,0,0,'YXZ')
   const all = [pond.x,6.3].map((x, n) => {

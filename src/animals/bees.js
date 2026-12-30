@@ -231,7 +231,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
   }
 
   // Arriving at night, one is already in bed.
-  const bed = bees.length && (hour > dusk+.4 || hour < dawn+.4) && sites.filter(site => site.wilt > .5).sort((a,b) => b.at.z-a.at.z)[0]
+  const bed = (hour > dusk+.4 || hour < dawn+.4) && sites.filter(site => site.wilt > .5).sort((a,b) => b.at.z-a.at.z)[0]
   if (bed) {
     const [bee] = bees
     head(bee,bed)
@@ -244,7 +244,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
     all:bees,
     update(dt, time, now, gust) {
       hour = now; gale = gust
-      busy = hour > dawn+.5 && hour < dusk-.3 && (life.weather?.rain.value ?? 0) < .1 && gust < .45
+      busy = hour > dawn+.5 && hour < dusk-.3 && life.weather.rain.value < .1 && gust < .45
       for (const bee of bees) {
         bee.timer -= dt
         bee.fooled = Math.max(0,bee.fooled-dt)
