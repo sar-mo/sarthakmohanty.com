@@ -103,9 +103,15 @@ export async function webgpu(asked) {
   // and fetch again. So it is asked for them before.
   let sun = null, shade = null
   Object.defineProperty(renderer.shadowMap,'autoUpdate',{get:() => sun?.shadow.autoUpdate ?? true,set(value) { if (sun) sun.shadow.autoUpdate = value }})
+  // For whoever draws several pictures in one go: shadows are only drawn once in each.
+  renderer.next = () => renderer._animation.updateFrame()
   renderer.shine = (scene, light) => {
     sun = light
     sun.shadow.shadowNode = shade = shadow(sun)
+    // Somewhere to leave them out, as with the other renderer.
+    const cast = shade.updateShadow
+    renderer.shadowMap.render = frame => cast.call(shade,frame)
+    shade.updateShadow = frame => renderer.shadowMap.render(frame)
     // Three wants the card to compare. Where we do that ourselves, see shadows.js, WebGL then draws nothing at all.
     const make = shade.setupRenderTarget
     if (byHand) shade.setupRenderTarget = function (...all) {
@@ -155,6 +161,12 @@ export async function webgpu(asked) {
       if (!over && !asked.get('webgpu').includes('loose')) for (const stage of ['vertexShader','fragmentShader']) this[stage] = tabled(this[stage])
       const matrix = this.vertexShader.match(/\w+\.cameraProjectionMatrix/)?.[0] ?? 'cameraProjectionMatrix'
       this.vertexShader = this.vertexShader.replace(/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => over ? `${to}${matrix}[ 2 ][ 3 ] == 0. ? vec3( 0., 0., 1. ) : ${sum};` : `${to}select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. );`)
+      if (import.meta.env.DEV) for (const stage of ['vertexShader','fragmentShader']) {
+        const text = this[stage]
+        // What is put right above goes by how three writes it. When that changes nothing would say so.
+        if (/v_positionViewDirection = /.test(text) && !/\[ 2 \]\[ 3 \] == 0/.test(text)) console.error('webgpu.js: the way to the eye is written in some other way now')
+        if (!over && /[^=] array<[^>]+>? ?, \d+ >\( (?!vec[234]<[fiu]32>\( [a-z]|[a-z])/.test(text.replace(/const table\d+ = .*/g,'').replace(/^.*(?:var|let|const) \w+.*$/gm,''))) console.error('webgpu.js: a table of numbers is still written out where it is read')
+      }
       return built
     }
     return builder

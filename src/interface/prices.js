@@ -11,13 +11,17 @@ const middle = list => list.sort((a,b) => a-b)[list.length >> 1]
 export async function prices({renderer, scene, post, draw, told}) {
   const gl = renderer.getContext(), pixel = new Uint8Array(4)
   // Asking for a pixel waits until the graphics chip is really done.
-  const done = () => { renderer.setRenderTarget(null); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel) }
+  // WebGPU says so itself.
+  const queue = renderer.backend?.device?.queue
+  const done = () => { renderer.setRenderTarget(null); return queue ? queue.onSubmittedWorkDone() : gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel) }
+  // It draws shadows once a frame, so each picture has to count as one.
+  const paint = () => { renderer.next?.(); draw() }
   const kinds = {}
   scene.traverse(thing => {
     if (!thing.material || thing.isSprite) return
     const {material} = thing
     const kind = material.transparent ? 'water, specks'
-      : material.isShaderMaterial ? 'grass'
+      : material.isShaderMaterial || material.type === 'NodeMaterial' ? 'grass'
       : thing.receiveShadow && thing.renderOrder === 1 ? 'ground' : 'plants, animals'
     ;(kinds[kind] ??= []).push(thing)
   })
@@ -40,14 +44,14 @@ export async function prices({renderer, scene, post, draw, told}) {
   const {frame} = post, {samples} = frame
   parts['smooth edges'] = off => { frame.samples = off ? 0 : samples; frame.dispose() }
 
-  const once = () => {
-    draw()
-    draw()
-    done()
+  const once = async () => {
+    paint()
+    paint()
+    await done()
     const from = performance.now()
-    for (let i = 0; i < times; i++) draw()
+    for (let i = 0; i < times; i++) paint()
     const script = performance.now()-from
-    done()
+    await done()
     return [(performance.now()-from)/times,script/times]
   }
   const whole = [], script = [], saved = {}, names = Object.keys(parts)
@@ -55,8 +59,8 @@ export async function prices({renderer, scene, post, draw, told}) {
     for (let turn = 0; turn < turns; turn++) for (const name of names) {
       told(Math.round(100*(turn+names.indexOf(name)/names.length)/turns))
       // Whichever comes first has the worse of it, so they take turns at that as well.
-      const less = () => { parts[name](true); try { return once()[0] } finally { parts[name](false) } }
-      const early = turn%2 ? less() : 0, [all,own] = once(), late = turn%2 ? early : less()
+      const less = async () => { parts[name](true); try { return (await once())[0] } finally { parts[name](false) } }
+      const early = turn%2 ? await less() : 0, [all,own] = await once(), late = turn%2 ? early : await less()
       whole.push(all)
       script.push(own)
       ;(saved[name] ??= []).push(all-late)
