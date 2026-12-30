@@ -94,6 +94,8 @@ export function sight({renderer, post}) {
   })
   return {
     most, material, outline,
+    /* So that asking for the first time holds nothing up. */
+    rehearse() { pose([]) },
     now(outlines) {
       // With WebGPU there is only `soon`. Nobody counts as hidden then.
       if (!renderer.readRenderTargetPixels) return outlines.map(() => 1)

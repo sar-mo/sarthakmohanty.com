@@ -91,6 +91,6 @@ export function portraits({renderer, scene, post, scales, night}) {
   return {
     take, sight:looks, materials:both([develop,looks.material]),
     /* Once behind the veil, so that the first photograph is as quick as the rest. */
-    rehearse(camera) { take(camera,{x:0,y:0,wide:innerWidth,tall:innerHeight}); looks.now([]) }
+    rehearse(camera) { take(camera,{x:0,y:0,wide:innerWidth,tall:innerHeight}); looks.rehearse(); looks.now([]) }
   }
 }
