@@ -61,6 +61,16 @@ export function rain({before_, beneath, blink, body, dab, drips, ease, either, f
   }
 
   return {
+    // The rain is over and he is still dripping. Whatever comes next can wait that long.
+    wring:{
+      when:() => soak.value > .3 && !raining(),
+      *act() {
+        blink(true)
+        yield* rest(.25)
+        yield* shake()
+      }
+    },
+
     // Something hit him. He looks up to see what it was, and is hit by another.
     drop:{
       hold:3, close:1.24,
