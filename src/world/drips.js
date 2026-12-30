@@ -5,8 +5,8 @@ import * as THREE from 'three'
  * few big drops at a time, from the ends of the branches, and are still at it long after
  * the sky has finished.
  */
-export function drips({weather, tree, sparks, sky, random = Math.random}) {
-  const between = (a, b) => a+random()*(b-a), spot = new THREE.Vector3(), tone = new THREE.Color()
+export function drips({weather, tree, sparks, sky}) {
+  const between = (a, b) => a+Math.random()*(b-a), spot = new THREE.Vector3(), tone = new THREE.Color()
   let due = 0, loose = 0
   const pale = () => tone.copy(sky.direct.value).multiplyScalar(.5).add(sky.ambient.value).multiplyScalar(between(1.1,1.4)).clone()
   const drop = (x, y, z, size, life = 1.6) => sparks.droplet(x,y,z,0,-.3,0,pale(),life,size)

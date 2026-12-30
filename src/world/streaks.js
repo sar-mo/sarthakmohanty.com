@@ -10,8 +10,8 @@ const along = 72
  * The wind, drawn the way a brush would: long pale strokes that run with the
  * gust, dip and rise with the ground, and now and then curl right over.
  */
-export function streaks(scene, sky, view, random = Math.random) {
-  const between = (a,b) => a+random()*(b-a)
+export function streaks(scene, sky, view) {
+  const between = (a,b) => a+Math.random()*(b-a)
   const count = strips*(along+1)*2
   const buffer = size => new THREE.BufferAttribute(new Float32Array(count*size),size).setUsage(THREE.DynamicDrawUsage)
   const position = buffer(3), way = buffer(3), stroke = buffer(4), birth = buffer(2)
@@ -43,7 +43,7 @@ export function streaks(scene, sky, view, random = Math.random) {
   function draw(start, direction, clock) {
     const k = slot++%strips
     const long = between(9,15)
-    const curls = random() < .36 ? 1 : 0
+    const curls = Math.random() < .36 ? 1 : 0
     const turn = between(.5,.95)
     const where = between(.42,.66)
     const rise = between(.5,2.6), wave = between(.15,.45), phase = between(0,6), drift = between(-.5,.5)
@@ -81,7 +81,6 @@ export function streaks(scene, sky, view, random = Math.random) {
   }
   const start = new THREE.Vector3()
   return {
-    mesh,
     update(dt, clock, focus, gusts) {
       uniforms.clock.value = clock
       mesh.visible = clock-last < 3.2

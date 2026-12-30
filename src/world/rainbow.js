@@ -16,7 +16,7 @@ export const radius = 7.6, sunk = 2.6
 
 const {clamp, smoothstep:smooth} = THREE.MathUtils
 
-export function rainbow(sky, weather, view, life, random = Math.random) {
+export function rainbow(sky, weather, view, life) {
   const light = {value:new THREE.Vector4(0,0,-9,0)}, way = {value:new THREE.Vector3(view.x,0,view.z).normalize()}
   const span = Math.sqrt(radius**2-sunk**2), across = {x:way.value.z, z:-way.value.x}
   const ground = height(foot.x,foot.z), at = {value:new THREE.Vector3(foot.x+across.x*span,ground-sunk,foot.z+across.z*span)}
@@ -32,7 +32,7 @@ export function rainbow(sky, weather, view, life, random = Math.random) {
     return spot
   })
   const stands = {value:new THREE.Vector4(ends[0].x,ends[0].z,ends[1].x,ends[1].z)}
-  const between = (a, b) => a+random()*(b-a)
+  const between = (a, b) => a+Math.random()*(b-a)
   let seen = 0, due = false, strength = 0, pale = 0, time = 0, shiver = 9, within = false, entered = false, noticed = false
   // Banks of mist go by at first light, and there is something to see in some of them.
   let bank = -between(60,300)
@@ -60,12 +60,12 @@ export function rainbow(sky, weather, view, life, random = Math.random) {
     end() { due = false; bank = -between(200,500) },
     update(dt, him) {
       time += dt
-      if (weather.count !== seen) { seen = weather.count; due = random() < (weather.kind === 'sunshower' ? .65 : .35) }
+      if (weather.count !== seen) { seen = weather.count; due = Math.random() < (weather.kind === 'sunshower' ? .65 : .35) }
       // The light end of the rain, and what hangs in the air after it. Harder rain is only grey.
       const {rain, cover, night, dawn} = sky, wet = smooth(weather.fine,.12,.7)*(1-smooth(rain.value,.18,.42))
       const sun = (1-smooth(cover.value,.25,.6))*(1-smooth(night.value,.2,.5))
       if (dawn.value > .45 || bank > 0) {
-        if (bank < 0 && bank+dt >= 0) due = random() < .4
+        if (bank < 0 && bank+dt >= 0) due = Math.random() < .4
         bank += dt
       }
       if (bank > 110) bank = -between(300,700)

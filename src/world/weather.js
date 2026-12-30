@@ -21,10 +21,10 @@ const gathers = 15, clears = 20
 const clamp = (v, a = 0, b = 1) => Math.max(a,Math.min(b,v))
 const smooth = (a, b, v) => { v = clamp((v-a)/(b-a)); return v*v*(3-2*v) }
 
-export function showers(sky, gusts, random = Math.random) {
-  const {rain, soaked, brim, cover} = sky, between = (a, b) => a+random()*(b-a)
+export function showers(sky, gusts) {
+  const {rain, soaked, brim, cover} = sky, between = (a, b) => a+Math.random()*(b-a)
   // One visit in five has a shower almost at once. The rest have to wait for theirs.
-  let wait = random() < .2 ? between(35,100) : between(240,480)
+  let wait = Math.random() < .2 ? between(35,100) : between(240,480)
   let phase = 'clear', kind = null, age = 0, crown = 0, fine = 0, sprinkling = 0, count = 0, blown = false, from = 0, veil = 0, parts = 999
   function overhead(dt) {
     const split = phase === 'raining' && age > parts && age < parts+9
@@ -61,12 +61,12 @@ export function showers(sky, gusts, random = Math.random) {
     get pouring() { return phase === 'raining' && kinds[kind].hard > .9 },
     begin(name) {
       if (phase === 'gathering' || phase === 'raining') { kind = name ?? kind; return }
-      const draw = random()
+      const draw = Math.random()
       kind = name ?? (draw < .24 && sky.night.value < .3 ? 'sunshower' : draw < .4 ? 'drizzle' : draw < .7 ? 'shower' : 'downpour')
       veil = cover.value
       blown = false
       // Now and then the clouds part in the middle of it, and the sun comes down through the rain.
-      parts = kind === 'sunshower' || random() < .4 ? 999 : between(9,18)
+      parts = kind === 'sunshower' || Math.random() < .4 ? 999 : between(9,18)
       count++
       set('gathering')
     },

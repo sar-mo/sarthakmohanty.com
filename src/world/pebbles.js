@@ -9,10 +9,10 @@ const squash = .54
 const lean = [[0,0],[.035,-.02],[-.03,.03],[.03,.035],[-.035,-.01],[.01,.02]]
 
 /* Loose stones the robot collects and balances into a tower. */
-export function pebbles(zoo, obstacles, random = Math.random) {
+export function pebbles(zoo, obstacles) {
   const pile = new THREE.Vector3(cairn.x,0,cairn.z)
   pile.y = height(pile.x,pile.z)
-  const between = (a,b) => a+random()*(b-a)
+  const between = (a,b) => a+Math.random()*(b-a)
   const axis = new THREE.Vector3()
   const turn = new THREE.Quaternion()
   const upright = new THREE.Quaternion()

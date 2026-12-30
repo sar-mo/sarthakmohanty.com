@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 
 /* Now and then a gust crosses the field from one side to the other. */
-export function wind(sky, first = 150+Math.random()*150) {
+export function wind(sky) {
   const direction = new THREE.Vector3(.94,0,-.34).normalize()
-  let wait = first
+  let wait = 150+Math.random()*150
   let front = -99
   let end = 0
   let strength = 0
