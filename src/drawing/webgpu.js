@@ -136,6 +136,7 @@ export async function webgpu(over) {
     casting.on = before
   }
   function show(object, scene, camera, geometry, material, group, lights, clipping, pass) {
+    if (object.unseen === camera) return
     if (foreign(material)) { if (!left.has(material)) left.set(material,object); return }
     // Shadows are cast from where a thing stands still, unless it has a material of its own for that.
     if (casting.on && !material.castShadowPositionNode && material.positionNode && !object.customDepthMaterial) material.castShadowPositionNode = positionLocal

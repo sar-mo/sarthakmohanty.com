@@ -72,6 +72,8 @@ export function eyes(scene, above, shutters, calm) {
     head.traverse(part => {
       if (!part.isMesh && !part.isSprite || part.userData.held) return
       let kept = null
+      // WebGPU's renderer leaves it out by this. The other one has no way to.
+      part.unseen = camera
       part.onBeforeRender = (_, scene, seen, shape, material) => {
         if (seen !== camera) return
         kept = [material.colorWrite,material.depthWrite]
