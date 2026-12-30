@@ -14,8 +14,8 @@ import { runoffShader } from './runoff.js'
 import { field as open } from '../drawing/stencil.js'
 import { either, made } from '../nodes/trial.js'
 
-// The corners of a whole tile's triangles.
-const each = 40*40*6
+// How many tiles there are in a strip.
+const tiles = 14
 
 /* The soil, the trail, scorch marks, and puddles. */
 export function ground(scene, burn, sky, shore, trail, drains, etched) {
@@ -264,9 +264,9 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
   far.receiveShadow = true
   far.renderOrder = 1
   scene.add(far)
-  const tiles = lie(), all = [], strips = []
+  const laying = lie(), all = [], strips = []
   const lay = () => {
-    const {value, done} = tiles.next(), strip = []
+    const {value, done} = laying.next(), strip = []
     if (value) strips.push(strip)
     for (const tile of value ?? []) {
       const mesh = new THREE.Mesh(tile,laidWith)
@@ -284,20 +284,21 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
     }
     return done
   }
-  // Tiles beside each other that are in the picture are drawn in one go, with the first of them.
+  // Tiles beside each other that are in the picture, and as fine as each other, are drawn in one go,
+  // with the first of them.
   const sides = new THREE.Frustum(), seen = new THREE.Matrix4(), ball = new THREE.Sphere()
   scene.onBeforeRender = (renderer, _, camera) => {
     sides.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
     for (const strip of strips) {
       let first = null
-      for (const {mesh,tile,center,radius} of strip) {
+      for (const {mesh,center,radius} of strip) {
+        const {geometry} = mesh, each = geometry.index.count/tiles
         ball.center.copy(center)
         ball.radius = radius
-        const whole = mesh.geometry === tile
         mesh.visible = !mesh.frustumCulled || sides.intersectsSphere(ball)
-        if (!mesh.visible || !whole || !mesh.layers.test(camera.layers)) { first = null; continue }
-        if (first) { first.drawRange.count += each; mesh.visible = false }
-        else { first = tile; first.drawRange.count = each }
+        if (!mesh.visible || !mesh.layers.test(camera.layers)) { first = null; continue }
+        if (first?.index === geometry.index) { first.drawRange.count += each; mesh.visible = false }
+        else { first = geometry; first.drawRange.count = each }
       }
     }
   }
@@ -362,18 +363,18 @@ function amiss(place, wide, skip) {
 /* One surface, cut into tiles so that only the ones in view are drawn. Yields
    them a strip at a time, from north to south. */
 export function* lie() {
-  const cells = 560, side = cells+1, tiles = 14, step = cells/tiles, wide = step+1
+  const cells = 560, side = cells+1, step = cells/tiles, wide = step+1
   // In the plane's own terms: x east, y north, and z up.
   const spots = Float32Array.from({length:side},(_,i) => i*.2-56)
   const tall = new Float32Array(side*side), normal = new Float32Array(side*side*3)
   const index = []
-  // For as many of them in a row as there can be. Each starts with its own.
-  for (let n = 0; n < tiles; n++) for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {
-    const a = (n*wide+j)*wide+i, b = a+wide
+  for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {
+    const a = j*wide+i, b = a+wide
     index.push(a,b,a+1,b,b+1,a+1)
   }
-  const shared = new THREE.BufferAttribute(new Uint16Array(index),1)
-  const rougher = [2,4,8].map(skip => ({skip,index:new THREE.BufferAttribute(new Uint16Array(rough(step,skip)),1)}))
+  // For as many of them in a row as there can be. Each starts with its own.
+  const inRow = index => new THREE.BufferAttribute(Uint16Array.from({length:index.length*tiles},(_,i) => index[i%index.length]+Math.floor(i/index.length)*wide*wide),1)
+  const shared = inRow(index), rougher = [2,4,8].map(skip => ({skip,index:inRow(rough(step,skip))}))
   // What three's computeVertexNormals does, without a call for every number.
   function face(a, b, c, x, y, z) {
     normal[a] += x; normal[a+1] += y; normal[a+2] += z
@@ -426,7 +427,7 @@ export function* lie() {
       tile.setAttribute('position',new THREE.InterleavedBufferAttribute(row,3,start))
       tile.setAttribute('normal',new THREE.InterleavedBufferAttribute(row,3,start+3))
       tile.setIndex(shared)
-      tile.setDrawRange(0,each)
+      tile.setDrawRange(0,index.length)
       // The same corners, fewer of them, and how far that is from the real thing.
       tile.userData.rougher = rougher.map(({skip,index}) => {
         const simple = new THREE.BufferGeometry()
