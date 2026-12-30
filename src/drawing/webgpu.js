@@ -97,14 +97,13 @@ export async function webgpu(asked) {
       made.depthTexture.compareFunction = null
       return made
     }
-    // Whoever wants to know before the scene is drawn only means pictures, and here shadows count as one.
-    let told = scene.onBeforeRender
-    const early = !asked.get('webgpu').includes('late')
-    Object.defineProperty(scene,'onBeforeRender',{set(value) { told = value },get:() => (_, __, camera, target) => {
+    // Ground and grass see first to what of them is in the picture. To them the shadows are one as well.
+    const before = scene.onBeforeRender, early = !asked.get('webgpu').includes('late')
+    scene.onBeforeRender = (_, __, camera, target) => {
       if (camera === sun.shadow.camera) return
-      told.call(scene,renderer,scene,camera,target)
+      before(renderer,scene,camera,target)
       if (early && shade.shadowMap) shade.updateBefore(Object.assign(renderer._nodes.nodeFrame,{renderer,scene,camera}))
-    }})
+    }
   }
 
   const left = window.left = new Map(), draw = renderer.renderObject
@@ -144,5 +143,33 @@ export async function webgpu(asked) {
     }
     return builder
   }
+  if (!over) further(backend)
   return renderer
+}
+
+/* Beds of grass and tiles of ground lie one after the other in the same list. WebGPU does not allow a
+   thing to begin that far into it. It wants to be told from which one on to draw, and then all of them
+   share one pipeline. */
+function further(backend) {
+  const {attributeUtils, draw} = backend, layout = attributeUtils.getVertexBufferLayout, begins = new WeakMap(), nowhere = [0,0]
+  attributeUtils.getVertexBufferLayout = function (thing) {
+    const buffers = layout.call(this,thing), begin = [0,0]
+    for (const {attributes, arrayStride, stepMode} of buffers) for (const part of attributes) if (part.offset >= arrayStride) {
+      begin[stepMode === 'instance' ? 1 : 0] = Math.floor(part.offset/arrayStride)
+      part.offset %= arrayStride
+    }
+    begins.set(thing.geometry,begin)
+    return buffers
+  }
+  let [vertex, instance] = nowhere
+  backend.draw = function (thing, info) {
+    if (!begins.has(thing.geometry)) attributeUtils.getVertexBufferLayout(thing);
+    [vertex,instance] = begins.get(thing.geometry)
+    draw.call(this,thing,info);
+    [vertex,instance] = nowhere
+  }
+  for (const {prototype} of [GPURenderPassEncoder,GPURenderBundleEncoder]) {
+    const {drawIndexed} = prototype
+    prototype.drawIndexed = function (count, instances, first, base = 0, from = 0) { drawIndexed.call(this,count,instances,first,base+vertex,from+instance) }
+  }
 }

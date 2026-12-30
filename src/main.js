@@ -120,6 +120,7 @@ const drops = dew(scene,light.uniforms,trail,coarse)
 door.loaded('place',0.6)
 await breath()
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
+renderer.shine?.(scene,light.sun)
 const stones = pebbles(scene,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
 obstacles.push(plank.core,...buried.obstacles,...large)
