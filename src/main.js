@@ -462,7 +462,7 @@ function frame(now) {
 // Nothing is seen until all of it is there: the robot, the ground, the plants and
 // the animals. If the animals cannot be fetched, or take too long, the rest still
 // goes on without them, and they turn up when they can.
-const ready = readying({renderer,scene,camera,post,portrait})
+const ready = readying({renderer,scene,camera,post,portrait,aside:[shore.material]})
 eyes.prepare = () => inside.build({renderer,scene,camera:eyes.camera,post})
 const built = ready.first(focus)
 // While the graphics card is busy is also the time to ask for the sound card.

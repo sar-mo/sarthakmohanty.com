@@ -8,10 +8,11 @@ export const within = (wait, seconds) => Promise.race([wait,new Promise(done => 
  * Getting the graphics card ready before anybody sees anything, so that nothing
  * stops the show later on.
  */
-export function readying({renderer, scene, camera, post, portrait}) {
+/* `aside` are materials that draw something nobody sees as such, like what the sand remembers. */
+export function readying({renderer, scene, camera, post, portrait, aside}) {
   const flat = material => new THREE.Mesh(new THREE.PlaneGeometry(2,2),material)
   const passes = new THREE.Scene()
-  for (const material of [...post.materials,...portrait.materials]) passes.add(flat(material))
+  for (const material of [...post.materials,...portrait.materials,...(renderer.isWebGPURenderer ? [] : aside)]) passes.add(flat(material))
   // The last pass draws straight to the page, which takes a shader of its own.
   const onPage = new THREE.Scene().add(flat(chosen(post.last)))
   // Has the graphics card build whatever is in the scene, without the page waiting

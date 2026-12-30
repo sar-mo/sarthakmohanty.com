@@ -221,7 +221,7 @@ export function coast(coarse, drawn) {
   let used = 0
   let started = false, nodes = null
   return {
-    uniforms, soles, stands,
+    uniforms, soles, stands, material,
     /* A bird's foot comes down on the sand. */
     web(x, z, yaw, size) { webs.find(web => web.w <= 0)?.set(x,z,yaw,size) },
     /* Shove the surface down at a point. */

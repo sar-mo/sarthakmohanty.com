@@ -52,14 +52,14 @@ export function rows(scene, squares, material, {room = 0, parent = scene, order 
 }
 
 /* Only while its shadows are drawn are those there that throw them: from the first square to the
-   last that it shines on. */
+   last that it shines on. When all is drawn once at the start, all of them are. */
 export function shading({shadow}) {
   const {updateMatrices} = shadow
   shadow.updateMatrices = light => {
     updateMatrices.call(shadow,light)
     const frame = shadow.getFrustum()
     for (const {shade,parts} of all) {
-      const lit = parts.filter(({own}) => frame.intersectsSphere(own.boundingSphere))
+      const lit = parts.filter(({mesh,own}) => !mesh.frustumCulled || frame.intersectsSphere(own.boundingSphere))
       if (!(shade.visible = lit.length > 0)) continue
       const from = lit[0].own.drawRange.start, last = lit.at(-1)
       shade.geometry.setDrawRange(from,last.own.drawRange.start+last.count-from)
