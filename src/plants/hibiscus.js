@@ -85,12 +85,9 @@ function bloom() {
   return geometry
 }
 
-// How the bush gives. The same again in plain code, further down, for the bees.
-// Sunlight that comes out of the other side of something thin.
-
 /* Leaves and stems. Each corner knows where its leaf is joined on. */
 function shrub(sites, random, coarse) {
-  const out = {position:[],normal:[],color:[],joint:[],leafy:[]}, index = [], ends = []
+  const out = {position:[],normal:[],color:[],joint:[],leafy:[]}, index = []
   const p = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), n = new THREE.Vector3(), dome = new THREE.Vector3(), crown = new THREE.Vector3()
   const tone = new THREE.Color(), other = new THREE.Color()
   const put = (point, facing, tint, joint, leafy) => {
@@ -157,7 +154,6 @@ function shrub(sites, random, coarse) {
     const trunk = new THREE.QuadraticBezierCurve3(new THREE.Vector3(c*(top ? .03 : .15),-.12,s*(top ? .03 : .15)),new THREE.Vector3(c*(top ? .05 : .34),.6,s*(top ? .05 : .34)),far)
     limb(trunk,.05,.024,4,4,'#8a7560')
     for (const tip of tips) {
-      if (tip.y > 1.75) ends.push(tip)
       const from = trunk.getPoint(clamp(.35+tip.y*.28,.4,.95))
       const twig = new THREE.QuadraticBezierCurve3(from,from.clone().lerp(tip,.5).setY(lerp(from.y,tip.y,.35)),tip)
       limb(twig,.02,.009,3,2,'#6f6a45')
@@ -180,7 +176,7 @@ function shrub(sites, random, coarse) {
   const geometry = new THREE.BufferGeometry()
   for (const [name,list] of Object.entries(out)) geometry.setAttribute(name,new THREE.Float32BufferAttribute(list,name === 'leafy' ? 1 : 3))
   geometry.setIndex(index)
-  return {geometry,ends}
+  return geometry
 }
 
 /* Where flowers can come: spread over the side that gets the light. */
@@ -212,7 +208,7 @@ export function hibiscus(world) {
   const ground = height(spot.x,spot.z)
   const at = new THREE.Vector3(spot.x,ground,spot.z)
   const sites = sited(random)
-  const {geometry:leaves,ends} = shrub(sites,random,coarse)
+  const leaves = shrub(sites,random,coarse)
   leaves.translate(at.x,at.y,at.z)
   const {joint} = leaves.attributes
   for (let i = 0; i < joint.count; i++) joint.setXYZ(i,joint.getX(i)+at.x,joint.getY(i)+at.y,joint.getZ(i)+at.z)
@@ -222,7 +218,6 @@ export function hibiscus(world) {
 
   const uniforms = {time:{value:0}, foot:{value:at}, lean:{value:new THREE.Vector3()}, press:{value:new THREE.Vector4(99,99,0,0)}, dew:{value:0}, toSun:sky.toSun}
   const lean = uniforms.lean.value, press = uniforms.press.value, dew = uniforms.dew
-  // From within the bush: twigs give way, and nothing is drawn right at his eye.
 
   /* ---- Leaves and stems ---- */
   const [leafing,flowering] = shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk}).map(inside.wears)
@@ -298,7 +293,7 @@ export function hibiscus(world) {
     if (fallen.length > 4) fallen[0].going = true
     const rag = {at:site.seat(.3,new THREE.Vector3()), speed:new THREE.Vector3(), turn:site.turn.clone(), rest:new THREE.Quaternion(), state:'fall', petal:onePetal,
       open:onePetal ? .72 : site.open, wilt, show:site.show, tone:site.tone, worn:site.worn, size:site.size*petal, age:0, fade:0, born:clock, wait:between(8,30), soaked:0, spin:between(-4,4), yaw:between(0,tau),
-      going:false, scorched:false, eat() { rag.going = rag.scorched = true }}
+      going:false, scorched:false}
     // Out past the leaves, more often toward the sand.
     let best = -9, a = 0, r = 0
     for (let i = 0; i < 8; i++) {
@@ -320,7 +315,7 @@ export function hibiscus(world) {
     if (rag.petal) rag.rest.setFromAxisAngle(axis.set(Math.cos(a),0,Math.sin(a)),between(-.2,.2)).multiply(q.setFromAxisAngle(level,a))
     else face(axis.set(Math.cos(a),between(0,.3),Math.sin(a)).normalize(),rag.rest)
   }
-  function carry(rag, dt, time) {
+  function carry(rag, dt) {
     const {at:p, speed} = rag, gust = wind?.at(p) ?? 0
     rag.age += dt
     if (rag.state === 'fall') {
@@ -416,7 +411,7 @@ export function hibiscus(world) {
   /* ---- Every frame ---- */
   let first = true
   const ease = (value, goal, step) => value+clamp(goal-value,-step,step)
-  function tend(dt, time) {
+  function tend(dt) {
     let moved = first
     for (let i = 0; i < sites.length; i++) {
       const site = sites[i], {open,wilt,show,grow,health,dip,guest} = site
@@ -465,7 +460,7 @@ export function hibiscus(world) {
     }
     for (let i = loose.length-1; i >= 0; i--) {
       const rag = loose[i]
-      carry(rag,dt,time)
+      carry(rag,dt)
       if (burn.fresh && burn.caught(rag.at.x,rag.at.z,dt) > .5) rag.going = rag.scorched = true
       // Curls up where it lies, and fades into the ground in a day or so.
       if (rag.state !== 'fall' && !rag.petal) { rag.open = Math.max(0,rag.open-dt/22); rag.wilt = Math.min(1,rag.wilt+dt/34) }
@@ -486,7 +481,7 @@ export function hibiscus(world) {
     if (moved || loose.length) for (const list of lists) list.needsUpdate = true
     first = false
   }
-  tend(0,0)
+  tend(0)
   // Yesterday's are already on the ground when you arrive.
   for (const site of sites) {
     const dropped = clock-(site.day-3)*24-24-site.stay
@@ -497,11 +492,9 @@ export function hibiscus(world) {
     Object.assign(rag,{state:'lie',open:0,wilt:1,show:1,born:clock-dropped,fade:smooth(dropped,20,44),turn:rag.rest.clone()})
   }
   first = true
-  tend(0,0)
+  tend(0)
 
   const bees = bumblebees(world,{at,radius,sites,dawn,dusk})
-  // Twig ends that would bear a small bird: ask for `spot`, since they move.
-  const perches = ends.map(end => { const p = end.clone().add(at); return {at:p,spot(into) { into.copy(p).add(swayed(p,point)); into.y += .04; return into }} })
   // A butterfly passing by finds one of these as good as any other flower.
   function invite() {
     const site = sites[Math.floor(Math.random()*sites.length)]
@@ -512,8 +505,7 @@ export function hibiscus(world) {
   world.obstacles.push(Object.assign(post(at,.65),{berth:.75}))
   let slow = 0, visit = between(10,40), drop = 6
   return {
-    at, radius, fallen, tremble, perches, sites, bees, loose, shed,
-    get open() { return sites.filter(site => site.open > .7) },
+    at, radius, fallen, tremble,
     update(dt, time) {
       uniforms.time.value = time
       if (Math.abs(life.now.hour-hour) > 1e-4) {
@@ -547,7 +539,7 @@ export function hibiscus(world) {
       if (dew.value > .4 && (drop -= dt) < 0) { drop = between(3,11); drip(sites[Math.floor(Math.random()*sites.length)]) }
       // Far off, once a second is enough.
       slow += dt
-      if (d < 24 || slow > 1) { tend(Math.min(slow,1.1),time); slow = 0 }
+      if (d < 24 || slow > 1) { tend(Math.min(slow,1.1)); slow = 0 }
       if ((visit -= dt) < 0) { visit = between(25,70); invite() }
       bees.update(dt,time,hour,gust)
     }
