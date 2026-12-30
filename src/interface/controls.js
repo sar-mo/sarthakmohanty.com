@@ -29,10 +29,10 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
     eyes.toward(x,y,far)
     looked = 0
   }
-  function track(event) {
-    if (gripped()) return
-    pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2)
-    aiming = event.pointerType !== 'touch'
+  // The mouse, or the finger that rests on somewhere, is here on the page.
+  function track({x, y}) {
+    pointer.set(x/innerWidth*2-1,1-y/innerHeight*2)
+    aiming = true
     aimed = 0
   }
   const glance = lens(canvas,{coarse, asleep:() => door.open || busy()})
@@ -50,7 +50,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
   })
   canvas.addEventListener('pointermove', event => {
     if (event.pointerType === 'touch') return
-    track(event)
+    if (!gripped()) track(event)
     // Some browsers now and then report a jump that nobody made.
     if (!gripped() || Math.hypot(event.movementX,event.movementY) > 260) return
     looked = 0
@@ -60,7 +60,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
   // may mind.
   canvas.addEventListener('pointerdown', event => {
     if (event.pointerType === 'touch') return
-    track(event)
+    if (!gripped()) track(event)
     if (event.pointerType === 'mouse' && event.button === 0) {
       // Nobody means to shoot the one they are pointing at.
       if (!door.open && !eyes.on) {
@@ -107,7 +107,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
     taken += dt
     if (press) press.age += dt
     const finger = thumb.aim, ease = 1-Math.exp(-9*dt)
-    if (finger) { pointer.set(finger.x/innerWidth*2-1,1-finger.y/innerHeight*2); aiming = true; aimed = 0 }
+    if (finger) track(finger)
     // The arrows turn, and so does the stick, a little, for whoever has only one thumb free.
     let goal = 2.1*(held('arrowleft')-held('arrowright'))-(thumb.looking ? 0 : 1.15*touch.x*Math.abs(touch.x)), up = 0
     // Before the mouse has been taken he turns towards it, faster the further out it is.
@@ -173,7 +173,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
       // From the height of his lens, so that the beam goes right through the pointer.
       head.localToWorld(pivot.set(0,.39,0)).project(camera)
       const finger = thumb.aim
-      if (finger) { pointer.set(finger.x/innerWidth*2-1,1-finger.y/innerHeight*2); aiming = true; aimed = 0 }
+      if (finger) track(finger)
       else if (document.body.classList.contains('thumbs') && !fire.charge) aiming = false
       // Resolve the screen direction in a horizontal plane through his lens.
       const x = (pointer.x - pivot.x) * camera.right
