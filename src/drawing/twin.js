@@ -236,6 +236,7 @@ export function twin(renderer, scene, coarse) {
       position.copy(up).addScaledVector(back,.5)
       scale.y = back.length()
       quaternion.setFromUnitVectors(to.set(0,1,0),back.normalize())
+      him.updateMatrixWorld()
       mirrored(eye,normal,foot)
       draw(inside,full,his)
       position.set(seat.x,high,seat.z)
@@ -244,6 +245,7 @@ export function twin(renderer, scene, coarse) {
       face.position.copy(seat)
       face.quaternion.copy(was)
       glow.material.opacity = opacity
+      him.updateMatrixWorld()
     }
   }
 }

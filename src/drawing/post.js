@@ -469,6 +469,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)
       shared.focus.value = (camera.position.clone().sub(focus).dot(shared.view.value)-camera.near)/(camera.far-camera.near)
       const shadows = renderer.shadowMap.autoUpdate
+      // Everything is where it is for all of these, so that is worked out once and not for each.
+      scene.updateMatrixWorld()
+      scene.matrixWorldAutoUpdate = false
       if (eye) own.within(eye,time)
       else own.from(camera,time)
       renderer.setRenderTarget(frame)
@@ -477,6 +480,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       shaded = renderer.shadowMap.autoUpdate
       inwards = !!eye
       renderer.render(scene,seen)
+      scene.matrixWorldAutoUpdate = true
       renderer.shadowMap.autoUpdate = false
       run(gather,glows[0])
       const {along,image} = soften.uniforms
