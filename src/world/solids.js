@@ -62,7 +62,7 @@ function outline(points) {
 /* Rocks block with their real outline, so the gaps you see are gaps. */
 export function rockCollision(rocks) {
   const vertex = new THREE.Vector3()
-  const outlines = rocks.map(rock => {
+  const obstacles = rocks.map(rock => {
     const center = rock.getWorldPosition(new THREE.Vector3())
     const points = rock.geometry.attributes.position
     const loop = []
@@ -91,14 +91,13 @@ export function rockCollision(rocks) {
       normal?.set(nx,0,nz)
       return near
     }
-    return {center,far,edge,crest}
+    return {center, radius:far, crest, edge, gap(x, z, normal) {
+      // Most rocks are nowhere near.
+      const rough = Math.hypot(x-center.x,z-center.z)-far
+      if (rough > 1.3) { normal?.set(1,0,0); return rough }
+      return edge(x,z,normal)
+    }}
   })
-  const obstacles = outlines.map(({center,far,edge,crest}) => ({center, radius:far, crest, edge, gap(x, z, normal) {
-    // Most rocks are nowhere near.
-    const rough = Math.hypot(x-center.x,z-center.z)-far
-    if (rough > 1.3) { normal?.set(1,0,0); return rough }
-    return edge(x,z,normal)
-  }}))
   const start = new THREE.Vector3()
   const normal = new THREE.Vector3()
   function move(player, direction, distance) {
@@ -140,7 +139,7 @@ export function rockCollision(rocks) {
       const dx = foot.x-x, dz = foot.z-z, d = Math.hypot(dx,dz), clear = radius+.17
       if (d >= clear) continue
       // Round things turn it aside instead, toward whichever way the body is.
-      const bx = dx/(d || 1)+.8*(body.x-x)/Math.hypot(body.x-x,body.z-z), bz = dz/(d || 1)+.8*(body.z-z)/Math.hypot(body.x-x,body.z-z), l = Math.hypot(bx,bz) || 1
+      const away = Math.hypot(body.x-x,body.z-z), bx = dx/(d || 1)+.8*(body.x-x)/away, bz = dz/(d || 1)+.8*(body.z-z)/away, l = Math.hypot(bx,bz) || 1
       foot.x = x+bx/l*clear
       foot.z = z+bz/l*clear
     }
