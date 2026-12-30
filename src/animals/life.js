@@ -60,7 +60,6 @@ export function living(weather) {
     // Hours since midnight, how dark it is from 0 to 1, and how dewy.
     now:{hour:13, night:0, dawn:0},
     add(thing) { all.push(thing); return thing },
-    remove(thing) { const i = all.indexOf(thing); if (i >= 0) all.splice(i,1) },
     /* The closest thing of some kinds that is there to be seen, or null. */
     near(at, reach, kinds, except, accepts) {
       let best = null, far = reach
@@ -85,12 +84,13 @@ export function living(weather) {
     /* Perches, puddles and the like hold only so many. claim() is false if it
        is taken; the same animal may ask again. */
     claim(place, who) {
-      const has = holds.get(place)
-      if (has && has !== who) return false
+      if (!this.open(place,who)) return false
       holds.set(place,who)
       return true
     },
     leave(place, who) { if (holds.get(place) === who) holds.delete(place) },
-    holder(place) { return holds.get(place) ?? null }
+    holder(place) { return holds.get(place) ?? null },
+    /* Whether nobody else has it. */
+    open(place, who) { const has = holds.get(place); return !has || has === who }
   }
 }

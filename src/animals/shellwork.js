@@ -56,7 +56,7 @@ export const stick = (length, near, far = 0, color = '#ffffff', sides = 3) => {
 
 const up = new THREE.Vector3(0,1,0), way = new THREE.Vector3()
 /* Lays a stick from one point toward another. */
-export function aim(node, ax, ay, az, bx, by, bz) {
+function aim(node, ax, ay, az, bx, by, bz) {
   node.position.set(ax,ay,az)
   way.set(bx-ax,by-ay,bz-az)
   const long = way.length()

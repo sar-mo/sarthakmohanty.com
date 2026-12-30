@@ -44,14 +44,14 @@ export function crab(zoo, size, strong) {
     body.add(eye)
     return eye
   })
-  const claws = [1,-1].map(side => {
+  const claws = [1,-1].map((side,i) => {
     const arm = new THREE.Group(), hand = new THREE.Group(), stem = zoo.part(s.arm), finger = zoo.part(s.finger)
     arm.position.set(side*.095,-.012,.095)
     hand.position.z = .11
     arm.rotation.order = hand.rotation.order = 'YXZ'
     stem.rotation.x = Math.PI/2
     // One claw is always the heavier.
-    hand.scale.setScalar(side === strong ? 1.28 : .95)
+    hand.scale.setScalar(i === strong ? 1.28 : .95)
     const palm = zoo.part(s.palm), fixed = zoo.part(s.fixed)
     fixed.position.z = finger.position.z = .1
     hand.add(palm,fixed,finger)
@@ -65,12 +65,12 @@ export function crab(zoo, size, strong) {
     // The front pair reaches forward and the last one back.
     const angle = [.62,.16,-.28,-.78][n], far = [.35,.4,.39,.33][n]
     root.add(upper,lower)
-    return {side, upper, lower, group:(n+(side > 0 ? 0 : 1))%2, hx:side*.125, hz:.075-n*.052,
+    return {upper, lower, group:(n+(side > 0 ? 0 : 1))%2, hx:side*.125, hz:.075-n*.052,
       x:side*(.1+Math.cos(angle)*far*.82), z:.02+Math.sin(angle)*far, px:side*.35}
   })
   zoo.add(root)
   return {
-    root, body, eyes, claws, legs,
+    root, body, claws, legs,
     /* Puts leg `i`'s foot at a point measured from the crab, y up from the
        middle of its shell. */
     step(i, x, y, z) {

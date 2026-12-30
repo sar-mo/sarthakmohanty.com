@@ -9,6 +9,15 @@ export const grown = {size:1, of({matrixWorld}, {x,y,z}) {
   return s === 1 ? matrixWorld : little.makeScale(s,s,s).setPosition(x*(1-s),y*(1-s),z*(1-s)).multiply(matrixWorld)
 }}
 
+/* Every corner of one piece of a batch as it was last drawn, if it was. */
+const corner = new THREE.Vector3(), placed = new THREE.Matrix4()
+export function corners(mesh, slot, tell) {
+  if (!mesh.getVisibleAt(slot)) return
+  const {position} = mesh.geometry.attributes, {vertexStart,vertexCount} = mesh.getGeometryRangeAt(mesh.getGeometryIdAt(slot))
+  mesh.getMatrixAt(slot,placed)
+  for (let i = 0; i < vertexCount; i++) tell(corner.fromBufferAttribute(position,vertexStart+i).applyMatrix4(placed))
+}
+
 /*
  * Every animal is made of a few small parts, and all the parts of all the
  * animals are drawn in one go. A part is an ordinary Object3D: hang it on a
@@ -23,7 +32,7 @@ export function menagerie(scene, {late = false, parts = 900, vertices = 66000, m
   scene.add(mesh)
   const known = new Map()
   const roots = []
-  const tone = new THREE.Color(), corner = new THREE.Vector3(), placed = new THREE.Matrix4()
+  const tone = new THREE.Color()
   const find = ({root:own, at}) => roots.find(({root}) => root === own || root.position === at)
     ?? roots.filter(({root,nodes}) => root.visible && nodes.length > 4 && root.position.distanceTo(at) < .3)
       .sort((a,b) => a.root.position.distanceTo(at)-b.root.position.distanceTo(at))[0]
@@ -38,7 +47,7 @@ export function menagerie(scene, {late = false, parts = 900, vertices = 66000, m
     }
     return id
   }
-  const api = {
+  return {
     mesh,
     /* A part of an animal. Geometry may have its own vertex colours. */
     part(geometry, color = '#ffffff') {
@@ -58,12 +67,6 @@ export function menagerie(scene, {late = false, parts = 900, vertices = 66000, m
       root.traverse(node => { if (node.slot !== undefined) nodes.push(node) })
       roots.push({root,nodes,shown:false})
       return root
-    },
-    remove(root) {
-      const i = roots.findIndex(entry => entry.root === root)
-      if (i < 0) return
-      for (const node of roots[i].nodes) mesh.deleteInstance(node.slot)
-      roots.splice(i,1)
     },
     update() {
       let any = false
@@ -87,15 +90,7 @@ export function menagerie(scene, {late = false, parts = 900, vertices = 66000, m
     measure(animal, tell) {
       const {nodes, shown} = find(animal) ?? {}
       if (!shown) return
-      const {position} = mesh.geometry.attributes
-      for (const {slot} of nodes) {
-        if (!mesh.getVisibleAt(slot)) continue
-        const {vertexStart,vertexCount} = mesh.getGeometryRangeAt(mesh.getGeometryIdAt(slot))
-        mesh.getMatrixAt(slot,placed)
-        for (let i = 0; i < vertexCount; i++) tell(corner.fromBufferAttribute(position,vertexStart+i).applyMatrix4(placed))
-      }
-    },
-    get count() { return roots.length }
+      for (const {slot} of nodes) corners(mesh,slot,tell)
+    }
   }
-  return api
 }

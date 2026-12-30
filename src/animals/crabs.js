@@ -30,7 +30,7 @@ function shapes() {
 export function crabs(world, beach) {
   const {zoo, life, sea, sparks, robot, coarse} = world
   const made = shapes(), list = [], {free} = beach
-  const water = (x, z) => sea?.water(x,z) ?? 0
+  const water = (x, z) => sea.water(x,z)
 
   /* Where a crab lives: a hole, what it threw out, and the sand it has been
      through for food, in rows of little balls. The sea smooths it all away. */
@@ -85,12 +85,12 @@ export function crabs(world, beach) {
 
   function live() {
     const size = between(.98,1.18), bold = between(.75,1.3)
-    const figure = crab(zoo,size,Math.random() < .5 ? 1 : -1), {root,body,legs,claws} = figure
+    const strong = Math.random() < .5 ? 0 : 1, weak = 1-strong
+    const figure = crab(zoo,size,strong), {root,body,legs,claws} = figure
     const at = root.position, home = den()
     const feet = legs.map(leg => Object.assign(foothold(leg.group),{leg,y:0})), gait = {span:.1,last:-1}
-    const strong = claws.findIndex(claw => claw.hand.scale.x > 1), weak = 1-strong
     const me = {
-      kind:'crab', at, size:.3, pace:0, doing:'under', mood:0, den:home, might:bold*size, out:false, foe:null,
+      kind:'crab', at, size:.3, pace:0, doing:'under', den:home, might:bold*size, out:false, foe:null,
       hunger:between(.2,.8), sore:0, tired:0, fear:0, calm:0,
       /* Down its hole there is nobody to visit. */
       get shown() { return sunk < .1 },
@@ -210,7 +210,6 @@ export function crabs(world, beach) {
         if (Math.random() < .35) yield* groom()
       }
     }
-    // Wipes an eye.
     /* Both arms up, side to side: come on, then. */
     function* wave() {
       me.doing = 'wave'
@@ -239,6 +238,7 @@ export function crabs(world, beach) {
       }
       watching = false
     }
+    // Wipes an eye.
     function* groom() {
       const i = Math.random() < .5 ? 0 : 1
       pose[i] = holds.mouth
@@ -325,7 +325,7 @@ export function crabs(world, beach) {
         yield* wait(.12)
         quick = 24
         both(holds.reach)
-        for (let i = 0; i < 4; i++) sparks?.droplet(at.x+Math.sin(a)*.12,at.y+.1,at.z+Math.cos(a)*.12,Math.sin(a+between(-.5,.5))*.7,between(.5,1),Math.cos(a+between(-.5,.5))*.7,beach.lit(grain),.5,between(.03,.05))
+        for (let i = 0; i < 4; i++) sparks.droplet(at.x+Math.sin(a)*.12,at.y+.1,at.z+Math.cos(a)*.12,Math.sin(a+between(-.5,.5))*.7,between(.5,1),Math.cos(a+between(-.5,.5))*.7,beach.lit(grain),.5,between(.03,.05))
         home.heap = Math.min(1,home.heap+.2)
         home.show()
         yield* wait(between(.25,.6))
@@ -446,6 +446,22 @@ export function crabs(world, beach) {
       }
       return !!life.near(here,1.2*more,['rabbit','duck'])
     }
+    const acts = {
+      rest, sift, forage, settle, covet, scavenge:() => scavenge(beach.shell), dig:() => dig(Math.ceil(between(1,3))),
+      *home() {
+        yield* stroll(home.x,home.z)
+        yield* to(home.x,home.z,.8,.05,3)
+        yield* down()
+        start(under(between(8,30)))
+      },
+      *visit() {
+        const other = list.find(c => c !== me && c.out && away(c.at,at.x,at.z) < 9)
+        yield* stroll(other ? other.at.x : home.x+between(-.4,.6),other ? other.at.z : home.z+between(-1.3,1.3))
+        // It came to pick a quarrel, and the other may have wandered on a little.
+        for (let i = 0; i < 2 && other?.out && !other.foe && away(other.at,at.x,at.z) > 1.1; i++) yield* stroll(other.at.x,other.at.z)
+        if (other?.out && !other.foe && me.sore <= 0 && other.doing === 'out' && away(other.at,at.x,at.z) < 1.3) challenge(other)
+      }
+    }
     function* next() {
       me.doing = 'out'
       eyes = 1
@@ -459,28 +475,10 @@ export function crabs(world, beach) {
         rest:.5+me.tired, sift:wet > 2.6 ? .5+2*me.hunger : 0, forage:.35+1.3*me.hunger+.3*life.now.night,
         dig:home.heap < .5 ? 1.6 : .25, visit:me.sore > 0 ? 0 : 1.1*bold, home:.2+me.tired
       },last)
-      if (last === 'home') {
-        yield* stroll(home.x,home.z)
-        yield* to(home.x,home.z,.8,.05,3)
-        yield* down()
-        start(under(between(8,30)))
-      } else if (last === 'covet') yield* covet()
-      else if (last === 'settle') yield* settle()
-      else if (last === 'scavenge') yield* scavenge(shell)
-      else if (last === 'rest') yield* rest()
-      else if (last === 'sift') yield* sift()
-      else if (last === 'forage') yield* forage()
-      else if (last === 'dig') yield* dig(Math.ceil(between(1,3)))
-      else {
-        const other = list.find(c => c !== me && c.out && away(c.at,at.x,at.z) < 9)
-        yield* stroll(other ? other.at.x : home.x+between(-.4,.6),other ? other.at.z : home.z+between(-1.3,1.3))
-        // It came to pick a quarrel, and the other may have wandered on a little.
-        for (let i = 0; i < 2 && other?.out && !other.foe && away(other.at,at.x,at.z) > 1.1; i++) yield* stroll(other.at.x,other.at.z)
-        if (other?.out && !other.foe && me.sore <= 0 && other.doing === 'out' && away(other.at,at.x,at.z) < 1.3) challenge(other)
-      }
+      yield* acts[last]()
     }
     function mind(dt) {
-      const pace = robot.pace ?? 0
+      const pace = robot.pace
       // It gets used to something big that keeps still.
       if (away(at,robot.at.x,robot.at.z) < 6) me.calm = clamp(me.calm+dt*(pace < .25 ? 1/22 : -pace/5),0,1)
       me.hunger = Math.min(1,me.hunger+dt*.01)
@@ -502,7 +500,7 @@ export function crabs(world, beach) {
     }
     function update(step, seen) {
       dt = step; clock += dt
-      me.fear = me.mood = Math.max(0,me.fear-dt*.25)
+      me.fear = Math.max(0,me.fear-dt*.25)
       guest -= dt
       if ((think += dt) > .2) { mind(think); think = 0 }
       if (me.doing === 'flee' && chaser?.chasing && sunk < .25 && away(at,chaser.at.x,chaser.at.z) < .62) start(defend(chaser))

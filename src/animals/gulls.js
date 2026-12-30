@@ -842,5 +842,4 @@ export function gulls(world, beach) {
   }
   for (let i = 0; i < (coarse ? 2 : 3); i++) live(i)
   list[0].settled(spots.perch() ?? spots.sand())
-  return spots
 }

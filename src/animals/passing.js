@@ -1,4 +1,3 @@
-import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { near, nearing } from '../plants/near.js'
 
@@ -39,7 +38,7 @@ export function passing({flock, flowers, life}) {
       const x = eye.x+(to.x*c-to.y*s)*far, z = eye.z+(to.y*c+to.x*s)*far
       Object.assign(fly,{state:'fly',flower,seat:null,cruise:between(1.05,1.75),timer:9,flapping:true})
       fly.position.set(x,height(x,z)+between(.9,1.5),z)
-      fly.velocity.copy(new THREE.Vector3(flower.x-x,0,flower.z-z).setLength(1.2))
+      fly.velocity.set(flower.x-x,0,flower.z-z).setLength(1.2)
       fly.yaw = Math.atan2(-fly.velocity.x,-fly.velocity.z)
     }
   }

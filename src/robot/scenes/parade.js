@@ -42,7 +42,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         return way && {at:troop.left[0].at, with:troop, way}
       },
       *act({with:troop, way:list}) {
-        const {family:{mother}} = ducks(), [first] = troop.left
+        const {mother} = ducks(), [first] = troop.left
         keptAt = -9
         intent.gaze = first.at
         intent.eye = 1.3

@@ -60,7 +60,6 @@ export function hoppers({zoo, robot, sky}) {
         // Open from the top of it on, whirring.
         const open = THREE.MathUtils.smoothstep(t,.12,.3)*(1-THREE.MathUtils.smoothstep(t,.86,1))
         wings.scale.set(.15+open*(.75+.25*Math.sin(one.age*160)),1,.4+.6*open)
-        wings.rotation.z = 0
       }
     }
   }

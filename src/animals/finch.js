@@ -12,7 +12,7 @@ const coats = {
   she:{cap:'#96784f', cheek:'#dcbc8c', back:'#927449', breast:'#f8dfb0', belly:'#fcf1da', rump:'#8f8a5c', wing:'#463a32', edge:'#9c866a', bar:'#fbf0da', tail:'#4e433c', under:'#a3937f', beak:'#a08b76'}
 }
 
-const shaded = (position, color) => {
+export const shaded = (position, color) => {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3))
@@ -20,19 +20,19 @@ const shaded = (position, color) => {
   return geometry
 }
 /* A skin over a row of rings along z: [z, y, half width, half height]. Each
-   face has one colour, picked by where its middle is. */
+   face has one colour, picked by where its middle is, or by which one it is. */
 export function skin(rings, sides, paint) {
   const position = [], color = [], tone = new THREE.Color()
   const point = ([z,y,w,h], j) => { const a = (j+.5)/sides*2*Math.PI; return [Math.sin(a)*w,y+Math.cos(a)*h,z] }
-  const face = (...at) => {
+  const face = (i, j, ...at) => {
     const middle = i => (at[0][i]+at[1][i]+at[2][i])/3
-    tone.set(typeof paint === 'function' ? paint(middle(0),middle(1),middle(2)) : paint)
+    tone.set(typeof paint === 'function' ? paint(middle(0),middle(1),middle(2),i,j) : paint)
     for (const p of at) { position.push(...p); color.push(tone.r,tone.g,tone.b) }
   }
   for (let i = 0; i < rings.length-1; i++) for (let j = 0; j < sides; j++) {
     const a = point(rings[i],j), b = point(rings[i],j+1), c = point(rings[i+1],j), d = point(rings[i+1],j+1)
-    if (rings[i][2]) face(a,c,b)
-    if (rings[i+1][2]) face(b,c,d)
+    if (rings[i][2]) face(i,j,a,c,b)
+    if (rings[i+1][2]) face(i,j,b,c,d)
   }
   return shaded(position,color)
 }

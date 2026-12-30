@@ -52,7 +52,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
   const x0 = -.4, z0 = run(x0)-breadth(x0)-.55
   const slabs = [[0,0,.36,.075,'#a8a196'],[.52,.02,.27,.055,'#97928c'],[-.46,-.12,.25,.05,'#b1a796']].map(([x,z,r,tall,color],i) => {
     const at = {x:x0+x,z:z0+z,r,tall}
-    flora?.add(gathered([{geometry:new THREE.CylinderGeometry(r*.86,r,tall*2+.1,8).toNonIndexed().translate(0,-.05,0),color}]),{x:at.x,z:at.z,spin:i*1.3})
+    flora.add(gathered([{geometry:new THREE.CylinderGeometry(r*.86,r,tall*2+.1,8).toNonIndexed().translate(0,-.05,0),color}]),{x:at.x,z:at.z,spin:i*1.3})
     return at
   })
   const ground = (x, z) => {
@@ -83,7 +83,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
     const base = points[0].at.clone().addScaledVector(way,-.22)
     return clear(base.x,base.z,.02) ? [{at:base.setY(ground(base.x,base.z)),out:up.clone()},...points] : null
   }
-  for (const spot of rocks ? boulderSpots.slice(0,9) : []) for (let i = 0, found = 0; i < 9 && found < 2; i++) {
+  for (const spot of boulderSpots.slice(0,9)) for (let i = 0, found = 0; i < 9 && found < 2; i++) {
     const points = face(spot,front+between(-1,1),between(1,1.5))
     if (points) { home(points); found++ }
   }
@@ -120,7 +120,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
   function wish(snail) {
     const list = []
     const add = (kind, key, spot, at, much = 1) => {
-      if (!spot || life.holder(key) && life.holder(key) !== snail) return
+      if (!spot || !life.open(key,snail)) return
       const d = flat(spot,snail.at)
       if (d < .5 || d > 11) return
       // Not across the stream, nor beside somebody who is there already.
@@ -128,7 +128,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
       if (all.some(other => other !== snail && flat(other.want ?? other.at,spot) < .7)) return
       list.push({kind, key, x:spot.x, z:spot.z, at, score:much*between(.3,1)*(kind === snail.had ? .12 : 1)/(1+(d/5)**2)})
     }
-    for (const cap of oak?.toadstools ?? []) if (cap.size > .9) add('toadstool',cap,beside(cap,.3,snail),cap,.8)
+    for (const cap of oak.toadstools) if (cap.size > .9) add('toadstool',cap,beside(cap,.3,snail),cap,.8)
     for (const crop of garden?.crops ?? []) if (crop.kind !== 'carrot' && crop.left > .4 && !crop.pulling) add('crop',crop,beside(crop.at,.2+.27*crop.size,snail),crop.at,.5)
     if (brim.value > .2) for (const pool of pools) {
       const a = between(0,6.3), q = 1.1+risen.out*brim.value, spot = {x:pool.x+Math.cos(a)*pool.rx*q,z:pool.z+Math.sin(a)*pool.rz*q}
@@ -137,7 +137,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
     if (life.weather.rain.value < .05 && life.now.night < .5) for (const rock of boulderSpots) add('shade',rock,shaded(rock),{x:rock[0],z:rock[1]},1)
     return list.sort((a,b) => b.score-a.score)[0] ?? null
   }
-  const nearest = snail => homes.filter(one => !life.holder(one) || life.holder(one) === snail).sort((a,b) => flat(a,snail.at)-flat(b,snail.at))[0]
+  const nearest = snail => homes.filter(one => life.open(one,snail)).sort((a,b) => flat(a,snail.at)-flat(b,snail.at))[0]
   function want(snail, next) {
     if (snail.want) life.leave(snail.want.key,snail)
     snail.want = next
@@ -171,7 +171,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
       noticed() { snail.seen = 2 },
       startled(at, force) {
         if (force < .1) return
-        if (snail.alarm <= 0 && snail.out > .5 && flat(robot.at,snail.at) < 7) say?.tiny?.('tap',snail.at,.5)
+        if (snail.alarm <= 0 && snail.out > .5 && flat(robot.at,snail.at) < 7) say.tiny('tap',snail.at,.5)
         snail.alarm = Math.max(snail.alarm,1.2+Math.min(2,force)*1.6)
       },
       // It only minds his feet.
@@ -340,8 +340,7 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
       // Each dips in turn.
       if (snail.wave > 0) l *= 1-.65*Math.max(0,Math.sin((1.9-snail.wave)*6.6+i*Math.PI))*smoothstep(snail.wave,0,.4)
       l = Math.max(.004,l*horn.out)
-      horn.hinge.visible = horn.out > .05
-      horn.stem.visible = horn.eye.visible = horn.hinge.visible
+      horn.stem.visible = horn.eye.visible = horn.out > .05
       horn.stem.scale.y = l
       horn.eye.position.y = l
       horn.hinge.rotation.set(-.5+.12*Math.sin(time*1.1+i*1.9),0,-horn.side*.42+.1*Math.sin(time*.9+i))
@@ -350,7 +349,6 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
 
   let due = 0, drawn = false
   return {
-    all, homes, ground,
     update(dt, time) {
       now.value += dt
       const {weather} = life, asleep = all.every(snail => snail.shut && snail.out <= 0 && snail.alarm <= 0)

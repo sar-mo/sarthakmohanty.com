@@ -775,7 +775,7 @@ export function songbirds(world) {
   function perch(b, want, around = b.at, reach = 15) {
     let best = null, most = -99
     for (const place of places) {
-      if (place.hidden || place.kind === 'scarecrow' && chance(him.fear*.9) || place === b.place || life.holder(place.key) && life.holder(place.key) !== b) continue
+      if (place.hidden || place.kind === 'scarecrow' && chance(him.fear*.9) || place === b.place || !life.open(place.key,b)) continue
       place.at(spot)
       const d = Math.hypot(spot.x-around.x,spot.z-around.z), near = Math.hypot(spot.x-robot.at.x,spot.z-robot.at.z)
       if (d > reach || !place.high && near < 2.6-trust || want && !want(place,spot) || !roomy(b,place)) continue
@@ -800,7 +800,7 @@ export function songbirds(world) {
     if (up && inView(at,b.place.hidden)) return null
     let best = null, most = 6.5
     for (const place of places) {
-      if (place.high || place.hidden || place === b.place || place.kind === 'scarecrow' && him.fear > .5 || life.holder(place.key) && life.holder(place.key) !== b) continue
+      if (place.high || place.hidden || place === b.place || place.kind === 'scarecrow' && him.fear > .5 || !life.open(place.key,b)) continue
       place.at(spot)
       const d = Math.hypot(spot.x-at.x,spot.z-at.z), near = Math.hypot(spot.x-robot.at.x,spot.z-robot.at.z)
       const far = d+.35*Math.abs(near-3.6)
