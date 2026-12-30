@@ -1,7 +1,8 @@
 import { DoubleSide, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh } from 'three'
 import { NodeMaterial, WebGPURenderer } from 'three/webgpu'
-import { Fn, pointUV, screenSize, varyingProperty, vec2, vertexIndex } from 'three/tsl'
+import { Fn, pointUV, screenSize, shadow, varyingProperty, vec2, vertexIndex } from 'three/tsl'
 import { wide } from './nodes.js'
+import { casting } from '../shading/read.js'
 import { shadowType } from './shadows.js'
 
 /*
@@ -49,7 +50,8 @@ const reserved = /\b(abstract|active|as|async|attribute|auto|await|become|cast|c
 /* A shader for WebGL, or a change to one of three's. */
 const foreign = material => material.isShaderMaterial || !material.isNodeMaterial && Object.hasOwn(material,'onBeforeCompile')
 
-export async function webgpu(over) {
+export async function webgpu(asked) {
+  let over = asked.get('webgpu').startsWith('gl')
   const renderer = new WebGPURenderer({antialias:false,forceWebGL:over})
   // Our own last pass turns the colors into what a screen wants.
   renderer.outputColorSpace = LinearSRGBColorSpace
@@ -68,13 +70,36 @@ export async function webgpu(over) {
     return given
   }})
 
-  // Here every light has its own say in whether its shadows are drawn again.
-  const shades = renderer.shades = []
-  let always = true
-  Object.defineProperty(renderer.shadowMap,'autoUpdate',{get:() => always,set(value) { always = value; for (const shade of shades) shade.autoUpdate = value }})
+  // It would draw solid things by how near they are and nothing else. Over WebGL that costs a quarter more
+  // than what the other renderer does, which is by material first. The ground still goes last.
+  if (!asked.get('webgpu').includes('near')) renderer.setOpaqueSort((a, b) => a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder || a.material.id-b.material.id || a.z-b.z || a.id-b.id)
+
+  // Here every light has its own say in whether its shadows are drawn again. And they would be drawn
+  // when the first thing asks for them, in the middle of the picture, which a phone then has to put away
+  // and fetch again. So it is asked for them before.
+  let sun = null, shade = null
+  Object.defineProperty(renderer.shadowMap,'autoUpdate',{get:() => sun?.shadow.autoUpdate ?? true,set(value) { if (sun) sun.shadow.autoUpdate = value }})
+  renderer.shine = (scene, light) => {
+    sun = light
+    sun.shadow.shadowNode = shade = shadow(sun)
+    // Whoever wants to know before the scene is drawn only means pictures, and here shadows count as one.
+    let told = scene.onBeforeRender
+    const early = !asked.get('webgpu').includes('late')
+    Object.defineProperty(scene,'onBeforeRender',{set(value) { told = value },get:() => (_, __, camera, target) => {
+      if (camera === sun.shadow.camera) return
+      told.call(scene,renderer,scene,camera,target)
+      if (early && shade.shadowMap) shade.updateBefore(Object.assign(renderer._nodes.nodeFrame,{renderer,scene,camera}))
+    }})
+  }
 
   const left = window.left = new Map(), draw = renderer.renderObject
-  renderer.renderObject = function (object, scene, camera, geometry, material, group, ...more) {
+  renderer.renderObject = function (object, scene, ...more) {
+    const before = casting.on
+    casting.on = !!scene.overrideMaterial?.isShadowPassMaterial
+    show.call(this,object,scene,...more)
+    casting.on = before
+  }
+  function show(object, scene, camera, geometry, material, group, ...more) {
     if (foreign(material)) { if (!left.has(material)) left.set(material,object); return }
     if (!object.isPoints) return draw.call(this,object,scene,camera,geometry,material,group,...more)
     const stand = square(object)

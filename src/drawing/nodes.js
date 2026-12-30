@@ -11,7 +11,7 @@ import { instanceColor, mat3, normalLocal, positionLocal, property, transformNor
  */
 // An attribute the mesh has, and not its geometry. The renderer looks for these two by name.
 class Held extends Node {
-  constructor(name, type) { super(type); this.name = name; this.own = new ReferenceAttributeNode(name,type) }
+  constructor(name, type, at = name) { super(type); this.name = name; this.own = new ReferenceAttributeNode(at,type) }
   // The other renderer, see webgpu.js, has a word of its own for them.
   setup(builder) { return builder instanceof Builder ? null : this.own }
   generate(builder) { return builder instanceof Builder ? builder.getAttribute(this.name,this.nodeType).name : this.own.build(builder,this.nodeType) }
@@ -19,6 +19,8 @@ class Held extends Node {
 const placing = new Held('instanceMatrix','mat4'), dyeing = new Held('instanceColor','vec3')
 /* Where this one of many is put. Only in the vertex shader. */
 export const instanceMatrix = placing
+/* The same for one that the geometry has: WebGPU has no attributes that large. */
+export const matrixOf = name => new Held(name,'mat4',`geometry.attributes.${name}`)
 // For a batch the renderer has the places and colors in textures, and three's own GLSL to read them.
 class Said extends Node {
   constructor(code, type) { super(type); this.code = code }

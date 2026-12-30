@@ -11,6 +11,6 @@ if (trial !== null && !asked.has('tsl')) history.replaceState(null,'',`${locatio
 /* Whether it is drawn by WebGPU's renderer, over whatever that then draws with. */
 export const onGPU = trial !== null
 export async function renderers() {
-  if (onGPU) return (await import('./webgpu.js')).webgpu(trial === 'gl')
+  if (onGPU) return (await import('./webgpu.js')).webgpu(asked)
   return new WebGLRenderer({antialias:false})
 }

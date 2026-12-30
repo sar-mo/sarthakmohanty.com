@@ -1,5 +1,6 @@
 import { DoubleSide, MeshStandardNodeMaterial } from 'three/webgpu'
 import { Fn, If, attribute, cameraViewMatrix, dot, exp, float, floor, fract, int, length, mat3, max, min, mix, normalGeometry, normalLocal, normalViewGeometry, normalize, positionGeometry, property, select, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4, vertexColor } from 'three/tsl'
+import { matrixOf } from '../drawing/nodes.js'
 import { solid } from '../drawing/stencil.js'
 import { burning } from '../shading/burn.js'
 import { trails } from '../shading/marks.js'
@@ -16,7 +17,7 @@ export function greenMaterial(slots, fine, pushers) {
   const charring = varyingProperty('float','charring'), through = varyingProperty('vec3','through'), tier = varyingProperty('float','tier'), dyed = varyingProperty('vec3','dyed')
   const color = property('vec3','leafColor')
   const standing = eyes => Fn(() => {
-    const place = fine ? attribute('place','mat4') : null, dye = fine ? attribute('toned','vec4') : null
+    const place = fine ? matrixOf('place') : null, dye = fine ? attribute('toned','vec4') : null
     const root = fine ? vec4(place.element(3).xyz,attribute('sway_','float')).toVar() : attribute('root','vec4')
     const trait = fine ? vec2(attribute('thin','float'),dye.w).toVar() : attribute('trait','vec2')
     const p = (fine ? place.mul(vec4(positionGeometry,1)).xyz : positionGeometry).toVar()

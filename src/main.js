@@ -93,7 +93,7 @@ const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
 const breath = () => new Promise(done => setTimeout(done))
 const light = daylight(scene,coarse)
 if (location.search.includes('tsl')) soften(light.sun.shadow)
-renderer.shades?.push(light.sun.shadow)
+renderer.shine?.(scene,light.sun)
 const moon = tides(flood,light)
 const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)

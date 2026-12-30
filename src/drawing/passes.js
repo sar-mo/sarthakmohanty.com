@@ -137,7 +137,8 @@ export const composing = slots => pass(eyes => {
   const glow = map(slots.glow), ownMap = map(slots.ownMap), aroundMap = map(slots.aroundMap), centre = live(slots.centre,'vec3'), glare = live(slots.glare,'vec3')
   const ownScreen = live(slots.ownScreen,'mat4'), aroundScreen = live(slots.aroundScreen,'mat4'), ownLevel = live(slots.ownLevel,'float'), ownHere = live(slots.ownHere,'float'), ownPart = live(slots.ownPart,'vec4')
   const within = eyes ? eyeAt.w.greaterThan(.5) : bool(false)
-  const mirror = Fn(([p,lie,slope,far]) => {
+  // Only the main function has the varyings in WebGPU, so where it is on the page is handed over.
+  const mirror = Fn(([p,lie,slope,far,here]) => {
     const back = toEye(p).toVar()
     const ruffle = add(.012,mul(.09,gustAt(lie))).div(lit(add(1,mul(.02,dot(p.sub(eyeAt.xyz),p.sub(eyeAt.xyz)))),1)).toVar()
     const stir = vec2(see(cloudMap,lie.mul(.19).add(clock.mul(vec2(.006,.003)))).r,see(cloudMap,lie.yx.mul(.19).sub(clock.mul(vec2(.004,.005))).add(.37)).r).sub(.5).toVar()
@@ -175,7 +176,7 @@ export const composing = slots => pass(eyes => {
       const off_ = abs(there.sub(.5)).toVar()
       const stands = see(aroundMap,clamp(there,.004,.996)).mul(sub(1,smoothstep(.53,.62,max(off_.x,off_.y)))).toVar()
       const shown = mix(sky,sky.mul(sub(1,min(1,stands.a.mul(1.6)))).add(min(stands.rgb,vec3(4))),ownHere).toVar()
-      there.assign(ownPart.xy.add(at.mul(ownPart.zw)))
+      there.assign(ownPart.xy.add(here.mul(ownPart.zw)))
       there.assign(vec2(sub(1,there.x).sub(push.x),there.y.add(push.y)))
       const him = see(ownMap,clamp(there,vec2(0),vec2(1))).mul(ownHere).mul(sub(1,smoothstep(.1,.25,p.y.sub(ownLevel)))).mul(sub(1,smoothstep(.55,.85,ownLevel.sub(p.y)))).toVar()
       him.a.assign(clamp(him.a,0,1))
@@ -206,7 +207,7 @@ export const composing = slots => pass(eyes => {
     const him = see(ownMap,there).mul(edge.x).mul(edge.y).mul(ownHere).toVar()
     him.a.assign(clamp(him.a,0,1))
     return vec4(mix(shown,him.rgb,him.a),him.a)
-  },{p:'vec3',lie:'vec2',slope:'vec2',far:'float',return:'vec4'})
+  },{p:'vec3',lie:'vec2',slope:'vec2',far:'float',here:'vec2',return:'vec4'})
 
   return Fn(() => {
     const d = see(depth,at).r.toVar()
@@ -228,7 +229,7 @@ export const composing = slots => pass(eyes => {
       If(runs,() => { slope.addAssign(currentAt(lie)) })
       const dimples = dimplesAt(p.xz,clock,rain.mul(smoothstep(.36,.6,wet))).toVar()
       slope.addAssign(dimples.xy.mul(.75))
-      const shown = mirror(p,lie,slope,select(runs,6.4,select(wet.lessThan(.36),1.9,5.4))).toVar()
+      const shown = mirror(p,lie,slope,select(runs,6.4,select(wet.lessThan(.36),1.9,5.4)),at).toVar()
       const across = sub(1,clamp(dot(toEye(p),normalize(vec3(slope.x.negate(),1,slope.y.negate()))),0,1)).toVar()
       const much = max(add(.36,mul(.6,pow(across,1.25))),mul(.72,shown.a)).toVar()
       much.assign(mix(much,max(much,.8),night))
