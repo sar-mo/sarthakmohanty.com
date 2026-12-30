@@ -16,7 +16,7 @@ const lean = .42
  * for the most of them that is seen in a puddle is above the edge of the picture.
  */
 export function twin(renderer, scene, coarse) {
-  const target = (w, h) => new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:coarse ? 2 : 4})
+  const target = (w, h) => new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:coarse ? 2 : 4,resolveDepthBuffer:false,storeMultisampledDepthBuffer:false})
   const small = target(208,208), full = target(4,4), around = target(4,4)
   const inside = new THREE.PerspectiveCamera(), above = new THREE.OrthographicCamera(-1.9,1.9,1.9,-1.9,1,40)
   const ahead = new THREE.Vector3(), up = new THREE.Vector3(), to = new THREE.Vector3(), eyeAt = new THREE.Vector3()

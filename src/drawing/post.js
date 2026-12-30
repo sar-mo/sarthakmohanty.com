@@ -30,6 +30,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   frame.depthTexture = new THREE.DepthTexture(4,4,THREE.UnsignedInt248Type)
   frame.depthTexture.format = THREE.DepthStencilFormat
   frame.samples = coarse ? 2 : 4
+  // Only the finished depth is read. A phone would otherwise write all of its samples to memory for nothing.
+  frame.storeMultisampledDepthBuffer = false
   const finished = target(false), focused = target(false)
   const glows = [target(false),target(false)]
 
