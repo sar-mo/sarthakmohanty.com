@@ -63,6 +63,23 @@ class Builder extends GLSLNodeBuilder {
   getAttributes(stage) { return super.getAttributes(stage).replace(/layout\( location = \d+ \) /g,'') }
 }
 
+/* Three writes a table of numbers out again wherever it is looked at, on every round of a loop. Here
+   each is there once, as the constant it is. */
+const table = /(\w+)\[ (\d+) \]\( ((?:[^()a-z]|[iu]?vec[234]\( [-\d., eu]+ \))+) \)/g
+export function tabled(shader) {
+  const known = new Map()
+  const named = (all, type, many, numbers) => {
+    if (!known.has(all)) known.set(all,`const ${type} table${known.size}[${many}] = ${type}[${many}]( ${numbers} );`)
+    return `table${[...known.keys()].indexOf(all)}`
+  }
+  const parts = shader.replace(table,named).split('\n}\n').map(part => {
+    // Then what only passes on the name of one can go.
+    for (const [line,name,which] of [...part.matchAll(/\n[ \t]*\w+\[ \d+ \] (nodeConst\d+) = (table\d+);/g)]) part = part.replace(line,'').replace(new RegExp(`\\b${name}\\b`,'g'),which)
+    return part
+  })
+  return parts.join('\n}\n').replace('\n// codes',() => `\n// tables\n${[...known.values()].join('\n')}\n// codes`)
+}
+
 export class Nodes extends WebGLNodesHandler {
   picture = 1
   seen = null
@@ -104,7 +121,7 @@ export class Nodes extends WebGLNodesHandler {
       .replace('void main() {',() => ShaderChunk.batching_pars_vertex+'\nvoid main() {')
     // Three makes every point one pixel wide at the end, after whatever was said before.
     if (builder.vertexShader.split('gl_PointSize').length > 2) builder.vertexShader = builder.vertexShader.replace('gl_PointSize = 1.0;','')
-    builder.vertexShader = builder.vertexShader.replace(/(\tv_positionViewDirection = )([^;]+);/,'$1cameraProjectionMatrix[2][3] == 0. ? vec3(0.,0.,1.) : $2;')
+    if (!globalThis.untabled) for (const part of ['vertexShader','fragmentShader']) builder[part] = tabled(builder[part])
     this.updateShaderParameters(builder,parameters)
     if (builder.bufferAttributes.length) this.updateGeometryAttributes(builder,object.geometry)
     Object.assign(nodeFrame,{material,object})
