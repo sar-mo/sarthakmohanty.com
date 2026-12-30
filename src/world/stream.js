@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { breadth, falls, heading, level, run, steps, waterline } from './terrain.js'
+import { breadth, falls, level, run, steps, waterline } from './terrain.js'
 import { off, wakes } from './streambed.js'
 import { foam } from './foam.js'
 import { lying } from '../drawing/stencil.js'
@@ -13,10 +13,10 @@ export function stream(scene, sky, clock, stones, sparks) {
   const steep = x => falls.some(({x:at}) => x > at-.12 && x < at+.3)
   // Past the edge it goes on up its valley, see beyond.js.
   for (let x = -28; x < 118; x += x > 52 ? 1.7 : steep(x+.06) ? .05 : .34, count++) {
-    const half = breadth(x)+.35, turn = heading(x), l = Math.hypot(1,turn)
+    const half = breadth(x)+.35
     for (let j = 0; j < rows; j++) {
-      const side = (j/(rows-1)*2-1)*half
-      position.push(x-turn/l*side,level(x),run(x)+side/l)
+      const side = (j/(rows-1)*2-1)*half, at = off(x,side)
+      position.push(at.x,level(x),at.z)
       course.push(x,side)
     }
     if (count) for (let j = 0; j < rows-1; j++) {
