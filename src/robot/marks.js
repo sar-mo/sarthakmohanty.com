@@ -25,7 +25,7 @@ export function marks({flowers, trail, sparks, dust}) {
     },
     tread(dt, feet, body) {
       for (const foot of feet) {
-        const up = foot.y-height(foot.x,foot.z)-.185
+        const {up} = foot
         if (up < .24) trail.stamp(foot.x,foot.z,.4,1-up/.24)
         // Flowers in the way of a leg bend around it.
         if (up < .5) for (const flower of flowers) {

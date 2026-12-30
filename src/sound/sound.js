@@ -18,7 +18,6 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
   let ctx = null, master, air, play, swell, broken = false, woken = false, hello = Infinity, loosed = 0, worn = 0, heavy = false, where = null
   let spoke = -9, clock = 0, standing = 0, swung = -9, way = 1, still = null
   let roofed = 0
-  const down = []
   const pan = point => Math.max(-1,Math.min(1,side(point)))*.7
 
   function name() {
@@ -178,17 +177,8 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
         say('hello',player,0)
       }
 
-      const landed = []
+      const landed = feet().filter(foot => foot.landed)
       worn = Math.max(0,worn-dt*.16)
-      feet().forEach((foot,i) => {
-        const up = foot.y-height(foot.x,foot.z)-.185
-        if (down[i] && up > .1) down[i] = false
-        else if (down[i] === undefined) down[i] = up < .1
-        else if (!down[i] && up < .03) {
-          down[i] = true
-          landed.push(foot)
-        }
-      })
       // It trots, so two feet come down together. That is one sound, from between them.
       if (landed.length) {
         const foot = landed.reduce((sum,foot) => ({x:sum.x+foot.x/landed.length,z:sum.z+foot.z/landed.length}),{x:0,z:0})

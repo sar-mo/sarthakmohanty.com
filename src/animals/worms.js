@@ -130,7 +130,6 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
     node.scale.set(fat,fat,l)
   }
   let drum = 0, beat = 0, look = 0, wanted = 0
-  const was = []
 
   const api = {
     list,
@@ -159,11 +158,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
     eat(worm) { worm.state = 'eaten'; worm.age = 0 },
     update(dt) {
       // Feet coming down again and again, not too close, sound like rain.
-      robot.feet.forEach((foot, i) => {
-        const up = foot.y-height(foot.x,foot.z) > .27
-        if (was[i] && !up) beat += .34
-        was[i] = up
-      })
+      for (const foot of robot.feet) if (foot.landed) beat += .34
       beat *= Math.exp(-dt*.35)
       drum = beat > 1.6 ? drum+dt : Math.max(0,drum-dt*.5)
       look -= dt

@@ -203,6 +203,7 @@ export function driving({player, facing, move, obstacles, overhead = [], ignore,
     walk(dt, legs, pose) {
       const steps = Math.ceil(dt * 120)
       if (legs) for (let i = 1; i <= steps; i++) legs(dt / steps, sample.lerpVectors(previous, player, i / steps), heading, pose)
+      legs?.report(dt)
       going.subVectors(player,previous).divideScalar(dt)
       pacing += (player.distanceTo(previous)/dt-pacing)*(1-Math.exp(-10*dt))
       previous.copy(player)

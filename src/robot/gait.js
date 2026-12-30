@@ -70,6 +70,26 @@ export function gait(scene, model, footing) {
     }
   })
 
+  // A foot is where it is, and for whoever wants to know: how far off the ground, how fast it is
+  // going, whether he stands on it, whether it came down just now, how hard, and which way it came.
+  const feet = legs.map(({ankle}) => Object.assign(ankle.position,{up:0, going:new THREE.Vector3(), down:true, landed:false, quick:0, came:new THREE.Vector3()}))
+  const before = feet.map(() => new THREE.Vector3())
+  /* Once a picture, however many small steps of time went into it. */
+  function report(dt) {
+    legs.forEach((leg,i) => {
+      const foot = feet[i], was = foot.down
+      foot.going.subVectors(foot,before[i]).divideScalar(dt)
+      before[i].copy(foot)
+      foot.up = foot.y - height(foot.x,foot.z) - .185
+      // One that is held up for something else comes down when it touches.
+      foot.down = leg === paw ? foot.up < .03 : leg.progress === 1
+      foot.landed = leg.landed || leg === paw && foot.down && !was
+      leg.landed = false
+      if (!foot.down && foot.going.length() > .5) foot.came.copy(foot.going)
+      foot.quick = foot.down && !foot.landed ? 0 : Math.max(foot.going.length(),foot.quick*Math.exp(-13*dt))
+    })
+  }
+
   const limbs = linked(legs.flatMap(({thigh,shin,ankle}) => [thigh,shin,ankle]))
   scene.add(limbs)
 
@@ -201,6 +221,7 @@ export function gait(scene, model, footing) {
     for (const leg of legs) {
       if (leg.progress === 1) continue
       const t = leg.progress = Math.min(1, leg.progress + dt * hurry / leg.duration)
+      if (t === 1) leg.landed = true
       const foot = leg.ankle.position
       // Still in the air, so there is time to change where it comes down.
       if (t < .8 && speed > .3) {
@@ -240,6 +261,7 @@ export function gait(scene, model, footing) {
     perch += (short - perch) * (1 - Math.exp(-(short > perch ? 14 : 4) * dt)) * (1 - calm) - perch * calm
     goal.y += perch
     if (!initialized) {
+      feet.forEach((foot,i) => before[i].copy(foot))
       lastGoal.copy(goal)
       model.position.copy(goal)
       initialized = true
@@ -345,5 +367,5 @@ export function gait(scene, model, footing) {
     yawing = sag = perch = stretch = 0
     for (const leg of legs) leg.progress = 1
   }
-  return Object.assign(update,{limbs, feet:legs.map(leg => leg.ankle.position), knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
+  return Object.assign(update,{limbs, feet, report, knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
 }

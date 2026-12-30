@@ -32,7 +32,6 @@ export function eyes(scene, above, shutters, calm) {
   // A step, or a bump: down, forward and a nod, each on a soft spring.
   const dip = spring(0,3,.7), sway = spring(0,1.7,.8), nod = spring(0,2.1,.6), push = {x:spring(0,2.4,.6), z:spring(0,2.4,.6)}
   let known = false
-  const steps = []
   let shut = 0, wish = false, changing = false, closing = false, back = null, light = 1, before = null
   // Whether his sight is still being made, how blurred it is, and whether his lids keep still.
   let drowsy = false, blurred = 0, held = false
@@ -59,16 +58,11 @@ export function eyes(scene, above, shutters, calm) {
 
   // A foot that comes down is felt, softly, and every other pair a little to the other side.
   function tread(feet, pace, {x,z}) {
-    let landed = 0
-    feet.forEach((foot,i) => {
-      const up = foot.y-height(foot.x,foot.z)-.185, was = steps[i] ?? 0
-      steps[i] = up
-      if (was > .03 && up <= .03) landed = i < 2 ? 1 : -1
-    })
-    if (!landed || pace < .3) return
+    const i = feet.findLastIndex(foot => foot.landed)
+    if (i < 0 || pace < .3) return
     const weight = .35+.65*smoothstep(pace,.5,5)
     dip.velocity -= .4*weight
-    sway.velocity += .12*weight*landed
+    sway.velocity += .12*weight*(i < 2 ? 1 : -1)
   }
 
   // His own head is never in the picture, wherever the view has had to draw back to. It still

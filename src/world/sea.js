@@ -150,6 +150,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
   const splash = splashing(sparks,shade)
   const landed = sparks.landed
   sparks.landed = (x,z) => { landed?.(x,z); if (water(x,z,time) > .01) shore.push(x,z,.09,.5) }
+  // Which of his feet were in it a moment ago. Coming out they drip.
+  const wet = []
   let feet = [], waded = 0, count = null, reached = 1
   const falls = []
   const boils = []
@@ -178,7 +180,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     /* Rocks and such, which stay where they are. */
     around(things, boat) { surge.rocks(things); boat.forEach(({x,z,r},i) => shore.stands[i+most+4].set(offshore(x,z),z,r,-1)); things.slice(0,most).forEach(({x,z,r},i) => shore.stands[i+4].set(offshore(x,z),z,r,1)) },
     get waded() { return waded },
-    wade(positions) { feet = positions.map(position => ({position,at:position.clone(),down:true,pace:0,dx:0,dz:0})) },
+    wade(them) { feet = them },
 
     /* A shot out over the water: it tears a line of spray along the surface. */
     shock(from, direction, length, leaves) {
@@ -242,31 +244,22 @@ export function sea(scene, sky, shore, sparks, coarse) {
       splash.update(dt,shore.push)
       waded = 0
       feet.forEach((foot,i) => {
-        const {position,at} = foot
-        const s = offshore(position.x,position.z), stand = shore.stands[i]
+        const {x,y,z,up,going} = foot, s = offshore(x,z), stand = shore.stands[i]
         stand.w = 0
-        if (s < strip.from || s > strip.to) { foot.down = true; at.copy(position); return }
-        const up = position.y-height(position.x,position.z)-.185, over = water(position.x,position.z,time)
-        const down = up < .03
-        if (over > .03 && up < over) stand.set(s,position.z,.17,.85)
-        const pace = Math.hypot(position.x-at.x,position.z-at.z)/dt
-        if (down && over < .012) shore.soles[i].set(position.x,position.z,yaw,foot.down ? .12 : 1)
-        if (over > .012 && up < over) {
+        if (s < strip.from || s > strip.to) return
+        const over = water(x,z,time), was = wet[i], pace = Math.hypot(going.x,going.z)
+        wet[i] = over > .012 && up < over
+        if (over > .03 && up < over) stand.set(s,z,.17,.85)
+        if (foot.down && over < .012) shore.soles[i].set(x,z,yaw,foot.landed ? 1 : .12)
+        if (wet[i]) {
+          waded = Math.max(waded,over)
           // In it: the leg shoulders water aside, and a step makes a splash.
-          if (down && !foot.down) {
-            const force = pressed(foot.pace*.25,over)
-            shore.push(position.x,position.z,.11+.3*Math.min(.45,over),(1.2+3*force)*between(.75,1.25))
-            splash.at(position.x,position.y-up-.185+over+.02,position.z,{force,depth:over,dx:foot.dx,dz:foot.dz})
-          } else if (pace > .5) shore.push(position.x,position.z,.15,Math.min(3.4,pace*.8)*dt*16)
-        } else if (foot.wet && up >= over && s > -4) {
-          // Coming out it drips.
-          if (over > .03) splash.drip(position.x,position.y-.12,position.z,3)
-        }
-        foot.wet = over > .012 && up < over
-        if (foot.wet) waded = Math.max(waded,over)
-        if (!down) { foot.pace = Math.max(pace,foot.pace*.8); if (pace > .5) { foot.dx = (position.x-at.x)/dt; foot.dz = (position.z-at.z)/dt } }
-        foot.down = down
-        at.copy(position)
+          if (foot.landed) {
+            const force = pressed(foot.quick*.25,over)
+            shore.push(x,z,.11+.3*Math.min(.45,over),(1.2+3*force)*between(.75,1.25))
+            splash.at(x,y-up-.185+over+.02,z,{force,depth:over,dx:foot.came.x,dz:foot.came.z})
+          } else if (pace > .5) shore.push(x,z,.15,Math.min(3.4,pace*.8)*dt*16)
+        } else if (was && s > -4 && over > .03) splash.drip(x,y-.12,z,3)
       })
     }
   }

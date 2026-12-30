@@ -12,6 +12,17 @@ For whoever changes it next. Keep it short, and change it when it stops being tr
 
 Something new gets a file of its own. If it only needs a place in `main.js` or `wildlife.js`, that is a good sign.
 
+## How things reach each other
+
+Nothing keeps a list of who might care. Whatever is so at a place is asked for by place, and whatever happens is said once, by the one who did it:
+
+- `gusts.at(p)` is the wind there, `burn.at(x,z)` how burnt the ground is, and `trail` where it has been trodden.
+- `robot.feet` are where his feet are, and each says how far `up` it is, whether it has `landed` just now, and how hard (`quick`).
+- `life.startle()` tells everybody near who has a mind. Something with a `startled()` on `life.all` hears it. A family shares one `mind`, or it would be told several times.
+- `picture.sees(at)` is whether it is in the picture, whoever is looking.
+
+So a new plant that asks these needs nobody to know about it.
+
 ## Adding an animal or a plant
 
 1. Write `src/animals/newt.js` with `export function newts(world)`. It returns `{update(dt, time), obstacles?}`.

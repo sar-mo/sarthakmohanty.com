@@ -377,7 +377,7 @@ function frame(now) {
   dripping.update(dt)
   marks.tread(dt,feet(),body)
   mud.update(dt,feet(),walk?.yaw ?? 0)
-  puddles.update(dt,time,robot.pacing)
+  puddles.update(dt,time)
   brook.update(dt,focus,sea,puddles)
   moon.update(dt)
   sea.update(dt,player,walk?.yaw ?? 0)

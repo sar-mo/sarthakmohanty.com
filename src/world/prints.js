@@ -27,17 +27,15 @@ export function prints(scene, sky, sparks) {
   mesh.renderOrder = 1
   scene.add(mesh)
   const tone = new THREE.Color()
-  const down = [false,false,false,false]
   let next = 0
   return {
     update(dt, feet, heading) {
       now.value += dt
       // On dry ground there are none to be seen.
       mesh.visible = sky.soaked.value > .04
-      feet.forEach((foot,i) => {
-        const {x,z} = foot, y = height(x,z), up = foot.y-y-.185, was = down[i]
-        down[i] = up < (was ? .1 : .03)
-        if (was || !down[i] || sky.soaked.value < .22) return
+      feet.forEach(foot => {
+        if (!foot.landed || sky.soaked.value < .22) return
+        const {x,z} = foot, y = height(x,z)
         // Wet grass gives some of it to whoever comes through.
         if (verge(x,z) > .1 && sand(x,z) < .2 && wet(x,z) > 1) for (let n = 0; n < 3; n++) {
           const a = Math.random()*2*Math.PI, k = .4+.7*Math.random()

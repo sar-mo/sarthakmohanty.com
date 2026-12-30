@@ -47,6 +47,8 @@ export function water(sky, sparks, stones) {
   const pale = new THREE.Color()
   const falls = []
   const boils = []
+  // How deep each leg is in it, and how long it goes on dripping.
+  const legs = new Map()
   let feet = []
   let spare = 0
 
@@ -122,9 +124,9 @@ export function water(sky, sparks, stones) {
       }
       for (let i = 0; i < 6*force; i++) { const a = i*1.1; push(x+Math.cos(a)*.6,z+Math.sin(a)*.6,.16,1.6*force) }
     },
-    wade(positions) { feet = positions.map(position => ({position,at:position.clone(),wet:true,quick:0,drips:0,still:Math.random()})) },
+    wade(them) { feet = them; for (const foot of feet) legs.set(foot,{deep:0,drips:0,still:Math.random()}) },
     /* How deep his legs are in it, at the deepest. */
-    get waded() { return feet.reduce((most,foot) => Math.max(most,foot.wet ? foot.deep : 0),0) },
+    get waded() { return feet.reduce((most,foot) => Math.max(most,legs.get(foot).deep),0) },
 
     /* A shot overhead: the puddle is torn open and thrown into the air. */
     shock(from, direction, length) {
@@ -152,7 +154,7 @@ export function water(sky, sparks, stones) {
       }
     },
 
-    update(dt, time, pace) {
+    update(dt, time) {
       // The sheet of spray runs along the beam's path.
       for (let i = falls.length-1; i >= 0; i--) {
         const fall = falls[i]
@@ -186,32 +188,29 @@ export function water(sky, sparks, stones) {
       }
 
       for (const foot of feet) {
-        const {position,at} = foot, {x,z} = position, sole = position.y-.185
-        const dx = (x-at.x)/dt, dz = (z-at.z)/dt, moving = Math.min(12,Math.hypot(dx,dz))
+        const {x,z,going} = foot, leg = legs.get(foot), sole = foot.y-.185, was = leg.deep
+        const moving = Math.min(12,Math.hypot(going.x,going.z))
         const deep = inside(x,z,1) ? depthAt(x,z) : 0, top = surface(x,z), wet = deep > .004 && sole < top+.012
-        if (wet && !foot.wet) {
+        if (wet && foot.landed) {
           // In it goes, as hard as he is going.
-          const force = pressed(Math.max(pace,foot.quick*.12),deep)
+          const force = pressed(foot.quick*.25,deep)
           push(x,z,.14+.06*force,(1.6+3.6*force)*(.85+.3*Math.random()))
-          splash.at(x,top+.02,z,{force,depth:deep,dx,dz})
+          splash.at(x,top+.02,z,{force,depth:deep,dx:foot.came.x,dz:foot.came.z})
         } else if (wet && moving > .35) {
           // The leg shoulders water aside in front and leaves a hollow behind.
-          const much = Math.min(3,moving)*dt*9, ax = dx/moving*.13, az = dz/moving*.13
+          const much = Math.min(3,moving)*dt*9, ax = going.x/moving*.13, az = going.z/moving*.13
           push(x+ax,z+az,.11,-much)
           push(x-ax,z-az,.12,much)
-        } else if (wet && (foot.still -= dt) < 0) {
+        } else if (wet && (leg.still -= dt) < 0) {
           // Nobody stands quite still, and water tells on them.
-          foot.still = .7+Math.random()*1.6
+          leg.still = .7+Math.random()*1.6
           push(x,z,.1,.35+.35*Math.random())
-        } else if (!wet && foot.wet) {
-          push(at.x,at.z,.13,-1.3)
-          foot.drips = .6+9*Math.min(.25,foot.deep)
+        } else if (!wet && was) {
+          push(x-going.x*dt,z-going.z*dt,.13,-1.3)
+          leg.drips = .6+9*Math.min(.25,was)
         }
-        foot.deep = deep
-        if (foot.drips > 0 && !wet && (foot.drips -= dt) > 0 && Math.random() < dt*20*Math.min(1,foot.drips)) splash.drip(x,sole+.05,z,1)
-        foot.quick = Math.max(moving,(foot.quick || 0)*.8)
-        foot.wet = wet
-        at.copy(position)
+        leg.deep = wet ? deep : 0
+        if (leg.drips > 0 && !wet && (leg.drips -= dt) > 0 && Math.random() < dt*20*Math.min(1,leg.drips)) splash.drip(x,sole+.05,z,1)
       }
       splash.update(dt,push)
       for (const [stone,state] of rolling) {
