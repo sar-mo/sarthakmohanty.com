@@ -37,16 +37,14 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
     birds().part(30)
     // His nose only comes up to the rim.
     intent.crane = .45
-    intent.frame = {at:new THREE.Vector3(), close:2.3, share:.72}
-    framed(at)
+    // Halfway between his face and the nest.
+    intent.frame = {at:new THREE.Vector3(at.x,at.y-.2,at.z), close:2.3, share:.72}
     intent.face = towards(at)
     intent.height = -.14
     yield* rest(.35)
     yield* ease(.6,k => { intent.height = -.14+.38*k; intent.neck = .3*k; intent.shift = .12*k })
     return true
   }
-  // Halfway between his face and the nest.
-  const framed = at => intent.frame.at.set(at.x,at.y-.2,at.z)
 
   return {
     // An egg. It moved. It moved again.
@@ -242,7 +240,7 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
     yield* until(() => young.aboard,2.4)
     if (!young.aboard) return
     // Closer: there is not much of it.
-    if (intent.frame) intent.frame.close = 2.7
+    intent.frame.close = 2.7
     intent.still = true
     intent.height = -.2
     intent.eye = 1.9

@@ -43,9 +43,9 @@ export function snore(scene) {
         letter.from.y += .62
       }
       right.setFromMatrixColumn(camera.matrixWorld,0)
-      for (const {sprite,from,way,...letter} of letters) {
-        if (letter.age >= lasts) { sprite.visible = false; continue }
-        const t = letter.age/lasts
+      for (const {sprite,from,way,age} of letters) {
+        if (age >= lasts) { sprite.visible = false; continue }
+        const t = age/lasts
         sprite.visible = true
         sprite.position.copy(from).addScaledVector(right,.25+.75*t+way*.07*Math.sin(t*7))
         sprite.position.y += 1.35*t

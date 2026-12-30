@@ -134,7 +134,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
           }
         }
         intent.goal = null
-        if (fly.guide) fly.guide = null
+        fly.guide = null
         // Now. Down, and up at it with a foot out, and it is not there any more.
         const near = flat(fly.position,player) < 3.4
         intent.neck = 0

@@ -44,8 +44,7 @@ export function oak({above, beneath, blink, body, either, free, intent, jolt, no
         intent.fuss = true
         // After rain it is not only leaves that come down.
         const full = weather.crown > .12, under = new THREE.Vector3()
-        const knocks = 2
-        for (let i = 0; i < knocks; i++) {
+        for (let i = 0; i < 2; i++) {
           intent.pitch = -.22
           intent.height = -.16
           intent.shift = -.3

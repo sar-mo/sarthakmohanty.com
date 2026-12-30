@@ -42,7 +42,7 @@ export function driving({player, facing, move, obstacles, overhead, edge, sparks
     if (blocked) return drive.lerp(sample.copy(direction).multiplyScalar(limit),1-Math.exp(-9*dt))
     const want = Math.atan2(direction.x,direction.z)
     let course = run > .6 ? Math.atan2(drive.x,drive.z) : want
-    const off = Math.atan2(Math.sin(want-course),Math.cos(want-course))
+    const off = wrap(want-course)
     if (Math.abs(off) > 2.3) run = Math.max(.59,run-34*dt)
     else {
       course += clamp(off*12,-9.5,9.5)*dt
@@ -153,8 +153,8 @@ export function driving({player, facing, move, obstacles, overhead, edge, sparks
       const pace = drive.length()
       if (pace > .02) move(player,sample.copy(drive).divideScalar(pace),pace*dt)
     },
-    /* Weight: quick off the mark, a short slide to a stop, curves for corners. */
-    /* `facing` is where he is looking and `up` how far up, if somebody looks along. His body comes round to it, or
+    /* Weight: quick off the mark, a short slide to a stop, curves for corners.
+       `facing` is where he is looking and `up` how far up, if somebody looks along. His body comes round to it, or
        they would be looking at his back. */
     update(dt, time, {driven, steering, direction, running, water, mind, facing, up}) {
       stun = Math.max(0,stun-dt)
