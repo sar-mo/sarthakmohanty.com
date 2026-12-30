@@ -1,43 +1,16 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { mirrored, patterned, sheer } from './spider.js'
+import { gem, joined, mirrored, patterned, rod, sheer } from './pieces.js'
+
+const {clamp, smoothstep} = THREE.MathUtils
 
 /*
  * What the smallest animals are made of. All of them face -z. They are mostly seen as a few
  * pixels, but somebody may take a picture of one, so everything is there that tells what it is.
  */
-const gem = (x, y, z, detail = 1) => new THREE.OctahedronGeometry(1,detail).scale(x,y,z)
 const both = make => [-1,1].flatMap(make)
-/* Several pieces as one, each with a colour, or a colour for each of its faces. */
-export function joined(parts) {
-  return mergeGeometries(parts.map(([geometry,tone]) => {
-    const piece = patterned(geometry,typeof tone === 'function' ? tone : () => tone)
-    piece.deleteAttribute('uv')
-    return piece
-  }))
-}
-/* A three-sided rod through some points, for legs and feelers. */
-export function rod(points, wide) {
-  const at = points.map(p => new THREE.Vector3(...p)), rings = [], list = []
-  const way = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3()
-  at.forEach((p,i) => {
-    way.subVectors(at[Math.min(i+1,at.length-1)],at[Math.max(i-1,0)]).normalize()
-    a.set(Math.abs(way.y) > .9 ? 1 : 0,Math.abs(way.y) > .9 ? 0 : 1,0).cross(way).normalize()
-    b.crossVectors(way,a)
-    rings.push([0,1,2].map(k => p.clone().addScaledVector(a,Math.cos(k*2.094)*wide[i]).addScaledVector(b,Math.sin(k*2.094)*wide[i])))
-  })
-  for (let i = 1; i < rings.length; i++) for (let k = 0; k < 3; k++) {
-    const [p,q] = [rings[i-1],rings[i]], n = (k+1)%3
-    for (const v of [p[k],p[n],q[k],p[n],q[n],q[k]]) list.push(...v)
-  }
-  const shape = new THREE.BufferGeometry()
-  shape.setAttribute('position',new THREE.Float32BufferAttribute(list,3))
-  shape.computeVertexNormals()
-  return shape
-}
 const outline = points => new THREE.ShapeGeometry(new THREE.Shape(points.map(([x,z]) => new THREE.Vector2(x,-z)))).rotateX(-Math.PI/2)
 /* A pair of wings lying out to the sides: the clear part, and the veins that hold it up. */
-export function wings(edge, veins, wide, dark, mark) {
+function wings(edge, veins, wide, dark, mark) {
   const clear = joined([[outline(edge),'#ffffff']]), ribs = veins.map(line => [rod(line.map(([x,z]) => [x,.001,z]),line.map((_,i) => wide*(1-.6*i/(line.length-1)))),dark])
   if (mark) ribs.push([sheer(outline(mark)).translate(0,.003,0),dark])
   const frame = joined(ribs)
@@ -186,4 +159,31 @@ export function dragonflyShapes() {
   return {body, head, neck:[0,.033,-.1],
     fore:wings([[0,-.008],[.05,-.022],[.16,-.026],[.212,-.014],[.22,.002],[.19,.018],[.1,.022],[.03,.014]],[[[0,-.008],[.05,-.022],[.16,-.026],[.216,-.008]],[[0,0],[.1,-.006],[.2,.006]]],wide,dark,[[.17,-.025],[.2,-.017],[.198,-.008],[.169,-.015]]),
     hind:wings([[0,-.006],[.05,-.016],[.15,-.014],[.2,.002],[.202,.018],[.16,.038],[.08,.05],[.025,.04]],[[[0,-.006],[.05,-.016],[.15,-.014],[.202,.008]],[[0,.004],[.09,.014],[.17,.026]]],wide,dark,[[.155,-.013],[.186,-.003],[.183,.006],[.153,-.003]])}
+}
+
+/* An orb-weaver, its back toward +y. A limb is one long, to be made as long as it should be. */
+export function weaverShapes() {
+  const belly = new THREE.SphereGeometry(1,9,7)
+  const at = belly.attributes.position
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), y = at.getY(i), z = at.getZ(i)
+    // Broad shoulders in front, drawn to a point at the spinnerets.
+    const wide = (.056+.012*smoothstep(-z,-.6,.6))*(1-.32*smoothstep(z,.25,1))
+    at.setXYZ(i,x*wide,y*.046+.006*(1-z*z),z*.066)
+  }
+  const abdomen = patterned(belly,(x,y,z) => {
+    if (y < -.008) return '#4a3226'
+    const side = Math.abs(x)
+    // A pale leaf shape down the middle, with a dark scalloped border.
+    if (side < .014+.012*Math.max(0,Math.sin(z*95+.5)) && y > .02) return '#fbeecb'
+    if (side > .036 || Math.sin(z*95+2.4) > .8) return '#6a3a22'
+    return '#d8862c'
+  })
+  const chest = patterned(new THREE.SphereGeometry(1,7,5).scale(.036,.026,.048),(x,y,z) => Math.abs(x) < .012 && z > -.02 ? '#d9b98a' : '#8a5a38')
+  const limb = (thick,thin,bands) => patterned(new THREE.CylinderGeometry(thin,thick,1,4,bands.length).rotateX(-Math.PI/2).translate(0,0,-.5),
+    (x,y,z) => bands[clamp(Math.floor(-z*bands.length),0,bands.length-1)])
+  return {abdomen, chest,
+    thigh:limb(.0135,.012,['#a8672f','#a8672f','#6e4326']),
+    shin:limb(.012,.006,['#c08a4c','#a8672f','#6e4326']),
+    palp:limb(.008,.006,['#c99a5c','#5a3723'])}
 }

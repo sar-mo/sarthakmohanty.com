@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from '../world/terrain.js'
 import { veiling } from '../drawing/stencil.js'
 import { picture } from '../drawing/picture.js'
 import { webSpan } from '../plants/plot.js'
+import { gem, mirrored, patterned, sheer } from './pieces.js'
+import { weaverShapes } from './tinyshapes.js'
 import { silkNodes } from '../nodes/spider.js'
 
 const {clamp, smoothstep, lerp} = THREE.MathUtils
@@ -20,57 +21,9 @@ const tail = coil+radii*turns, spare = tail+1, spares = 44, knots = spare+spares
 const FRAME = 0, RADIUS = 1, COLLAR = 2, SPIRAL = 3
 const beads = 14
 
-/* Colour a shape one face at a time, by where the face is. */
-export function patterned(geometry, tone) {
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry
-  const at = flat.attributes.position, list = new Float32Array(at.count*3), color = new THREE.Color()
-  for (let i = 0; i < at.count; i += 3) {
-    const mid = axis => (at.array[i*3+axis]+at.array[i*3+3+axis]+at.array[i*3+6+axis])/3
-    color.set(tone(mid(0),mid(1),mid(2)))
-    for (let k = 0; k < 3; k++) color.toArray(list,(i+k)*3)
-  }
-  flat.setAttribute('color',new THREE.BufferAttribute(list,3))
-  flat.computeVertexNormals()
-  return flat
-}
-
-/* The other wing of a pair: the same shape turned over, for the left side. */
-export function mirrored(geometry) {
-  const other = geometry.clone().scale(-1,1,1)
-  for (const {array} of Object.values(other.attributes)) for (let i = 0; i < array.length; i += 9) for (let k = 3; k < 6; k++) {
-    const kept = array[i+k]
-    array[i+k] = array[i+k+3]
-    array[i+k+3] = kept
-  }
-  return other
-}
-/* Something thin, seen from both sides. */
-export const sheer = geometry => mergeGeometries([geometry,mirrored(geometry).scale(-1,1,1)])
-
 /* An orb-weaver, nose toward -z and its back toward +y. */
 function weaver(zoo) {
-  const belly = new THREE.SphereGeometry(1,9,7)
-  const at = belly.attributes.position
-  for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i), y = at.getY(i), z = at.getZ(i)
-    // Broad shoulders in front, drawn to a point at the spinnerets.
-    const wide = (.056+.012*smoothstep(-z,-.6,.6))*(1-.32*smoothstep(z,.25,1))
-    at.setXYZ(i,x*wide,y*.046+.006*(1-z*z),z*.066)
-  }
-  const abdomen = patterned(belly,(x,y,z) => {
-    if (y < -.008) return '#4a3226'
-    const side = Math.abs(x)
-    // A pale leaf shape down the middle, with a dark scalloped border.
-    if (side < .014+.012*Math.max(0,Math.sin(z*95+.5)) && y > .02) return '#fbeecb'
-    if (side > .036 || Math.sin(z*95+2.4) > .8) return '#6a3a22'
-    return '#d8862c'
-  })
-  const chest = patterned(new THREE.SphereGeometry(1,7,5).scale(.036,.026,.048),(x,y,z) => Math.abs(x) < .012 && z > -.02 ? '#d9b98a' : '#8a5a38')
-  const limb = (thick,thin,bands) => patterned(new THREE.CylinderGeometry(thin,thick,1,4,bands.length).rotateX(-Math.PI/2).translate(0,0,-.5),
-    (x,y,z) => bands[clamp(Math.floor(-z*bands.length),0,bands.length-1)])
-  const thigh = limb(.0135,.012,['#a8672f','#a8672f','#6e4326'])
-  const shin = limb(.012,.006,['#c08a4c','#a8672f','#6e4326'])
-  const palp = limb(.008,.006,['#c99a5c','#5a3723'])
+  const {abdomen, chest, thigh, shin, palp} = weaverShapes()
   const root = new THREE.Group(), body = new THREE.Group()
   root.add(body)
   const back = zoo.part(abdomen), front = zoo.part(chest)
@@ -97,7 +50,6 @@ function weaver(zoo) {
   zoo.add(root)
   return {root, body, back, palps, legs}
 }
-
 
 /*
  * The web is a net of small weights and threads that only ever pull, so sagging
@@ -536,7 +488,6 @@ export function spider(world) {
   // --- what flies in ---
   const wing = sheer(patterned(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([0,0,-.012, .062,.004,.02, .03,.002,.05],3)),() => '#c9ccd2'))
   const wings = [wing,mirrored(wing)]
-  const gem = (x,y,z) => new THREE.OctahedronGeometry(1,1).scale(x,y,z)
   const blade = new THREE.BufferGeometry()
   blade.setAttribute('position',new THREE.Float32BufferAttribute([0,0,-.08, .042,.01,0, 0,-.006,.02, 0,0,-.08, 0,-.006,.02, -.042,.01,0, .042,.01,0, 0,.004,.085, 0,-.006,.02, -.042,.01,0, 0,-.006,.02, 0,.004,.085],3))
   const guest = (() => {

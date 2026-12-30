@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
-import { joined, rod } from './tinyshapes.js'
+import { gem, joined, rod } from './pieces.js'
 import { glowing, solid } from '../drawing/stencil.js'
 import { flyNodes, haloNodes } from '../nodes/fireflies.js'
 
@@ -10,7 +10,6 @@ const smooth = THREE.MathUtils.smoothstep
 
 // The last rings of its tail, which are the lamp. It hangs a little below the rest, clear of it.
 // It shines from inside: brightest in the middle of each ring and from below, dim at the seams.
-const gem = (x, y, z, detail = 1) => new THREE.OctahedronGeometry(1,detail).scale(x,y,z)
 const rings = [[.027,.023,.0175,.031],[.0245,.0215,.0165,.057],[.0175,.0155,.0175,.082]]
 const lamp = joined(rings.map(([x,y,z,at],i) => [gem(x,y,z).translate(0,-.016+at*.05,at),(px,py,pz) => {
   const seam = Math.abs(pz-at)/z, low = (-.016+at*.05-py)/y
