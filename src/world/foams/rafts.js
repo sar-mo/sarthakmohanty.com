@@ -161,7 +161,7 @@ function afloat({renderer, scene, sky, sea, shore, brook, sparks, coarse}) {
     if (v > -.25) want += .32*smooth(over,.9,.06)
     one.dx += (want*one.own+.05*Math.sin(time*.4+one.z*1.9)-one.dx)*(1-Math.exp(-dt*7))
     one.dz += (.07*Math.sin(one.x*2.3+time*.37)+.05*Math.sin(one.x*4.7-one.z)-one.dz)*(1-Math.exp(-dt*3))
-    if (surge.awake) { sea.flow(one.x,one.z,shove); one.dx += shove.x*dt*5; one.dz += shove.z*dt*5 }
+    if (surge.awake) { surge.flow(one.x,one.z,shove); one.dx += shove.x*dt*5; one.dz += shove.z*dt*5 }
     // His legs, and the rocks.
     for (const {x,z,r} of inWay) {
       const dz = one.z-z, near = r+one.size*.6
