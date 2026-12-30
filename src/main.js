@@ -345,7 +345,8 @@ function frame(now) {
   flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 ? null : mind.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
   blow(dt)
   strokes.update(dt,time,focus,gusts)
-  if (robot.pacing > 1.5) for (const foot of feet()) stones.disturb(foot,.38,robot.going.x/robot.pacing,robot.going.z/robot.pacing,3)
+  // Slowly he steps over them. Backing away from his pile, he would have it down again.
+  if (robot.pacing > 2) for (const foot of feet()) stones.disturb(foot,.38,robot.going.x/robot.pacing,robot.going.z/robot.pacing,.36*robot.pacing)
   stones.update(dt)
   if (gusts.blowing && stones.placed() > 3 && gusts.at(stones.pile) > .8 && Math.random() < dt*.5) stones.topple()
   clocks.update(dt,time,feet(),robot.going,gusts)
