@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { grown } from './zoo.js'
 
 /*
  * The clear part of small wings, all of them in one draw. A pane is hung on somebody's
@@ -42,7 +43,7 @@ export function gauze(scene, most = 40, vertices = 600) {
         const on = root.visible && joint.visible && Math.abs(root.position.x-focus.x) < reach && Math.abs(root.position.z-focus.z) < reach*1.7
         if (mesh.getVisibleAt(id) !== on) mesh.setVisibleAt(id,on)
         if (!on) continue
-        mesh.setMatrixAt(id,pane.matrixWorld)
+        mesh.setMatrixAt(id,grown.of(pane,root.position))
         mesh.visible = true
       }
     }

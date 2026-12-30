@@ -1,12 +1,19 @@
 import * as THREE from 'three'
 import { solid } from '../drawing/stencil.js'
 
+/* How big the `late` ones are. When somebody is looking already, they grow where they are. */
+const little = new THREE.Matrix4()
+export const grown = {size:1, of({matrixWorld}, {x,y,z}) {
+  const s = this.size
+  return s === 1 ? matrixWorld : little.makeScale(s,s,s).setPosition(x*(1-s),y*(1-s),z*(1-s)).multiply(matrixWorld)
+}}
+
 /*
  * Every animal is made of a few small parts, and all the parts of all the
  * animals are drawn in one go. A part is an ordinary Object3D: hang it on a
  * group, move it, turn it, and it is drawn wherever it ends up.
  */
-export function menagerie(scene, {parts = 900, vertices = 66000, material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85,...solid})} = {}) {
+export function menagerie(scene, {late = false, parts = 900, vertices = 66000, material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85,...solid})} = {}) {
   const mesh = new THREE.BatchedMesh(parts,vertices,0,material)
   mesh.sortObjects = false
   mesh.perObjectFrustumCulled = false
@@ -78,7 +85,7 @@ export function menagerie(scene, {parts = 900, vertices = 66000, material = new 
         for (const node of nodes) {
           const on = seen && node.visible
           if (mesh.getVisibleAt(node.slot) !== on) mesh.setVisibleAt(node.slot,on)
-          if (on) mesh.setMatrixAt(node.slot,node.matrixWorld)
+          if (on) mesh.setMatrixAt(node.slot,late ? grown.of(node,root.position) : node.matrixWorld)
         }
         entry.shown = seen
       }

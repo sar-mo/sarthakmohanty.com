@@ -27,7 +27,7 @@ export function readying({renderer, scene, camera, post, portrait, aside}) {
   // for it. Drawn straight away, each shader would hold everything up in turn.
   async function build(...scenes) {
     renderer.setRenderTarget(post.frame)
-    const built = scenes.map(what => renderer.compileAsync(what,camera))
+    const built = scenes.map(what => renderer.compileAsync(what,camera,what === passes ? null : scene))
     renderer.setRenderTarget(null)
     // Whatever it has not built by then gets built when it is first drawn.
     await within(Promise.all(built),5).catch(() => {})
@@ -63,6 +63,8 @@ export function readying({renderer, scene, camera, post, portrait, aside}) {
   return {
     /* All that is in the scene by now. */
     build:focus => renderer.ahead ? within(renderer.ahead(() => { aside.render(renderer,0); rehearse(0,focus) }),10) : build(scene),
+    /* Something that joins it while somebody looks on already. */
+    more:build,
     /* All that is in the scene so far, and everything that is done to the picture. */
     async first(focus) {
       if (renderer.ahead) return this.build(focus)

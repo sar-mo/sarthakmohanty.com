@@ -64,7 +64,7 @@ export async function wildlife(world) {
   const {scene, burn, sky, trail} = world
   deal(3)
   world.flora = flora(scene,burn,sky,trail)
-  world.zoo = menagerie(scene)
+  world.zoo = menagerie(scene,{late:true})
   world.gauze = gauze(scene)
   const kinds = {}
   // Each kind has dice of its own, whatever else is loading in between.

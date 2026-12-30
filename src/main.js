@@ -3,12 +3,13 @@ import * as THREE from 'three'
 import { butterflies, pollen } from './animals/butterflies.js'
 import { fireflies } from './animals/fireflies.js'
 import { living } from './animals/life.js'
-import { menagerie } from './animals/zoo.js'
+import { grown, menagerie } from './animals/zoo.js'
 import { pace } from './drawing/pace.js'
 import { portraits } from './drawing/portrait.js'
 import { renderers } from './drawing/renderer.js'
 import { soften } from './shading/read.js'
 import { finish } from './drawing/post.js'
+import { arriving, persist } from './drawing/arriving.js'
 import { readying, finished, within } from './drawing/ready.js'
 import { inside } from './drawing/inside.js'
 import { shadowType } from './drawing/shadows.js'
@@ -263,10 +264,14 @@ const panel = panels({eyes, prepare:() => { if (shown > 3) eyes.prepare().catch(
   arrive() { walk?.settle(); mind?.settle(); watcher.settle(player,height(player.x,player.z)) }})
 
 // The animals and the taller plants. Fetched while the ground is being laid.
-const fetched = import('./wildlife.js')
-fetched.catch(() => {})
+const fetched = persist(() => import('./wildlife.js'))
+// Whether the world has gone ahead without them, or they are being made.
+let alone = false, making = false
 async function populate() {
   const {wildlife} = await fetched
+  // Whoever is here before them sees them come out of the ground, once all of it is ready.
+  if (alone) coming = arriving(scene,renderer,ready.more)
+  making = true
   const made = await wildlife({
     loaded:much => door.loaded('animals',much), scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock, rocks,
     wind:gusts, detail:() => keepUp.level, say:listen, view, obstacles,
@@ -279,6 +284,7 @@ async function populate() {
   obstacles.push(...solid)
   mind.meet(made.world,solid)
   wild = made
+  coming?.begin()
 }
 
 // His feet are behind whoever looks out of him. What he pushes along in front of him is not:
@@ -297,7 +303,7 @@ function stir(dt) {
 }
 
 let time = 0, last = performance.now()
-let driven = false, dark = null, hummed = false, shown = 0, drawn = null
+let driven = false, dark = null, hummed = false, shown = 0, drawn = null, coming = null
 const lens = new THREE.Vector3(), ahead = new THREE.Vector3()
 // Where in the window his eye is, and how wide.
 function eyeAt() {
@@ -311,7 +317,8 @@ function eyeAt() {
   return {...eye, across:{x:side.x-eye.x, y:side.y-eye.y}, down:{x:low.x-eye.x, y:low.y-eye.y}}
 }
 // How long the shore has been waiting for its turn.
-const draw = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, dim:eyes.drowsy})
+const picture = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, dim:eyes.drowsy})
+const draw = () => coming ? coming.draw(picture) : picture()
 let ebb = 0
 // The whole coast near him, and whether any of it is in front of his eyes.
 const strand = new THREE.Box3(), inFront = new THREE.Frustum(), through = new THREE.Matrix4()
@@ -382,6 +389,7 @@ function frame(now) {
   bendFlowers(dt)
   const wide = eyes.on ? 60 : camera.right/Math.min(1,glance.zoom)*1.1+3
   loose.update(focus,wide)
+  grown.size = coming?.size ?? 1
   wild?.update(dt,time,focus,wide,eyes.on ? 45 : 0)
   dust.update(dt)
 
@@ -453,6 +461,7 @@ function frame(now) {
   }
   foam.brook(renderer,dt,focus,eyes.on ? 16 : camera.right/Math.min(1,glance.zoom)+3)
   spots.update(dt)
+  if (coming?.rise(dt)) coming = null
   draw()
   eyes.over(dt,{time, asleep:!!mind?.asleep, light:1-.6*light.night})
   drawn?.()
@@ -495,4 +504,10 @@ const painting = setInterval(() => {
   if (all?.length) door.loaded('paint',.7*all.filter(program => program.isReady()).length/all.length)
 },100)
 const peopled = Promise.all([arrival,laid]).then(populate).catch(error => console.error(error))
-Promise.all([built,arrival.then(() => within(peopled,12))]).then(() => ready.build(focus)).then(() => { clearInterval(painting); door.loaded('paint'); deal(2); renderer.setAnimationLoop(frame) })
+// Those who are all but there are waited for.
+const wait = async () => {
+  await within(peopled,12)
+  if (making) await within(peopled,8)
+  else alone = true
+}
+Promise.all([built,arrival.then(wait)]).then(() => ready.build(focus)).then(() => { clearInterval(painting); door.loaded('paint'); deal(2); renderer.setAnimationLoop(frame) })
