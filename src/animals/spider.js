@@ -311,17 +311,17 @@ export function spider(world) {
       if (bead.hang > bead.life || bead.size > .038) shed(bead)
     }
   }
+  // What hangs in the web weighs on it: drops, and whoever is caught.
+  const heavy = {beetle:14,leaf:5,fly:4}
   function condense(dt) {
     const dawn = life.now.dawn, rain = life.weather.rain.value
     const most = Math.max(clamp((dawn-.12)*1.5,0,1),clamp(rain*1.2,0,1))
     // It gathers slowly, and goes a little at a time once the sun is up.
     for (let i = 0; i < total; i++) dewy[i] = settled ? held[i] ? dewy[i]+clamp(most-dewy[i],-dt*.03,dt*(rain > .1 ? .05 : .006)) : 0 : most*between(.75,1.05)
     settled = true
-    for (let i = 4; i < tail; i++) if (i !== guest.knot) load[i] = 0
-    for (let i = 0; i < total; i++) if (held[i]) {
-      if (A[i] !== guest.knot) load[A[i]] += dewy[i]*.16
-      if (B[i] !== guest.knot) load[B[i]] += dewy[i]*.16
-    }
+    load.fill(0)
+    for (let i = 0; i < total; i++) if (held[i]) { load[A[i]] += dewy[i]*.16; load[B[i]] += dewy[i]*.16 }
+    if (guest.phase === 'stuck' || guest.phase === 'stored') load[guest.knot] += heavy[guest.kind]
     for (const bead of drops) if (bead.on) load[bead.t < .5 ? A[bead.i] : B[bead.i]] += bead.size*25
     if (most > .25 && Math.random() < dt*(.6+rain*4)) {
       const bead = drops.find(bead => !bead.on), i = Math.floor(Math.random()*total)
@@ -524,12 +524,7 @@ export function spider(world) {
     guest.velocity.set(0,0,0)
     guest.root.visible = true
   }
-  function release() {
-    if (guest.knot >= 0) load[guest.knot] = 0
-    guest.knot = -1
-  }
   function letFall() {
-    release()
     guest.phase = 'falling'
     guest.timer = 0
     guest.velocity.set(between(-.1,.1),0,.15)
@@ -559,7 +554,6 @@ export function spider(world) {
         // The net takes up its speed, gives, and holds.
         g.phase = 'stuck'
         g.timer = 0
-        load[g.knot] = {beetle:14,leaf:5,fly:4}[g.kind]
         jolt(g.knot,g.velocity.x*.022,g.velocity.y*.022,g.velocity.z*.022)
         rattle(g.kind === 'fly' ? .12 : .4)
         g.until = g.kind === 'beetle' ? between(3.5,6) : 99
@@ -578,7 +572,7 @@ export function spider(world) {
       g.velocity.lerp(push.multiplyScalar(1.5),1-Math.exp(-3*dt))
       g.at.addScaledVector(g.velocity,dt)
       g.root.rotation.set(0,Math.atan2(-g.velocity.x,-g.velocity.z),0)
-      if (g.timer > 11) { g.phase = 'away'; g.root.visible = false; release() }
+      if (g.timer > 11) { g.phase = 'away'; g.root.visible = false }
     } else if (g.phase === 'falling') {
       const ground = height(g.at.x,g.at.z)+.03
       if (g.at.y > ground) {
@@ -597,7 +591,6 @@ export function spider(world) {
       g.root.rotation.set(Math.PI/2+.4,.3+.25*Math.sin(time*9)*(1-g.wrapped)+g.wrapped*50,0)
       if (g.phase === 'stuck' && g.timer > g.until) {
         tear(g.at,.42)
-        release()
         g.phase = 'free'
         g.timer = 0
       }
@@ -705,7 +698,7 @@ export function spider(world) {
       if (guest.wrapped < 1) return
       // Hungry, it eats now. If not, the parcel hangs there for later.
       if (mood.hunger < .3) { guest.phase = 'stored'; setOff('home') }
-      else { release(); guest.phase = 'carried'; setOff('carry') }
+      else { guest.phase = 'carried'; setOff('carry') }
     } else if (state === 'carry') {
       if (walk(dt,...heart,.3)) { setOff('eat'); guest.phase = 'eaten'; guest.timer = 0; wantFacing = -Math.PI/2 }
     } else if (state === 'eat') {
@@ -725,7 +718,7 @@ export function spider(world) {
       resting = 0
     } else if (guest.phase === 'stored' && mood.hunger > .5) {
       const n = guest.knot
-      if (walk(dt,plan[n*2],plan[n*2+1]+.06,.4)) { release(); guest.phase = 'carried'; setOff('carry') }
+      if (walk(dt,plan[n*2],plan[n*2+1]+.06,.4)) { guest.phase = 'carried'; setOff('carry') }
     } else if (life.now.night > .6 && (renewal -= dt) < 0) {
       // Every night, whole or not, it takes in the old web and makes another.
       renewal = 1500
