@@ -53,13 +53,13 @@ export function driving({player, facing, move, obstacles, overhead = [], edge, s
     drive.set(Math.sin(course)*run,0,Math.cos(course)*run)
   }
   /* Seen from inside, everything goes by twice as fast. Sideways and backwards he picks his way,
-     and hills and water are felt. */
+     and hills are felt. */
   function pace(direction, facing, running) {
     const l = direction.length() || 1, x = direction.x/l, z = direction.z/l
     const ahead = -(x*Math.sin(facing)+z*Math.cos(facing))
     const climb = (height(player.x+x*.7,player.z+z*.7)-height(player.x-x*.3,player.z-z*.3))
     return (running ? 6.6 : 3.7)*(ahead > 0 ? .82+.18*ahead : .82+.22*ahead)
-      *(1-clamp(climb*.75,-.1,.42))*(1-.6*smoothstep(depthAt(player.x,player.z),.03,.6))
+      *(1-clamp(climb*.75,-.1,.42))
   }
   /* How much room there is round a spot this high up. Below nothing, something is in the way. */
   function room(x, z, y, normal, lists = about) {
@@ -162,7 +162,7 @@ export function driving({player, facing, move, obstacles, overhead = [], edge, s
         // Gets up first if it was lying down.
         const upright = smoothstep(mind.pose.height,-.75,-.2)
         const inside = facing !== null
-        steer(dt,steering && direction,(inside ? pace(direction,facing,running) : running ? 9 : 6.2)*(1-Math.min(1,stun*5))*(1-.6*smoothstep(water,.03,.95))*upright,inside ? .72 : 1)
+        steer(dt,steering && direction,(inside ? pace(direction,facing,running) : running ? 9 : 6.2)*(1-Math.min(1,stun*5))*(1-.6*smoothstep(Math.max(water,depthAt(player.x,player.z)),.03,.95))*upright,inside ? .72 : 1)
         const speed = drive.length()
         let pressed = 0
         butted = null
