@@ -90,15 +90,8 @@ export function water(sky, sparks, stones) {
   }
 
   const shade = light => sky.direct.value.clone().multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(light)
-  function drops(x, z, amount, out, up) {
-    const y = surface(x,z)+.03
-    for (let i = 0; i < amount; i++) {
-      const angle = Math.random()*Math.PI*2
-      const pace = out*(.35+.65*Math.random())
-      sparks.droplet(x+Math.cos(angle)*.1,y,z+Math.sin(angle)*.1,Math.cos(angle)*pace,up*(.4+.6*Math.random()),Math.sin(angle)*pace,shade(.85+.3*Math.random()))
-    }
-  }
   const splash = splashing(sparks,shade)
+  const drops = (x, z, amount, out, up) => splash.burst(x,surface(x,z)+.03,z,amount,out,up)
   sparks.landed = (x,z) => { if (inside(x,z,1)) push(x,z,.07,.4) }
 
   return {

@@ -26,6 +26,13 @@ export function splashing(sparks, shade) {
       if (force > .55) for (let i = 0; i < 2; i++) sparks.steam(x+between(-.2,.2),y+between(.05,.25),z+between(-.2,.2),shade(1.15),between(.1,.2))
       if (depth > .13 && force > .5) jets.push({x:x+dx/pace*.08,y,z:z+dz/pace*.08,wait:between(.1,.17),force:force*wild})
     },
+    /* A handful of it, up and out all round. */
+    burst(x, y, z, amount, out, up) {
+      for (let i = 0; i < amount; i++) {
+        const a = Math.random()*Math.PI*2, pace = out*between(.35,1)
+        sparks.droplet(x+Math.cos(a)*.1,y,z+Math.sin(a)*.1,Math.cos(a)*pace,up*between(.4,1),Math.sin(a)*pace,shade(between(.85,1.15)))
+      }
+    },
     /* A foot coming out again, and what runs off it. */
     drip(x, y, z, much) {
       for (let i = 0; i < much; i++) sparks.droplet(x+between(-.12,.12),y+between(-.05,.1),z+between(-.12,.12),between(-.25,.25),between(-.1,.5),between(-.25,.25),shade(between(.9,1.3)),.8,between(.025,.045))

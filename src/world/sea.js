@@ -140,14 +140,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
   // Never the same waves to begin with.
   let time = 40+Math.random()*600
   combers.follow(time)
-  function drops(x, z, amount, out, up, dx = 0, dz = 0) {
-    const y = height(x,z)+Math.max(.03,water(x,z,time))
-    for (let i = 0; i < amount; i++) {
-      const angle = Math.random()*Math.PI*2, pace = out*between(.35,1)
-      sparks.droplet(x+Math.cos(angle)*.1,y,z+Math.sin(angle)*.1,Math.cos(angle)*pace+dx,up*between(.4,1),Math.sin(angle)*pace+dz,shade(between(.85,1.15)))
-    }
-  }
   const splash = splashing(sparks,shade)
+  const drops = (x, z, amount, out, up) => splash.burst(x,height(x,z)+Math.max(.03,water(x,z,time)),z,amount,out,up)
   const landed = sparks.landed
   sparks.landed = (x,z) => { landed?.(x,z); if (water(x,z,time) > .01) shore.push(x,z,.09,.5) }
   // Which of his feet were in it a moment ago. Coming out they drip.
