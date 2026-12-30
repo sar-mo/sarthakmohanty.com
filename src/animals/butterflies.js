@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { nearing } from '../plants/near.js'
 import { height } from '../world/terrain.js'
 import { roomAt } from '../world/solids.js'
+import { mirrored } from './pieces.js'
 import { menagerie } from './zoo.js'
 import { wingNodes } from '../nodes/butterflies.js'
 
@@ -38,11 +39,6 @@ const fore = wing([[0,.02],[.09,.22],[.23,.335],[.325,.33],[.345,.25],[.3,.14],[
 const hind = wing([[0,.01],[.2,.02],[.275,-.04],[.28,-.13],[.225,-.225],[.14,-.27],[.07,-.19],[0,-.05]],[2,3,4,5])
 const flecks = faces([...fleck(.285,.285,.017),...fleck(.29,.235,.014),...fleck(.165,.17,.026),...fleck(.2,-.12,.024),...fleck(.13,-.165,.018)])
 // The left side is drawn, not scaled over, so that its faces point the right way.
-const mirrored = shape => {
-  const other = shape.clone().scale(-1,1,1), {array} = other.attributes.position
-  for (let i = 0; i < array.length; i += 9) for (let k = 3; k < 6; k++) [array[i+k],array[i+k+3]] = [array[i+k+3],array[i+k]]
-  return other
-}
 const sides = [[fore,hind,flecks],[fore,hind,flecks].map(mirrored)]
 // A long tail, a stout chest, a head, and two feelers with a knob at the end.
 const body = mergeGeometries([
