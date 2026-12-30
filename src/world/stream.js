@@ -37,7 +37,7 @@ export function stream(scene, sky, clock, stones, sparks) {
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor
   }
-  const uniforms = {...sky,...foam.uniforms,clock,bores:{value:bores},wakeMap:{value:wakes([...stones,...steps])},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)}
+  const uniforms = {...sky,...foam.uniforms,clock,bores:{value:bores},wakeMap:{value:wakes([...stones,...steps])}}
   const mesh = new THREE.Mesh(geometry,foam.wears(brookMaterial(laid,uniforms,scene)))
   scene.add(mesh)
 

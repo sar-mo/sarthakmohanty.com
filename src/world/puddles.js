@@ -19,6 +19,6 @@ export function puddleTops(scene, sky, burn, etched) {
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor
   }
-  const mesh = new THREE.Mesh(shape,pooledMaterial(laid,{...sky,...burn.uniforms,...etched,...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)},scene))
+  const mesh = new THREE.Mesh(shape,pooledMaterial(laid,{...sky,...burn.uniforms,...etched},scene))
   scene.add(mesh)
 }

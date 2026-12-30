@@ -82,8 +82,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
   let seed = 9091
   const swell = ocean(() => (seed = seed*16807%2147483647)/2147483647)
   const uniforms = {
-    ...sky, ...shore.uniforms, ...swell.uniforms, ...foam.uniforms,
-    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)
+    ...sky, ...shore.uniforms, ...swell.uniforms, ...foam.uniforms
   }
   const laid = {
     transparent:true,

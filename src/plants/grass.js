@@ -63,7 +63,6 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
 
   const uniforms = {
     ...burn.uniforms, ...sky, ...near,
-    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     density:{value:1}, sparse:{value:0}, time:{value:0}, trailMap:{value:trail.map}, wearMap:{value:trail.wear}
   }
   // The fine ones are slender, for in between.

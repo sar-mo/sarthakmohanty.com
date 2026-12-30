@@ -39,7 +39,7 @@ function afloat({renderer, scene, sky, sea, shore, brook, sparks, coarse}) {
   shape.setAttribute('lies',lies)
   shape.setAttribute('looks',looks)
   shape.instanceCount = 0
-  const mesh = new THREE.Mesh(shape,patMaterial({...sky,...shore.uniforms,...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)},scene))
+  const mesh = new THREE.Mesh(shape,patMaterial({...sky,...shore.uniforms},scene))
   mesh.frustumCulled = false
   mesh.renderOrder = 1
   scene.add(mesh)
