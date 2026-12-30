@@ -53,7 +53,7 @@ export function cable(robot, head) {
     last.copy(plug)
     if (!placed) { push.set(0,0,0); placed = true }
     const h = Math.min(dt,.02)
-    speed.addScaledVector(sway,-190*h).addScaledVector(push,-1.5*h*8).multiplyScalar(Math.exp(-9*h))
+    speed.addScaledVector(sway,-190*h).addScaledVector(push,-12*h).multiplyScalar(Math.exp(-9*h))
     sway.addScaledVector(speed,h).clampLength(0,.09)
 
     const reach = root.distanceTo(plug)
