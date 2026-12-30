@@ -26,7 +26,7 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const over = s.add(edge).toVar(), move = edge.sub(before).div(max(dt,.001)).toVar()
     const covered = over.greaterThan(0).toVar()
     // What goes over tumbles ahead of the wave in round lobes, further the nearer the beach.
-    const lobes = tongues(z.mul(1.15).add(mul(.35,sin(seaTime.mul(.8).add(z.mul(.8)))))).oneMinus(), fallen = smoothstep(4.6,1.4,s).toVar()
+    const lobes = tongues(z.mul(1.15).add(mul(.35,sin(seaTime.mul(.8).add(z.mul(.8)))))).oneMinus(), fallen = sub(1,smoothstep(1.4,4.6,s))
     const wave = wavesAt(s.add(lobes.mul(fallen).mul(.5)),place,seaTime).toVar()
     // Where a wave from a shot meets one from the sea the two heights add up,
     // and together they can go over where neither would alone.
@@ -79,7 +79,7 @@ function remembering(slots, {strip, cell, wide, tall}) {
     foam.assign(max(foam,broken.mul(mix(.5,1,patchy)).mul(select(covered,1,0))))
     // The tallest part of a crest goes over first, and from there it spreads along it both ways, and it
     // comes further and further down the front.
-    const falling = smoothstep(-.015,.015,wave.x.sub(mix(.37,.17,smoothstep(4.4,1.6,s.add(patchy))))).mul(smoothstep(.1,.5,s)).toVar()
+    const falling = smoothstep(-.015,.015,wave.x.sub(mix(.17,.37,smoothstep(1.6,4.4,s.add(patchy))))).mul(smoothstep(.1,.5,s)).toVar()
     foam.assign(max(foam,falling))
     air.assign(max(air,falling))
     foam.assign(max(foam,smoothstep(.8,1.5,steep).mul(smoothstep(.1,.25,surge.x)).mul(smoothstep(0,.6,s)).mul(mix(.25,.6,patchy))))

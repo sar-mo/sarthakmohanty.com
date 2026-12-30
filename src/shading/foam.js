@@ -73,10 +73,11 @@ const spilt = Fn(([p, s, thick, wave, time]) => {
   return max(thick,max(spill.mul(.9),raft))
 },{p:'vec2',s:'float',thick:'float',wave:'vec3',time:'float',return:'float'})
 
-/* On the sea. p is the place and s how far out that is, edge how far up the sand the water has got, amount how
-   thick the foam lies, air how fresh it is, and wave the breaker here (see shore.js). `ride` is the place in the water that is here
-   now, which goes up the sand and back with it. `form` is how much light the side of the wave gets: little on the
-   front of a breaker, and plenty on top. w is how much there really is, for where it is too far off to draw. */
+/* On the sea. p is the place and s how far out that is, edge how far up the sand the water has got, amount
+   how thick the foam lies, air how fresh it is, and wave the breaker here (see shore.js). `ride` is the place
+   in the water that is here now, which goes up the sand and back with it. `form` is how much light the side of
+   the wave gets: little on the front of a breaker, and plenty on top. w is how much there really is, for where
+   it is too far off to draw. */
 export const foamOnSea = Fn(([p, s, edge, amount, air, wave, time, ride, form]) => {
   const front = lip(p,s,edge,amount).toVar()
   If(front.z.greaterThan(0),() => { return vec4(0) })
