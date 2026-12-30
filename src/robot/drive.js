@@ -17,10 +17,10 @@ const patience = 3.5
 const nose = .95, slim = .25
 
 export function driving({player, facing, move, obstacles, overhead = [], edge, sparks, watcher, onCollide, onEdge}) {
-  // Speed and direction, and how far he got in the last frame, per second.
-  const drive = new THREE.Vector3(), going = new THREE.Vector3()
+  // How fast and which way, and how he stands. His mind and whoever has the controls both change
+  // these, one at a time. `going` is how far he really got in the last frame, per second.
+  const drive = new THREE.Vector3(), going = new THREE.Vector3(), motion = {velocity:drive, heading:facing}
   const way = new THREE.Vector3(), sample = new THREE.Vector3(), rebound = new THREE.Vector3(), previous = player.clone()
-  let heading = facing
   let idle = Infinity
   let pacing = 0
   // Running into a rock or the tree. Once each time, not for as long as it leans.
@@ -129,8 +129,7 @@ export function driving({player, facing, move, obstacles, overhead = [], edge, s
   }
 
   return {
-    drive, going, room,
-    get heading() { return heading },
+    motion, going, room,
     /* Metres a second, over the last few frames. */
     get pacing() { return pacing },
     /* How hard he is leaning on the edge, from 0 to 1. */
@@ -150,10 +149,9 @@ export function driving({player, facing, move, obstacles, overhead = [], edge, s
       drive.set(0,0,0)
     },
     /* He goes where he likes. */
-    roam(dt, mind) {
-      const pace = mind.velocity.length()
-      if (pace > .02) move(player,sample.copy(mind.velocity).divideScalar(pace),pace*dt)
-      heading = mind.heading
+    roam(dt) {
+      const pace = drive.length()
+      if (pace > .02) move(player,sample.copy(drive).divideScalar(pace),pace*dt)
     },
     /* Weight: quick off the mark, a short slide to a stop, curves for corners. */
     /* `facing` is where he is looking and `up` how far up, if somebody looks along. His body comes round to it, or
@@ -162,7 +160,7 @@ export function driving({player, facing, move, obstacles, overhead = [], edge, s
       stun = Math.max(0,stun-dt)
       if (driven) {
         // Gets up first if it was lying down.
-        const upright = mind ? smoothstep(mind.pose.height,-.75,-.2) : 1
+        const upright = smoothstep(mind.pose.height,-.75,-.2)
         const inside = facing !== null
         steer(dt,steering && direction,(inside ? pace(direction,facing,running) : running ? 9 : 6.2)*(1-Math.min(1,stun*5))*(1-.6*smoothstep(water,.03,.95))*upright,inside ? .72 : 1)
         const speed = drive.length()
@@ -186,15 +184,9 @@ export function driving({player, facing, move, obstacles, overhead = [], edge, s
         }
         const outward = (direction.x*player.x+direction.z*player.z)/Math.max(1,Math.hypot(player.x,player.z))
         lean(steering && pressed > 0 ? outward*7 : 0,dt,time)
-        if (facing !== null) heading += wrap(facing-heading)*(1-Math.exp(-7*dt))
-        else if (steering) heading = Math.atan2(-direction.x,-direction.z)
-        // He goes on from how he stands now, not from how he stood before.
-        if (mind) mind.heading = heading
-      } else {
-        // Take over from whatever it was doing, at the speed it was doing it.
-        mind ? drive.copy(mind.velocity) : drive.set(0,0,0)
-        lean(0,dt,time)
-      }
+        if (inside) motion.heading += wrap(facing-motion.heading)*(1-Math.exp(-7*dt))
+        else if (steering) motion.heading = Math.atan2(-direction.x,-direction.z)
+      } else lean(0,dt,time)
       if (rebound.lengthSq() > .01) {
         move(player,sample.copy(rebound).normalize(),rebound.length()*dt)
         rebound.multiplyScalar(Math.exp(-8*dt))
@@ -203,7 +195,7 @@ export function driving({player, facing, move, obstacles, overhead = [], edge, s
     /* Takes the legs along to wherever he has got to. */
     walk(dt, legs, pose) {
       const steps = Math.ceil(dt * 120)
-      if (legs) for (let i = 1; i <= steps; i++) legs(dt / steps, sample.lerpVectors(previous, player, i / steps), heading, pose)
+      if (legs) for (let i = 1; i <= steps; i++) legs(dt / steps, sample.lerpVectors(previous, player, i / steps), motion.heading, pose)
       legs?.report(dt)
       going.subVectors(player,previous).divideScalar(dt)
       pacing += (player.distanceTo(previous)/dt-pacing)*(1-Math.exp(-10*dt))

@@ -205,7 +205,7 @@ const arrival = loadRobot().then(made => {
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
   mind = alive({
-    robot:him, head, jaw, player, view, yaw:robot.heading, obstacles, room:[stones.room,plank.room],
+    robot:him, head, jaw, player, view, motion:robot.motion, obstacles, room:[stones.room,plank.room],
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:(mood, gap = 1) => listen.say(mood,player,gap), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
@@ -332,7 +332,7 @@ function frame(now) {
   mind.sill = eyes.on ? eyes.sill : null
   mind.update(dt,driven,fire.charge)
   panel.perform()
-  if (!driven && !fire.locked) robot.roam(dt,mind)
+  if (!driven && !fire.locked) robot.roam(dt)
   robot.update(dt,time,{driven, steering:steering && !fire.locked, direction, running:controls.running, water:sea.water(player.x,player.z), mind, facing:eyes.on ? eyes.facing : null, up:eyes.look.pitch})
   robot.walk(dt,walk,mind.pose)
 
@@ -378,14 +378,14 @@ function frame(now) {
 
   // Where it is all seen from.
   const glanced = glance.update(dt)
-  watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.drive, friend:driven ? null : mind.beside, frame:driven ? null : mind.frame, framing:door.update(dt), fire, close:mind.close, glance:glanced})
+  watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.motion.velocity, friend:driven ? null : mind.beside, frame:driven ? null : mind.frame, framing:door.update(dt), fire, close:mind.close, glance:glanced})
   distance.visible = sea.far = eyes.on && !eyes.drowsy
   light.update(dt,time,focus,eyes.on ? eyes.facing : null,camera)
   if (light.night > .5 !== dark) { document.body.classList.toggle('night',dark = light.night > .5); nameToggle() }
   camera.updateMatrixWorld()
 
   // The rest of him, now that it is known where he stands and who is looking.
-  if (driven && !fire.locked) controls.aim(dt,{head, mind, drive:robot.drive, fire, firing})
+  if (driven && !fire.locked) controls.aim(dt,{head, mind, drive:robot.motion.velocity, fire, firing})
   mind.apply(dt,fire.locked)
   wire.update(dt)
   if (eyes.on) {

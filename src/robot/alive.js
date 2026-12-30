@@ -24,7 +24,7 @@ import { spring } from './spring.js'
  * per frame. Springs turn the intent into motion, so any behavior can be
  * interrupted at any moment without a visible cut.
  */
-export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:solid, room, view, yaw, pebbles, tree, swing, clocks,
+export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:solid, room, view, motion, pebbles, tree, swing, clocks,
   puddles, sea, weather, soak, drips, bow, finds = [], say, dab, burst, jaw, wind, sky, random = Math.random,
   player}) {
   const between = (a,b) => a + random()*(b-a)
@@ -37,19 +37,20 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sol
   const elsewhere = () => viewYaw+either(between(.9,2))
 
   // He looks up at whoever arrives from the start: the head on the loading screen turns into his.
-  const look = {yaw:spring(yaw,3,.72), pitch:spring(.5,3,.7), roll:spring(0,2.1,.55)}
+  const look = {yaw:spring(motion.heading,3,.72), pitch:spring(.5,3,.7), roll:spring(0,2.1,.55)}
   const body = {
     height:spring(0,2,.5), lean:spring(0,2,.7), neck:spring(0,2.4,.55), shift:spring(0,2,.75), eye:spring(1,3,.7)
   }
   const pose = {calm:1, fuss:false, long:false, height:0, twist:0, tilt:new THREE.Vector3(), shift:new THREE.Vector3(), paw:null}
-  const velocity = new THREE.Vector3()
+  // His own way of going about, while nobody else has the controls; see drive.js.
+  const {velocity} = motion
   const desired = new THREE.Vector3()
   const pivot = new THREE.Vector3()
   // On top of his head, or right in front of whoever is looking out of it.
   let sill = null
   const atop = (target, x, y, z) => sill ? sill(target) : head.localToWorld(target.set(x,y,z))
   const perch = target => atop(target,-.1,.95,-.25)
-  const fixation = {yaw, pitch:.5}
+  const fixation = {yaw:motion.heading, pitch:.5}
   // When he last did what, and how long ago that is.
   const last = {}
   const since = name => now.clock-(last[name] ?? -Infinity)
@@ -250,17 +251,16 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sol
   const aim = new THREE.Quaternion()
   const euler = new THREE.Euler(0,0,0,'YXZ')
   const previous = new THREE.Vector3()
-  const motion = new THREE.Vector3()
+  const tip = new THREE.Vector3()
   let placed = false
   let quiet = 0
 
   return {
-    pose, velocity, play:start,
+    pose, play:start,
     /* All that he can be asked to do. */
     acts:all.filter(one => one.find || !one.act.length).map(one => one.name),
     /* A place to land, once it has been standing still for a moment. */
     get seat() { return now.clock < now.hosting ? perch : quiet > 1.2 && (current?.one.name === 'guest' || since('guest') > 45) ? perch : null },
-    heading:yaw,
     lantern:1,
     /* Where that can be seen from in here, or null while nobody is. */
     set sill(place) { sill = place },
@@ -283,7 +283,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sol
     settle() { placed = false },
     get activity() { return current?.one.name ?? 'idle' },
 
-    /* Advance the mind and body. Returns nothing; read velocity, heading, pose. */
+    /* Advance the mind and body. Returns nothing; read `motion` and `pose`. */
     update(dt, taken, charge = 0) {
       now.clock += dt
       if (placed) head.localToWorld(pivot.set(0,.39,0))
@@ -307,7 +307,6 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sol
       }
 
       if (taken) {
-        velocity.set(0,0,0)
         pose.calm = 0
         pose.fuss = false
         pose.long = inside
@@ -323,8 +322,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sol
           }
         }
         velocity.lerp(desired,1-Math.exp(-6*dt))
-        if (velocity.length() > .3) this.heading = Math.atan2(-velocity.x,-velocity.z)
-        else if (intent.face !== null) this.heading = intent.face
+        if (velocity.length() > .3) motion.heading = Math.atan2(-velocity.x,-velocity.z)
+        else if (intent.face !== null) motion.heading = intent.face
         const calm = 1 - .55*THREE.MathUtils.smoothstep(velocity.length(),2.2,3.6)
         pose.calm += (calm-pose.calm)*(1-Math.exp(-8*dt))
         pose.fuss = intent.fuss
@@ -463,17 +462,17 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sol
 
       // The antenna trails the head and rings after it stops.
       head.updateWorldMatrix(true,false)
-      head.localToWorld(motion.set(0,.8,0))
-      if (!placed) previous.copy(motion)
+      head.localToWorld(tip.set(0,.8,0))
+      if (!placed) previous.copy(tip)
       placed = true
-      pivot.copy(motion)
-      motion.sub(previous).divideScalar(dt)
+      pivot.copy(tip)
+      tip.sub(previous).divideScalar(dt)
       previous.copy(pivot)
       const s = Math.sin(look.yaw.value)
       const c = Math.cos(look.yaw.value)
-      const forward = -motion.x*s - motion.z*c
-      const side = motion.x*c - motion.z*s
-      whip.rotation.x = whipX.step(dt,clamp(forward*.075 + motion.y*.05,-.6,.6))
+      const forward = -tip.x*s - tip.z*c
+      const side = tip.x*c - tip.z*s
+      whip.rotation.x = whipX.step(dt,clamp(forward*.075 + tip.y*.05,-.6,.6))
       // Whoever drives him turns his head so fast that it would lie down flat.
       const turning = now.taken ? 0 : look.yaw.velocity
       whip.rotation.z = whipZ.step(dt,clamp(side*.075 - turning*.035,-.6,.6))
