@@ -42,8 +42,7 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
   // Starts folded where it would cover the robot.
   panel.classList.toggle('small',Math.min(innerWidth,innerHeight) < 600)
   find('.fps').addEventListener('click',() => panel.classList.toggle('small'))
-  const speeds = [1,.5,.25,.1].map(rate => [rate,button('.speed',rate === 1 ? 'normal' : `${rate}×`,() => { api.rate = rate; mark() })])
-  const mark = () => speeds.forEach(([rate,made]) => made.setAttribute('aria-pressed',rate === api.rate))
+  const speeds = [1,.5,.25,.1].map(rate => [rate,button('.speed',rate === 1 ? 'normal' : `${rate}×`,() => { api.rate = rate })])
   // There are none until he is here himself.
   let buttons = []
   // What it is up to, and which button that is.
@@ -58,7 +57,7 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
     for (const [name,made] of buttons) made.setAttribute('aria-pressed',name === now)
   }
   // In each of these rows the button that is lit is how things are now.
-  const rows = [[whereabouts,places.map(name => [name,button('.places',name,() => visit(name))])]]
+  const rows = [[() => api.rate,speeds],[whereabouts,places.map(name => [name,button('.places',name,() => visit(name))])]]
   Object.entries(choices).forEach(([title,[options,now]],i) => {
     find('.choices').insertAdjacentHTML('beforeend',`<h2>${title}</h2><div class="row" id="choice${i}"></div>`)
     rows.push([now,Object.entries(options).map(([name,run]) => [name,button(`#choice${i}`,name,run)])])
@@ -204,6 +203,5 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
       sheet.remove()
     }
   }
-  mark()
   return api
 }
