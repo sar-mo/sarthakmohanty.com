@@ -237,23 +237,21 @@ export function planter(world, seed) {
   const clear = (x, z) => verge(x,z) > .15 && Math.hypot(x-clearing.x,z-clearing.z) > 2.95 &&
     Math.hypot(x-cairn.x,z-cairn.z) > 1.6 && within(x,z) < -.35 && Math.hypot(x+14.4,z-5) > 2.5 &&
     burrows.every(b => Math.hypot(x-b.x,(z-b.z)*.8) > 1.5) && bounds(x,z) > 1 && dry(x,z)
-  const kinds = {}
-  function set(name, shapes, x, z, {size = [.85,1.15], tall = [.92,1.1], spin = .5, tilt = .05, y, tip, facing = 0} = {}) {
+  function set(shapes, x, z, {size = [.85,1.15], tall = [.92,1.1], spin = .5, tilt = .05, y, tip, facing = 0} = {}) {
     const shape = pick(shapes)
-    kinds[name] = (kinds[name] ?? 0)+shape.attributes.position.count
     return world.flora.add(shape,{x,z,y:y ?? height(x,z)-.02,size:span(...size),tall:span(...tall),spin:facing+span(-spin,spin),tilt:span(-tilt,tilt),tip:tip && shape.userData.tip})
   }
   return {
-    random, span, pick, clear, dry, set, kinds,
+    random, span, dry, set,
     /* A drift: dense in the middle, ragged at the edge, longer than wide, the
        tallest where it is thickest. Gives back where each one went. */
-    drift(name, shapes, x, z, count, long, wide, {turn = 0, gap = .3, fits = clear, size = [.85,1.15], ...how} = {}) {
+    drift(shapes, x, z, count, long, wide, {turn = 0, gap = .3, fits = clear, size = [.85,1.15], ...how} = {}) {
       const taken = [], c = Math.cos(turn), s = Math.sin(turn), wanted = world.coarse ? Math.ceil(count*.5) : count
       for (let tries = 0; taken.length < wanted && tries < count*14; tries++) {
         const a = random()*2*Math.PI, r = random()**.7*(tries%7 ? 1 : 1.35), u = Math.cos(a)*r*long, v = Math.sin(a)*r*wide
         const px = x+u*c-v*s, pz = z+u*s+v*c, k = 1.06-.16*r
         if (taken.some(one => Math.hypot(one.x-px,one.z-pz) < gap) || !fits(px,pz)) continue
-        taken.push({x:px,z:pz,stalk:set(name,shapes,px,pz,{...how,size:[size[0]*k,size[1]*k]})})
+        taken.push({x:px,z:pz,stalk:set(shapes,px,pz,{...how,size:[size[0]*k,size[1]*k]})})
       }
       return taken
     }

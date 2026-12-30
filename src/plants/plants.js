@@ -235,7 +235,7 @@ function creeper(span) {
 /* Everything else that grows here. */
 export function plants(world) {
   const {flock, flowers} = world
-  const {span, drift, set, dry, kinds} = planter(world,9203)
+  const {span, drift, set, dry} = planter(world,9203)
   const many = (n, make) => Array.from({length:n}, make)
   // Thrown once and made twice: as it is seen from up there, and as it is with one's nose in it.
   const both = twice(span)
@@ -244,78 +244,75 @@ export function plants(world) {
   const ferns = many(2,() => both(fern)), marrams = [both(marram,1),both(marram,2),both(marram,0)]
   // Some of each drift move on their own, so they can be landed on and sniffed.
   const heads = []
-  const live = (name, shapes, x, z, count, long, wide, how) => drift(name,shapes,x,z,count,long,wide,{...how,tip:true}).forEach(({stalk}) => stalk && heads.push(stalk))
+  const live = (shapes, x, z, count, long, wide, how) => drift(shapes,x,z,count,long,wide,{...how,tip:true}).forEach(({stalk}) => stalk && heads.push(stalk))
 
   // Daisies: three drifts, and nothing between them.
   const meadow = {gap:.24,size:[.9,1.15]}
-  live('daisy',daisies,3.7,1.4,2,.9,.4,meadow)
-  drift('daisy',daisies,3.9,1.5,24,1.9,.75,{...meadow,turn:-.5})
-  drift('daisy',daisies,-3.7,-4.4,20,1.6,.7,{...meadow,turn:.5})
-  live('daisy',daisies,15.2,12,2,1.2,.4,meadow)
-  drift('daisy',daisies,15.4,12,22,2,.7,{...meadow,turn:.15})
+  live(daisies,3.7,1.4,2,.9,.4,meadow)
+  drift(daisies,3.9,1.5,24,1.9,.75,{...meadow,turn:-.5})
+  drift(daisies,-3.7,-4.4,20,1.6,.7,{...meadow,turn:.5})
+  live(daisies,15.2,12,2,1.2,.4,meadow)
+  drift(daisies,15.4,12,22,2,.7,{...meadow,turn:.15})
 
   // Cow parsley stands at the back: behind the boulder, along the stream, and
   // where a hedge would be if the garden still had one.
   const tall = {gap:.62,size:[.95,1.25],tall:[.82,1.18]}
-  live('parsley',parsleys,-6.9,3.7,2,.6,.3,tall)
-  drift('parsley',parsleys,-6.7,3.5,5,1.5,.8,{...tall,turn:.2})
-  live('parsley',parsleys,11.3,14,2,.8,.3,tall)
-  drift('parsley',parsleys,11.4,13.7,6,1.9,.8,{...tall,turn:-.1})
-  drift('parsley',gone,12.2,14,2,1.6,.4,tall)
-  live('parsley',parsleys,12.2,6.6,1,.4,.6,tall)
-  drift('parsley',parsleys,12.1,7,4,.6,1.5,tall)
+  live(parsleys,-6.9,3.7,2,.6,.3,tall)
+  drift(parsleys,-6.7,3.5,5,1.5,.8,{...tall,turn:.2})
+  live(parsleys,11.3,14,2,.8,.3,tall)
+  drift(parsleys,11.4,13.7,6,1.9,.8,{...tall,turn:-.1})
+  drift(gone,12.2,14,2,1.6,.4,tall)
+  live(parsleys,12.2,6.6,1,.4,.6,tall)
+  drift(parsleys,12.1,7,4,.6,1.5,tall)
 
   // The rabbits' lawn: whatever is left is short, or tastes bad.
   const lawnful = (x, z) => cropped(x,z) > .35 && within(x,z) < -.35 && burrows.every(b => Math.hypot(x-b.x,(z-b.z-.6)*.8) > .95)
-  drift('daisy',daisies,21.9,3.75,15,2.5,1,{gap:.3,size:[.75,.9],tall:[.42,.55],fits:lawnful})
+  drift(daisies,21.9,3.75,15,2.5,1,{gap:.3,size:[.75,.9],tall:[.42,.55],fits:lawnful})
 
   // Foxgloves where the shade gives out, at the back, where they can be tall.
   const spires = many(3,() => both(foxglove)), cool = {gap:.5,size:[.95,1.2]}
-  live('foxglove',spires,11.6,-.7,1,.3,.3,cool)
-  drift('foxglove',spires,11.7,-.6,5,1,.6,{...cool,turn:-.5})
-  drift('foxglove',spires,-5.2,-1.7,3,.6,.4,cool)
+  live(spires,11.6,-.7,1,.3,.3,cool)
+  drift(spires,11.7,-.6,5,1,.6,{...cool,turn:-.5})
+  drift(spires,-5.2,-1.7,3,.6,.4,cool)
 
   // It only grows where the water hurries, and it shows which way.
   const wisps = [crowfoot(span),crowfoot(span)]
   for (const [x,off] of [[-6.6,.2],[5.4,-.15],[9.3,.2],[15.4,-.1],[19,.15]]) {
     const turn = -Math.atan2(run(x+.4)-run(x-.4),.8)
-    set('crowfoot',wisps,x,run(x)+off,{y:level(x)-.004,size:[.85,1.05],tall:[1,1],spin:0,tilt:0,facing:turn})
+    set(wisps,x,run(x)+off,{y:level(x)-.004,size:[.85,1.05],tall:[1,1],spin:0,tilt:0,facing:turn})
   }
 
   // Ferns in the cool between the boulders and on their shaded side.
   const shaded = {gap:.62,spin:3,size:[1.55,2],fits:dry}
-  drift('fern',ferns,5.7,-8.6,5,.8,.7,shaded)
-  drift('fern',ferns,-4.6,-2.6,4,.45,.8,shaded)
-  drift('fern',ferns,9.6,7.3,3,.4,.7,shaded)
+  drift(ferns,5.7,-8.6,5,.8,.7,shaded)
+  drift(ferns,-4.6,-2.6,4,.45,.8,shaded)
+  drift(ferns,9.6,7.3,3,.4,.7,shaded)
 
-  drift('fern',ferns,17.7,2.2,3,.4,.5,{...shaded,size:[1.3,1.6]})
-  drift('fern',ferns,25,1.2,2,.4,.4,{...shaded,size:[1.2,1.5]})
+  drift(ferns,17.7,2.2,3,.4,.5,{...shaded,size:[1.3,1.6]})
+  drift(ferns,25,1.2,2,.4,.4,{...shaded,size:[1.2,1.5]})
 
   // Out toward the edge, a few places worth the walk.
-  drift('parsley',parsleys,18,-20.6,6,1.8,.8,tall)
-  drift('parsley',parsleys,24.6,8.6,6,1.8,.8,{...tall,turn:.4})
-  drift('parsley',parsleys,-7.4,25.2,5,1.4,.7,tall)
-  drift('foxglove',spires,30,-11.4,5,1,.6,cool)
-  drift('foxglove',spires,-10.8,-23.2,4,.8,.6,cool)
-  drift('daisy',daisies,24.4,-6.8,22,1.9,.7,{...meadow,turn:.3})
-  drift('daisy',daisies,3.6,24,20,1.7,.7,{...meadow,turn:-.3})
-  drift('daisy',daisies,-3.4,-21,18,1.6,.7,meadow)
-  drift('fern',ferns,28,-11.7,4,.6,.6,shaded)
-  drift('fern',ferns,20.4,23.4,3,.5,.6,shaded)
+  drift(parsleys,18,-20.6,6,1.8,.8,tall)
+  drift(parsleys,24.6,8.6,6,1.8,.8,{...tall,turn:.4})
+  drift(parsleys,-7.4,25.2,5,1.4,.7,tall)
+  drift(spires,30,-11.4,5,1,.6,cool)
+  drift(spires,-10.8,-23.2,4,.8,.6,cool)
+  drift(daisies,24.4,-6.8,22,1.9,.7,{...meadow,turn:.3})
+  drift(daisies,3.6,24,20,1.7,.7,{...meadow,turn:-.3})
+  drift(daisies,-3.4,-21,18,1.6,.7,meadow)
+  drift(ferns,28,-11.7,4,.6,.6,shaded)
+  drift(ferns,20.4,23.4,3,.5,.6,shaded)
 
   // Its other side runs down onto the sand.
-  set('creeper',[creeper(span)],-15,6.1,{size:[1,1],tall:[1,1],spin:0,tilt:0})
-  drift('marram',marrams,-15.3,3.7,3,.45,.4,{gap:.4,spin:.35,size:[.85,1.05],fits:(x,z) => sand(x,z) < .97})
+  set([creeper(span)],-15,6.1,{size:[1,1],tall:[1,1],spin:0,tilt:0})
+  drift(marrams,-15.3,3.7,3,.45,.4,{gap:.4,spin:.35,size:[.85,1.05],fits:(x,z) => sand(x,z) < .97})
 
   // Marram where the meadow gives way to sand, in stands with gaps for a view.
   const dune = (x, z) => sand(x,z) > .2 && sand(x,z) < .97 && dry(x,z) && Math.hypot(x+14.4,z-5) > 2.5
   for (const [z,count,long] of [[-15.2,7,1.1],[-9.6,6,.9],[-4.6,8,1.2],[7.7,5,.7],[13.3,5,.6],[20.4,6,1]])
-    drift('marram',marrams,shoreline(z)+5.4,z,count,.75,long,{gap:.42,spin:.35,size:[.9,1.25],fits:dune})
+    drift(marrams,shoreline(z)+5.4,z,count,.75,long,{gap:.42,spin:.35,size:[.9,1.25],fits:dune})
 
   flowers?.push(...heads)
   flock?.welcome(heads)
-  return {
-    kinds, heads,
-    update() {}
-  }
+  return {}
 }

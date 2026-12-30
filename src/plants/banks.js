@@ -172,7 +172,7 @@ function petals(count, long, rise, wide, from, to, turn) {
 /* Reeds, rushes and whatever else keeps its feet wet. */
 export function banks(world) {
   const {zoo, puddles, life, robot, wind, sparks, sky, coarse} = world
-  const {random, span, drift, set, kinds} = planter(world,2207)
+  const {random, span, drift, set} = planter(world,2207)
   const many = (n, make) => Array.from({length:n}, make)
   const both = twice(span)
   const plain = [both(bulrush,0),both(bulrush,0),both(bulrush,0,{broken:true})]
@@ -191,49 +191,49 @@ export function banks(world) {
   // A bed: mostly leaves, with heads standing in it that can be landed on.
   function bed(x, out, leafy, brown, long, wide, turn, how = {}) {
     const z = beside(x,out), kept = {fits:shallows,gap:.24,turn,...how}
-    for (const {stalk} of drift('bulrush',headed,x,z,brown,long*.75,wide*.8,{...kept,tip:true,gap:.42})) heads.push(stalk)
-    if (how.tall) for (const {stalk} of drift('bulrush',ripe,x+long*.2,z,1,long*.4,wide*.5,{...kept,tip:true})) { heads.push(stalk); ripened.push(stalk) }
-    drift('bulrush',plain,x,z,leafy,long,wide,kept)
+    for (const {stalk} of drift(headed,x,z,brown,long*.75,wide*.8,{...kept,tip:true,gap:.42})) heads.push(stalk)
+    if (how.tall) for (const {stalk} of drift(ripe,x+long*.2,z,1,long*.4,wide*.5,{...kept,tip:true})) { heads.push(stalk); ripened.push(stalk) }
+    drift(plain,x,z,leafy,long,wide,kept)
   }
 
   // The one big bed, at the back corner of the pond where it narrows: bulrushes
   // in the water, and reeds behind them. The rest of that bank is left open for
   // whoever wants to climb out.
   bed(-12.75,-.2,11,5,1.05,.4,.22,{tall:[1,1.2]})
-  for (const {stalk} of drift('reed',plumed,-13.5,beside(-13.5,.16),3,.5,.2,{turn:.2,gap:.4,fits:shallows,tip:true,size:[1.1,1.25]})) ripened.push(stalk)
-  drift('reed',reeds,-13.4,beside(-13.4,.12),11,.95,.32,{turn:.2,gap:.26,fits:shallows,size:[1,1.2],tall:[.9,1.12]})
+  for (const {stalk} of drift(plumed,-13.5,beside(-13.5,.16),3,.5,.2,{turn:.2,gap:.4,fits:shallows,tip:true,size:[1.1,1.25]})) ripened.push(stalk)
+  drift(reeds,-13.4,beside(-13.4,.12),11,.95,.32,{turn:.2,gap:.26,fits:shallows,size:[1,1.2],tall:[.9,1.12]})
   bed(-8.45,-.04,4,2,.42,.26,0,{size:[.85,1]})
-  drift('rush',rushes,-9.3,beside(-9.3,.24),2,.35,.14,{fits:margin,gap:.38,size:[1,1.25]})
+  drift(rushes,-9.3,beside(-9.3,.24),2,.35,.14,{fits:margin,gap:.38,size:[1,1.25]})
   // Low on the near side, so the water stays in view.
-  drift('sedge',sedges,-13.2,beside(-13.2,.2,1),2,.5,.14,{fits:margin,gap:.45,size:[.6,.75]})
-  drift('kingcup',cups,-8.1,beside(-8.1,.2,1),4,.55,.13,{fits:margin,gap:.29})
+  drift(sedges,-13.2,beside(-13.2,.2,1),2,.5,.14,{fits:margin,gap:.45,size:[.6,.75]})
+  drift(cups,-8.1,beside(-8.1,.2,1),4,.55,.13,{fits:margin,gap:.29})
 
   // Upstream it is mostly grass, with something to look at every few strides.
-  drift('flag',flags,-5.7,beside(-5.7,.12),6,.65,.2,{gap:.24,fits:margin})
-  drift('kingcup',cups,2.6,beside(2.6,.2),4,.45,.12,{gap:.29,fits:margin})
-  drift('rush',rushes,3.7,beside(3.7,.28),3,.5,.18,{gap:.42,fits:margin,size:[1.05,1.35]})
+  drift(flags,-5.7,beside(-5.7,.12),6,.65,.2,{gap:.24,fits:margin})
+  drift(cups,2.6,beside(2.6,.2),4,.45,.12,{gap:.29,fits:margin})
+  drift(rushes,3.7,beside(3.7,.28),3,.5,.18,{gap:.42,fits:margin,size:[1.05,1.35]})
   bed(6.3,.06,4,2,.5,.2,-.2,{size:[.85,1]})
-  drift('sedge',sedges,10,beside(10,.25),3,.6,.15,{gap:.45,fits:margin,size:[1,1.25]})
-  drift('flag',flags,14.6,beside(14.6,.12),6,.6,.2,{gap:.24,fits:margin})
-  drift('rush',rushes,18.6,beside(18.6,.2),3,.6,.2,{gap:.42,fits:margin,size:[1.05,1.35]})
+  drift(sedges,10,beside(10,.25),3,.6,.15,{gap:.45,fits:margin,size:[1,1.25]})
+  drift(flags,14.6,beside(14.6,.12),6,.6,.2,{gap:.24,fits:margin})
+  drift(rushes,18.6,beside(18.6,.2),3,.6,.2,{gap:.42,fits:margin,size:[1.05,1.35]})
   bed(22.4,.04,5,2,.7,.25,0,{size:[.9,1.05]})
 
   // Between the stones at each bend, low things fill in along the far side; on
   // the near one there is only a cushion here and there.
-  for (const [x,side,name,shapes,n,long] of [[-7.6,-1,'sedge',sedges,3,.7],[-4.4,-1,'kingcup',cups,3,.4],[4.7,-1,'sedge',sedges,3,.6],[8.1,-1,'rush',rushes,3,.6],[11.4,-1,'kingcup',cups,4,.5],[12.6,-1,'sedge',sedges,2,.5],
-    [16.4,-1,'sedge',sedges,3,.6],[20.2,-1,'flag',flags,5,.6],[-4.2,1,'kingcup',cups,3,.4],[7.7,1,'kingcup',cups,3,.4],[13.4,1,'kingcup',cups,3,.4],[24.4,-1,'rush',rushes,3,.6]])
-    drift(name,shapes,x,beside(x,.24,side),n,long,.17,{gap:name === 'flag' ? .24 : .34,fits:margin,size:side > 0 ? [.75,.9] : [.95,1.2]})
+  for (const [x,side,shapes,n,long] of [[-7.6,-1,sedges,3,.7],[-4.4,-1,cups,3,.4],[4.7,-1,sedges,3,.6],[8.1,-1,rushes,3,.6],[11.4,-1,cups,4,.5],[12.6,-1,sedges,2,.5],
+    [16.4,-1,sedges,3,.6],[20.2,-1,flags,5,.6],[-4.2,1,cups,3,.4],[7.7,1,cups,3,.4],[13.4,1,cups,3,.4],[24.4,-1,rushes,3,.6]])
+    drift(shapes,x,beside(x,.24,side),n,long,.17,{gap:shapes === flags ? .24 : .34,fits:margin,size:side > 0 ? [.75,.9] : [.95,1.2]})
 
   // Round the puddles: a clump at the back of each and a few stones at the lip,
   // as if the water had been coming back here for years.
-  const lip = (pool, list) => list.forEach(([name,shapes,angle,out,how]) => set(name,shapes,pool.x+Math.cos(angle)*pool.rx*out,pool.z+Math.sin(angle)*pool.rz*out,how))
+  const lip = (pool, list) => list.forEach(([shapes,angle,out,how]) => set(shapes,pool.x+Math.cos(angle)*pool.rx*out,pool.z+Math.sin(angle)*pool.rz*out,how))
   const wide = {spin:3,tilt:.1,size:[.17,.27],tall:[.8,1]}, small = {...wide,size:[.09,.14]}
-  lip(pools[0],[['rush',rushes,-2.55,1.18,{size:[1.2,1.3]}],['rush',rushes,-2.2,1.32,{size:[.85,.95]}],['sedge',sedges,-.35,1.2,{size:[.9,1]}],
-    ['stone',damp,-1.9,1.1,wide],['stone',damp,-1.62,1.13,small],['stone',damp,2.7,1.08,small]])
-  lip(pools[1],[['sedge',sedges,-2.8,1.18,{size:[1.1,1.2]}],['kingcup',cups,-2.42,1.2,{size:[.95,1.05]}],['kingcup',cups,-2.2,1.27,{size:[.75,.85]}],
-    ['rush',rushes,-.5,1.24,{size:[1.05,1.15]}],['stone',damp,-.85,1.13,wide],['stone',damp,.2,1.1,small]])
-  lip(pools[2],[['rush',rushes,-2.7,1.35,{size:[.75,.85]}],['stone',damp,2.4,1.25,small]])
-  lip(pools[3],[['rush',rushes,-2.5,1.2,{size:[1.2,1.3]}],['sedge',sedges,-2.1,1.25,{size:[.85,.95]}],['stone',damp,-1.7,1.14,wide],['kingcup',cups,.25,1.2,{size:[.8,.9]}]])
+  lip(pools[0],[[rushes,-2.55,1.18,{size:[1.2,1.3]}],[rushes,-2.2,1.32,{size:[.85,.95]}],[sedges,-.35,1.2,{size:[.9,1]}],
+    [damp,-1.9,1.1,wide],[damp,-1.62,1.13,small],[damp,2.7,1.08,small]])
+  lip(pools[1],[[sedges,-2.8,1.18,{size:[1.1,1.2]}],[cups,-2.42,1.2,{size:[.95,1.05]}],[cups,-2.2,1.27,{size:[.75,.85]}],
+    [rushes,-.5,1.24,{size:[1.05,1.15]}],[damp,-.85,1.13,wide],[damp,.2,1.1,small]])
+  lip(pools[2],[[rushes,-2.7,1.35,{size:[.75,.85]}],[damp,2.4,1.25,small]])
+  lip(pools[3],[[rushes,-2.5,1.2,{size:[1.2,1.3]}],[sedges,-2.1,1.25,{size:[.85,.95]}],[damp,-1.7,1.14,wide],[cups,.25,1.2,{size:[.8,.9]}]])
 
   // Lilies in the slack water at the pond's upstream corner, each on its own
   // long stalk: free to wander a hand's breadth and no more.
@@ -313,9 +313,7 @@ export function banks(world) {
   // it feel the weight, from 0 to 1.
   const perches = heads.map(stalk => ({kind:'reed', at:stalk.top(new THREE.Vector3()), stalk, sit:(load, dx, dz) => stalk.sit(load,dx,dz), get free() { return stalk.health > .9 }}))
   return {
-    kinds, perches, lilies:afloat, loose:down.loose,
-    // Where something small can sit without being seen.
-    shelter:[[-12.9,.1,.6],[-8.45,.15,.35],[6.3,.15,.4],[22.4,.15,.5]].map(([x,out,reach]) => ({x,z:beside(x,out),reach})),
+    perches,
     update(dt, time) {
       for (const {at,stalk} of perches) stalk.top(at)
       if ((look -= dt) < 0) {
