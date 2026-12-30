@@ -94,6 +94,23 @@ export function tabled(shader) {
   return parts.join('\n}\n').replace('\n// codes',() => `\n// tables\n${[...known.values()].join('\n')}\n// codes`)
 }
 
+/* What goes from corners to pixels costs for every blade of grass. Three sends the way one looks
+   although it is there in the position, and all of the position where only the depth is asked for. */
+const looking = 'v_positionViewDirection', standing = 'v_positionView'
+function sparing(corner, pixel) {
+  if (pixel.includes(`in vec3 ${looking};`) && pixel.includes(`in vec3 ${standing};`)) {
+    corner = corner.replace(`out vec3 ${looking};`,`vec3 ${looking};`)
+    pixel = pixel.replace(`in vec3 ${looking};`,/uniform mat4 projectionMatrix;/.test(pixel) ? '' : 'uniform mat4 projectionMatrix;')
+      .replace(new RegExp(`\\b${looking}\\b`,'g'),`( projectionMatrix[2][3] == 0. ? vec3(0.,0.,1.) : - ${standing} )`)
+  }
+  const [, ...uses] = pixel.split(new RegExp(`\\b${standing}\\b`))
+  if (uses.length > 1 && uses.slice(1).every(rest => /^\.z\b/.test(rest))) {
+    corner = corner.replace(`out vec3 ${standing};`,`vec3 ${standing};\nout float v_far;`).replace('\tgl_Position =',`\tv_far = ${standing}.z;\n$&`)
+    pixel = pixel.replace(`in vec3 ${standing};`,'in float v_far;').replaceAll(`${standing}.z`,'v_far')
+  }
+  return [corner,pixel]
+}
+
 export class Nodes extends WebGLNodesHandler {
   picture = 1
   seen = null
@@ -149,7 +166,8 @@ export class Nodes extends WebGLNodesHandler {
     // Three makes every point one pixel wide at the end, after whatever was said before.
     if (builder.vertexShader.split('gl_PointSize').length > 2) builder.vertexShader = builder.vertexShader.replace('gl_PointSize = 1.0;','')
     builder.vertexShader = builder.vertexShader.replace(/(\tv_positionViewDirection = )([^;]+);/,'$1projectionMatrix[2][3] == 0. ? vec3(0.,0.,1.) : $2;')
-    for (const part of ['vertexShader','fragmentShader']) builder[part] = tabled(builder[part])
+    for (const part of ['vertexShader','fragmentShader']) builder[part] = tabled(builder[part]);
+    [builder.vertexShader,builder.fragmentShader] = sparing(builder.vertexShader,builder.fragmentShader)
     this.updateShaderParameters(builder,parameters)
     for (const name of ['modelMatrix','projectionMatrix','viewMatrix','cameraPosition']) delete parameters.uniforms[name]
     if (builder.bufferAttributes.length) this.updateGeometryAttributes(builder,object.geometry)
