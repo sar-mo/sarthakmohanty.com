@@ -6,12 +6,12 @@ export const smooth = (a, b, x) => { x = max(0,min(1,(x-a)/(b-a))); return x*x*(
 // Out from the middle of a plant, up, and across, for one direction.
 export const spoke = angle => { const c = cos(angle), s = sin(angle); return (r, y, w = 0) => [c*r-s*w,y,s*r+c*w] }
 export const soot = new THREE.Color('#1c1719')
-// Seconds an eaten plant sulks, and then takes to be whole again.
+// Seconds until one that was pulled up starts again, and then takes to be whole.
 const sulk = 45, mend = 260
 
 /*
  * The vegetables. Each is a few layers, from the seedling to the outermost
- * leaves, and every layer shows for its own share of the plant's life. Eating
+ * leaves, and every layer shows for its own share of the plant's life. Fire
  * takes them off from the outside, and they come back in the order they grew.
  */
 export function vegetables({zoo, sparks, sky}, dice) {
@@ -144,7 +144,6 @@ export function vegetables({zoo, sparks, sky}, dice) {
       for (const [plain,make] of finer) if (typeof make === 'function') finer.set(plain,make())
       for (const [node,plain] of nodes) if (finer.has(plain)) node.shape(on ? finer.get(plain) : plain)
     },
-    carrot:{root, tops:kinds.carrot[2][0]},
     /* Plant one. `most` is as big as it will get this year. */
     sow(kind, at, {size = 1, tint = '#ffffff', left = 1, most = 1, bolted = false} = {}) {
       const group = new THREE.Group()
@@ -162,7 +161,7 @@ export function vegetables({zoo, sparks, sky}, dice) {
       if (wet) { wet.visible = false; group.add(wet) }
       zoo.add(group)
       const tilt = group.rotation.clone(), turnC = cos(tilt.y), turnS = sin(tilt.y), luck = dice()*20
-      let shown = -1, wait = 0, lean = 0, way = 0, speed = 0, lx = 0, lz = 0, black = 0, leaving = 0, glow = -1, dew = 0, wiped = false
+      let shown = -1, wait = 0, lean = 0, speed = 0, lx = 0, lz = 0, black = 0, leaving = 0, glow = -1, dew = 0, wiped = false
       const shed = () => {
         if (dew > .25 && sparks) for (let i = 0; i < 5; i++) {
           const a = Math.random()*2*PI, r = .25*size
@@ -173,17 +172,6 @@ export function vegetables({zoo, sparks, sky}, dice) {
       }
       const crop = {
         at, kind, size, left:min(left,most),
-        get dew() { return dew },
-        /* Take a bite. Says how much there was to take. */
-        nibble(amount = .1) {
-          const got = min(amount,crop.left)
-          crop.left -= got
-          wait = sulk
-          speed += 1.4
-          way = Math.random()*2*PI
-          shed()
-          return got
-        },
         /* Tug it right out of the ground. false if there is too little to hold. */
         get pulling() { return leaving > 0 },
         pull() {
@@ -243,7 +231,7 @@ export function vegetables({zoo, sparks, sky}, dice) {
           const breeze = (kind === 'carrot' ? .055 : .012)*(sin(time*2.1+luck)+.5*sin(time*3.7+luck*2))+gust*(.2+.05*sin(time*16+luck))
           // Leaning is worked out in the world, then told to the plant its own way round.
           const push = hypot(lx,lz), k = push > 1 ? .45/push : .45
-          const wx = breeze*.94+lx*k+cos(way)*lean, wz = -breeze*.34+lz*k+sin(way)*lean
+          const wx = breeze*.94+lx*k+lean, wz = -breeze*.34+lz*k
           group.rotation.x = tilt.x+wx*turnS+wz*turnC
           group.rotation.z = tilt.z-wx*turnC+wz*turnS
           group.scale.y = size*(1-.35*min(1,push))

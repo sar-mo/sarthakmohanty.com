@@ -15,7 +15,7 @@ const {sin, cos, PI, hypot, min, max, abs, exp} = Math
  * row, and left the spade standing. It has looked after itself since.
  */
 export function garden(world) {
-  const {flora, zoo, wind, robot, burn, life, coarse, sky, say, obstacles} = world
+  const {flora, zoo, wind, robot, burn, life, coarse, say, obstacles} = world
   let seed = 90210
   const dice = () => (seed = seed*16807%2147483647)/2147483647
   const between = (a, b) => a+(b-a)*dice()
@@ -87,7 +87,7 @@ export function garden(world) {
   zoo.add(leafing)
   // Along the fence line to the next post, seen from the hinge.
   const shut = Math.atan2(-(posts[9].z-hinge.z),posts[9].x-hinge.x)
-  const gate = {at:leafing.position, open:1.05, turning:0, quiet:0, side:1}
+  const gate = {at:leafing.position, open:1.05, turning:0, quiet:0}
 
   /* ---- The beds ---- */
   const until = row => row === 3 ? dugTo : 3.3
@@ -119,9 +119,6 @@ export function garden(world) {
   digging.rotation.set(-.1,.3,.13)
   digging.add(zoo.part(spade))
   zoo.add(digging)
-  digging.updateMatrixWorld()
-  const grip = digging.localToWorld(new THREE.Vector3(0,1.15,.01))
-  perches.push(grip)
   obstacles.push(post(digging.position.clone(),.06))
 
   /* ---- Vegetables ---- */
@@ -286,15 +283,7 @@ export function garden(world) {
     group.rotation.set(0,spin,between(-.06,.06))
     group.add(zoo.part(stalk.done()),head)
     zoo.add(group)
-    const flower = {at:new THREE.Vector3(), seeds:1, load:0, dip:0, sink:0, group, head, whole, tilt:group.rotation.z, luck:dice()*9,
-      /* One seed. false when the head is empty for now. */
-      peck() {
-        if (flower.seeds < .04) return false
-        flower.seeds -= .04
-        flower.sink += .5
-        return true
-      }}
-    return flower
+    return {at:new THREE.Vector3(), load:0, dip:0, sink:0, group, head, whole, tilt:group.rotation.z, luck:dice()*9}
   })
 
   /* ---- A pot and a can somebody meant to come back for ---- */
@@ -386,14 +375,11 @@ export function garden(world) {
       else vine.up = min(1,vine.up+dt*(vine.up < vine.reach ? .006 : .00006))
     }
     if (singed !== black) { black = singed; for (const {turns,end} of beans) for (const node of [end,...turns.map(turn => turn.node)]) node.tint(tone.copy(pale).lerp(soot,min(1,singed*1.3))) }
-    for (const flower of seedheads) { flower.load = life?.near(flower.at,.35,['bird']) ? 1 : 0; flower.seeds = min(1,flower.seeds+dt/900) }
+    for (const flower of seedheads) flower.load = life?.near(flower.at,.35,['bird']) ? 1 : 0
   }
 
   return {
-    crops, scarecrow, perches, webSpan, gate, seedheads, blossoms, pumpkins,
-    spade:grip, tepee:{at:tepee, top:new THREE.Vector3(tepee.x+peak[0],tepee.y+2,tepee.z+peak[2])},
-    // The shape of one, for whoever carries it off.
-    carrot:patch.carrot,
+    crops, scarecrow, perches, seedheads,
     update(dt, time) {
       if (among !== nearing.on) {
         among = nearing.on

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { bank, flood, grove, height, path, pools, reclaimed, run, sand, shade, surface, tide, tread, verge, wet } from '../world/terrain.js'
-import { cropped, posts, within } from '../plants/plot.js'
+import { cropped, within } from '../plants/plot.js'
 import { roomAt } from '../world/solids.js'
 import { nearing } from '../plants/near.js'
 import { recall, keep } from '../keep.js'
@@ -140,7 +140,7 @@ export function songbirds(world) {
   for (const [i,one] of (world.banks?.perches ?? []).entries()) places.push({key:one.kind+i, kind:one.kind, sit:one.sit, at:out => out.copy(one.at)})
   places.push({key:'swing', kind:'swing', at:out => out.copy(plank.seat).setY(plank.seat.y+.045)})
   const crown = {key:'robot', kind:'robot', at:out => { const {head} = robot; head.updateWorldMatrix(true,false); return out.set(.24,.925,.12).applyMatrix4(head.matrixWorld) }}
-  for (const [i,at] of (world.garden?.perches ?? []).slice(0,posts.length).entries()) places.push({key:'post'+i, kind:'post', at:out => out.copy(at)})
+  for (const [i,at] of (world.garden?.perches ?? []).entries()) places.push({key:'post'+i, kind:'post', at:out => out.copy(at)})
   // The scarecrow's arms and hat turn with him, and it takes a while to trust him.
   const him = world.garden?.scarecrow
   him?.perches.forEach((at,i) => places.push({key:'scarecrow'+i, kind:'scarecrow', at:out => out.copy(at)}))
