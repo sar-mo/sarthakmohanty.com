@@ -53,6 +53,8 @@ export async function replay(origin, {seed = 1, minutes = 5, hour = 13, driven =
         const {x,z} = robot.player
         let animals = 0
         for (const {at} of robot.life.all) animals += at.x*1.7+at.z
+        // And how all of them hold themselves, as they would be drawn.
+        for (const part of robot.wild.world.zoo.mesh._matricesTexture.image.data) animals += part
         seconds.push([robot.mind.activity,round(x),round(z),round(animals),round(robot.camera.zoom),round(robot.fire.charge),
           round(robot.mind.pose.height),round(robot.head.rotation.x),round(robot.head.rotation.z)].join(' '))
         if (s%5 === 0) await new Promise(done => setTimeout(done))

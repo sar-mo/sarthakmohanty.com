@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { picture } from '../drawing/picture.js'
 import { height } from '../world/terrain.js'
 import { roomAt } from '../world/solids.js'
 import { crabs } from './crabs.js'
@@ -68,7 +69,7 @@ function mussel({zoo, sea}) {
 
 /* Crabs and gulls. */
 export function seaside(world) {
-  const {robot, sky} = world, tone = new THREE.Color()
+  const {sky} = world, tone = new THREE.Color()
   const count = (list, key) => { let n = 0; for (const one of list) if (one[key]) n++; return n }
   const things = world.obstacles.filter(thing => thing.center.x < -12)
   // Small things in the sand, which are no trouble to the robot.
@@ -86,14 +87,13 @@ export function seaside(world) {
   return {
     beach,
     update(dt) {
-      // From up in the meadow none of it can be seen, and it need not hurry.
-      const {far:sight} = world.life.now, far = robot.at.x > 0 && !sight
+      const all = [...beach.gulls,...beach.crabs]
       late += dt
-      if (far && late < .1) return
-      const step = Math.min(.1,late), seen = one => !far && Math.abs(one.at.z-robot.at.z) < Math.max(24,sight)
+      // While nobody sees any of them it need not hurry.
+      if (late < .1 && !all.some(({at}) => picture.sees(at))) return
+      const step = Math.min(.1,late)
       late = 0
-      for (const gull of beach.gulls) gull.update(step,seen(gull))
-      for (const crab of beach.crabs) crab.update(step,seen(crab))
+      for (const one of all) one.update(step,picture.sees(one.at))
       beach.shell.update(step)
     }
   }

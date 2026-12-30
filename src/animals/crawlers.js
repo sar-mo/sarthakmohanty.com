@@ -347,7 +347,7 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
         root.visible = seen
         // Left behind, it turns up again near by, out of sight.
         if (!seen) {
-          if (Math.random() < dt*.2) { const f = pick(robot.at,9.5,12.5); if (f && !picture.sees(f)) { life.leave(bug.state === 'fly' ? bug.next : flower,bug); life.claim(f,bug); bug.flower = f; bug.state = 'climb'; bug.up = .3; bug.rise = 0; f.top(at) } }
+          if (flat(at,robot.at.x,robot.at.z) > 13 && Math.random() < dt*.2) { const f = pick(robot.at,9.5,12.5); if (f && !picture.sees(f)) { life.leave(bug.state === 'fly' ? bug.next : flower,bug); life.claim(f,bug); bug.flower = f; bug.state = 'climb'; bug.up = .3; bug.rise = 0; f.top(at) } }
           continue
         }
         bug.timer -= dt

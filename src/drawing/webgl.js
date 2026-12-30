@@ -150,7 +150,7 @@ class Nodes extends WebGLNodesHandler {
     if (batch) builder.vertexShader = mend(mend(builder.vertexShader,'#version 300 es',`#extension GL_ANGLE_multi_draw : enable\n#define USE_BATCHING\n${colors ? '#define USE_BATCHING_COLOR' : ''}`),
       'void main() {',() => ShaderChunk.batching_pars_vertex+'\nvoid main() {')
     // Three makes every point one pixel wide at the end, after whatever was said before.
-    if (builder.vertexShader.split('gl_PointSize').length > 2) builder.vertexShader = builder.vertexShader.replace('gl_PointSize = 1.0;','')
+    if (builder.vertexShader.split('gl_PointSize').length > 2) builder.vertexShader = mend(builder.vertexShader,'gl_PointSize = 1.0;','')
     if (builder.vertexShader.includes('v_positionViewDirection = ')) builder.vertexShader = mend(builder.vertexShader,/(\tv_positionViewDirection = )([^;]+);/,'$1projectionMatrix[2][3] == 0. ? vec3(0.,0.,1.) : $2;')
     for (const part of ['vertexShader','fragmentShader']) builder[part] = tabled(builder[part]);
     [builder.vertexShader,builder.fragmentShader] = sparing(builder.vertexShader,builder.fragmentShader)

@@ -153,14 +153,18 @@ export function sea(scene, sky, shore, sparks, coarse) {
   sparks.landed = (x,z) => { landed?.(x,z); if (water(x,z,time) > .01) shore.push(x,z,.09,.5) }
   // Which of his feet were in it a moment ago. Coming out they drip.
   const wet = []
-  let feet = [], waded = 0, count = null, reached = 1
+  let feet = [], waded = 0, count = null, reached = 1, along = 0
   const falls = []
   const boils = []
 
   return {
     uniforms,
     /* Whether any of it is in the picture. */
-    get seen() { return picture.meets(everywhere) },
+    get seen() {
+      if (picture.camera?.isPerspectiveCamera) return picture.meets(everywhere)
+      for (let d = -48; d <= 48; d += 4) if (picture.sees({x:waterline(along+d)+1,z:along+d})) return true
+      return false
+    },
     /* Whether anybody can see all the way out. */
     far:false,
     get time() { return time },
@@ -205,6 +209,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     roll() { swell.update(time) },
 
     update(dt, player, yaw) {
+      along = player.z
       const near = player.x < -4 || this.seen
       meshes.visible = near
       outer.visible = this.far
