@@ -300,7 +300,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   const count = (full, share) => Math.ceil(full*Math.min(1,Math.min(uniforms.density.value,share)+.15))
   // All of them lie in one buffer, bed after bed and column after column, so that beds that
   // follow each other can be drawn in one go.
-  const all = new THREE.InstancedInterleavedBuffer(new Float32Array(tufts*9),9), of = (size, at) => new THREE.InterleavedBufferAttribute(all,size,at)
+  const all = new THREE.InstancedInterleavedBuffer(new Float32Array(tufts*9),9), of = (size, at, list = all) => new THREE.InterleavedBufferAttribute(list,size,at)
   let laid = 0
   plots.forEach(plot => {
     // Shuffled, so drawing only some of them thins the field evenly.
@@ -315,7 +315,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     geometry.setIndex(plain.index)
     const amount = plot.spot.length/4
     plot.fill = () => {
-      const from = laid*9
+      const from = plot.from = laid*9
       for (let i = 0; i < amount; i++) all.array.set([...plot.spot.slice(i*4,i*4+4),...plot.trait.slice(i*4,i*4+4),i/amount],from+i*9)
       for (const shape of [geometry,between,distant]) for (const [name,size,at] of [['spot',4,0],['trait',4,4],['rank',1,8]]) shape.setAttribute(name,of(size,from+at))
       laid += amount
@@ -356,6 +356,32 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       else { first = geometry; plain = far }
       if (amount < full) first = null
     }
+  }
+  // Far off only some of each bed is drawn, so there they cannot go together as they lie. For whoever
+  // looks out over the field they lie in a second list, three beds side by side at a time, and of
+  // those three first what is drawn from furthest away. Made the first time somebody does.
+  let clumps = null
+  function clump() {
+    const list = new THREE.InstancedInterleavedBuffer(new Float32Array(tufts*9),9), sets = new Map()
+    for (const field of fields) {
+      const {column,row} = field.plot, key = Math.floor(column/3)+','+row
+      if (!sets.has(key)) sets.set(key,[])
+      sets.get(key).push(field)
+    }
+    let end = 0
+    return [...sets.values()].filter(beds => beds.length > 1).map(beds => {
+      const geometry = new THREE.InstancedBufferGeometry(), first = end, bounds = geometry.boundingSphere = new THREE.Sphere()
+      const order = beds.flatMap(({plot,full}) => Array.from({length:full},(_,i) => ({at:plot.from+i*9,rank:i/full}))).sort((a,b) => a.rank-b.rank)
+      for (const {at} of order) { list.array.set(all.array.subarray(at,at+9),end); end += 9 }
+      for (const [name,part] of Object.entries(straight.attributes)) geometry.setAttribute(name,part)
+      geometry.setIndex(straight.index)
+      for (const [name,size,at] of [['spot',4,0],['trait',4,4],['rank',1,8]]) geometry.setAttribute(name,of(size,first+at,list))
+      for (const bed of beds) bounds.union(bed.geometry.boundingSphere)
+      const mesh = new THREE.Mesh(geometry,material)
+      mesh.matrixAutoUpdate = false
+      scene.add(mesh)
+      return {mesh,beds,full:order.length}
+    })
   }
   // A bed is far longer than it is wide, so its round bounds would let in many
   // that are out of the picture. Compare its real shape with the frame instead.
@@ -407,6 +433,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         mesh.geometry = geometry
         geometry.instanceCount = count(full,1)
       }
+      if (clumps) for (const {mesh} of clumps) mesh.visible = false
       join(camera)
       return
     }
@@ -420,15 +447,17 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       slopes[i] = Math.abs(y)
       leans[i] = (1.8+1.7*uniforms.gust.value.w+2.2*Math.exp(-2.6*uniforms.blastAge.value))*(w+l)+2.4*Math.max(0,y)
     }
+    // Fewer and fewer of them the further away.
+    const share = off => THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34))
     const eye = near.lensAt.value, eyed = near.lensTo.value.z > .5
     for (const field of fields) {
       const {mesh,thicket,geometry,distant,full,center} = field
+      const dx = center.x-from.x, dz = center.z-from.z
+      const off = field.off = Math.sqrt(dx*dx+dz*dz)-long/2-wide/2
       thicket.visible = false
       if (!(mesh.visible = !mesh.frustumCulled || framed(field) && sides.intersectsSphere(geometry.boundingSphere))) continue
-      const dx = center.x-from.x, dz = center.z-from.z
-      const off = Math.sqrt(dx*dx+dz*dz)-long/2-wide/2
       mesh.geometry = off > 15 ? distant : geometry
-      mesh.geometry.instanceCount = count(full,THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34)))
+      mesh.geometry.instanceCount = count(full,share(off))
       // Even in a reflection the fine blades fade by distance to his real eye.
       // The closest root can lie .24 m beyond the edge of this bed.
       if (!eyed || off >= 9) continue
@@ -436,6 +465,13 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       const u = Math.max(0,Math.abs(x*across.x+z*across.z)-wide/2)
       const v = Math.max(0,Math.abs(x*away.x+z*away.z)-long/2)
       thicket.visible = u*u+v*v < 9.25**2
+    }
+    for (const {mesh,beds,full} of clumps ??= clump()) {
+      let many = 0, closest = Infinity
+      for (const bed of beds) { if (bed.mesh.visible) many++; closest = Math.min(closest,bed.off) }
+      if (!(mesh.visible = many > 1 && closest > 15)) continue
+      for (const bed of beds) bed.mesh.visible = false
+      mesh.geometry.instanceCount = Math.min(full,count(full,share(closest))+beds.length)
     }
     join(camera)
   }
