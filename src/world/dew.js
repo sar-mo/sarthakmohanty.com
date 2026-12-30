@@ -21,7 +21,7 @@ export function dew(scene, sky, trail, coarse) {
   geometry.setAttribute('luck',new THREE.BufferAttribute(luck,2))
   const scale = {value:36}, middle = {value:new THREE.Vector3()}, time = {value:0}
   const points = new THREE.Points(geometry,dewNodes({
-    uniforms:{...sky,scale,middle,time,trailMap:{value:trail.map}, wearMap:{value:trail.wear}}, ...glowing
+    uniforms:{...sky,scale,middle,time,trailMap:{value:trail.map}}, ...glowing
   },box))
   points.frustumCulled = false
   points.renderOrder = 3

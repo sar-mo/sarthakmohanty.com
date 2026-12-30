@@ -1,7 +1,7 @@
 import { Continue, Fn, If, Loop, abs, add, dot, float, floor, fract, length, max, mul, select, sin, smoothstep, sub, vec2, vec3 } from 'three/tsl'
 
 /* The rings that rain makes on water. */
-export const speck = Fn(([p]) => {
+const speck = Fn(([p]) => {
   return fract(sin(dot(p,vec2(41.3,289.1))).mul(45758.5453))
 },{p: 'vec2',return: 'float'})
 export const dimplesAt = Fn(([p,t,hard]) => {

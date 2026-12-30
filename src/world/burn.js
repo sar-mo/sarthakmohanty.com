@@ -8,8 +8,7 @@ export const regrow = {start:16.5, end:22.5}
 
 const smooth = (a,b,x) => { x = Math.max(0,Math.min(1,(x-a)/(b-a))); return x*x*(3-2*x) }
 // How burnt something is, by seconds since the fire reached it.
-export const charred = age => smooth(0,.3,age)*(1-smooth(regrow.start,regrow.end,age))
-
+const charred = age => smooth(0,.3,age)*(1-smooth(regrow.start,regrow.end,age))
 
 /*
  * A top-down map of the field. Each cell stores when the fire arrives and how

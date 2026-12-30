@@ -37,7 +37,7 @@ function corners(turn, k) {
 }
 
 /* The ground there, and `lie`, which says how high it is anywhere on it, as it is drawn. */
-export function beyond() {
+function beyond() {
   const place = [], index = [], sides = []
   for (let turn = 0; turn < 4; turn++) {
     const rows = rings.map(far => {

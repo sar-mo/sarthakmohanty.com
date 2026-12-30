@@ -16,15 +16,15 @@ function sky(date) {
 }
 
 /* How far through its month the moon is: 0 is new, .5 is full. */
-export function phase(date) {
+function phase(date) {
   const {sun,moon} = sky(date)
   return turn(moon-sun)/360
 }
 const names = ['new moon','waxing crescent','first quarter','waxing gibbous','full moon','waning gibbous','last quarter','waning crescent']
-export const phaseName = date => names[Math.round(phase(date)*8)%8]
+const phaseName = date => names[Math.round(phase(date)*8)%8]
 
 // Degrees east. Summer time is a fiction of the clock, so it is left out.
-export function longitude(date) {
+function longitude(date) {
   const at = month => new Date(date.getFullYear(),month,1).getTimezoneOffset()
   return -Math.max(at(0),at(6))/4
 }
@@ -43,8 +43,8 @@ function stands(east, d, long, lat = 0) {
  * moon and against each other in between. When the moon is far north or south,
  * one of the day's two highs is higher.
  */
-export function tideAt(date, east = longitude(date)) {
-  const {d,sun,moon,high} = sky(date)
+function tideAt(date) {
+  const {d,sun,moon,high} = sky(date), east = longitude(date)
   const m = stands(east,d,moon,high), s = stands(east,d,sun)
   return .17*cos(2*m.hour)+.06*cos(2*s.hour)+.05*sin(m.north)*cos(m.hour)
 }

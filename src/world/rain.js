@@ -38,7 +38,6 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
   const splashes = make([-1,-.5,0, 1,-.5,0, -1,1,0, 1,1,0],made.splashes(over))
   const slant = new THREE.Vector2()
   return {
-    meshes:[streaks,splashes], lean:lean.value,
     /* Where he is standing, the top of him, and how broad he is. */
     over(x, y, z, broad) { him.value.set(x,y,z,broad) },
     update(dt, time, focus) {

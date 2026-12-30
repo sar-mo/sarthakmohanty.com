@@ -105,14 +105,14 @@ export function swing(zoo, tree) {
   }
 
   const api = {
-    way, seat, speed, rest,
+    way, seat, rest,
     /* Room for the plank to move, for anyone who can choose where to walk. */
     room:post(rest.clone().setY(0),.35,rest.y+.1),
     /* Nobody fits between the ropes. */
     core:Object.assign(post(rest.clone().setY(0),.02),{berth:.7,
       // Leaned on with a forehead, for as long as it is within reach of it.
       shove(to, dt) {
-        const pace = api.speed.x*to.x+api.speed.z*to.z
+        const pace = api.pace(to)
         if (api.along(to) < .16 && pace < 2.2) for (const {velocity} of ends) velocity.addScaledVector(to,(2.2-pace)*(1-Math.exp(-9*dt)))
       }}),
     /* How hard it hit someone's body this frame, and which way it bounced. */

@@ -110,7 +110,7 @@ const knolls = [[7.3,-.6,27,.72],[20.5,.6,24,.95],[12.5,21,30,.8],[-4.5,21.5,34,
 
 // A step in the ground on its south side, turf on top and rock in its face, with
 // the rabbits' front doors along the foot of it. 1 is how high it stands.
-export const ledge = {x:21.3, wide:3.9, tall:.92}
+const ledge = {x:21.3, wide:3.9, tall:.92}
 export const ledgeFoot = x => 1.76-.13*(x-19.4)+.1*Math.sin(x*2.1)
 const ledgeRise = (x, z) => {
   const back = ledgeFoot(x)-z, side = Math.abs(x-ledge.x)
