@@ -5,7 +5,7 @@ import { flat, wrap } from '../range.js'
 /*
  * Five ducklings take him for their mother. He would only like to go for a walk.
  */
-export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, since, travel, viewYaw, visible}) {
+export function parade({blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, since, travel, until, viewYaw, visible}) {
   const ducks = () => now.wild?.ducks
   // A walk that starts beside them and takes the shortest way through the grass, which is
   // taller than they are, to the bare path. All that matters happens there, where they can
@@ -134,7 +134,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
           yield* act(rest(.16))
           troop.copy('flap',.75)
           say('happy')
-          for (let t = 0; t < 1.1 && troop.mood !== 'scold';) { const dt = yield; t += dt; watch(dt) }
+          yield* act(until(() => troop.mood === 'scold',1.1))
         }
         // Is anybody seeing this?
         if (troop.on && troop.mood !== 'scold') {
@@ -146,7 +146,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
           intent.yaw = intent.pitch = null
           intent.gaze = them
         }
-        for (let t = 0; t < 4 && troop.on && troop.mood !== 'scold';) { const dt = yield; t += dt; watch(dt) }
+        yield* act(until(() => !troop.on || troop.mood === 'scold',4))
         if (!troop.on) return
         // Their mother. She has a few things to say, and he gets smaller.
         intent.gaze = mother.at
@@ -169,7 +169,7 @@ export function parade({blink, body, during, either, free, intent, jolt, now, pe
         intent.lid = .6
         yield* act(rest(.4))
         say('sorry')
-        for (let t = 0; t < 3 && troop.mood === 'scold';) { const dt = yield; t += dt; watch(dt) }
+        yield* act(until(() => troop.mood !== 'scold',3))
         // Off they go. All but one.
         intent.lid = 1
         intent.nod = null

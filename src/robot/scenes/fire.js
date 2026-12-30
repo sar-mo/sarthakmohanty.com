@@ -24,16 +24,16 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
       sole.quick = i ? 34 : 24
       intent.height = i ? .03 : .1
       intent.shift = -.08
-      for (let t = 0, wait = i ? between(.085,.13) : .2; t < wait;) t += yield
+      yield* rest(i ? between(.085,.13) : .2)
       aim(.19,between(-.05,.05))
       sole.quick = 60
       intent.height = -.17
       intent.shift = .2
       body.height.velocity -= 2.6
       body.shift.velocity += .8
-      for (let t = 0; t < .075;) t += yield
+      yield* rest(.075)
       dab(sole,'path')
-      for (let t = 0, wait = between(.05,.1); t < wait;) t += yield
+      yield* rest(between(.05,.1))
     }
     return sole
   }

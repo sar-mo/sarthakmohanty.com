@@ -72,6 +72,10 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   function* rest(seconds) {
     while (seconds > 0) seconds -= yield
   }
+  // Until it has got that far by itself, or it clearly will not.
+  function* until(done, most) {
+    for (let t = 0; t < most && !done();) t += yield
+  }
   function* travel(point, speed, reach = .2, enough = () => false, patience = 3) {
     intent.goal = point
     intent.speed = speed
@@ -125,5 +129,5 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
     return {at, near:3.1, over:above({x:at.x+view.x/far*1.7,z:at.z+view.z/far*1.7},2.3), look:tree.crown}
   }
 
-  return {above, beneath, free, visible, route, ease, rest, travel, before, before_, during, reach}
+  return {above, beneath, free, visible, route, ease, rest, until, travel, before, before_, during, reach}
 }

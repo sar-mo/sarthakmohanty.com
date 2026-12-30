@@ -6,7 +6,7 @@ import { wrap } from '../range.js'
  * after that. The little one runs its own life: all he does is turn up.
  */
 export function nest({atop, beneath, blink, body, ease, free, intent, look, now, perk, player, rest, say, since,
-  sky, travel, tree, view, viewYaw}) {
+  sky, travel, tree, until, view, viewYaw}) {
   const top = target => atop(target,.02,.925,.06)
   // How often he has been to see the chick.
   let visits = 0
@@ -47,8 +47,6 @@ export function nest({atop, beneath, blink, body, ease, free, intent, look, now,
   }
   // Halfway between his face and the nest.
   const framed = at => intent.frame.at.set(at.x,at.y-.2,at.z)
-  // Until it has got that far by itself, or it clearly will not.
-  function* until(done, most, act) { for (let t = 0; t < most && !done(); t += yield) act?.(t); return done() }
 
   return {
     // An egg. It moved. It moved again.

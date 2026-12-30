@@ -7,7 +7,7 @@ import { inPlot, within } from '../../plants/plot.js'
  * Things to do in the grass and among the flowers.
  */
 export function meadow({above, before, between, blink, body, clocks, dab, during, ease, either, free, inhale, intent,
-  invite, jolt, look, now, perk, pivot, player, puddles, random, rest, say, shake, travel, tree, view, viewYaw,
+  invite, jolt, look, now, perk, pivot, player, puddles, random, rest, say, shake, travel, tree, until, view, viewYaw,
   visible}) {
   // The nearest puddle big enough to see itself in, from the side where the
   // visitor sees it too.
@@ -376,7 +376,7 @@ export function meadow({above, before, between, blink, body, clocks, dab, during
         intent.shift = -.05
         intent.lean = 0
         // Round it comes, and there is an arm on that side too.
-        for (let t = 0; t < .7 && Math.abs(him.angle) < 2.3;) t += yield
+        yield* until(() => Math.abs(him.angle) >= 2.3,.7)
         const hit = new THREE.Vector3(player.x-at.x,0,player.z-at.z).normalize()
         now.daze = .9
         jolt.x.velocity += hit.x*4.5

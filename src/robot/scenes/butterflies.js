@@ -7,7 +7,7 @@ import { hull, roomAt } from '../../world/solids.js'
  * Butterflies, and where they lead.
  */
 export function butterflies({above, before, between, blink, body, ease, either, flock, flowers, free, inhale, intent, look,
-  now, obstacles, perk, pivot, player, pollen, random, rest, say, since, travel, tree, velocity, view, viewYaw, visible}) {
+  now, obstacles, perk, pivot, player, pollen, random, rest, say, since, travel, tree, until, velocity, view, viewYaw, visible}) {
   const smelled = []
   // Those that can be run after, nearest first.
   const about = () => flock.flock
@@ -195,7 +195,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
         for (const tip of [.15,-.15]) {
           intent.roll = tip
           intent.pitch = .14
-          for (let t = 0; t < .8 && fly.seat && fly.state === 'perch';) t += yield
+          yield* until(() => !fly.seat || fly.state !== 'perch',.8)
         }
         intent.roll = 0
         intent.welcome = false
