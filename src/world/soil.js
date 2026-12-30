@@ -1,16 +1,16 @@
 import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { Fn, If, Loop, abs, add, all, atan, clamp, cos, dot, exp, float, floor, fract, length, lessThan, mat2, max, min, mix, mul, normalize, output, positionGeometry, pow, property, select, sin, smoothstep, step, sub, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, Loop, abs, add, all, atan, clamp, cos, dot, exp, float, floor, fract, length, lessThan, mat2, max, min, mix, mul, normalize, output, positionGeometry, pow, property, sin, smoothstep, step, sub, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { burning } from '../shading/burn.js'
 import { froth as foamOf } from '../shading/froth.js'
 import { graining } from '../shading/grain.js'
 import { bankAt, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt, offshore } from '../shading/land.js'
 import { inStrip, onStrip, running, worn } from '../shading/marks.js'
 import { nearness } from '../shading/near.js'
+import { puddling } from '../shading/puddle.js'
 import { map, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { waves } from '../shading/waves.js'
 import { foam } from './foam.js'
-import { risen } from './terrain.js'
 
 /*
  * The look of the ground, for ground.js: soil, sand, the bed of the water, the trail, scorch marks
@@ -18,26 +18,11 @@ import { risen } from './terrain.js'
  */
 export function soilMaterial(options, slots, eyes) {
   const {night, rain, soaked, brim, cover, ambient, direct, toSun, cloudLight, shadowAt, lampLight, flyLight, fireLight} = skyLight(slots)
-  const {clock, blastLight, singed, burnAt, charred, fromBeam} = burning(slots), {flood, seaward} = waves(slots), {lensTo, closeTo} = nearness(slots)
+  const {clock, blastLight, fromBeam} = burning(slots), {edgeAt, sootAt, filled} = puddling(slots), {flood, seaward} = waves(slots), {lensTo, closeTo} = nearness(slots)
   const {hash, grain, piece, stony, strawy, leafy} = graining(slots), {wornAt} = worn(slots), {runoffAt} = running(slots)
   const [turfMap,bedMap,shoreMap,printMap] = [slots.turfMap,slots.bedMap,slots.shoreMap,slots.printMap].map(slot => map(slot))
   const field = varying(vec3(positionGeometry.x,positionGeometry.z,positionGeometry.y.negate()))
   const soilTone = property('vec3','soilTone'), smolder = property('vec3','smolder'), wet = property('float','wet'), under = property('float','under')
-  // How black, how hot, how long a puddle stays boiled away here, and how
-  // much soot is still afloat once the water has come back.
-  const soot = Fn(([p]) => {
-    const f = burnAt(p).toVar()
-    const lit = f.y.mul(step(0,f.x)).toVar()
-    return vec4(charred(f.x).mul(f.y),lit.mul(exp(f.x.negate().mul(1.5))),lit.mul(smoothstep(0,.25,f.x)).mul(sub(1,smoothstep(1.8,6.5,f.x))),lit.mul(sub(1,smoothstep(4,21,f.x))))
-  },{ p: 'vec2',return: 'vec4' })
-  // The map is coarse, so blend its four nearest cells.
-  const smoothSoot = Fn(([p]) => {
-    const c = float(.11722488).toVar()
-    const g = p.div(c).sub(.5).toVar()
-    const f = fract(g).toVar()
-    const a = floor(g).add(.5).mul(c).toVar()
-    return mix(mix(soot(a),soot(a.add(vec2(c,0))),f.x),mix(soot(a.add(vec2(0,c))),soot(a.add(vec2(c))),f.x),f.y)
-  },{ p: 'vec2',return: 'vec4' })
   // Round, each in its own time, and wider the more has fallen.
   const dabs = Fn(([p]) => {
     const home = floor(p).toVar()
@@ -187,7 +172,7 @@ export function soilMaterial(options, slots, eyes) {
         })
       })
     }
-    const fire = select(singed.lessThan(.5),vec4(0),smoothSoot(p.add(mul(.12,vec2(grain(p.mul(5)).sub(.5),grain(p.mul(5).add(9)).sub(.5)))))).toVar()
+    const fire = sootAt(p).toVar()
     const black = smoothstep(.1,.6,fire.x.add(mul(.35,n.sub(.65)))).toVar()
     If(black.greaterThan(0),() => {
       soilTone.assign(mix(soilTone,mix(vec3(.045,.032,.034),vec3(.15,.125,.125),grain(p.mul(11)).mul(.55)),black.mul(.9)))
@@ -219,14 +204,10 @@ export function soilMaterial(options, slots, eyes) {
     })
     // Cloud shadow drifts over; puddles darken the mud around them.
     soilTone.mulAssign(mix(.68,1.06,cloudLight(field)))
-    const q = bed.z.toVar()
-    If(q.lessThan(1.7),() => {
-      q.addAssign(mul(.32,grain(p.mul(2.6)).sub(.5)).add(mul(.08,grain(p.mul(9)).sub(.5))))
-    })
+    const q = edgeAt(p,bed.z).toVar()
     // It rises in the puddles there are, and finds every other hollow.
     const rills = float(0).toVar()
     If(brim.greaterThan(.01),() => {
-      q.subAssign(brim.mul(risen.out).mul(sub(1,smoothstep(1.2,1.7,q))))
       const r = runoffAt(p.add(mul(.18,vec2(grain(p.mul(2.1)).sub(.5),grain(p.mul(2.1).add(5)).sub(.5))))).toVar()
       const open_ = max(smoothstep(.35,.75,bare),0).mul(sub(1,smoothstep(.1,.4,sandy))).mul(sub(1,mul(.9,roof))).mul(smoothstep(.1,.5,side)).toVar()
       q.assign(min(q,sub(1.5,mul(.85,smoothstep(-.02,.3,r.x.add(mul(.1,grain(p.mul(6)).sub(.5))).sub(sub(1,brim.mul(.8))))).mul(open_))))
@@ -245,11 +226,8 @@ export function soilMaterial(options, slots, eyes) {
     const puddle = sub(1,smoothstep(.93,1,q)).toVar()
     // The bottom of a puddle does not shine. The water over it does that.
     under.assign(sub(1,mul(.8,puddle).mul(sub(1,smoothstep(1.12,1.26,bed.z)))))
-    If(fire.z.greaterThan(0),() => {
-      // A shot boils its way through a puddle. The burnt bed shows until the
-      // water closes over it from both sides, and leaves its soot on top.
-      wet.mulAssign(sub(1,smoothstep(.16,.4,fire.z.add(mul(.34,grain(p.mul(3.1)).sub(.5))))))
-    })
+    // Where the water closes over what is burnt again it leaves its soot on top.
+    wet.mulAssign(filled(p,fire.z))
     soilTone.assign(mix(soilTone,vec3(.075,.062,.045),min(wet,puddle).mul(.4)))
     // What the wash leaves behind on the sand.
     If(froth.greaterThan(.02).and(seaward(p).lessThan(.3)),() => {
