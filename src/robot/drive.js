@@ -27,6 +27,8 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
   // What his head has run into, and how fast he goes for whoever is looking along.
   let butted = null
   const tip = new THREE.Vector3(), away = new THREE.Vector3(), side = new THREE.Vector3(), here = new THREE.Vector3()
+  // Whether something kept him from going where he wanted, a moment ago.
+  let blocked = false
   let stun = 0, pressing = 0, ripple = 0, struckAt = -9
 
   // It has a speed and a course, and the keys change both. Corners are curves
@@ -34,6 +36,8 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
   function steer(dt, direction, limit, heavy = 1) {
     let run = drive.length()
     if (!direction) return drive.setLength(Math.max(0,run*Math.exp(-6*heavy*dt)-3*heavy*dt))
+    // Up against something there are no curves, or they would carry him round and round it.
+    if (blocked) return drive.lerp(sample.copy(direction).multiplyScalar(limit),1-Math.exp(-9*dt))
     const want = Math.atan2(direction.x,direction.z)
     let course = run > .6 ? Math.atan2(drive.x,drive.z) : want
     const off = Math.atan2(Math.sin(want-course),Math.cos(want-course))
@@ -167,9 +171,11 @@ export function driving({player, facing, move, obstacles, ignore, edge, sparks, 
           sample.subVectors(player,sample).divideScalar(dt)
           const left = sample.length()
           if (left < speed*.7 && speed > 1.4) collide(speed,time)
-          if (left < speed*.96) drive.lerp(sample.setY(0),1-Math.exp(-20*dt))
+          blocked = left < speed*.96
+          if (blocked) drive.lerp(sample.setY(0),1-Math.exp(-20*dt))
         } else {
           drive.set(0,0,0)
+          blocked = false
           if (inside) butt(facing,dt)
         }
         const outward = (direction.x*player.x+direction.z*player.z)/Math.max(1,Math.hypot(player.x,player.z))

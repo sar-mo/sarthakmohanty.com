@@ -134,7 +134,9 @@ export function gait(scene, model, footing) {
     const long = pose.long ? 1.5 : 1
     const swing = THREE.MathUtils.lerp(THREE.MathUtils.lerp(.14, .085, rush), .19 - .05 * rush, calm) * (.4 + .6 * long)
     const lead = THREE.MathUtils.lerp(.065, swing * .5, calm) * long
-    const radius = THREE.MathUtils.lerp(Math.max(pose.long ? .15 : .24, speed * lead * 1.9), .24 + .06 * rush, calm)
+    // Standing, he stays on his feet as they came down, unless one is badly placed.
+    const standing = (1 - calm) * (1 - THREE.MathUtils.smoothstep(speed, .2, .8))
+    const radius = THREE.MathUtils.lerp(Math.max(pose.long ? .15 : .24, speed * lead * 1.9), .24 + .06 * rush, calm) + .2 * standing
     for (const leg of legs) {
       leg.target.copy(leg.rest).applyAxisAngle(up, heading).add(position)
       footing?.(leg.target, position)
@@ -169,10 +171,10 @@ export function gait(scene, model, footing) {
       if (Math.max(a,b) > radius) {
         pair = a > b ? 0 : 1
         stepping = legs.slice(pair * 2, pair * 2 + 2).filter(leg => leg !== paw)
-      } else if (pose.fuss || !calm && speed < .4) {
+      } else if (pose.fuss || standing > .9) {
         // Shuffle one foot at a time while settling into a spot.
         const worst = legs.reduce((a,b) => error(a) > error(b) ? a : b)
-        if (error(worst) > (calm ? .07 : .11)) stepping = [worst]
+        if (error(worst) > (calm ? .07 : .34)) stepping = [worst]
       }
       if (stepping.length) {
         for (const leg of stepping) {

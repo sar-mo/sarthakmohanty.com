@@ -492,9 +492,13 @@ export function rockCollision(rocks) {
     }
     for (const {center,far,edge} of outlines) {
       if (Math.hypot(foot.x-center.x,foot.z-center.z) > far+.3) continue
-      for (let i = 0; i < 12 && edge(foot.x,foot.z) < .23; i++) {
-        foot.x += (body.x-foot.x)*.09
-        foot.z += (body.z-foot.z)*.09
+      // Just as far as it has to go: in whole steps it would jump back and forth.
+      for (let i = 0; i < 12; i++) {
+        const short = .23-edge(foot.x,foot.z), away = Math.hypot(body.x-foot.x,body.z-foot.z)
+        if (short < .002 || away < .05) break
+        const t = Math.min(1,short/away)
+        foot.x += (body.x-foot.x)*t
+        foot.z += (body.z-foot.z)*t
       }
     }
   }
