@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height, sand, shoreline, tide } from './terrain.js'
-import { post } from '../plants/meadow.js'
+import { roomAt, post } from './solids.js'
 import { solid, field } from '../drawing/stencil.js'
 import { driftNodes, duneNodes, paneNodes } from '../nodes/relics.js'
 
@@ -34,7 +34,7 @@ export function relics(scene, sky, coarse) {
   const clock = {value:0}
   const things = [], obstacles = [], targets = [], wet = [], afloat = [], drifts = [], tufts = [], perches = []
   const notice = (name, at, look, near) => things.push({name,at:vec(at.x,height(at.x,at.z),at.z),look,near})
-  const block = (x, z, radius) => obstacles.push(post(vec(x,height(x,z),z),radius+.8))
+  const block = (x, z, radius) => obstacles.push(post(vec(x,height(x,z),z),radius))
 
   const tint = new THREE.Color(), other = new THREE.Color()
   const a = vec(0,0,0), b = vec(0,0,0), c = vec(0,0,0), middle = vec(0,0,0), normal = vec(0,0,0)
@@ -393,7 +393,7 @@ export function relics(scene, sky, coarse) {
   /* ---- Shells, sea glass, small stones. ---- */
   function strew() {
     const transform = new THREE.Object3D()
-    const clear = (x, z) => !buried(x,z) && obstacles.every(thing => thing.gap(x,z) > -.55)
+    const clear = (x, z) => !buried(x,z) && roomAt(obstacles,x,z,.25)
     function scatter(shape, amount, colors, low, high, flat, sink) {
       const mesh = new THREE.InstancedMesh(shape,new THREE.MeshStandardMaterial({flatShading:true,roughness:.9,...solid}),amount)
       for (let i = 0; i < amount; i++) {
@@ -453,7 +453,7 @@ export function relics(scene, sky, coarse) {
       if (much < .25 || much > .985) continue
       // In stands, with bare sand between them.
       if (random() > smoothstep(Math.sin(z*.8+1.3)+.8*Math.sin(z*1.9+x),-.3,1.3)*(much > .92 ? .4 : 1)) continue
-      if (z > -.2 && z < 4.6 || things.some(({at}) => Math.hypot(at.x-x,(at.z-z)*.7) < 1.3) || !obstacles.every(thing => thing.gap(x,z) > -.35)) continue
+      if (z > -.2 && z < 4.6 || things.some(({at}) => Math.hypot(at.x-x,(at.z-z)*.7) < 1.3) || !roomAt(obstacles,x,z,.45)) continue
       spots.push([x,height(x,z),z,span(.62,1.08)])
     }
     const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1,...field})

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { bank, height, pools, path, run, sand, verge, wet } from '../world/terrain.js'
+import { roomAt } from '../world/solids.js'
 import { rows } from '../plants/plot.js'
 import { skin } from './finch.js'
 
@@ -47,7 +48,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
   // Bare and damp, with nothing standing on it.
   function good(x, z) {
     if (wet(x,z) < 1.03 || sand(x,z) > .2) return false
-    for (const obstacle of obstacles) if (obstacle.gap(x,z)+.8 < .2) return false
+    if (!roomAt(obstacles,x,z,.2)) return false
     return !list.some(other => other.state !== 'under' && Math.hypot(other.hole.x-x,other.hole.z-z) < .7)
   }
   function find(out) {
@@ -112,7 +113,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
       worm.heading += between(-.42,.42)
       for (let i = 0; i < 5; i++) {
         const nx = x+Math.sin(worm.heading)*gap*3, nz = z+Math.cos(worm.heading)*gap*3
-        if (wet(nx,nz) > 1.01 && obstacles.every(obstacle => obstacle.gap(nx,nz)+.8 > .1)) break
+        if (wet(nx,nz) > 1.01 && roomAt(obstacles,nx,nz,.1)) break
         worm.heading += 1.1
       }
       x += Math.sin(worm.heading)*gap; z += Math.cos(worm.heading)*gap

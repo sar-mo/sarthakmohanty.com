@@ -65,7 +65,7 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
   const pick = list => list[Math.floor(random()*list.length)]
   const target = new THREE.Vector3()
   const drift = new THREE.Vector3()
-  const blocked = point => obstacles.some(rock => flat(rock.center,point) < rock.radius - .95)
+  const blocked = point => obstacles.some(rock => flat(rock.center,point) < rock.radius - .15)
   const blooms = flowers.filter(flower => Math.max(Math.abs(flower.x),Math.abs(flower.z)) < 17 && !blocked(flower))
 
   // Mostly whites and yellows, the way a real field is.
@@ -257,9 +257,9 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
         drift.set(Math.sin(wanted)*pace,
           clamp((level-position.y)*2.2,-1.3,scared ? 3.4 : 1.5)+(fly.flapping ? .65 : -.75),Math.cos(wanted)*pace)
         for (const rock of obstacles) {
-          const gap = flat(rock.center,position)-rock.radius+1.26
+          const gap = flat(rock.center,position)-rock.radius+.46
           // Unless its flower grows right up against one.
-          if (gap > .8 || !scared && away < 2.2 && flat(rock.center,target)-rock.radius+1.26 < .8) continue
+          if (gap > .8 || !scared && away < 2.2 && flat(rock.center,target)-rock.radius+.46 < .8) continue
           const push = (.8-gap)*4.5/Math.max(.1,flat(rock.center,position))
           drift.x += (position.x-rock.center.x)*push
           drift.z += (position.z-rock.center.z)*push

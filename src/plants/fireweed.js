@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { height, sand, wet, verge, shade, glade } from '../world/terrain.js'
+import { roomAt } from '../world/solids.js'
 import { regrow } from '../world/burn.js'
 import { keep, recall } from '../keep.js'
 import { shade as cast } from '../nodes/kit.js'
@@ -74,7 +75,7 @@ export function fireweed(world) {
   scene.add(mesh)
 
   const suits = (x, z) => sand(x,z) < .1 && wet(x,z) > 1.6 && verge(x,z) > .25 && shade(x,z) < .05 && glade(x,z) < .3
-    && obstacles.every(rock => rock.gap(x,z) > -.45) && [...plants,...coming].every(other => Math.hypot(other.x-x,other.z-z) > .6)
+    && roomAt(obstacles,x,z,.35) && [...plants,...coming].every(other => Math.hypot(other.x-x,other.z-z) > .6)
     && !(world.hibiscus && Math.hypot(world.hibiscus.at.x-x,world.hibiscus.at.z-z) < 2)
   function sow({x, z, age = 0, tall = between(1.42,2.02), child = false}) {
     if (plants.length >= most) return null

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { nearing } from '../plants/near.js'
 import { height, ledgeFoot } from '../world/terrain.js'
 import { cobble } from '../plants/boulders.js'
-import { post } from '../plants/meadow.js'
+import { roomAt, post } from '../world/solids.js'
 import { burrows, inPlot, within } from '../plants/plot.js'
 import { anatomy, warren, poses, I } from './rabbitshape.js'
 
@@ -152,7 +152,7 @@ export function rabbits(world) {
   for (const [x,w,h,d,spin,color] of [[18.25,.62,.55,.5,.4,'#87817b'],[20.38,.6,.66,.48,2.2,'#918b81'],[22.25,.58,.6,.46,.9,'#7d7982'],[24.15,.72,.58,.52,3.6,'#8c867c'],[17.45,.32,.28,.3,1.2,'#8c8790'],[24.95,.36,.3,.34,5,'#7f7a78']]) {
     const z = face(x), y = height(x,ledgeFoot(x))-height(x,z)
     stone(x,z,y+h*.45,[w,h,d],spin,color,.1)
-    obstacles.push(post(new THREE.Vector3(x,height(x,z),z),w*.85+.62))
+    obstacles.push(post(new THREE.Vector3(x,height(x,z),z),w*.85-.18))
   }
   burrows.forEach((home,i) => {
     const earth = new THREE.Group(), size = [1,.95,.82][i]
@@ -200,10 +200,7 @@ export function rabbits(world) {
   })
   const opening = inPlot(2.25,-2.4), outside = inPlot(2.25,-3.14)
   const carrots = garden?.crops.filter(c => c.kind === 'carrot' && c.at.z < 6.25) ?? []
-  const clear = (x,z) => {
-    for (const o of obstacles) if (o.gap(x,z)+.8 < .26) return false
-    return true
-  }
+  const clear = (x,z) => roomAt(obstacles,x,z,.26)
   function wait(b,doing,pose,seconds) {
     b.doing = doing; b.pose = pose; b.left = seconds; b.age = 0; b.pace = 0
   }

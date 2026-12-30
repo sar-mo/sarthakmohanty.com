@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { bank, breadth, brim, height, pools, risen, run, sand, wet } from '../world/terrain.js'
+import { roomAt } from '../world/solids.js'
 import { boulderSpots } from '../plants/boulders.js'
 import { tilled } from '../plants/plot.js'
 import { gathered } from '../plants/flora.js'
@@ -47,7 +48,7 @@ const head = () => skin([hoop(6,.06,-.01,.05,.04),hoop(6,-.06,.035,.052,.046),ho
 export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks, trail, obstacles, coarse, say}) {
   // What stands in the way of somebody this small. Fences do not.
   const stops = [...obstacles,...garden?.obstacles ?? []]
-  const clear = (x, z, room = .1) => wet(x,z) > 1.04 && bank(x,z) > .25 && sand(x,z) < .3 && stops.every(stop => stop.gap(x,z)+.8 > room)
+  const clear = (x, z, room = .1) => wet(x,z) > 1.04 && bank(x,z) > .25 && sand(x,z) < .3 && roomAt(stops,x,z,room)
 
   // The flat stones by the stream, where one of them lives.
   const x0 = -.4, z0 = run(x0)-breadth(x0)-.55

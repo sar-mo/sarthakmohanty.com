@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { bank, flood, grove, height, path, pools, reclaimed, run, sand, shade, surface, tide, tread, verge, wet } from '../world/terrain.js'
 import { cropped, posts, within } from '../plants/plot.js'
 import { boulders } from '../plants/meadow.js'
+import { roomAt } from '../world/solids.js'
 import { nearing } from '../plants/near.js'
 import { recall, keep } from '../keep.js'
 import { finch, skin } from './finch.js'
@@ -150,7 +151,7 @@ export function songbirds(world) {
   function tops() {
     const rocks = scene.getObjectByName('rocks')
     if (!rocks) return
-    const spots = [...obstacles.filter(o => o.radius > 1.5).map(o => ({x:o.center.x,y:0,z:o.center.z,o})),
+    const spots = [...obstacles.filter(o => o.radius > .7).map(o => ({x:o.center.x,y:0,z:o.center.z,o})),
       ...boulders.filter(({r}) => r > .42).map(({x,z}) => ({x,y:0,z}))]
     const high = extent(rocks,spots,east,south,up)
     spots.forEach(({x,z,o}, i) => {
@@ -184,7 +185,7 @@ export function songbirds(world) {
     return back < 0 || back > 4 || Math.abs(dx*Math.cos(front)-dz*Math.sin(front)) > 1.3
   }
 
-  const clear = (x, z, size = .16) => { for (const o of obstacles) if (o.gap(x,z)+.8 < size) return false; return true }
+  const clear = (x, z, size = .16) => roomAt(obstacles,x,z,size)
   // Ground low enough to see and be seen on: the path, the litter under the tree,
   // the garden, the lawn the rabbits keep, and sand the tide does not reach.
   const bare = (x, z) => wet(x,z) > 1.02 && !life.hot(x,z) && clear(x,z) && (sand(x,z) > .7 ? sand(x,z) > .94 && height(x,z) > tide+flood.value+.5
@@ -271,7 +272,7 @@ export function songbirds(world) {
   // How high it must be to pass over a spot.
   function over(x, z) {
     let y = height(x,z)
-    for (const o of obstacles) if (o.top && o.gap(x,z) < -.4) y = Math.max(y,o.top)
+    for (const o of obstacles) if (o.top && o.gap(x,z) < .4) y = Math.max(y,o.top)
     return y+.5
   }
   function curve(b, u, out) {

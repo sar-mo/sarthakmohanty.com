@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { height, path, run, seaward, steps, waterline } from '../../world/terrain.js'
 import { clamp, flat, open, wrap } from '../range.js'
+import { hull, roomAt } from '../../world/solids.js'
 
 /*
  * The beach and the stream.
@@ -136,7 +137,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
           const turn = Math.abs(wrap(angle-front))
           const cost = 1.3*Math.abs(turn-2.3)+.22*flat(spot,player)+.7*far+(visible(spot) ? 0 : 3)
           // One of them lies a little outside his patch. For that he will go.
-          if (cost < best && obstacles.every(rock => rock.gap(spot.x,spot.z) > .05) && seaward(spot.x,spot.z) < .3) { best = cost; stand.copy(spot) }
+          if (cost < best && roomAt(obstacles,spot.x,spot.z,hull+.05) && seaward(spot.x,spot.z) < .3) { best = cost; stand.copy(spot) }
         }
         if (best === Infinity) return
         if (!(yield* travel(stand,3,.12))) return

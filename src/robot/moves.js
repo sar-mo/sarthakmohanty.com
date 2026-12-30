@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { flat, roams, wrap } from './range.js'
+import { hull } from '../world/solids.js'
 import { height } from '../world/terrain.js'
 
 /*
@@ -9,12 +10,12 @@ import { height } from '../world/terrain.js'
 export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   let steering = 0
   const free = (point, margin = 0) => roams(point) &&
-    obstacles.every(rock => rock === intent.past || rock.gap(point.x,point.z) > margin) && !tree?.covers(point,.9)
+    obstacles.every(rock => rock === intent.past || rock.gap(point.x,point.z) > hull+margin) && !tree?.covers(point,.9)
   // Nothing tall between this spot and the camera.
   const visible = point => obstacles.every(({center,radius}) => {
     const along = (center.x-point.x)*view.x + (center.z-point.z)*view.z
     const across = (center.x-point.x)*view.z - (center.z-point.z)*view.x
-    return along < 0 || along > 3.2 || Math.abs(across) > radius - .9
+    return along < 0 || along > 3.2 || Math.abs(across) > radius - .1
   }) && !shaded(point)
   // The hibiscus is wider than the part of it he can bump into.
   const shaded = point => {
@@ -40,9 +41,9 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
       const open = obstacles.every(rock => {
         if (rock === intent.past) return true
         // Already brushing past something: only refuse to go further in.
-        const here = rock.gap(player.x,player.z)
+        const here = rock.gap(player.x,player.z)-hull
         for (let along = .25; along <= reach; along += .25) {
-          const gap = rock.gap(player.x+dx*along,player.z+dz*along)
+          const gap = rock.gap(player.x+dx*along,player.z+dz*along)-hull
           if (gap > 3) return true
           if (gap < Math.min(.04,here-.002)) return false
         }

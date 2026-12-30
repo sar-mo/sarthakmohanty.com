@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { height } from './terrain.js'
-import { post } from '../plants/meadow.js'
+import { post } from './solids.js'
 
 const half = .33        // from the middle of the plank to each rope
 const seatHeight = .72
@@ -107,9 +107,9 @@ export function swing(zoo, tree) {
   const api = {
     way, seat, speed, rest,
     /* Room for the plank to move, for anyone who can choose where to walk. */
-    obstacle:post(rest.clone().setY(0),1.15),
+    obstacle:post(rest.clone().setY(0),.35),
     /* Nobody fits between the ropes. */
-    core:Object.assign(post(rest.clone().setY(0),.82),{berth:.1,
+    core:Object.assign(post(rest.clone().setY(0),.02),{berth:.7,
       // Leaned on with a forehead, for as long as it is within reach of it.
       shove(to, dt) {
         const pace = api.speed.x*to.x+api.speed.z*to.z

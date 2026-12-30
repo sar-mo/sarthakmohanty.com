@@ -118,7 +118,7 @@ export function gulls(world, beach) {
       roll += (clamp(off*1.15,-.62,.62)-roll)*ease(2.4,dt)
       yaw += 9.8*Math.tan(roll)/Math.max(2.5,speed)*dt
       let low = surface(at.x,at.z)
-      for (const thing of things) if (thing.gap(at.x,at.z) < .6) low = Math.max(low,height(at.x,at.z)+1.1)
+      for (const thing of things) if (thing.gap(at.x,at.z) < 1.4) low = Math.max(low,height(at.x,at.z)+1.1)
       if (away(robot.at,at.x,at.z) < 2.6) low = Math.max(low,height(robot.at.x,robot.at.z)+2.3)
       const climb = clamp((Math.max(aimY,low+.55)-at.y)*.75,-1.3,1.5)
       vy += (climb+gust*1.6-vy)*ease(2.2,dt)

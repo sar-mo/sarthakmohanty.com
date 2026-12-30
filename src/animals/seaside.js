@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
+import { roomAt } from '../world/solids.js'
 import { crabs } from './crabs.js'
 import { gulls } from './gulls.js'
 import { between, hoop, skin } from './shellwork.js'
@@ -73,7 +74,7 @@ export function seaside(world) {
   // Small things in the sand, which are no trouble to the robot.
   const litter = (world.buried?.things ?? []).filter(({name}) => name !== 'boat' && name !== 'rocks').map(({look}) => look)
   const beach = {
-    things, free:(x, z, size) => things.every(thing => thing.gap(x,z)+.8 > size) && litter.every(at => Math.hypot(at.x-x,at.z-z) > .55+size*.5),
+    things, free:(x, z, size) => roomAt(things,x,z,size) && litter.every(at => Math.hypot(at.x-x,at.z-z) > .55+size*.5),
     gulls:[], crabs:[], most:2, shell:mussel(world),
     out:() => count(beach.crabs,'out'), here:() => count(beach.gulls,'here'),
     /* A colour as it looks in the light there is, for what gives no shade. */

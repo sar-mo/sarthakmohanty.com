@@ -25,7 +25,8 @@ import { panels } from './interface/panel.js'
 import { afar } from './plants/afar.js'
 import { dandelions } from './plants/dandelions.js'
 import { grass } from './plants/grass.js'
-import { meadow, post as roundPost, rockCollision } from './plants/meadow.js'
+import { meadow } from './plants/meadow.js'
+import { post as roundPost, rockCollision } from './world/solids.js'
 import { nearing } from './plants/near.js'
 import { picture } from './drawing/picture.js'
 import { pads, tree } from './plants/tree.js'
@@ -130,7 +131,7 @@ renderer.shine?.(scene,light.sun)
 const stones = pebbles(loose,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
 obstacles.push(plank.core,...buried.obstacles,...large)
-for (const {center,radius} of buried.obstacles) lumps.push({x:center.x,z:center.z,r:radius-.8})
+for (const {center,radius} of buried.obstacles) lumps.push({x:center.x,z:center.z,r:radius})
 door.loaded('place',0.8)
 await breath()
 const player = new THREE.Vector3(0,0,4)
@@ -215,7 +216,7 @@ const arrival = loadRobot().then(made => {
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.
   mind = alive({
-    robot:him, head, jaw, player, view, yaw:robot.heading, obstacles:[...obstacles,roundPost(stones.pile,1.05),plank.obstacle],
+    robot:him, head, jaw, player, view, yaw:robot.heading, obstacles:[...obstacles,roundPost(stones.pile,.25),plank.obstacle],
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:(mood, gap = 1) => listen.say(mood,player,gap), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
@@ -280,7 +281,7 @@ async function populate() {
   })
   const solid = Object.values(made.kinds).flatMap(kind => kind.obstacles ?? [])
   // He can brush through the outer leaves of the hibiscus, but not the middle.
-  if (made.kinds.hibiscus?.at) solid.push(Object.assign(roundPost(made.kinds.hibiscus.at,1.45),{berth:.05}))
+  if (made.kinds.hibiscus?.at) solid.push(Object.assign(roundPost(made.kinds.hibiscus.at,.65),{berth:.75}))
   solid.push(...made.kinds.garden?.rails ?? [])
   obstacles.push(...solid)
   mind.meet(made.world,solid)

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp, flat, home, wrap } from '../range.js'
 import { clearing, height } from '../../world/terrain.js'
+import { hull, roomAt } from '../../world/solids.js'
 
 /*
  * Butterflies, and where they lead.
@@ -74,10 +75,10 @@ export function butterflies({above, before, between, blink, body, ease, either, 
         // never off behind something or straight away from us.
         const front = Math.atan2(view.x,view.z)
         const legs = []
-        const clear = (from, to) => {
+        const open = (from, to) => {
           for (let k = .25; k <= 1; k += .25) {
             const x = from.x+(to.x-from.x)*k, z = from.z+(to.z-from.z)*k
-            for (const rock of obstacles) if (rock.gap(x,z) < .35) return false
+            if (!roomAt(obstacles,x,z,hull+.35)) return false
           }
           return true
         }
@@ -88,7 +89,7 @@ export function butterflies({above, before, between, blink, body, ease, either, 
           for (let i = 0; i < 14 && !found; i++) {
             const angle = front+side*(turn+between(-.3,.3)), far = between(3,4.2)
             to.set(from.x+Math.sin(angle)*far,0,from.z+Math.cos(angle)*far)
-            found = Math.hypot(to.x,to.z) < home-1 && to.z < 13 && free(to,.5) && visible(to) && clear(from,to)
+            found = Math.hypot(to.x,to.z) < home-1 && to.z < 13 && free(to,.5) && visible(to) && open(from,to)
             if (!found && i%2) side = -side
           }
           if (!found) break

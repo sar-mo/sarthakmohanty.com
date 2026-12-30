@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { flood, height, grove, shade, tide } from '../world/terrain.js'
-import { beam, post } from './meadow.js'
+import { bough, post } from '../world/solids.js'
 import { solid } from '../drawing/stencil.js'
 import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
@@ -101,7 +101,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
     if (sides === 8) for (let i = 1; i < points.length; i++) {
       const [from,to] = curve.points.slice(i-1,i+1)
-      if (Math.min(from.y,to.y) < 3) boughs.push(beam(from.clone().add(base),to.clone().add(base),radii[i-1]))
+      if (Math.min(from.y,to.y) < 3) boughs.push(bough(from.clone().add(base),to.clone().add(base),radii[i-1]))
     }
     const rings = Math.max(6,Math.round(curve.getLength()*5))
     const frames = curve.computeFrenetFrames(rings,false)
@@ -402,7 +402,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     // For whoever eats them.
     toadstools:caps.map(([x,z],i) => ({x,z,get size() { return stand[i] }})),
     leaf:{geometry:single,material:fallen.material,tones},
-    obstacle:post(base,girth+.98), boughs,
+    obstacle:post(base,girth+.18), boughs,
     /* Would the canopy hide something standing here? */
     covers(point, margin = 0) {
       local.set(point.x,height(point.x,point.z)+1,point.z).sub(crown)

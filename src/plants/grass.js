@@ -71,8 +71,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   // Sow a jittered grid, thinner on phones.
   const step = coarse ? .4 : .33
   const plots = new Map()
-  const rocks = obstacles.filter(o => o.radius > 1.26).map(o =>
-    ({x:o.center.x,z:o.center.z,r2:((o.radius-1.26)*.72)**2}))
+  const rocks = obstacles.filter(o => o.radius > .46).map(o =>
+    ({x:o.center.x,z:o.center.z,r2:((o.radius-.46)*.72)**2}))
   function onRock(x,z) {
     for (const rock of rocks) if ((rock.x-x)**2+(rock.z-z)**2 < rock.r2) return true
     return false

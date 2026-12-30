@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { sand } from '../world/terrain.js'
+import { roomAt } from '../world/solids.js'
 import { fleck, wallAt } from '../world/barrier.js'
 
 /* Everything a shot does to the world around it. */
@@ -9,7 +10,7 @@ export function shot({camera, watcher, burn, sparks, flowers, edge, puddles, lif
     const [a,b,c,,d,e,f] = camera.matrixWorld.elements
     return new THREE.Vector2(point.x*a+(point.y+lift)*b+point.z*c,point.x*d+(point.y+lift)*e+point.z*f)
   }
-  const burns = (x, z) => Math.hypot(x,z) < wallAt(x,z)-1 && sand(x,z) < .4 && obstacles.every(rock => rock.gap(x,z) > -.2)
+  const burns = (x, z) => Math.hypot(x,z) < wallAt(x,z)-1 && sand(x,z) < .4 && roomAt(obstacles,x,z,.6)
   return ({origin, direction, length, hit, barred}) => {
     // How far along the beam something is, and how far to the side of it.
     const beside = ({x, z}) => [(x-origin.x)*direction.x+(z-origin.z)*direction.z,(x-origin.x)*direction.z-(z-origin.z)*direction.x]

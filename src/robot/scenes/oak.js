@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { flat } from '../range.js'
+import { hull } from '../../world/solids.js'
 
 /*
  * The oak, and the swing that hangs from it.
@@ -15,7 +16,7 @@ export function oak({above, beneath, blink, body, either, free, intent, jolt, no
       lure:beneath,
       *act() {
         const {base,crown} = tree
-        const reach = tree.obstacle.radius+.06
+        const reach = tree.obstacle.radius+hull+.06
         const facing = new THREE.Vector3()
         const stand = new THREE.Vector3()
         let best = Infinity

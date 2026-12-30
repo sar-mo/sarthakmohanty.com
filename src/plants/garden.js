@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { plot, posts, webSpan, scarecrow as stand, inPlot, inRow, dugTo } from './plot.js'
-import { post } from './meadow.js'
+import { post, wall } from '../world/solids.js'
 import { facets, backed } from '../drawing/facets.js'
 import { smooth, spoke, soot, vegetables } from './crops.js'
 import { nearing } from './near.js'
@@ -9,16 +9,6 @@ import { strawman } from './scarecrow.js'
 import { keep, recall } from '../keep.js'
 
 const {sin, cos, PI, hypot, min, max, abs, exp} = Math
-
-/* A straight thing to walk around, like post() but from one place to another. */
-const wall = (a, b, radius, crest) => {
-  const ex = b.x-a.x, ez = b.z-a.z, l = ex*ex+ez*ez
-  return {center:new THREE.Vector3((a.x+b.x)/2,a.y,(a.z+b.z)/2), radius:radius+Math.sqrt(l)/2, crest, gap(x, z, normal) {
-    const t = max(0,min(1,((x-a.x)*ex+(z-a.z)*ez)/l)), dx = x-a.x-ex*t, dz = z-a.z-ez*t, d = hypot(dx,dz) || .001
-    normal?.set(dx/d,0,dz/d)
-    return d-radius
-  }}
-}
 
 /*
  * The old vegetable garden. Somebody kept it, stopped halfway along the last
@@ -58,13 +48,13 @@ export function garden(world) {
       .beam([[0,-.2,0],[lx*.5,tall*.5,lz*.5],[lx,tall,lz]],[.1,.092,.078],{sides:5,rough:.22,turn:dice()*6})
     flora.add(mossy(wood.done((x,y,z) => [x,y > tall*.8 ? y+(x-lx)*slant : y,z])),{x:at.x,z:at.z})
     perches.push(new THREE.Vector3(at.x+lx,at.y+tall,at.z+lz))
-    obstacles.push(post(new THREE.Vector3(at.x,at.y,at.z),.88,at.y+tall))
+    obstacles.push(post(new THREE.Vector3(at.x,at.y,at.z),.08,at.y+tall))
   })
   posts.forEach((a,i) => {
     if (a.open) return
     const j = (i+1)%posts.length, b = posts[j], whole = a === webSpan[0]
     const l = hypot(b.x-a.x,b.z-a.z), ex = (b.x-a.x)/l, ez = (b.z-a.z)/l
-    rails.push(wall(a,b,.86,max(a.y,b.y)+.85))
+    rails.push(wall(a,b,.06,max(a.y,b.y)+.85))
     ;[.35,.77].forEach((up,k) => {
       // One has let go of its post and lies with an end in the grass.
       const fallen = i === 5 && k === 1
@@ -132,7 +122,7 @@ export function garden(world) {
   digging.updateMatrixWorld()
   const grip = digging.localToWorld(new THREE.Vector3(0,1.15,.01))
   perches.push(grip)
-  obstacles.push(post(digging.position.clone(),.86))
+  obstacles.push(post(digging.position.clone(),.06))
 
   /* ---- Vegetables ---- */
   const patch = vegetables(world,dice)
@@ -212,7 +202,7 @@ export function garden(world) {
   for (let i = 0; i < 5; i++) canes.beam([tip(-.04,i),tip(1.02+.09*dice(),i)],[.024,.017],{sides:3})
   canes.paint('#8d7a58').skin([1.84,1.89,1.94].map((y,i) => Array.from({length:5},(_,k) => [peak[0]*y/1.95+cos(k*1.257)*[.05,.06,.045][i],y,peak[2]+sin(k*1.257)*[.05,.06,.045][i]])))
   flora.add(canes.done(),{x:tepee.x,z:tepee.z,y:tepee.y})
-  obstacles.push(post(tepee,1.14))
+  obstacles.push(post(tepee,.34))
   // One turn of the plant round its cane: three leaves of three, and now and
   // then a truss of flowers or a pair of beans.
   const whorl = kind => {
@@ -322,7 +312,7 @@ export function garden(world) {
 
   const scarecrow = strawman(world,stand,dice,age)
   // His arms are out: no head comes nearer than their reach.
-  scarecrow.obstacle = Object.assign(post(new THREE.Vector3(stand.x,stand.y,stand.z),.96),{berth:.1})
+  scarecrow.obstacle = Object.assign(post(new THREE.Vector3(stand.x,stand.y,stand.z),.16),{berth:.7})
   obstacles.push(scarecrow.obstacle)
 
   /* ---- Keeping it all going ---- */

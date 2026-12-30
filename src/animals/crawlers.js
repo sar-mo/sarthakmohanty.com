@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { height, path } from '../world/terrain.js'
+import { roomAt } from '../world/solids.js'
 import { gathered } from '../plants/flora.js'
 import { patterned, sheer } from './spider.js'
 import { antShape, ladybirdShapes, pillbugShapes } from './tinyshapes.js'
@@ -293,7 +294,7 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
   const shapes = ladybirdShapes(), [hx,hy,hz] = shapes.hinge, big = 1.5
   // Not the coral ones, nor buds, nor any that a rock stands on or in front of: nobody
   // would see them there.
-  const clear = (x, z) => obstacles.every(rock => rock.gap(x,z) > -.55)
+  const clear = (x, z) => roomAt(obstacles,x,z,.25)
   const tall = flowers.filter(f => f.length > .56 && f.open && f.color !== '#e98468' && clear(f.x,f.z) && clear(f.x+.35,f.z+1.1))
   const push = new THREE.Vector3(), root0 = new THREE.Vector3(), up = new THREE.Vector3(), ahead = new THREE.Vector3(), side = new THREE.Vector3()
   const basis = new THREE.Matrix4(), way = new THREE.Quaternion(), euler = new THREE.Euler(0,0,0,'YXZ')

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { depthAt, height } from '../world/terrain.js'
+import { hull } from '../world/solids.js'
 import { fleck, wallAt } from '../world/barrier.js'
 import { wrap } from './range.js'
 
@@ -12,8 +13,8 @@ const {clamp, smoothstep} = THREE.MathUtils
 const grace = 1.2
 // From inside he waits a little longer: whoever stands still in there may be looking at something.
 const patience = 3.5
-// How far his lens is ahead of him, and how much closer than his body it may come to anything.
-const nose = .95, slim = .55
+// How far his lens is ahead of him, and how much room it needs round it.
+const nose = .95, slim = .25
 
 export function driving({player, facing, move, obstacles, overhead = [], ignore, edge, sparks, watcher, onCollide, onEdge}) {
   // Speed and direction, and how far he got in the last frame, per second.
@@ -67,7 +68,7 @@ export function driving({player, facing, move, obstacles, overhead = [], ignore,
     for (const list of lists) for (const thing of list) {
       // What is lower than his chin goes by underneath.
       if (thing.crest < y-.4) continue
-      const gap = thing.gap(x,z,side,y)+(thing.berth ?? slim)
+      const gap = thing.gap(x,z,side,y)-(thing.berth ?? slim)
       if (gap < least) { least = gap; butted = thing; normal?.copy(side) }
     }
     return least
@@ -98,7 +99,7 @@ export function driving({player, facing, move, obstacles, overhead = [], ignore,
     return beyond
   }
   function collide(speed, time) {
-    const thing = butted ?? obstacles.find(thing => thing !== ignore && thing.gap(player.x,player.z) < .08)
+    const thing = butted ?? obstacles.find(thing => thing !== ignore && thing.gap(player.x,player.z) < hull+.08)
     if (!thing) return
     const again = thing === against && time-touched < .6
     against = thing

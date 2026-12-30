@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { flat } from '../range.js'
+import { hull, roomAt } from '../../world/solids.js'
 
 /*
  * He has set the grass on fire again.
@@ -106,7 +107,7 @@ export function fire({ablaze, between, beyond, blink, body, dab, during, ease, e
             // Not between the fire and whoever is watching.
             const hides = Math.max(0,(Math.sin(angle)*view.x+Math.cos(angle)*view.z)/Math.hypot(view.x,view.z)+.35)
             const cost = Math.ceil(i/2)*.39+2*hides+(visible(stand) ? 0 : 1.6)+(blocked.some(at => flat(at,stand) < .5) ? 4 : 0)
-            if (cost < best && obstacles.every(rock => rock.gap(stand.x,stand.z) > .03)) { best = cost; near.copy(stand) }
+            if (cost < best && roomAt(obstacles,stand.x,stand.z,hull+.03)) { best = cost; near.copy(stand) }
           }
           if (best === Infinity) { beyond.set(flame,mine); continue }
           stare(flame)
