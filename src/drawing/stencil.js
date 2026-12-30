@@ -7,7 +7,7 @@ export const field = {stencilWrite:true, stencilRef:0, stencilZPass:THREE.Replac
 
 // Adds light but leaves alpha alone, since that is where puddles are marked.
 export const glowing = {
-  transparent:true, depthWrite:false, blending:THREE.CustomBlending,
+  transparent:true, depthWrite:false, forceSinglePass:true, blending:THREE.CustomBlending,
   blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneFactor,
   blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
 }

@@ -60,6 +60,8 @@ export function prints(scene, sky, sparks) {
   return {
     update(dt, feet, heading) {
       now.value += dt
+      // On dry ground there are none to be seen.
+      mesh.visible = sky.soaked.value > .04
       feet.forEach((foot,i) => {
         const {x,z} = foot, y = height(x,z), up = foot.y-y-.185, was = down[i]
         down[i] = up < (was ? .1 : .03)

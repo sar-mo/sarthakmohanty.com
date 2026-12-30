@@ -361,10 +361,10 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
           light.set(flame.x,flame.y+.3*flame.size,flame.z,Math.max(0,flame.shine-spare)*flicker)
         })
       }
-      // With nothing burning, one of no size is still drawn, to stay ready.
-      if (!count) { place.setXYZW(0,0,-9,0,0); trait.setXY(0,0,0); bed.setXYZ(0,0,0,0) }
+      fire.visible = coals.visible = glow.visible = count > 0
+      if (!count) return
       place.needsUpdate = trait.needsUpdate = bed.needsUpdate = true
-      fire.geometry.instanceCount = coals.geometry.instanceCount = glow.geometry.instanceCount = Math.max(1,count)
+      fire.geometry.instanceCount = coals.geometry.instanceCount = glow.geometry.instanceCount = count
     }
   }
 }

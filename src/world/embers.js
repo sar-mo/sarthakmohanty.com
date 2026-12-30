@@ -215,9 +215,10 @@ export function embers(scene) {
       const quiet = !count && !flying && !falling
       if (quiet && still) return
       still = quiet
-      if (!flying) flight.setXYZW(0,0,-50,0,0)
+      points.visible = count > 0
+      streaks.visible = flying > 0
+      beads.visible = falling > 0
       sliver.instanceCount = Math.max(1,flying)
-      if (!falling) bead.setXYZW(0,0,-50,0,0)
       drop.instanceCount = Math.max(1,falling)
       bead.needsUpdate = course.needsUpdate = dye.needsUpdate = true
       flight.needsUpdate = speed.needsUpdate = true

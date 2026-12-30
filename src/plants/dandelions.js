@@ -318,10 +318,13 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
   let three
   const ported = i => () => { three ??= made.clockMaterials(uniforms,{stages,landing,breeze}); return i < 2 ? inside.wears(three[i]) : three[i] };
   [stalkMesh,discPoints,seedPoints].forEach((mesh, i) => { mesh.material = either(['stalks','clocks','seeds'][i],mesh.material,ported(i)) })
-  for (const mesh of [stalkMesh,discPoints,seedPoints]) {
-    mesh.frustumCulled = false
-    scene.add(mesh)
-  }
+  scene.add(stalkMesh,discPoints,seedPoints)
+  stalks.boundingSphere = discs.boundingSphere = new THREE.Sphere().setFromPoints(heads.map(({x,y,z}) => new THREE.Vector3(x,y,z)))
+  stalks.boundingSphere.radius += 1.5
+  seedPoints.frustumCulled = false
+  // Nobody sees the seeds until they fly, nor when the last of them is down.
+  const flying = Math.max(landing+1.8,5.8)+.5
+  let loose = -99
   discPoints.renderOrder = 1
   seedPoints.renderOrder = 2
 
@@ -330,7 +333,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
   function release(head, x, z) {
     const now = uniforms.time.value
     api.released?.(head)
-    head.blown = now
+    head.blown = loose = now
     blownHeads.setX(heads.indexOf(head),now)
     let px = gale.x*gale.at(head)*.8, pz = gale.z*gale.at(head)*.8
     for (const foot of uniforms.feet.value) {
@@ -381,6 +384,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
     },
     update(dt, time, feet, velocity, gusts) {
       uniforms.time.value = time
+      seedPoints.visible = time-loose < flying+dt
       gale.x = gusts.direction.x
       gale.z = gusts.direction.z
       gale.at = gusts.blowing ? gusts.at : () => 0

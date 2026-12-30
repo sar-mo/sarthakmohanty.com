@@ -6,7 +6,9 @@ import * as THREE from 'three'
  */
 export function gauze(scene, most = 40, vertices = 600) {
   const mesh = new THREE.BatchedMesh(most,vertices,0,new THREE.MeshStandardMaterial({
-    side:THREE.DoubleSide, flatShading:true, roughness:.9, opacity:.5,
+    side:THREE.DoubleSide, forceSinglePass:true, flatShading:true, roughness:.9, opacity:.5,
+    // Three draws whatever is clear and has two sides twice, and looks both shaders up again each time.
+    // These are too thin and few for that to be seen.
     // Alpha is where puddles are marked, so it is left alone.
     transparent:true, depthWrite:false, blending:THREE.CustomBlending, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
   }))
