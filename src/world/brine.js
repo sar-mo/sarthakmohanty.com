@@ -1,11 +1,11 @@
 import { NodeMaterial } from 'three/webgpu'
-import { Discard, Fn, If, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, floor, length, mat2, max, min, mix, normalize, positionGeometry, pow, reflect, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Discard, Fn, If, Loop, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, floor, length, mat2, max, min, mix, normalize, positionGeometry, pow, reflect, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { field } from '../drawing/stencil.js'
 import { dimplesAt } from '../shading/drops.js'
 import { dice, foamOnSea } from '../shading/foam.js'
 import { flat, fogging } from '../shading/fog.js'
 import { heavens } from '../shading/heavens.js'
-import { bankAt } from '../shading/land.js'
+import { bankAt, shoreline } from '../shading/land.js'
 import { inStrip, onStrip } from '../shading/marks.js'
 import { swelling } from '../shading/ocean.js'
 import { live, map, see } from '../shading/read.js'
@@ -48,6 +48,35 @@ export function brineMaterial(options, slots, scene, strip) {
     const a = p.mul(.47).add(vec2(seaTime.mul(.045),seaTime.mul(.02))), b = mat2(vec2(.6,.8),vec2(-.8,.6)).mul(p).mul(.31).sub(vec2(seaTime.mul(.027),seaTime.mul(-.038)))
     return steepIn(a).xy.mul(.47*.07).add(mat2(vec2(.6,-.8),vec2(.8,.6)).mul(steepIn(b).xy).mul(.31*.1))
   },{p:'vec2',return:'vec2'})
+  // wavesAt here, .09 further out and .2 further along, which says how steep it is. Whatever is
+  // the same for all three is worked out once: that is a tenth of the picture from his eyes.
+  const {drawn, dueAt, surging, surgeMap} = waves(slots), turn = 6.28
+  const crestsRound = (s, p, crest, beside) => {
+    const z = vec2(p.y,p.y.add(.2)).toVar(), o = max(0,vec2(s,s.add(.09))).toVar()
+    const bends = (o, z) => o.div(o.add(2.5)).mul(sin(z.mul(.13).add(o.mul(.09)).add(.5)).mul(.4).add(sin(z.mul(.33).sub(o.mul(.13)).add(2)).mul(.2)).sub(shoreline(z).add(20.6).mul(.7)))
+    const runs = o => seaTime.add(o.mul(.7)).add(exp(o.negate().div(5)).oneMinus().mul(2.5))
+    const come = vec3(runs(o.x).add(bends(o.x,z.x)),runs(o.y).add(bends(o.y,z.x)),runs(o.x).add(bends(o.x,z.y))).toVar()
+    const away = vec2(s,s.add(.09)).toVar(), near = smoothstep(2.6,10,away).oneMinus().toVar(), gone = smoothstep(.6,3,away).oneMinus()
+    const back = near.mul(.35).add(1.3).add(gone.mul(.5)).toVar(), front = near.mul(-.66).add(1.2).toVar()
+    const first = floor(come.x.div(6.2)).sub(1).toVar(), high = vec3(0).toVar(), last = vec2(99,0).toVar()
+    Loop(3,({i}) => {
+      const n = first.add(float(i)).toVar()
+      const big = clamp(sin(n.mul(.93).add(1)).mul(.27).add(.55).add(drawn(n,.8191725).sub(.5).mul(.5)).mul(sin(z.mul(.17).add(drawn(n,.4142136).mul(turn))).mul(.3).add(1).add(sin(z.mul(.39).add(drawn(n,.7320508).mul(turn))).mul(.24))),.1,1.15).toVar()
+      const lag = drawn(n,.7548777).sub(.45).mul(.1).mul(z).add(sin(z.mul(.19).add(drawn(n,.5698403).mul(turn))).mul(.6)).add(sin(z.mul(.43).add(drawn(n,.381966).mul(turn))).mul(.3)).sub(dueAt(n)).toVar()
+      const f = come.add(lag.xxy).toVar()
+      high.addAssign(big.xxy.mul(exp(pow(abs(f).div(mix(front.xyx,back.xyx,step(0,f))),vec3(1.5)).negate())))
+      If(f.x.greaterThan(0).and(f.x.lessThan(last.x)),() => { last.assign(vec2(f.x,big.x)) })
+    })
+    const tall = smoothstep(3.4,11,away).oneMinus().mul(.3).add(.32).mul(smoothstep(.2,3.1,away).mul(.7).add(.3)).mul(smoothstep(-.7,.4,away)).toVar()
+    high.assign(tall.xyx.mul(min(1.25,high)).sub(smoothstep(2,10,away).mul(.09).xyx))
+    crest.assign(vec3(high.x,last))
+    If(surging.greaterThan(.5),() => {
+      const left = p => see(surgeMap,clamp(p.sub(vec2(-39,-30)).div(vec2(26,60)),0,1)).w.oneMinus()
+      crest.xz.mulAssign(left(p))
+      high.yz.mulAssign(vec2(left(p.sub(vec2(.09,0))),left(p.add(vec2(0,.2)))))
+    })
+    beside.assign(high.yz)
+  }
   const water = eyes => Fn(() => {
     const s = seaward(spot).toVar(), view = vec3(.2723,.5083,.8170).toVar()
     If(flat.not(),() => { view.assign(normalize(cameraPosition.sub(at))) })
@@ -67,11 +96,13 @@ export function brineMaterial(options, slots, scene, strip) {
     If(open.greaterThan(.004),() => { slope.assign(steepAt(stroke).xy.mul(.62).mul(open)) })
     // The front of a breaker bends across the strokes, and so do the edges of
     // a gap shot in one. Read at the stroke they would come out as steps.
-    const by = mix(stroke,spot,.8).toVar(), off = seaward(by).toVar(), crest = wavesAt(off,by,seaTime).toVar(), here = crest.x
+    const by = mix(stroke,spot,.8).toVar(), off = seaward(by).toVar(), crest = vec3(0).toVar(), beside = vec2(0).toVar()
+    crestsRound(off,by,crest,beside)
+    const here = crest.x
     // The big waves alone: how high here, and how steep toward the beach.
-    const roller = vec2(here,here.sub(wavesAt(off.add(.09),by.sub(vec2(.09,0)),seaTime).x).div(.09)).toVar()
+    const roller = vec2(here,here.sub(beside.x).div(.09)).toVar()
     slope.x.addAssign(roller.y)
-    slope.y.addAssign(wavesAt(off,by.add(vec2(0,.2)),seaTime).x.sub(here).div(.2))
+    slope.y.addAssign(beside.y.sub(here).div(.2))
     // A wave from a shot is as solid as the rest, whichever way it is going.
     // Its near side is the one we see in shade.
     const pushed = surgeSlope(by).mul(smoothstep(0,.8,off)).toVar(), raised = surgeAt(by).x.toVar()
