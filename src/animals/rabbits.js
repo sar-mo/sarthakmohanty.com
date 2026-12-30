@@ -165,9 +165,10 @@ export function rabbits(world) {
   // How far it has to turn its head to look there.
   const aside = (b, {x, z}) => wrap(Math.atan2(x-b.at.x,z-b.at.z)-b.yaw)
   const pair = burrows.slice(0,2).map((home,i) => {
-    const b = Object.assign(model(zoo,i),{
-      i,home,kind:'rabbit',size:.32,pace:0,yaw:i?-1.05:1.1,look:0,roll:0,pose:i?'sit':'rest',
-      doing:'listen',age:0,left:1+i,food:0,land:0,since:9,span:0,air:false,u:0,hidden:false,
+    const b = {
+      ...model(zoo,i),
+      i,home,kind:'rabbit',size:.32,yaw:i?-1.05:1.1,look:0,roll:0,pose:i?'sit':'rest',
+      doing:'listen',age:0,left:1+i,food:0,since:9,span:0,air:false,u:0,
       hungry:.3+i*.5,trust:0,alarm:0,panic:false,listen:0,turn:0,rest:0,retry:0,guest:0,crop:null,
       from:new THREE.Vector3(),to:new THREE.Vector3(),goal:null,next:'',think:0,leap:false,
       // Seen from his own height they are further off than they look from above, and so is he for them.
@@ -175,7 +176,7 @@ export function rabbits(world) {
       visited() { b.guest = 1 },
       // A jump for joy, sideways and twisted. It is the way they laugh.
       reply() {
-        if (!b.game) return 0
+        if (!b.free) return 0
         for (let i = 0; i < 12; i++) {
           const a = between(0,2*PI), x = b.at.x+sin(a)*.8, z = b.at.z+cos(a)*.6
           if (z < 2.5 || z > 4.4 || within(x,z) > -.3 || !clear(x,z) || hypot(x-robot.at.x,z-robot.at.z) < 2.3) continue
@@ -196,12 +197,12 @@ export function rabbits(world) {
         b.turn = aside(b,from)
         // Up on its haunches, ears to it, whatever it was doing.
         if (!b.air && !b.crop && !['listen','peek','dive'].includes(b.doing)) wait(b,'listen','stand',between(1.2,2))
-      }
-    })
-    Object.defineProperty(b,'game',{get:() => !(b.hidden || b.panic || b.air || b.crop || b.food || ['dive','peek','bound'].includes(b.doing))})
-    Object.defineProperty(b,'free',{get:() => b.game})
-    // Halfway down its hole there is not much of it left to look at.
-    Object.defineProperty(b,'shown',{get:() => !(b.hidden || ['dive','peek'].includes(b.doing) || b.doing === 'bolt' && burrows.some(hole => away(hole,b.at) < 1.3))})
+      },
+      get hidden() { return !b.root.visible },
+      get free() { return !(b.hidden || b.panic || b.air || b.crop || b.food || ['dive','peek','bound'].includes(b.doing)) },
+      // Halfway down its hole there is not much of it left to look at.
+      get shown() { return !(b.hidden || ['dive','peek'].includes(b.doing) || b.doing === 'bolt' && burrows.some(hole => away(hole,b.at) < 1.3)) }
+    }
     b.at.set(home.x,height(home.x,home.z+1.1),home.z+1.1)
     return life.add(b)
   })
@@ -209,7 +210,7 @@ export function rabbits(world) {
   const carrots = garden?.crops.filter(c => c.kind === 'carrot' && c.at.z < 6.25) ?? []
   const clear = (x,z) => roomAt(obstacles,x,z,.26)
   function wait(b,doing,pose,seconds) {
-    b.doing = doing; b.pose = pose; b.left = seconds; b.age = 0; b.pace = 0
+    b.doing = doing; b.pose = pose; b.left = seconds; b.age = 0
   }
   function go(b,goal,next) {
     b.goal = goal; b.next = next
@@ -251,7 +252,6 @@ export function rabbits(world) {
       b.heading = a; b.u = 0; b.air = true; b.span = length
       b.duration = b.leap ? .52 : panic ? .27 : .27+.1*length
       b.arc = b.leap ? .49 : panic ? .2 : .1+.13*length
-      b.pace = length/b.duration
       b.pose = panic ? 'run' : 'hop'
       return
     }
@@ -281,7 +281,7 @@ export function rabbits(world) {
     b.at.y += b.arc*4*t*(1-t)
     b.roll = b.leap ? .47*sin(t*PI*2)*sin(t*PI) : 0
     if (t < 1) return
-    b.air = false; b.land = 1; b.since = 0; b.leap = false; b.pace = 0
+    b.air = false; b.since = 0; b.leap = false
     // Two or three together, and then a look round.
     b.left = b.panic ? .05 : Math.random() < .25 ? between(.45,.9) : between(.13,.2)
     trail.walk(b.at.x,b.at.z,.023)
@@ -308,18 +308,17 @@ export function rabbits(world) {
         b.heading = Math.atan2(b.crop.at.x-b.at.x,b.crop.at.z-b.at.z)
         return wait(b,'dig','dig',.66)
       case 'exit': return go(b,outside,b.food && !b.panic ? 'carry' : 'return')
-      case 'carry': {
-        const patch = {x:20.9,z:3.5}
-        if (away(robot.at,patch)>2 && away(pair[1-b.i].at,patch)>1) return go(b,patch,'supper')
-        b.heading = .85
-        return wait(b,'eat','hold',1.85)
-      }
       case 'watch':
         b.heading = Math.atan2(outside.x-b.at.x,outside.z-b.at.z)
         return wait(b,'listen','stand',1.6)
       case 'answer':
         b.heading = Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)
         return wait(b,'listen','sit',2.4)
+      case 'carry': {
+        const patch = {x:20.9,z:3.5}
+        if (away(robot.at,patch)>2 && away(pair[1-b.i].at,patch)>1) return go(b,patch,'supper')
+      }
+      // falls through
       case 'supper':
         // Turned to the viewer, so the carrot can be seen going down.
         b.heading = .85
@@ -375,14 +374,13 @@ export function rabbits(world) {
         return wait(b,'chew','chew',.65)
       case 'thump': {
         const mate = pair[1-b.i]
-        b.land = 1
         trail.stamp(b.at.x,b.at.z,.47,1)
         life.startle(b.at,3.4,b,.35)
         if (!mate.hidden && !mate.panic) mate.alarm = .8
         return homeward(b)
       }
       case 'dive':
-        b.root.visible = false; b.hidden = true; b.food = 0
+        b.root.visible = false; b.food = 0
         return wait(b,'under','flat',between(4,10))
       case 'under': {
         const mate = pair[1-b.i]
@@ -392,7 +390,7 @@ export function rabbits(world) {
         }
         if (away(b.home,robot.at) < 2.65 || life.hot(b.home.x,b.home.z+.6,2) || life.weather.rain.value > .45) { b.left = 1; return }
         b.heading = b.yaw = 0
-        b.hidden = false; b.root.visible = true; b.panic = false
+        b.root.visible = true; b.panic = false
         return wait(b,'peek','flat',.74)
       }
       case 'peek': return go(b,{x:b.home.x,z:b.home.z+.93},'graze')
@@ -416,7 +414,6 @@ export function rabbits(world) {
   function live(b,dt,time) {
     b.age += dt; b.left -= dt; b.rest -= dt; b.retry -= dt; b.listen -= dt; b.guest -= dt
     b.hungry = Math.min(1,b.hungry+dt/105)
-    b.land *= Math.exp(-dt*14)
     b.since += dt
     if ((b.think -= dt) <= 0) { b.think = .12; sense(b) }
     if (b.doing === 'tug' && b.left < .29) b.pose = 'reach'

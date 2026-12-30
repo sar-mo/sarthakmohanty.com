@@ -20,7 +20,7 @@ function shapes() {
     (i, j, m, n) => n.y < -.5 ? shaded : white)
   const upper = skin([hoop(4,.06,-.002,.017,.018,.006), hoop(4,.115,-.003,.013,.017,.004), hoop(4,.142,-.007,.009,.013,.005), hoop(4,.158,-.022,.002,.004,.006)],bill)
   const lower = skin([hoop(4,.058,-.01,.014,.004,.012), hoop(4,.112,-.01,.011,.004,.015), hoop(4,.14,-.013,.004,.002,.004)],(i, j, m, n) => i === 1 || n.y < -.8 && m.z > .09 ? '#e8755a' : bill)
-  const eye = skin([[[.034,.004,.036],[.036,.026,.026],[.044,.018,.004],[.044,-.002,.016]],[[.053,.013,.021],[.053,.013,.021],[.053,.013,.021],[.053,.013,.021]]],'#2a2622')
+  const eye = [[[.034,.004,.036],[.036,.026,.026],[.044,.018,.004],[.044,-.002,.016]],Array(4).fill([.053,.013,.021])]
   // Ribs of a wing: leading edge, the thick of the arm, trailing edge. The last
   // strip behind is white; ahead of it grey, or black toward the tip.
   const rib = (x, z0, z1, thick, y = 0) => [[x,y,z0],[x,y+thick,lerp(z0,z1,.28)],[x,y+thick*.45,lerp(z0,z1,.84)],[x,y,z1],[x,y-thick*.25,lerp(z0,z1,.4)]]
@@ -40,7 +40,7 @@ function shapes() {
   ],(i, j) => j > 2 ? grey : i > 3 ? white : j === 0 ? (i%2 ? light : grey) : j === 1 ? grey : i ? '#98a3b2' : light)
   const pink = '#e2a396'
   const web = skin([[[0,.012,-.02],[.006,.012,-.02],[-.006,.012,-.02]],[[0,.012,.01],[.022,.003,.012],[-.022,.003,.012]],[[0,.004,.085],[.048,.003,.066],[-.048,.003,.066]]],pink)
-  return {torso,tail,skull,upper,lower,eyes:[eye,skin([[[-.034,.004,.036],[-.036,.026,.026],[-.044,.018,.004],[-.044,-.002,.016]],[[-.053,.013,.021],[-.053,.013,.021],[-.053,.013,.021],[-.053,.013,.021]]],'#2a2622')],
+  return {torso,tail,skull,upper,lower,eyes:[eye,mirrored(eye)].map(rings => skin(rings,'#2a2622')),
     neck:skin([hoop(6,0,0,.07,.062,.075),hoop(6,.5,0,.052,.05),hoop(6,1,0,.042,.042)],(i, j, m, n) => n.y < -.5 ? shaded : white),
     arm,hand,tip,cover,web,tibia:stick(tibia,.034,.016,(i, j, m) => m.y < .06 ? white : pink),tarsus:stick(tarsus,.015,.013,pink)}
 }
@@ -69,9 +69,8 @@ export function gull(zoo, size = 1) {
   })
   const legs = [1,-1].map(side => {
     const upper = zoo.part(s.tibia), lower = zoo.part(s.tarsus), web = zoo.part(s.web)
-    web.rotation.order = 'YXZ'
     root.add(upper,lower,web)
-    return {side,upper,lower,web,x:side*.05,y:-tall,z:.0,droop:0,turn:0}
+    return {side,upper,lower,web,x:side*.05,y:-tall,z:0,droop:0}
   })
   zoo.add(root)
 
@@ -79,7 +78,7 @@ export function gull(zoo, size = 1) {
     root, torso, head, tail, legs, jaw,
     /* fold: 0 spread, 1 put away. lift, bend: up at the shoulder and at the
        wrist. sweep: how far back the hand is swept. twist: leading edge down. */
-    spread(fold, lift, bend, sweep, twist = 0, lean = 0) {
+    spread(fold, lift, bend, sweep, twist) {
       const f = fold*fold*(3-2*fold), open = 1-f
       for (const {side,arm,hand,tip,end,upper,outer,cover} of wings) {
         const put = f > .82
@@ -88,7 +87,7 @@ export function gull(zoo, size = 1) {
         cover.scale.setScalar(lerp(.72,1,THREE.MathUtils.smoothstep(f,.55,.95)))
         const short = lerp(1,.16,f)
         arm.position.set(side*lerp(.07,.03,f),lerp(.05,.045,f),lerp(.075,.045,f))
-        arm.rotation.set(twist*open,-side*.05*open,side*(lift*open+lean*side*open))
+        arm.rotation.set(twist*open,-side*.05*open,side*lift*open)
         upper.scale.x = short
         hand.position.set(side*.255*short,0,lerp(.012,.02,f))
         hand.rotation.set(lerp(twist*.4,1.02,f),side*lerp(sweep,1.6,f),side*lerp(bend,.05,f))
@@ -112,14 +111,13 @@ export function gull(zoo, size = 1) {
     stand() {
       const lean = torso.rotation.x, hy = torso.position.y-.055, hz = torso.position.z-.02
       for (const leg of legs) {
-        const {side,upper,lower,web,x,y,z,droop,turn} = leg
+        const {side,upper,lower,web,x,y,z,droop} = leg
         // The joint that bends backward is its ankle.
         limb(upper,lower,tibia,tarsus,side*.042,hy+.02*Math.sin(lean),hz,x,y+.012,z-.012,0,0,-1)
         web.position.set(x,y,z)
-        web.rotation.set(droop,turn,0)
+        web.rotation.x = droop
       }
     },
-    get wet() { return !legs[0].web.visible },
     /* Floating, there is nothing to see of its legs. */
     set wet(on) { for (const {upper,lower,web} of legs) upper.visible = lower.visible = web.visible = !on }
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { height } from '../world/terrain.js'
-import { skin } from './finch.js'
+import { shaded, skin } from './finch.js'
+import { between } from './shellwork.js'
 import { glow, hatchling, nape } from './chickshape.js'
 
 /*
@@ -9,11 +10,12 @@ import { glow, hatchling, nape } from './chickshape.js'
  * wherever it has got to it always finds its own way back.
  */
 const {clamp, lerp, smoothstep} = THREE.MathUtils
-const between = (a, b) => a+Math.random()*(b-a)
 const chance = p => Math.random() < p
 const wrap = a => Math.atan2(Math.sin(a),Math.cos(a))
 // Not half as long as its parents when it gets out, and about half before long.
 const size = 1.9
+// How far over the egg lies.
+const lean = .26
 const front = .32
 
 // Half an egg, standing on end, torn off in points round the middle.
@@ -37,11 +39,7 @@ function half(sign) {
     face('#fff6e4',point(i,j+1,.93),point(i,j,.93),point(i+1,j+1,.93))
     if (i < 2) face('#f4e6cd',point(i+1,j+1,.93),point(i,j,.93),point(i+1,j,.93))
   }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3))
-  geometry.computeVertexNormals()
-  return glow(geometry)
+  return glow(shaded(position,color))
 }
 
 const calm = {turn:0, nod:0, tilt:0, beak:0, open:0, pitch:0, roll:0, squash:0, rise:0, blink:0, fluff:0}
@@ -53,17 +51,18 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   dark.rotation.x = -Math.PI/2
   egg.add(top,bottom,dark)
   egg.rotation.order = 'YXZ'
+  egg.rotation.set(-.35,.5,lean)
   egg.scale.setScalar(size*1.12)
   zoo.add(egg)
   const it = hatchling(zoo), {root} = it
   root.visible = false
   const now = {...calm}, goal = {...calm}
   const at = root.position, eye = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), spot = new THREE.Vector3(), tint = new THREE.Color()
-  const lid = {on:false, age:0, at:new THREE.Vector3(), speed:new THREE.Vector3(), spin:new THREE.Vector3()}
+  const lid = {on:false, age:0, speed:new THREE.Vector3(), spin:new THREE.Vector3()}
   let yaw = front, face = front, phase = 'egg', doing = null, time = 0, grown = 0, aboard = null, scared = 0, out = 0, eager = 0, wink = 2, hop = 0, fall = 0
   const ask = changes => Object.assign(goal,calm,changes)
   const toward = point => Math.atan2(point.x-at.x,point.z-at.z)
-  const say = (what, force = 1) => voice?.tiny(what,at,force)
+  const say = (what, force = 1) => voice.tiny(what,at,force)
   // Where it sits, and how high: the bed gets thicker as the nest does.
   const bed = target => target.copy(home.at).add(spot.set(0,home.bed+size*.0035,0))
   function* rest(seconds, act) { for (let t = 0; t < seconds;) { act?.(t/seconds,t); t += yield } }
@@ -112,6 +111,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     // Out, with the lid for a hat.
     hatted = true
     phase = 'out'
+    it.feet.forEach(foot => { foot.visible = true })
     grown = 0
     say('peep',1)
     yield* rest(.55)
@@ -121,24 +121,20 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     yield* rest(.5)
   }
   const jog = new THREE.Vector3()
-  let lean = .26, rising = 0, hatted = false, shed = 0
+  let rising = 0, hatted = false, shed = 0
   // Off it slides, and away over the edge.
   function unhat(way = 1) {
     if (!hatted) return
     hatted = false
     top.updateWorldMatrix(true,false)
-    top.getWorldPosition(lid.at)
-    top.getWorldQuaternion(turn)
+    top.matrixWorld.decompose(top.position,top.quaternion,top.scale)
     top.removeFromParent()
-    top.position.copy(lid.at)
-    top.quaternion.copy(turn)
     top.scale.setScalar(size*1.12)
     lid.on = true
     lid.age = 0
     lid.speed.set(-.75*way,1.5,.55)
     lid.spin.set(5,1,6*way)
   }
-  const turn = new THREE.Quaternion()
 
   /* ---- Being in ---- */
   // Which parent is near enough to be asked for something, and awake.
@@ -256,7 +252,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     }
   }
   const offset = new THREE.Vector3()
-  let beside = 0, ledge = front, climbing = false, climbed = 0, sat = false, flying = false, still = false, leaving = false
+  let beside = 0, ledge = front, climbing = false, climbed = 0, sat = false, flying = false, leaving = false
   function land() { aboard = null; leaving = false; flying = false; offset.set(0,0,0); phase = 'out'; home.press(.7); face = toward(robot.at); ask({squash:.4}); fall = -.4 }
   function* flutter(goalAt, seconds, rise) {
     from.copy(at)
@@ -286,7 +282,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
   let kind = ''
   const run = (name, generator) => { leaving = false; sat = false; kind = name; doing = generator; doing.next() }
   const api = {
-    at, eye,
+    eye,
     get phase() { return phase },
     get hatched() { return ['out','aboard'].includes(phase) },
     get aboard() { return Boolean(aboard) },
@@ -311,11 +307,9 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
     update(dt) {
       time += dt
       eager = Math.max(0,eager-dt)
-      if (!still) { still = true; egg.rotation.set(-.35,.5,lean) }
       if (doing) { if (doing.next(dt).done) { doing = null; kind = '' } }
       // He walked off with it, or was taken off. It does not wait to find out where to.
-      if (aboard && !leaving && (robot.pace > .35 || kind === '' || robot.mind?.with !== api)) api.play('back')
-      if (phase === 'aboard' && !aboard && kind !== 'trick') land()
+      if (aboard && !leaving && (robot.pace > .35 || kind === '' || robot.mind.with !== api)) api.play('back')
       if (scared && phase === 'out') { scared = 0; run('cower',cower()) }
       if (!doing && phase === 'out') run('pass',passing())
       bed(egg.position).add(jog).y += size*.04
@@ -334,12 +328,10 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       for (const joint in calm) now[joint] += (goal[joint]-now[joint])*(1-Math.exp(-quick[joint]*dt))
       hop += fall*dt; fall -= 13*dt
       if (hop < 0) { if (fall < -.8) { now.squash = Math.max(now.squash,.45); if (!aboard) home.press(.35) } hop = 0; fall = fall < -2 ? -fall*.25 : 0 }
-      const hatchling = phase === 'pushing'
       if (aboard) aboard(at)
       else if (!flying) {
-        bed(at).add(offset)
-        if (hatchling) at.y += rising
-        else rising += (0-rising)*(1-Math.exp(-7*dt)), at.y += rising
+        if (phase !== 'pushing') rising *= Math.exp(-7*dt)
+        bed(at).add(offset).y += rising
         beside += ((sitter() ? 1 : 0)-beside)*(1-Math.exp(-6*dt))
         // She takes the back of the nest, and it leans on her on the side where it can be seen.
         at.x += Math.sin(front)*.15*beside; at.z += Math.cos(front)*.15*beside
@@ -351,7 +343,6 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       }
       // Tipped over it rests on its back, not in the straw.
       at.y += hop+size*(now.rise+.036*Math.abs(Math.sin(now.pitch))+.02*Math.abs(Math.sin(now.roll)))
-      if (phase === 'out') for (const foot of it.feet) foot.visible = true
       yaw += wrap(face-yaw)*(1-Math.exp(-11*dt))
       root.rotation.y = yaw
       root.scale.setScalar(size*(1+.07*grown))

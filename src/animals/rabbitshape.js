@@ -107,27 +107,26 @@ export function anatomy(which = 0) {
 
 // Heights and distances from the middle of the body on the ground. Pitches lean
 // the nose down when positive and do not add up along the body.
-const names = ['hipY','hipZ','hipP','chestY','chestZ','chestP','neckP','headP','tail','ear','spread','fore','foreY','foreZ','foreX','hind','hindY','hindZ','hindP','tilt']
+const names = ['hipY','hipZ','chestY','chestZ','neckP','headP','tail','ear','spread','fore','foreY','foreZ','foreX','hind','hindY','hindZ','hindP','tilt']
 export const I = Object.fromEntries(names.map((name,i) => [name,i]))
-const rest = {hipY:.152,hipZ:-.1,hipP:.02,chestY:.132,chestZ:.105,chestP:.0,neckP:-.55,headP:.11,tail:0,ear:.35,spread:.22,fore:0,foreY:.2,foreZ:.12,foreX:.035,hind:0,hindY:.1,hindZ:-.3,hindP:1.8,tilt:0}
+const rest = {hipY:.152,hipZ:-.1,chestY:.132,chestZ:.105,neckP:-.55,headP:.11,tail:0,ear:.35,spread:.22,fore:0,foreY:.2,foreZ:.12,foreX:.035,hind:0,hindY:.1,hindZ:-.3,hindP:1.8,tilt:0}
 const pose = changes => Float32Array.from(names, name => ({...rest,...changes})[name])
 export const poses = {
   rest:pose({}),
-  graze:pose({chestY:.118,chestZ:.115,chestP:.3,neckP:.7,headP:.95,ear:.75,spread:.3}),
+  graze:pose({chestY:.118,chestZ:.115,neckP:.7,headP:.95,ear:.75,spread:.3}),
   chew:pose({chestY:.142,neckP:-.35,headP:.35,ear:.3}),
-  sit:pose({hipY:.15,hipZ:-.085,hipP:-.4,chestY:.204,chestZ:.042,chestP:-.42,neckP:-1.05,headP:.12,ear:.02,spread:.14}),
-  stand:pose({hipY:.172,hipZ:-.075,hipP:-1.1,chestY:.36,chestZ:0,chestP:-1.2,neckP:-1.2,headP:.05,ear:-.02,spread:.12,fore:1,foreY:.235,foreZ:.1}),
-  wash:pose({hipY:.15,hipZ:-.085,hipP:-.55,chestY:.25,chestZ:.03,chestP:-.65,neckP:-.55,headP:.62,ear:.55,spread:.3,fore:1,foreY:.3,foreZ:.16,foreX:.022}),
+  sit:pose({hipY:.15,hipZ:-.085,chestY:.204,chestZ:.042,neckP:-1.05,headP:.12,ear:.02,spread:.14}),
+  stand:pose({hipY:.172,hipZ:-.075,chestY:.36,chestZ:0,neckP:-1.2,headP:.05,ear:-.02,spread:.12,fore:1,foreY:.235,foreZ:.1}),
+  wash:pose({hipY:.15,hipZ:-.085,chestY:.25,chestZ:.03,neckP:-.55,headP:.62,ear:.55,spread:.3,fore:1,foreY:.3,foreZ:.16,foreX:.022}),
   // Loaded, before a jump.
-  crouch:pose({hipY:.142,hipZ:-.075,hipP:.05,chestY:.112,chestZ:.085,neckP:-.42,headP:.06,ear:.8,spread:.14}),
-  loaf:pose({hipY:.145,chestY:.12,chestP:.08,neckP:-.3,headP:.28,ear:1.35,spread:.1}),
+  crouch:pose({hipY:.142,hipZ:-.075,chestY:.112,chestZ:.085,neckP:-.42,headP:.06,ear:.8,spread:.14}),
   // Pressed into the grass, hoping not to have been seen.
-  flat:pose({hipY:.128,hipZ:-.12,chestY:.092,chestZ:.13,chestP:.03,neckP:-.02,headP:.1,ear:1.62,spread:.03}),
+  flat:pose({hipY:.128,hipZ:-.12,chestY:.092,chestZ:.13,neckP:-.02,headP:.1,ear:1.62,spread:.03}),
   flop:pose({hipY:.15,hipZ:-.12,chestY:.13,chestZ:.12,neckP:-.12,headP:.05,ear:1.26,spread:.18,fore:1,foreY:.06,foreZ:.27,hind:1,hindY:.05,hindZ:-.43,hindP:2.6,tilt:1.26}),
-  stretch:pose({hipY:.2,hipZ:-.11,hipP:.2,chestY:.095,chestZ:.16,chestP:.12,neckP:-.6,headP:-.25,ear:1.2,tail:.7}),
-  reach:pose({hipY:.17,hipZ:-.085,chestY:.142,chestZ:.15,chestP:-.05,neckP:-.12,headP:.2,ear:-.12,spread:.1}),
-  dig:pose({hipY:.195,hipZ:-.1,hipP:.28,chestY:.1,chestZ:.1,chestP:.4,neckP:.25,headP:.6,ear:1.2,spread:.1,tail:.5,fore:1,foreY:.02,foreZ:.17}),
-  hold:pose({hipY:.15,hipZ:-.085,hipP:-.35,chestY:.205,chestZ:.055,chestP:-.35,neckP:-.2,headP:.6,ear:.4,fore:1,foreY:.16,foreZ:.19,foreX:.02}),
+  stretch:pose({hipY:.2,hipZ:-.11,chestY:.095,chestZ:.16,neckP:-.6,headP:-.25,ear:1.2,tail:.7}),
+  reach:pose({hipY:.17,hipZ:-.085,chestY:.142,chestZ:.15,neckP:-.12,headP:.2,ear:-.12,spread:.1}),
+  dig:pose({hipY:.195,hipZ:-.1,chestY:.1,chestZ:.1,neckP:.25,headP:.6,ear:1.2,spread:.1,tail:.5,fore:1,foreY:.02,foreZ:.17}),
+  hold:pose({hipY:.15,hipZ:-.085,chestY:.205,chestZ:.055,neckP:-.2,headP:.6,ear:.4,fore:1,foreY:.16,foreZ:.19,foreX:.02}),
   hop:pose({hipY:.18,chestY:.165,neckP:-.6,headP:.22,ear:.6,spread:.16}),
   run:pose({hipY:.175,chestY:.165,neckP:-.35,headP:.16,ear:1.25,spread:.06,tail:1})
 }

@@ -127,7 +127,7 @@ const X = new THREE.Vector3(1,0,0)
 const level = new THREE.Quaternion(), glance = new THREE.Quaternion(), way = new THREE.Euler(0,0,0,'YXZ')
 
 /* What can be asked of a bird. All of it eases toward whatever was last asked. */
-export const relaxed = {pitch:.52, crouch:.1, turn:0, nod:0, tilt:0, tail:-.12, fan:0, beak:0, fluff:0, roll:0, open:0, reach:0, rate:0, tuck:0}
+const relaxed = {pitch:.52, crouch:.1, turn:0, nod:0, tilt:0, tail:-.12, fan:0, beak:0, fluff:0, roll:0, open:0, reach:0, rate:0, tuck:0}
 const quick = {pitch:15, crouch:16, turn:26, nod:24, tilt:20, tail:18, fan:14, beak:30, fluff:4, roll:12, open:20, reach:20, rate:30, tuck:14}
 const joints = Object.keys(relaxed)
 
@@ -168,7 +168,7 @@ export function finch(zoo, sex) {
   zoo.add(root)
   const now = {...relaxed}, goal = {...relaxed}
   const bird = {
-    root, neck, now, goal,
+    root, now, goal,
     // Where in the beat its wings are, and how far down it sits.
     beat:0, sit:0,
     // Whatever is not asked for goes back to how it is at rest, the wings and legs too.

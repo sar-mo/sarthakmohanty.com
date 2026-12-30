@@ -15,10 +15,10 @@ const heads = {
 
 export function gulls(world, beach) {
   const {zoo, life, sea, robot, coarse, wind, sparks} = world, {shell, things, free, gulls:list} = beach
-  const perches = world.buried?.perches ?? []
+  const {perches} = world.buried
   // The breeze comes in off the sea, and everybody faces it.
-  const down = wind?.direction ?? new THREE.Vector3(.94,0,-.34), into = Math.atan2(-down.x,-down.z)
-  const water = (x, z) => sea?.water(x,z) ?? 0, top = (x, z) => height(x,z)+water(x,z)
+  const down = wind.direction, into = Math.atan2(-down.x,-down.z)
+  const water = (x, z) => sea.water(x,z), top = (x, z) => height(x,z)+water(x,z)
   const crown = new THREE.Vector3()
   const spray = new THREE.Color('#dfe9e6')
   const watched = () => robot.at.x < -7
@@ -55,7 +55,7 @@ export function gulls(world, beach) {
     const figure = gull(zoo,size), {root,torso,legs,jaw,tail,head} = figure, at = root.position
     const feet = [0,1].map(i => Object.assign(foothold(i),{leg:legs[i]})), gait = {span:.2,last:-1}
     const me = {
-      kind:'gull', at, size:.75, pace:0, doing:'away', asleep:false, mood:0, might:bold*size,
+      kind:'gull', at, size:.75, pace:0, doing:'away', asleep:false, might:bold*size,
       here:false, flying:false, chasing:null, spot:null, hunger:between(.3,.9), tired:between(0,.4), fear:0, calm:0,
       get shown() { return me.here },
       noticed(from) { if (me.here && !me.flying) heed(from) },
@@ -86,7 +86,7 @@ export function gulls(world, beach) {
       },
       /* The tip of its bill. */
       bill:out => head.localToWorld(out.set(0,-.02,.15)),
-      settled, act:(name, ...how) => start(acts[name](...how)), update
+      settled, update
     }
     let dt = 0, clock = between(0,99), think = between(0,.2), plan = null, last = '', shown = false, shy = false, guest = 0
     let yaw = into, roll = 0, pitch = 0, vx = 0, vz = 0, vy = 0, speed = 0, floor = 0
@@ -111,7 +111,7 @@ export function gulls(world, beach) {
     /* ---- In the air ---- */
     const steer = (x, y, z) => { aimYaw = Math.atan2(x-at.x,z-at.z); aimY = y }
     function fly() {
-      const off = turned(aimYaw-yaw), gust = wind?.at(at) ?? 0
+      const off = turned(aimYaw-yaw), gust = wind.at(at)
       // It leans into a turn, and the lean is what turns it.
       roll += (clamp(off*1.15,-.62,.62)-roll)*ease(2.4,dt)
       yaw += 9.8*Math.tan(roll)/Math.max(2.5,speed)*dt
@@ -291,9 +291,9 @@ export function gulls(world, beach) {
     }
     function splash(drops) {
       if (!shown) return
-      sea?.push(at.x,at.z,.22,1.6)
+      sea.push(at.x,at.z,.22,1.6)
       const y = top(at.x,at.z)+.03, tone = beach.lit(spray)
-      for (let i = 0; i < drops; i++) sparks?.droplet(at.x+between(-.12,.12),y,at.z+between(-.12,.12),vx*.25+between(-.5,.5),between(.6,1.5),vz*.25+between(-.5,.5),tone,.8,between(.03,.05))
+      for (let i = 0; i < drops; i++) sparks.droplet(at.x+between(-.12,.12),y,at.z+between(-.12,.12),vx*.25+between(-.5,.5),between(.6,1.5),vz*.25+between(-.5,.5),tone,.8,between(.03,.05))
     }
     const onHead = () => crown.set(0,.9,-.1).applyMatrix4(robot.head.matrixWorld)
 
@@ -453,7 +453,7 @@ export function gulls(world, beach) {
       const way = Math.random() < .5 ? 1 : -1
       let bite = between(.6,2)
       for (let t = 0; t < long; t += dt) {
-        const time = sea?.time ?? 0, z = clamp(at.z+way*.5,-19,21)
+        const {time} = sea, z = clamp(at.z+way*.5,-19,21)
         const line = waterline(z)+Math.max(wash(at.z,time),wash(at.z,time+.5),wash(at.z,time+1))+.38, off = line-at.x
         // Up ahead of it at a run, and down after it at a walk.
         const pace = off > .1 ? clamp(off*3,.5,1.9) : off < -.35 ? clamp(-off*.7,.25,.75) : .22
@@ -489,7 +489,8 @@ export function gulls(world, beach) {
       }
     }
     const prey = () => beach.crabs.find(c => c.out && c.doing !== 'defend' && away(c.at,at.x,at.z) < 4.5 && !list.some(g => g.chasing === c))
-    function* hunt(crab = prey()) {
+    function* hunt() {
+      const crab = prey()
       if (!crab) return
       me.doing = 'hunt'
       // Watches it first, with its head low.
@@ -653,7 +654,7 @@ export function gulls(world, beach) {
     }
 
     /* ---- What next ---- */
-    const acts = {stand,rest,preen,stretch,call,edge,paddle,hunt,mussel,rise,land,soar,skim,depart,sleep,float,feast,blown}
+    const acts = {stand,rest,preen,stretch,call,edge,paddle,mussel,soar,skim,depart}
     // They go to roost one after another.
     const late = () => life.now.night > .3+.2*n
     function* aloft() {
@@ -698,9 +699,8 @@ export function gulls(world, beach) {
     function mind(dt) {
       me.hunger = Math.min(1,me.hunger+dt*.006)
       me.tired = clamp(me.tired+dt*(me.flying ? .02 : -.004),0,1)
-      me.mood = me.fear
       if (!me.here) return
-      const d = away(robot.at,at.x,at.z), pace = robot.pace ?? 0, kind = me.spot?.kind
+      const d = away(robot.at,at.x,at.z), {pace} = robot, kind = me.spot?.kind
       if (d < 7) me.calm = clamp(me.calm+dt*(pace < .3 ? 1/40 : -pace/14),0,1)
       if (me.flying) return
       if (kind === 'robot') { if (!robot.asleep) flush(robot.at); return }
@@ -711,7 +711,7 @@ export function gulls(world, beach) {
         const z = clamp(at.z+(at.z-robot.at.z)/d*1.4,-19,21), x = clamp(at.x+(at.x-robot.at.x)/d*.8,waterline(z)+.4,shoreline(z)+4.6)
         if (free(x,z,.5)) { start(walk(x,z,.75,.1,3)); heed(robot.at) }
       } else if (d < 6 && Math.random() < .08) heed(robot.at)
-      if ((wind?.at(at) ?? 0) > .55 && !me.asleep && me.doing !== 'rise' && Math.random() < .3) start(blown())
+      if (wind.at(at) > .55 && !me.asleep && me.doing !== 'rise' && Math.random() < .3) start(blown())
     }
 
     /* ---- Every frame ---- */
@@ -724,7 +724,7 @@ export function gulls(world, beach) {
     // Its tracks last until the next wave.
     const mark = foot => {
       if (!shown || me.spot?.kind !== 'sand') return
-      if (water(foot.x,foot.z) < .01) sea?.web(foot.x+Math.sin(yaw)*.04,foot.z+Math.cos(yaw)*.04,yaw,.15)
+      if (water(foot.x,foot.z) < .01) sea.web(foot.x+Math.sin(yaw)*.04,foot.z+Math.cos(yaw)*.04,yaw,.15)
       else if (me.pace > .7) sea.push(foot.x,foot.z,.1,.7)
     }
     function update(step, visible) {

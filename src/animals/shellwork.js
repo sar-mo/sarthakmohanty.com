@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { shaded } from './finch.js'
 
 /*
  * Small faceted shapes for animals, made from rings of points: a body is a few
@@ -42,11 +43,7 @@ export function solid(faces, paint) {
     tint.set(typeof paint === 'function' ? paint(i,j,middle,u) : paint)
     for (const at of [p,q,r]) { position.push(...at); color.push(tint.r,tint.g,tint.b) }
   }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3))
-  geometry.computeVertexNormals()
-  return geometry
+  return shaded(position,color)
 }
 /* A tapering stick up the y axis; with no far end it runs to a point. */
 export const stick = (length, near, far = 0, color = '#ffffff', sides = 3) => {
