@@ -633,6 +633,9 @@ export function sea(scene, sky, shore, sparks, coarse) {
       return spots
     },
 
+    /* The open water. Only asked for while somebody can see it. */
+    roll() { swell.update(time) },
+
     update(dt, player, yaw) {
       const near = this.always || player.x < -4
       for (const mesh of meshes) mesh.visible = near
@@ -640,7 +643,6 @@ export function sea(scene, sky, shore, sparks, coarse) {
       if (!near) return
       time += dt
       shore.uniforms.seaTime.value = time
-      if (this.seen) swell.update(time)
       surge.update(dt,time)
       const {n,force} = breaking(player.z,time)
       if (n !== count) { if (count !== null) this.broke?.(force,{x:waterline(player.z)-2.4,y:tide+flood.value,z:player.z}); count = n }
