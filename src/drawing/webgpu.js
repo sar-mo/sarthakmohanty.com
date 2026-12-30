@@ -65,10 +65,11 @@ export async function webgpu(asked) {
   renderer.outputColorSpace = LinearSRGBColorSpace
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = shadowType
+  // The first few say it all.
   const wrong = window.wrong = []
   await renderer.init()
   over = !renderer.backend.isWebGPUBackend
-  if (renderer.backend.device) renderer.backend.device.onuncapturederror = ({error}) => { wrong.push(error.message); console.error(error.message) }
+  if (renderer.backend.device) renderer.backend.device.onuncapturederror = ({error}) => { if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
 
   // Like the other renderer: into `given`, from the bottom row up.
   const read = renderer.readRenderTargetPixelsAsync
