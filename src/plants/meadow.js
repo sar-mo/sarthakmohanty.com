@@ -19,7 +19,7 @@ export function meadow(scene, sky, burn) {
   const transform = new THREE.Object3D()
   const palette = ['#fbf0cf', '#f4b94e', '#e98468'], kinds = [tulip,susan,poppy]
   const pebbly = new THREE.MeshStandardMaterial({flatShading:true})
-  const stones = new THREE.InstancedMesh(cobble(4,false),sky ? dampNodes(pebbly,sky,{dark:.64,gloss:.42}) : pebbly,290)
+  const stones = new THREE.InstancedMesh(cobble(4,false),dampNodes(pebbly,sky,{dark:.64,gloss:.42}),290)
   const slots = {...sky,...near}, green = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}, leafy = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
   // The `fine` ones are those he stands among, better made. As many as there are in the thick of it.
   const closely = (look, much, how) => skyward(look,much,slots,{...how,fine:true}), worn = (look, much, how) => inside.wears(eyes => skyward(look,much,slots,{...how,eyes}))
@@ -87,7 +87,7 @@ export function meadow(scene, sky, burn) {
     transform.rotation.y = (spin ?? random()) * Math.PI
     transform.updateMatrix()
     mesh.setMatrixAt(index,transform.matrix)
-    if (color) mesh.setColorAt(index,new THREE.Color(color))
+    mesh.setColorAt(index,new THREE.Color(color))
   }
   for (let i = 0; i < 220; i++) {
     const z = random() * 38 - 19
@@ -150,6 +150,9 @@ export function meadow(scene, sky, burn) {
     drift(x,z,2+dice()*1.2,.8+dice()*.5,dice()*3-1.5,i%3,33)
   }
 
+  // Used by one flower after the other.
+  const tone = new THREE.Color(), ash = new THREE.Color('#1c1517')
+  const tip = new THREE.Vector3(), vertical = new THREE.Vector3(0,1,0), turn = new THREE.Quaternion()
   // Each flower can bend from its root, burn, and grow back.
   function flower(index,x,y,z,length,color,size,kind) {
     const {wide,nod,bud:[few,narrow,tall]} = kinds[kind], petals = blooms[kind], slot = picked[kind]++
@@ -167,14 +170,9 @@ export function meadow(scene, sky, burn) {
     petals.setMatrixAt(slot,transform.matrix)
     petals.setColorAt(slot,new THREE.Color(color).multiplyScalar(.9+.2*luck(4.19)))
     const petal = new THREE.Color(color)
-    const tone = new THREE.Color()
-    const ash = new THREE.Color('#1c1517')
     let black = 0
     const tilt = new THREE.Vector3()
     const velocity = new THREE.Vector3()
-    const tip = new THREE.Vector3()
-    const turn = new THREE.Quaternion()
-    const vertical = new THREE.Vector3(0,1,0)
     const top = target => {
       tip.set(tilt.x,1,tilt.z).setLength(length*(.28+.72*bloomer.health))
       target.copy(tip)
@@ -261,7 +259,9 @@ export function meadow(scene, sky, burn) {
     for (const name of ['uv','edge','normal']) piece.deleteAttribute(name)
     return piece
   }
+  // The big ones are in his way.
   const large = []
+  const blocks = (x, z, r) => { if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8-.18,height(x,z)+r)) }
   const boulder = (x,z,r,flat,color,y = height(x,z)) => {
     transform.position.set(x,y+r*flat*.3,z)
     transform.rotation.set(dice()*.4-.2,dice()*Math.PI*2,dice()*.4-.2)
@@ -269,7 +269,7 @@ export function meadow(scene, sky, burn) {
     transform.updateMatrix()
     pieces.push(painted(pick(r > .2 ? chipped : chips,x,z),transform.matrix,new THREE.Color(color),r > .3 ? .8 : 0))
     boulders.push({x,z,r})
-    if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8-.18,height(x,z)+r))
+    blocks(x,z,r)
   }
   // Stones lie in company where the stream bends, one or two big ones and then
   // smaller, some with their feet in the water. Between them the bank is clear.
@@ -294,7 +294,7 @@ export function meadow(scene, sky, burn) {
     if (list === small) bed.push(painted(pebble,transform.matrix,new THREE.Color(color),0))
     else pieces.push(painted(pick(chipped,x,z),transform.matrix,new THREE.Color(color),r > .3 ? .7 : 0))
     standing.push({x,z,r,top:y+r*flat*.8})
-    if (r > .42) large.push(post(new THREE.Vector3(x,height(x,z),z),r*.8-.18,height(x,z)+r))
+    blocks(x,z,r)
   }
   for (const {x,z,r,top,turn} of steps) {
     transform.position.set(x,top-.17,z)
@@ -329,7 +329,7 @@ export function meadow(scene, sky, burn) {
   }
   scene.add(stones,...whole)
   const rock = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid})
-  const rocky = sky ? inside.wears(eyes => dampNodes(rock,{...sky,...near},{dark:.62,gloss:.4,eyes})) : rock
+  const rocky = inside.wears(eyes => dampNodes(rock,{...sky,...near},{dark:.62,gloss:.4,eyes}))
   const squares = new Map()
   for (const piece of pieces) {
     piece.computeBoundingBox()
