@@ -211,7 +211,8 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
       const brim = at.y.sub(.1).sub(mul(.01,lump.g)).toVar()
       const in_ = lump.r.sub(.5).sub(mul(.08,sub(1,grown))).toVar()
       const on = smoothstep(0,add(.015,mul(.012,bank.z)),in_).mul(smoothstep(0,add(.01,mul(.01,bank.z)),brim)).toVar()
-      on.mulAssign(sub(1,laden).mul(sub(1,rays.x.mul(smoothstep(.985,.999,near)))))
+      // The smallest there is comes out of the blue bit by bit.
+      on.mulAssign(sub(1,laden).mul(sub(1,rays.x.mul(smoothstep(.985,.999,near)))).mul(smoothstep(.02,.12,grown)))
       // Loose shreds of cloud drift below the level base as it gets wet.
       on.mulAssign(mix(1,smoothstep(0,.09,brim.add(mul(.055,lump.g.sub(.5)))),here.w))
       If(on.lessThan(.01),() => {

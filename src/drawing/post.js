@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { ours, suit } from './depth.js'
 import { twin } from './twin.js'
 import { inside } from './inside.js'
+import { patched } from './shadows.js'
 import { composing, enlarging, gathering, lensing, softening } from './passes.js'
 
 /*
@@ -44,7 +45,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   const gather = pass(gathering(coarse),shared)
   const soften = pass(softening,{image:{value:null},along:{value:new THREE.Vector2()}})
 
-  const own = twin(renderer,scene,coarse)
+  const own = twin(renderer,scene,coarse), close = coarse && patched(renderer,sun)
   const compose = pass(composing,{...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()},glare:{value:new THREE.Vector3()}})
 
   // Out of focus, every point of light becomes a disc the shape of the opening
@@ -128,9 +129,11 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       else if (!eye) own.from(camera,time)
       renderer.setRenderTarget(frame)
       // The shadows are a third of all there is to draw. On a phone they are made every other time.
-      renderer.shadowMap.autoUpdate = !coarse || !shaded || inwards !== !!eye
-      shaded = renderer.shadowMap.autoUpdate
+      const trembles = !!eye && !!close?.whole?.(eye)
+      shaded = !coarse || !shaded || inwards !== !!eye
+      renderer.shadowMap.autoUpdate = shaded || trembles
       inwards = !!eye
+      if (close) close.eye = eye
       renderer.render(scene,seen)
       scene.matrixWorldAutoUpdate = true
       renderer.shadowMap.autoUpdate = false

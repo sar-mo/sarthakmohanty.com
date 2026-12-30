@@ -34,3 +34,63 @@ if (byHand) {
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('\t\tRE_Direct( directLight,','\t\tif ( directLight.visible ) RE_Direct( directLight,')
 
 export const shadowType = byHand ? THREE.BasicShadowMap : THREE.PCFShadowMap
+
+/*
+ * A phone makes the shadows every other time. That will do for all that stands about. But he goes
+ * along with whoever looks out of his eyes, and his own shadow, half of the time a step behind,
+ * would tremble in front of him. So in between, the bit of the map round him is made anew, as long
+ * as he goes and has his shadow in the picture. WebGPU cannot wipe a bit of it, and makes all of it.
+ */
+const wide = 1.3
+export function patched(renderer, sun) {
+  const {shadowMap} = renderer, {shadow} = sun, whole = shadowMap.render, stood = [new THREE.Matrix4(),new THREE.Matrix4()]
+  const spot = new THREE.Vector3(), from = new THREE.Vector3(), was = new THREE.Vector3(), look = new THREE.Vector4()
+  const part = new THREE.Matrix4(), aside = new THREE.Matrix4(), places = () => [sun.matrixWorld,sun.target.matrixWorld]
+  const api = {eye:null}
+  /* From his head and from his feet down to where the shadow ends, and a good step to all sides. */
+  function falls(eye) {
+    from.setFromMatrixPosition(sun.matrixWorld).sub(spot.setFromMatrixPosition(sun.target.matrixWorld)).normalize()
+    const {x,y,z} = was, long = 1.8/Math.max(.1,from.y)
+    for (let i = 0; i < 12; i++) {
+      const t = (i >> 1)/5*long, down = i & 1 ? 1.5 : from.y*t
+      look.set(x-from.x*t,y-down,z-from.z*t,1).applyMatrix4(eye.matrixWorldInverse)
+      const room = .7, deep = room-look.z, {elements:e} = eye.projectionMatrix
+      if (deep > 0 && Math.abs(look.x)*e[0] < deep+room*e[0] && Math.abs(look.y)*e[5] < deep+room*e[5]) return true
+    }
+    return false
+  }
+  /* Whether that is so in this picture, and he has gone on since the last one. */
+  function stirs(eye) {
+    const gone = was.distanceTo(spot.setFromMatrixPosition(eye.matrixWorld))
+    was.copy(spot)
+    return gone > .002 && falls(eye)
+  }
+  if (renderer.isWebGPURenderer) return {whole:stirs}
+  shadowMap.render = (lights, scene, camera) => {
+    const {map, camera:seen, updateMatrices} = shadow, {eye} = api
+    if (shadowMap.autoUpdate || !eye || !map) {
+      if (shadowMap.autoUpdate) places().forEach((place,i) => stood[i].copy(place))
+      if (eye) was.setFromMatrixPosition(eye.matrixWorld)
+      return whole.call(shadowMap,lights,scene,camera)
+    }
+    if (!stirs(eye)) return
+    const across = map.width*wide/(seen.right-seen.left), up = map.height*wide/(seen.top-seen.bottom)
+    spot.copy(was).setY(was.y-.6).applyMatrix4(shadow.matrix)
+    map.scissor.set(Math.floor(spot.x*map.width-across),Math.floor(spot.y*map.height-up),Math.ceil(2*across),Math.ceil(2*up))
+    map.scissorTest = true
+    // Only what reaches into it has to be drawn.
+    part.makeScale(map.width/2/across,map.height/2/up,1).multiply(aside.makeTranslation(1-2*spot.x,1-2*spot.y,0))
+    shadow.updateMatrices = light => {
+      updateMatrices.call(shadow,light)
+      shadow.getFrustum().setFromProjectionMatrix(part.multiply(seen.projectionMatrix).multiply(seen.matrixWorldInverse),seen.coordinateSystem,seen.reversedDepth)
+    }
+    // The map goes along with him in steps. This has to go where the rest of it was made for.
+    const now = places().map((place,i) => { const kept = place.clone(); place.copy(stood[i]); return kept })
+    shadowMap.autoUpdate = true
+    whole.call(shadowMap,lights,scene,camera)
+    shadowMap.autoUpdate = map.scissorTest = false
+    delete shadow.updateMatrices
+    places().forEach((place,i) => place.copy(now[i]))
+  }
+  return api
+}

@@ -43,7 +43,10 @@ function common(slots, eyes) {
   },{uv_:'vec2',d:'float',return:'vec3'})
   const toEye = p => lit(normalize(eyeAt.xyz.sub(p)),view)
   const metres = measured(live(slots.range,'vec2'),eyeAt,lit)
-  const broken = c => any(equal(floatBitsToUint(c).bitAnd(uvec4(0x7f800000)),uvec4(0x7f800000)))
+  const endless = c => any(equal(floatBitsToUint(c).bitAnd(uvec4(0x7f800000)),uvec4(0x7f800000)))
+  // Close to him, the edge of something seen from the side can come out darker than black: a color
+  // carried on past where it ends. That leaves a black speck too, or a blue one.
+  const broken = c => eyes ? endless(c).or(min(c.r,min(c.g,c.b)).lessThan(-.004)) : endless(c)
   const seen = Fn(([uv_]) => {
     const c = see(image,uv_).toVar()
     If(not(broken(c)),() => c)
@@ -178,11 +181,12 @@ export const composing = slots => pass(eyes => {
       const there = q.xy.div(q.w).mul(.5).add(.5).toVar(), push = vec2(dot(normal.xz,sideways.xz),dot(normal.xz,normalize(upward.xz.sub(view.xz)))).mul(.11).toVar()
       there.assign(vec2(sub(1,there.x).sub(push.x),there.y.add(push.y)))
       // Ripples and a quick turn reach a little past the edge of that picture, and further on
-      // there is only sky.
+      // there is only sky. Until then it goes back the way it came: one line of it, drawn out,
+      // would hang in the water in stripes.
       const off_ = abs(there.sub(.5)).toVar()
-      const stands = see(aroundMap,clamp(there,.004,.996)).mul(sub(1,smoothstep(.53,.62,max(off_.x,off_.y)))).toVar()
+      const stands = see(aroundMap,sub(1,abs(sub(1,abs(there))))).mul(sub(1,smoothstep(.53,.62,max(off_.x,off_.y)))).toVar()
       // Ground says in its alpha how wet it is. It is there all the same.
-      const shown = mix(sky,sky.mul(sub(1,min(1,stands.a.mul(1.6)))).add(min(stands.rgb,vec3(4))),ownHere).toVar()
+      const shown = mix(sky,sky.mul(sub(1,min(1,stands.a.mul(1.6)))).add(clamp(stands.rgb,0,4)),ownHere).toVar()
       there.assign(ownPart.xy.add(here.mul(ownPart.zw)))
       there.assign(vec2(sub(1,there.x).sub(push.x),there.y.add(push.y)))
       const him = see(ownMap,clamp(there,vec2(0),vec2(1))).mul(ownHere).mul(sub(1,smoothstep(.1,.25,p.y.sub(ownLevel)))).mul(sub(1,smoothstep(.55,.85,ownLevel.sub(p.y)))).toVar()

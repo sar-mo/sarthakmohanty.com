@@ -108,7 +108,9 @@ export function daylight(scene, coarse) {
     let x = 26, y = 26, back = 50, far = 100
     if (facing === null) ahead.setFromMatrixColumn(camera.matrixWorld,2).negate()
     else ahead.set(-Math.sin(facing),0,-Math.cos(facing))
-    shadow.camera.up.set(ahead.x,0,ahead.z).normalize()
+    // For him it stays as it is when he turns his head, or every edge would crawl.
+    if (facing === null) shadow.camera.up.set(ahead.x,0,ahead.z).normalize()
+    else shadow.camera.up.set(0,0,-1)
     side.crossVectors(shadow.camera.up,from).normalize()
     rise.crossVectors(from,side)
     if (facing === null) {

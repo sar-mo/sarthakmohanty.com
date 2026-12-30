@@ -130,7 +130,8 @@ export function twin(renderer, scene, coarse) {
     if (water) water.seen = seen
     return water
   }
-  /* What is worth seeing twice: anything solid that is near enough. */
+  /* What is worth seeing twice: anything solid that is near enough. Where that ends has to be so far
+     off that nobody sees it come into the water. */
   function choose() {
     if (!things) {
       things = []
@@ -144,7 +145,7 @@ export function twin(renderer, scene, coarse) {
     }
     for (const thing of things) {
       const {center,radius} = thing.geometry.boundingSphere
-      if (!thing.frustumCulled || to.copy(center).applyMatrix4(thing.matrixWorld).distanceTo(eyeAt)-radius < 7) thing.layers.enable(others)
+      if (!thing.frustumCulled || to.copy(center).applyMatrix4(thing.matrixWorld).distanceTo(eyeAt)-radius < 14) thing.layers.enable(others)
       else thing.layers.disable(others)
     }
   }
