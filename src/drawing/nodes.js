@@ -1,6 +1,6 @@
 import { WebGLNodesHandler } from 'three/addons/tsl/WebGLNodesHandler.js'
 import { ShaderChunk } from 'three'
-import { GLSLNodeBuilder, InterpolationSamplingMode, InterpolationSamplingType, Node, PropertyNode, ReferenceAttributeNode } from 'three/webgpu'
+import { GLSLNodeBuilder, InterpolationSamplingMode, InterpolationSamplingType, MeshStandardNodeMaterial, Node, PhysicalLightingModel, PropertyNode, ReferenceAttributeNode } from 'three/webgpu'
 import { instanceColor, mat3, modelWorldMatrix, normalLocal, positionLocal, property, transformNormal } from 'three/tsl'
 
 /*
@@ -45,6 +45,13 @@ class Centroid extends PropertyNode {
   }
 }
 export const centroid = (type, name) => new Centroid(type,name)
+
+/* Three works out at every pixel how much light the corners of a thing keep out, even if nothing says
+   anything about corners. The answer is then always all of it. Its GLSL does not ask either. */
+class Light extends PhysicalLightingModel {
+  ambientOcclusion(builder) { if (builder.material.aoNode || builder.material.aoMap) super.ambientOcclusion(builder) }
+}
+MeshStandardNodeMaterial.prototype.setupLightingModel = () => new Light()
 
 const number = ({type}) => !/texture/i.test(type)
 // Under these names the renderer sends them by itself.
