@@ -1,4 +1,3 @@
-import * as THREE from 'three'
 import { bank, breadth, surface } from '../world/terrain.js'
 import { sprig } from './sprig.js'
 

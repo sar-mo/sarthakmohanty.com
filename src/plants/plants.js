@@ -1,4 +1,3 @@
-import * as THREE from 'three'
 import { burrows, cropped, within } from './plot.js'
 import { level, run, sand, shoreline } from '../world/terrain.js'
 import { mix, planter, sprig, twice, unit } from './sprig.js'
