@@ -15,7 +15,7 @@ export function vaultMaterial(slots) {
   })()
   material.fragmentNode = Fn(() => {
     // A low sun colors the air on its own side, and less and less of it to either hand.
-    const ray = normalize(far).toVar(), color = heavensAt(ray,sunlight,low,clock,bool(false)).toVar()
+    const ray = normalize(far).toVar(), color = heavensAt(ray,sunlight,clock,bool(false)).toVar()
     // Below the horizon hazed() comes over it as well, and once is enough.
     return vec4(select(ray.y.lessThan(0),color.sub(rimAt(ray)).add(low),color),1)
   })()

@@ -36,9 +36,6 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
     const off = spot.sub(orb.xz.div(max(orb.y,.12).add(.1))).toVar()
     return see(cloudMap,q.mul(.8).add(.37)).r.add(see(cloudMap,q.mul(2.6).add(cloudDrift.mul(vec2(2.1,-1.7))).add(.11)).r.sub(.5).mul(.24)).add(mul(.17,exp(dot(off,off).negate().mul(3))))
   },{spot: 'vec2',return: 'float'})
-  const holeAt = Fn(([spot]) => {
-    return smoothstep(.715,.785,thinAt(spot))
-  },{spot: 'vec2',return: 'float'})
   // The sun comes down through those in shafts, which spread out from where it stands. There is
   // one wherever the way from here up to the sun leads past a hole.
   const shaftsAt = Fn(([ray,sunlight]) => {
@@ -68,14 +65,13 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
     beam.assign(add(.14,mul(.86,smoothstep(.4,.58,beam))))
     return mix(sunlight,vec3(1),.2).mul(rays.x).mul(shut).mul(beam).mul(sub(1,exp(sum.negate().mul(.9)))).mul(below).mul(add(.07,mul(.2,smoothstep(-.2,.95,toward)))).mul(smoothstep(.02,.2,orb.y))
   },{ray: 'vec3',sunlight: 'vec3',return: 'vec3'})
-  const step3 = Fn(([v_immutable]) => {
-    const v = v_immutable.toVar()
-    v.mulAssign(3)
+  const step3 = Fn(([at]) => {
+    const v = at.mul(3).toVar()
     const whole = floor(v).toVar()
     return whole.add(smoothstep(.42,.58,v.sub(whole))).div(3)
-  },{v: 'float',return: 'float'})
+  },{at: 'float',return: 'float'})
   // Water shows only the large things. Whoever is `brief` gets no more than that.
-  const heavensAt = Fn(([ray,sunlight,low,time,brief]) => {
+  const heavensAt = Fn(([ray,sunlight,time,brief]) => {
     const up = max(ray.y,0).toVar()
     const near = max(0,dot(ray,orb.xyz)).toVar()
     const rise = ray.y.div(max(length(ray.xz),.02)).toVar()
@@ -316,10 +312,10 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
     })
     // It all goes into the haze at the bottom.
     return mix(brink,sky,smoothstep(-.004,.05,ray.y))
-  },{ray: 'vec3',sunlight: 'vec3',low: 'vec3',time: 'float',brief: 'bool',return: 'vec3'})
-  const glimpseAt = Fn(([ray,sunlight,low,time]) => {
-    return heavensAt(ray,sunlight,low,time,true)
-  },{ray: 'vec3',sunlight: 'vec3',low: 'vec3',time: 'float',return: 'vec3'})
+  },{ray: 'vec3',sunlight: 'vec3',time: 'float',brief: 'bool',return: 'vec3'})
+  const glimpseAt = Fn(([ray,sunlight,time]) => {
+    return heavensAt(ray,sunlight,time,true)
+  },{ray: 'vec3',sunlight: 'vec3',time: 'float',return: 'vec3'})
   // For the sea, where the waves break it all up, and for damp ground: the colors, and one
   // layer of cloud.
   const skimAt = Fn(([ray,sunlight]) => {
@@ -364,5 +360,5 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
   const hazed = Fn(([color,ray,far,low,sunlight]) => {
     return color.add(rimAt(ray).sub(low).mul(smoothstep(14,118,far))).add(shaftsAt(ray,sunlight).mul(smoothstep(5,70,far)))
   },{color: 'vec3',ray: 'vec3',far: 'float',low: 'vec3',sunlight: 'vec3',return: 'vec3'})
-  return {zenith, dome, orb, luna, skies, rays, heapMap, bellyMap, billowMap, starDice, rimAt, thinAt, holeAt, shaftsAt, step3, heavensAt, glimpseAt, skimAt, overheadAt, hazed}
+  return {zenith, dome, orb, luna, skies, rays, heapMap, bellyMap, billowMap, starDice, rimAt, thinAt, shaftsAt, step3, heavensAt, glimpseAt, skimAt, overheadAt, hazed}
 })

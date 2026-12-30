@@ -30,13 +30,11 @@ export const graining = kept(['grainMap'],slots => {
     return vec3(c.mul(off.x).add(s.mul(off.y)),c.mul(off.y).sub(s.mul(off.x)),luck)
   },{p: 'vec2',many: 'float',salt: 'float',return: 'vec3'})
   // How far in from the rim of a stone with a few straight sides. Above 0 is on it.
-  const stoneAt = Fn(([q_immutable,r,luck]) => {
-    const q = q_immutable.toVar()
-    q.mulAssign(vec2(1,add(1.25,mul(.5,luck))))
+  const stoneAt = Fn(([at,r,luck]) => {
+    const q = at.mul(vec2(1,add(1.25,mul(.5,luck)))).toVar()
     return r.sub(max(max(abs(q.x).mul(.92).add(q.y.mul(.38)),abs(q.y).mul(.97).sub(q.x.mul(.24))),dot(abs(q),vec2(.62,.72))))
-  },{q: 'vec2',r: 'float',luck: 'float',return: 'float'})
-  const stony = Fn(([ground_immutable,p,many,salt,often,show,sunward,wetted]) => {
-    const ground = ground_immutable.toVar()
+  },{at: 'vec2',r: 'float',luck: 'float',return: 'float'})
+  const stony = Fn(([ground,p,many,salt,often,show,sunward,wetted]) => {
     const at = piece(p,many,salt).toVar()
     If(at.z.greaterThan(often),() => {
       return ground
@@ -50,8 +48,7 @@ export const graining = kept(['grainMap'],slots => {
     const bright = select(far.z.equal(at.z),sub(1,smoothstep(-.02,.05,stoneAt(far.xy,r,fract(at.z.mul(91))))),1).toVar()
     const tone = mix(vec3(.42,.36,.3),vec3(.62,.56,.48),fract(at.z.mul(53))).toVar()
     tone.assign(mix(tone,vec3(.4,.4,.45),step(.7,fract(at.z.mul(17)))).mul(mix(1,.66,wetted)))
-    ground.mulAssign(sub(1,mul(.42,shade).mul(show)))
-    return mix(ground,tone.mul(add(.86,mul(.38,bright))),smoothstep(0,.03,rim).mul(show))
+    return mix(ground.mul(sub(1,mul(.42,shade).mul(show))),tone.mul(add(.86,mul(.38,bright))),smoothstep(0,.03,rim).mul(show))
   },{ground: 'vec3',p: 'vec2',many: 'float',salt: 'float',often: 'float',show: 'float',sunward: 'vec2',wetted: 'float',return: 'vec3'})
   const strawy = Fn(([ground,p,many,salt,often,show]) => {
     const at = piece(p,many,salt).toVar()

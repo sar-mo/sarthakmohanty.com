@@ -138,7 +138,7 @@ export const composing = eyes => slots => pass(() => {
     if (eyes) {
       // Ground that is only damp shows no more than the color of it.
       const up_ = normalize(vec3(ray.x,abs(ray.y).add(.02),ray.z)).toVar()
-      If(far.lessThan(2),() => { sky.assign(skimAt(up_,sunColor)) }).Else(() => { sky.assign(glimpseAt(up_,sunColor,haze,clock)) })
+      If(far.lessThan(2),() => { sky.assign(skimAt(up_,sunColor)) }).Else(() => { sky.assign(glimpseAt(up_,sunColor,clock)) })
       sky.mulAssign(add(1,mul(.5,night)))
     } else {
       // From above, every line of sight is as steep as the next, and a pond would show one spot
