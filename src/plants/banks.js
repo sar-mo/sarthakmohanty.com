@@ -131,7 +131,7 @@ function flag(span, flowers, fine = false) {
       if (fine) {
         const over = [[0,.03,.02],[.05,.07,.045],[.1,.08,.075],[.145,.045,.095],[.168,-.02,.088],[.17,-.085,.03]]
         const row = over.map(([r,h,w],j) => [-1,-.35,0,.35,1].map(e => s.put([x+c*r-d*w*e*.8,y+h+.012*e*e,z+d*r+c*w*e*.8],e ? mix('#c98a22','#f8d24e',Math.min(1,j/3)) : j < 4 ? '#8d5a1f' : '#eab83a',[c*.4-d*e*.2,.85,d*.4+c*e*.2])))
-        for (let j = 0; j < 5; j++) for (let e = 0; e < 4; e++) { s.face(row[j][e],row[j][e+1],row[j+1][e]); s.face(row[j][e+1],row[j+1][e+1],row[j+1][e]) }
+        s.skin(row,true)
         s.folded([x,y+.03,z],[Math.cos(a+1.05)*.06,.15,Math.sin(a+1.05)*.06],.06,'#dfa62a','#f8da6a',{rows:4,at:.6})
         continue
       }

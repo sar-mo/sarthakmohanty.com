@@ -62,7 +62,7 @@ function bluebell() {
       return s.put([x+Math.cos(a)*far,y-down+(down > size*2.2 && k%2 ? size*.3 : 0),z+Math.sin(a)*far],tones[k%2],[Math.cos(a)*flip,.45,Math.sin(a)*flip])
     })
     const rows = [ring(0,size*.3,['#5a5cc4','#6266cc']),ring(size*.7,size*.72,['#5f62cd','#6d72d8']),ring(size*1.7,size*.78,['#6f74dc','#7f85e6']),ring(size*2.5,size*1.25,['#8a90ec','#a9b0f6'])]
-    for (let j = 0; j < 3; j++) for (let k = 0; k < 12; k++) { const l = (k+1)%12; s.face(rows[j][k],rows[j][l],rows[j+1][k]); s.face(rows[j][l],rows[j+1][l],rows[j+1][k]) }
+    s.skin(rows)
   }
   return s.done(1)
 }

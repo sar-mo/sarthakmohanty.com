@@ -13,7 +13,7 @@ const tone = name => {
 }
 export const mix = (a, b, t) => { a = tone(a); b = tone(b); return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t] }
 const add = (a, b, k = 1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k]
-const unit = v => { const l = Math.hypot(v[0],v[1],v[2]) || 1; return [v[0]/l,v[1]/l,v[2]/l] }
+export const unit = v => { const l = Math.hypot(v[0],v[1],v[2]) || 1; return [v[0]/l,v[1]/l,v[2]/l] }
 const cross = (a, b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 
 // To the right on screen. The view never turns, so a stem can be a flat strip
@@ -57,6 +57,13 @@ export function sprig() {
       return position.length/3-1
     },
     face(a, b, c) { index.push(a,b,c) },
+    /* Faces between rows of points. Each row closes on itself, unless it is `open`. */
+    skin(rows, open = false) {
+      for (let j = 0; j+1 < rows.length; j++) for (let k = 0, n = rows[j].length; k < (open ? n-1 : n); k++) {
+        const a = rows[j], b = rows[j+1], l = (k+1)%n
+        index.push(a[k],a[l],b[k],a[l],b[l],b[k])
+      }
+    },
     /* A strip along some points, tapering from `wide` to `end`. */
     strip(points, wide, from, to = from, {end = 0, across = right, n = open, belly = 0, flat = false} = {}, crossing = false) {
       if (round && !crossing) {
@@ -120,17 +127,14 @@ export function sprig() {
     },
     /* The rest is for looking at from up close. A stem that is round. */
     pipe(points, from, to, low, high, sides = 5) {
-      let was
-      points.forEach((p,i) => {
+      api.skin(points.map((p,i) => {
         const t = i/(points.length-1), r = from+(to-from)*t, next = points[Math.min(i+1,points.length-1)], last = points[Math.max(0,i-1)]
         const along = unit(add(next,last,-1)), u = unit(cross(along,[.3,.1,1])), w = cross(along,u), c = mix(low,high,t)
-        const ring = Array.from({length:sides}, (_,k) => {
+        return Array.from({length:sides}, (_,k) => {
           const a = k/sides*2*Math.PI, n = add(add(none,u,Math.cos(a)),w,Math.sin(a))
           return api.put(add(p,n,r),mix(c,[c[0]*.7,c[1]*.75,c[2]*.7],k%2),unit(add(n,[0,1,0],.5)))
         })
-        if (was) ring.forEach((v,k) => { const l = (k+1)%sides; index.push(was[k],was[l],v,was[l],ring[l],v) })
-        was = ring
-      })
+      }))
     },
     /* A leaf with a rib, folded a little along it, with a toothed edge if `teeth` is more than 0. */
     folded(p, v, wide, from, to, {lift = 0, rows = 5, teeth = 0, fold = .3, at = .42, droop = 0} = {}) {

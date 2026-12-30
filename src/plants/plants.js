@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { burrows, cropped, within } from './plot.js'
 import { level, run, sand, shoreline } from '../world/terrain.js'
-import { mix, planter, sprig, twice } from './sprig.js'
+import { mix, planter, sprig, twice, unit } from './sprig.js'
 
 const round = (a, r) => [Math.cos(a)*r,Math.sin(a)*r]
 // Flowers look at the sky and a little toward the sun and whoever is watching.
@@ -114,18 +114,16 @@ function foxglove(span, fine = false) {
     s.pipe([[x,y,z],neck],.006,.005,'#7f9a52','#a08a78',3)
     s.thin = .55
     if (t > .8) { s.folded(neck,[c*size*.9,-size*.5,d*size*.9],size*1.1,'#93a45e','#d9b6c6',{rows:4}); s.puff([x+c*.026,y,z+d*.026],size*.95,'#d3b2c0','#93a45e',{flat:1.2,turn:i,sides:7}); s.thin = 1; return }
-    const out = [c*.62,-.78,d*.62], u = unitOf([-d,0,c]), w = [out[1]*u[2]-out[2]*u[1],out[2]*u[0]-out[0]*u[2],out[0]*u[1]-out[1]*u[0]], sides = 8
+    const out = [c*.62,-.78,d*.62], u = unit([-d,0,c]), w = [out[1]*u[2]-out[2]*u[1],out[2]*u[0]-out[0]*u[2],out[0]*u[1]-out[1]*u[0]], sides = 8
     const ring = (far, r, tone, flip, lip = 0) => Array.from({length:sides}, (_,k) => {
       const b = (k+.5)/sides*6.283, x1 = Math.cos(b)*r, y1 = Math.sin(b)*r*.86, low = lip*Math.max(0,y1*(w[1] < 0 ? 1 : -1)/r)
       const n = [0,1,2].map(j => (u[j]*Math.cos(b)+w[j]*Math.sin(b))*flip+(j === 1 ? .35 : 0))
-      return s.put([0,1,2].map(j => neck[j]+out[j]*(far+low*size)+u[j]*x1+w[j]*y1),Array.isArray(tone) && k%2 ? tone[1] : Array.isArray(tone) ? tone[0] : tone,unitOf(n))
+      return s.put([0,1,2].map(j => neck[j]+out[j]*(far+low*size)+u[j]*x1+w[j]*y1),Array.isArray(tone) && k%2 ? tone[1] : Array.isArray(tone) ? tone[0] : tone,unit(n))
     })
     const skin = [ring(0,size*.3,'#a85a88',1),ring(size*.6,size*.62,['#c26f9d','#b8648f'],1),ring(size*1.45,size*.7,['#d98fb4','#cd80a8'],1),ring(size*1.9,size*1.02,['#efc0d4','#e6abc6'],1,.5)]
     const inner = [ring(size*1.88,size*.98,['#f7dfe8','#f2d2df'],-1,.5),ring(size*1.1,size*.56,['#f0cfdc','#a34f78'],-1),ring(size*.4,size*.36,'#8c4468',-1)]
-    for (const rows of [skin,inner]) for (let j = 0; j+1 < rows.length; j++) for (let k = 0; k < sides; k++) {
-      const l = (k+1)%sides
-      s.face(rows[j][k],rows[j][l],rows[j+1][k]); s.face(rows[j][l],rows[j+1][l],rows[j+1][k])
-    }
+    s.skin(skin)
+    s.skin(inner)
     s.thin = 1
   }
   for (let i = 0; i < n; i++) {
@@ -151,8 +149,6 @@ function crowfoot(span) {
   for (let i = 0; i < 9; i++) s.puff([span(-.75,.35),.055,span(-.24,.24)],.05,'#fdf9ea','#e9cf63',{flat:.55,turn:i})
   return s.done(0)
 }
-
-const unitOf = v => { const l = Math.hypot(...v) || 1; return v.map(x => x/l) }
 
 /* The same leaf from close by: every tooth is a small leaf with teeth of its own. */
 function feather(s, p, turn, long, rise, from, to, pairs = 11, broad = .34) {
