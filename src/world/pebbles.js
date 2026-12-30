@@ -33,14 +33,15 @@ export function pebbles(zoo, obstacles, random = Math.random) {
     }
     return {position:mesh.position,mesh,radius,velocity:new THREE.Vector3(),slot:-1,held:false,settle:0,lift:0,fall:0,angle:between(0,6)}
   })
+  // From the ground to the middle of one that lies flat.
+  const half = ({radius}) => radius*squash*.86
   const placed = () => stones.filter(stone => stone.slot >= 0).length
-  const floor = stone => height(stone.position.x,stone.position.z)+stone.radius*squash*.86
+  const floor = stone => height(stone.position.x,stone.position.z)+half(stone)
   const seats = []
   let top = pile.y-.02
-  for (const {radius} of stones) {
-    const thick = radius*squash*.86
-    seats.push(top+thick)
-    top += thick*2
+  for (const stone of stones) {
+    seats.push(top+half(stone))
+    top += half(stone)*2
   }
   const seat = (slot, target) => target.set(pile.x+lean[slot][0],seats[slot],pile.z+lean[slot][1])
   // From wherever it is, let gravity have it.
@@ -89,12 +90,10 @@ export function pebbles(zoo, obstacles, random = Math.random) {
     update(dt) {
       for (const stone of stones) {
         const {position,velocity,mesh} = stone
-        if (stone.slot >= 0 && stone.settle > 0) {
-          upright.setFromAxisAngle(vertical,stone.angle)
-          mesh.quaternion.slerp(upright,1-Math.exp(-12*dt))
-        }
         if (stone.slot >= 0) {
           if (stone.settle <= 0) continue
+          upright.setFromAxisAngle(vertical,stone.angle)
+          mesh.quaternion.slerp(upright,1-Math.exp(-12*dt))
           stone.settle -= dt
           position.lerp(seat(stone.slot,pull),stone.settle <= 0 ? 1 : 1-Math.exp(-14*dt))
           continue
