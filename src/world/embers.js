@@ -57,8 +57,8 @@ export function embers(scene) {
     if (motes.length >= limit) motes.shift()
     motes.push({age:0,...mote})
   }
-  function ember(x, y, z, vx = 0, vy = 0, vz = 0, life = between(.7,1.9)) {
-    add({x,y,z,vx,vy,vz,life,size:.04+.075*Math.random()**2.2,phase:between(0,9),smoke:false})
+  function ember(x, y, z, vx, vy, vz, life = between(.7,1.9)) {
+    add({x,y,z,vx,vy,vz,life,size:.04+.075*Math.random()**2.2,phase:between(0,9)})
   }
   function smoke(x, y, z, size = between(.12,.26), rise = between(.45,.9)) {
     add({x,y,z,vx:between(-.1,.2),vy:rise,vz:between(-.1,.1),life:between(1.1,2.4),size,phase:between(0,9),smoke:true})
@@ -68,7 +68,7 @@ export function embers(scene) {
     scale, ember, smoke,
     /* A bead of water thrown from a puddle. */
     droplet(x, y, z, vx, vy, vz, tone, life = 1.2, size = between(.035,.065)) {
-      add({x,y,z,vx,vy,vz,life,size,phase:between(0,9),smoke:false,tone,falls:true})
+      add({x,y,z,vx,vy,vz,life,size,phase:between(0,9),tone,falls:true})
     },
     landed:null,
     /* A pale breath of steam. */
@@ -77,7 +77,7 @@ export function embers(scene) {
     },
     /* A loose petal or blade carried on the wind. */
     petal(x, y, z, vx, vy, vz, tone, size = between(.07,.12)) {
-      add({x,y,z,vx,vy,vz,life:between(1.6,3),size,phase:between(0,9),smoke:false,tone})
+      add({x,y,z,vx,vy,vz,life:between(1.6,3),size,phase:between(0,9),tone})
     },
     /* Leave a line of ground smouldering for a few seconds. */
     smoulder(beam) {
@@ -121,15 +121,15 @@ export function embers(scene) {
           const {x,z,size,tone} = mote, top = surface(x,z)
           marks.land(x,top,z,size,top > height(x,z)+.015,tone)
           // A fat one breaks up, and the bits jump once more.
-          if (size > .045 && motes.length < limit-2) for (let n = 0; n < 2; n++) add({x,y:top+.03,z,vx:mote.vx*.3+between(-.4,.4),vy:between(.5,1),vz:mote.vz*.3+between(-.4,.4),life:.7,size:size*.42,phase:0,smoke:false,tone,falls:true})
+          if (size > .045 && motes.length < limit-2) for (let n = 0; n < 2; n++) add({x,y:top+.03,z,vx:mote.vx*.3+between(-.4,.4),vy:between(.5,1),vz:mote.vz*.3+between(-.4,.4),life:.7,size:size*.42,phase:0,tone,falls:true})
         }
         if (t >= 1 || hit) { motes.splice(i,1); continue }
         const drag = Math.exp(-(mote.smoke ? .7 : mote.tone ? .35 : 2.4)*dt)
         if (mote.falls) mote.vy -= 10*dt
         else {
-        mote.vx = mote.vx*drag + (.45+.8*Math.sin(mote.age*4+mote.phase))*dt
-        mote.vz = mote.vz*drag + .8*Math.cos(mote.age*3.3+mote.phase)*dt
-        mote.vy = mote.vy*drag + (mote.smoke ? .1 : mote.tone ? 2.2*Math.sin(mote.age*5+mote.phase)-.5 : 1.1)*dt
+          mote.vx = mote.vx*drag + (.45+.8*Math.sin(mote.age*4+mote.phase))*dt
+          mote.vz = mote.vz*drag + .8*Math.cos(mote.age*3.3+mote.phase)*dt
+          mote.vy = mote.vy*drag + (mote.smoke ? .1 : mote.tone ? 2.2*Math.sin(mote.age*5+mote.phase)-.5 : 1.1)*dt
         }
         mote.x += mote.vx*dt
         mote.y += mote.vy*dt
