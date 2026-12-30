@@ -194,7 +194,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     blink()
     yield* rest(.35)
   }
-  // Someone to watch, who is on the ground and was not the last one either.
+  // Someone to watch, who is on the ground.
   function inSight({at,shown = true}) {
     return shown && at.y > -1.4 && at.y-height(at.x,at.z) < 1.4
   }

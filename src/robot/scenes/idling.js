@@ -1,12 +1,12 @@
 import * as THREE from 'three'
-import { clamp, flat, home as patch, roams } from '../range.js'
+import { clamp, flat, home, roams } from '../range.js'
 import { height } from '../../world/terrain.js'
 
 /*
  * In between things, and what he makes of the visitor.
  */
-export function idling({before, between, blink, body, bow, ease, either, elsewhere, flock, free, intent,
-  last, look, now, pebbles, perk, player, random, rest, say, travel, tree, viewYaw, wind}) {
+export function idling({before, between, blink, body, bow, either, elsewhere, flock, free, intent,
+  last, now, pebbles, perk, player, random, rest, say, travel, tree, viewYaw, wind}) {
   let seen = null
   return {
     // Look around, at things rather than at nothing.
@@ -130,7 +130,7 @@ export function idling({before, between, blink, body, bow, ease, either, elsewhe
 
     // Someone left it a long way out. Head back to where things happen.
     home:{
-      when:() => Math.hypot(player.x,player.z) > patch+.6 && !roams(player),
+      when:() => Math.hypot(player.x,player.z) > home+.6 && !roams(player),
       *act() {
         const out = Math.atan2(player.x,player.z)
         const point = new THREE.Vector3()

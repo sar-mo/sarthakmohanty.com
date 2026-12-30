@@ -7,7 +7,7 @@ import { flat, wrap } from '../range.js'
  * puddles or for a roof, and neither turns out quite as he had it planned.
  */
 export function rain({before_, beneath, blink, body, dab, drips, ease, either, free, head, intent, jolt, now,
-  perk, player, puddles, raining, random, rest, say, shake, soak, travel, tree, view, viewYaw, visible, weather}) {
+  perk, player, puddles, raining, rest, say, shake, soak, travel, tree, view, viewYaw, visible, weather}) {
   let felt = 0
   const crown = new THREE.Vector3()
   const top = (side = 0) => head.localToWorld(crown.set(side,.93,-.15))

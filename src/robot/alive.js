@@ -1,10 +1,9 @@
 import * as THREE from 'three'
 import { solid } from '../drawing/stencil.js'
-import { clearing, height, path, waterline } from '../world/terrain.js'
 import { company } from './company.js'
 import { fits } from './fits.js'
 import { moves } from './moves.js'
-import { clamp, flat, home, open, roams, wrap } from './range.js'
+import { clamp, flat, wrap } from './range.js'
 import { butterflies } from './scenes/butterflies.js'
 import { fire } from './scenes/fire.js'
 import { idling } from './scenes/idling.js'
@@ -109,11 +108,11 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
   const self = {
     // The world.
     weather, soak, drips, bow, head, raining, sky,
-    blaze, burst, clocks, dab, finds, flock, flowers, obstacles, pebbles, pollen, puddles, random, say, sea, swing, tree, view, wind,
+    burst, clocks, dab, finds, flock, flowers, obstacles, pebbles, pollen, puddles, random, say, sea, swing, tree, view, wind,
     // The two in it.
     player,
     // Him: what he means to do, and how he is held.
-    now, intent, last, since, look, body, pose, velocity, jolt, jaw, pivot, perch, atop, beyond,
+    now, intent, last, since, look, body, velocity, jolt, jaw, pivot, perch, atop, beyond,
     // Small things to say.
     between, either, viewYaw, elsewhere, ablaze, perk, blink
   }
@@ -193,7 +192,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
   }
 
   function gaze(dt) {
-    let yaw = intent.yaw ?? look.yaw.value
+    let yaw = intent.yaw ?? fixation.yaw
     let pitch = intent.pitch ?? 0
     let slack = .05
     const point = intent.gaze
@@ -212,7 +211,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
       }
       yaw = Math.atan2(-velocity.x,-velocity.z) + glance.yaw
       pitch = glance.pitch
-    } else if (intent.yaw === null) yaw = fixation.yaw
+    }
     if (intent.nod !== null) pitch = intent.nod
     pitch = clamp(pitch,-.55,.56)
     // Eyes move in jumps: hold a fixation until the target drifts off it.
@@ -375,7 +374,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
     regret() { now.regret = true; beyond.clear() },
 
     /* Ran into something that is not there. */
-    bonk(point) {
+    bonk() {
       now.daze = 1
       body.shift.velocity -= 4.6
       body.lean.velocity -= 2.4

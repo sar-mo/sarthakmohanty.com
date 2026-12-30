@@ -1,11 +1,14 @@
 import * as THREE from 'three'
 import { height, path, run, seaward, steps, waterline } from '../../world/terrain.js'
-import { clamp, flat, open, wrap } from '../range.js'
+import { clamp, flat, wrap } from '../range.js'
 import { hull, roomAt } from '../../world/solids.js'
 
 /*
  * The beach and the stream.
  */
+// The stretch of beach with nothing on it to trip over.
+const open = [-9.5,4.6]
+
 export function water({above, before, before_, between, blink, dab, during, ease, either, finds, intent, jolt, now, obstacles,
   perk, player, puddles, rest, say, sea, shake, travel, view, viewYaw, visible}) {
   const found = []

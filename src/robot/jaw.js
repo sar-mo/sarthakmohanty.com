@@ -52,8 +52,6 @@ export function jaw(head) {
     /* What it is trying to do. */
     out:0, gap:.34,
     point,
-    get stone() { return stone },
-    get extension() { return state.out },
     hold(target) {
       stone = target
       stone.held = true

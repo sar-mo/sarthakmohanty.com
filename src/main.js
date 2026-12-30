@@ -178,7 +178,7 @@ const spots = spotting({canvas:renderer.domElement, life, glowing, wild:() => wi
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, overhead:oak.boughs, edge, sparks, watcher,
-  onEdge(point) { mind.bonk(point); eyes.knock(direction.x,direction.z,1); listen.say('startled',player,4) },
+  onEdge(point) { mind.bonk(); eyes.knock(direction.x,direction.z,1); listen.say('startled',player,4) },
   onCollide(thing, force) {
     eyes.knock(direction.x,direction.z,force)
     if (!thing.bumped?.(direction,force,player)) {
