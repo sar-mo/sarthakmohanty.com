@@ -832,11 +832,11 @@ export function ducks(world) {
       b.rush = 1; act(b,'idle',9); go(b,x,z,1.15)
     }
   }
+  // Somebody being friendly gets a look, no more.
+  const noticed = from => { if (!troop.on && mother.mood === 'calm') watch(mother,{x:from.x,z:from.z},2) }
   function startled(from, force, by) {
     danger.x = from.x; danger.z = from.z
-    // Somebody being friendly gets a look, no more.
     if (troop.on && force <= .4) return
-    if (by === 'hello') { if (mother.mood === 'calm') watch(mother,{...from},2); return }
     // The nearer it went by, the longer she remembers.
     if (by === 'shot') tame = Math.max(0,tame-.2*Math.min(1,force))
     if (force > .4) flee()
@@ -1257,7 +1257,7 @@ export function ducks(world) {
     b.at.y = support(b,b.at.x,b.at.z,b.kind.tall)
     b.gust = 0
     for (const leg of b.legs) leg.at.set(b.at.x,ground(b,b.at.x,b.at.z),b.at.z)
-    b.life = life.add({mind:family,kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,bears,visited,reply,
+    b.life = life.add({mind:family,kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,noticed,bears,visited,reply,
       get game() { return game() && (!b.young || b.mode === 'near') },
       get free() { return this.game && !this.asleep && (b.young || !['travelling','resting','sleeping'].includes(mother.doing)) },
       get pace() { return b.v }, get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }, get mood() { return mother.mood }})

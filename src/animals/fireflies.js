@@ -113,7 +113,7 @@ export function fireflies(scene, sky, flock, coarse, life) {
     reply() { fly.push?.set(0,3,0); return 1 },
     startled:fly.push && ((from, force, by) => {
       const dx = fly.position.x-from.x, dz = fly.position.z-from.z, gap = Math.max(.2,Math.hypot(dx,dz))
-      const hard = by === 'hello' ? 0 : by === 'shot' ? 1-gap/5 : force-.25
+      const hard = by === 'shot' ? 1-gap/5 : force-.25
       if (hard > 0) fly.push.set(dx/gap,.6,dz/gap).multiplyScalar(6*hard)
     })}))
 

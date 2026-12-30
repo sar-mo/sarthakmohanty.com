@@ -246,10 +246,11 @@ export function songbirds(world) {
     },
     // From below he may come nearer.
     bears:pace => (.85+(nearing.on ? .7 : 0)+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(b.at.y-height(robot.at.x,robot.at.z) > 2.2 ? .35 : 1)/Math.sqrt(b.bold),
+    noticed() { b.alert = Math.max(b.alert,1.2) },
+    visited() { b.alert = Math.max(b.alert,1.2) },
     startled(from, force, by) {
       if (by === b.life || by === b.mate?.life && force < .3 && b.flying) return
       b.alert = Math.max(b.alert,1.2)
-      if (by === 'hello') return
       if (force > .16/b.bold && !b.flying && !b.flee) { b.flee = between(.04,.3); b.threat = {x:from.x,z:from.z}; b.nerve = Math.min(1,b.nerve+force) }
     }})
     // A gull that wants the place gets it.
@@ -1028,7 +1029,7 @@ export function songbirds(world) {
     const comfort = b.life.bears(pace)
     const riding = b.place?.key === 'robot'
     if (b.flying) return
-    if (riding ? pace > .12 || robot.driven || still < 1 : d < comfort) { b.threat = robot.at; flush(b); return }
+    if (riding ? pace > .12 || still < 1 : d < comfort) { b.threat = robot.at; flush(b); return }
     if (d < comfort*1.7 && pace > .2) {
       b.alert = Math.max(b.alert,.6)
       // It has seen him, and makes room before it comes to flying: a few hops out of his way.
@@ -1133,7 +1134,7 @@ export function songbirds(world) {
       clock += dt
       if (!started) begin()
       surveys.pop()?.()
-      still = robot.pace < .08 && !robot.driven ? still+dt : 0
+      still = robot.pace < .08 ? still+dt : 0
       if (Math.floor(clock*2) !== Math.floor((clock-dt)*2)) {
         gull = life.near(home.at,7,['gull']) ?? life.near(he.at,4,['gull'])
       }

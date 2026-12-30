@@ -3,7 +3,7 @@
  * anything sudden is told to whoever is close enough to notice.
  *
  * A living thing: {kind, at:{x,y,z}, size, pace?, startled?(from, force, by),
- * free?, bears?(pace), visited?(near), reply?(), mind?}. reply() is asked by the robot when it wants to
+ * noticed?(from), free?, bears?(pace), visited?(near), reply?(), mind?}. reply() is asked by the robot when it wants to
  * play: the animal does its own thing back, and says how long that takes, or 0 if
  * it would rather not. `free` is whether it is worth walking over to: able to
  * answer, and not in the middle of something. Only the animal knows, so nobody else
@@ -12,6 +12,7 @@
  * one, and an old friend nearer than a stranger. visited() is told again and
  * again while the robot is on its way and there, and `near` once it is close: who
  * is only pottering about potters on where it is, and has a look at who is coming.
+ * noticed() is told when there is something to look up at, and nothing to fear.
  * Several may be of one `mind`, like a family of ducks, and are told things as one.
  */
 export function living(weather) {
@@ -21,15 +22,19 @@ export function living(weather) {
   let fires = [], look = 0, clock = 0
   /* Every mind hears it once, wherever it is worst placed, and nobody is startled by themselves.
      `reach` gives how hard it is for somebody there, if it is anything at all, and where from. */
-  function tell(by, reach) {
+  function tell(by, reach, how = 'startled') {
     const own = by?.mind ?? by, heard = new Map()
     for (const thing of all) {
       const mind = thing.mind ?? thing
-      if (!thing.startled || mind === own) continue
+      if (!thing[how] || mind === own) continue
       const felt = reach(thing.at)
       if (felt && !(heard.get(mind)?.force >= felt.force)) heard.set(mind,{thing,...felt})
     }
-    for (const {thing,from,force} of heard.values()) thing.startled(from,force,by)
+    for (const {thing,from,force} of heard.values()) thing[how](from,force,by)
+  }
+  const from = (at, reach, force) => spot => {
+    const d = Math.hypot(spot.x-at.x,spot.z-at.z)
+    return d < reach && {from:at,force:force*(1-d/reach)}
   }
   return {
     // Its `rain` is how hard it is coming down and `wet` how soaked the ground is, from 0 to 1.
@@ -66,12 +71,9 @@ export function living(weather) {
       return best
     },
     /* Something sudden: a shot, a gallop, a thump, a flapping of wings. */
-    startle(at, reach, by, force = 1) {
-      tell(by,spot => {
-        const d = Math.hypot(spot.x-at.x,spot.z-at.z)
-        return d < reach && {from:at,force:force*(1-d/reach)}
-      })
-    },
+    startle(at, reach, by, force = 1) { tell(by,from(at,reach,force)) },
+    /* Something worth a look: he says hello, or there is a rainbow. */
+    greet(at, reach) { tell(null,from(at,reach,1),'noticed') },
     /* A shot is as sudden all the way along as where it starts. */
     shot(beam) {
       tell('shot',at => {

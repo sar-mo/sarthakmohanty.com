@@ -77,7 +77,7 @@ export function rainbow(sky, weather, view, life, random = Math.random) {
       if (weather.dry && bank < 0) due = false
       // Whoever is near looks up once.
       if (strength < .1) noticed = false
-      if (!noticed && strength > .5) { noticed = true; life.startle(ends[1],6,'hello',.3) }
+      if (!noticed && strength > .5) { noticed = true; life.greet(ends[1],6) }
       // Stepping into it stirs the drops, and that runs a little way up it.
       const inside = this.there && Math.hypot(ends[1].x-him.x,ends[1].z-him.z) < 1
       entered = inside && !within && shiver > 1.3

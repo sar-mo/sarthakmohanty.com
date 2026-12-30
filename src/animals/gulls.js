@@ -57,9 +57,9 @@ export function gulls(world, beach) {
     const me = {
       kind:'gull', at, size:.75, pace:0, doing:'away', asleep:false, mood:0, might:bold*size,
       here:false, flying:false, chasing:null, spot:null, hunger:between(.3,.9), tired:between(0,.4), fear:0, calm:0,
+      noticed(from) { if (me.here && !me.flying) heed(from) },
       startled(from, force, by) {
         if (!me.here) return
-        if (by === 'hello') { if (!me.flying) heed(from); return }
         me.fear = Math.min(2,me.fear+force*(by === 'shot' ? 1.4 : .55)/bold)
         if (me.flying) shy ||= me.fear > .6
         else if (by === 'shot' || me.fear > .75) flush(from)

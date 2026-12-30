@@ -171,8 +171,8 @@ export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks,
       had:'', want:null, stay:0, lost:0, close:Infinity, steer:0, seen:0, held:0, wave:0, beat:between(0,6), luck:between(0,9), last:new THREE.Vector3(), slow:0, going:0,
       get free() { return snail.climb === null && snail.out > .9 && snail.alarm <= 0 && !snail.shut },
       get doing() { return snail.shut ? 'shut' : snail.alarm > 0 ? 'hiding' : snail.climb !== null ? 'climbing' : snail.stay > 0 ? snail.want?.kind ?? 'resting' : `to the ${snail.want?.kind ?? '…'}` },
-      startled(at, force, by) {
-        if (by === 'hello') { snail.seen = 2; return }
+      noticed() { snail.seen = 2 },
+      startled(at, force) {
         if (force < .1) return
         if (snail.alarm <= 0 && snail.out > .5 && flat(robot.at,snail.at) < 7) say?.tiny?.('tap',snail.at,.5)
         snail.alarm = Math.max(snail.alarm,1.2+Math.min(2,force)*1.6)

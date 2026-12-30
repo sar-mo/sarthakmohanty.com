@@ -142,7 +142,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
     perk(2.6)
     yield* rest(.45)
     // It was heard. Up comes a head, and now somebody is looking back.
-    now.wild.life.startle(player,8,'hello',.3)
+    now.wild.life.greet(player,8)
     intent.height = -.3
     intent.eye = 1.7
     yield* rest(.5)
@@ -227,8 +227,7 @@ export function company({blink, body, dab, during, ease, either, free, intent, j
           if (!inSight(friend)) intent.beside = null
           if ((tell -= dt) > 0 || !inSight(friend)) return
           tell = .25
-          if (friend.visited) friend.visited(flat(friend.at,player) < berth(friend)+2.5)
-          else friend.startled?.(player,0,'hello')
+          friend.visited?.(flat(friend.at,player) < berth(friend)+2.5)
         })
       }
     }

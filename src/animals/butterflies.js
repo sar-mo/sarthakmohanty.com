@@ -308,7 +308,7 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
     reply() { frighten(fly,fly.position,between(1.5,2.2)); return 1 },
     // Everyone near a beam bolts, the nearest first. It takes little less to get one going.
     startled(from, force, by) {
-      if (by === 'hello' || force < (by === 'shot' ? .86 : .3)) return
+      if (force < (by === 'shot' ? .86 : .3)) return
       frighten(fly,from,by === 'shot' ? between(1.6,3) : between(1.1,1.8),flat(fly.position,from)*.045)
     }})
 

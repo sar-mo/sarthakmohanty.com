@@ -280,7 +280,7 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
 
   life.add({kind:'chick', at, size:.1, hidden:true, get shown() { return phase === 'out' || phase === 'aboard' }, startled(source, force, by) {
     // Those two may flap as much as they like.
-    if (by === 'hello' || parents().some(b => b.life === by)) return
+    if (parents().some(b => b.life === by)) return
     if (phase === 'out' && force > .12 && !['hatch','trick'].includes(kind)) scared = 1
   }})
   let kind = ''

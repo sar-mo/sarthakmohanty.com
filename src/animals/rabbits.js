@@ -162,6 +162,8 @@ export function rabbits(world) {
     // A lintel, and turf hanging over it.
     stone(home.x+.04,home.z-.32,home.y-height(home.x+.04,home.z-.32)+.86*size,[.78*size,.19,.42],i*1.7+.1,['#989185','#8b8580','#958e82'][i],.05)
   })
+  // How far it has to turn its head to look there.
+  const aside = (b, {x, z}) => wrap(Math.atan2(x-b.at.x,z-b.at.z)-b.yaw)
   const pair = burrows.slice(0,2).map((home,i) => {
     const b = Object.assign(model(zoo,i),{
       i,home,kind:'rabbit',size:.32,pace:0,yaw:i?-1.05:1.1,look:0,roll:0,pose:i?'sit':'rest',
@@ -186,11 +188,14 @@ export function rabbits(world) {
       startled(from,force,by) {
         if (b.hidden || b.panic || by?.kind === 'rabbit') return
         if (by === 'shot' || force > .44) b.alarm = Math.max(b.alarm,.9)
-        else {
-          b.turn = wrap(Math.atan2(from.x-b.at.x,from.z-b.at.z)-b.yaw)
-          // Up on its haunches, ears to it, whatever it was doing.
-          if (force > .12 && !b.air && !b.crop && b.doing !== 'listen' && b.doing !== 'peek' && b.doing !== 'dive') { wait(b,'listen','stand',between(1.2,2)) }
-        }
+        else if (force > .12) b.noticed(from)
+        else b.turn = aside(b,from)
+      },
+      noticed(from) {
+        if (b.hidden || b.panic) return
+        b.turn = aside(b,from)
+        // Up on its haunches, ears to it, whatever it was doing.
+        if (!b.air && !b.crop && !['listen','peek','dive'].includes(b.doing)) wait(b,'listen','stand',between(1.2,2))
       }
     })
     Object.defineProperty(b,'game',{get:() => !(b.hidden || b.panic || b.air || b.crop || b.food || ['dive','peek','bound'].includes(b.doing))})
@@ -405,7 +410,7 @@ export function rabbits(world) {
       b.heading = Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)
       wait(b,'listen',Math.random() < .5 ? 'stand' : 'sit',between(1.4,2.6))
     }
-    if (d < (nearing.on ? 8.3 : 5) && robot.pace > .35) b.turn = wrap(Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)-b.yaw)
+    if (d < (nearing.on ? 8.3 : 5) && robot.pace > .35) b.turn = aside(b,robot.at)
     else if (b.listen < 0) { b.listen = between(.3,1.1); b.turn = between(-.52,.52) }
   }
   function live(b,dt,time) {

@@ -18,7 +18,7 @@ Nothing keeps a list of who might care. Whatever is so at a place is asked for b
 
 - `gusts.at(p)` is the wind there, `burn.at(x,z)` how burnt the ground is, and `trail` where it has been trodden.
 - `robot.feet` are where his feet are, and each says how far `up` it is, whether it has `landed` just now, and how hard (`quick`).
-- `life.startle()` tells everybody near who has a mind. Something with a `startled()` on `life.all` hears it. A family shares one `mind`, or it would be told several times.
+- `life.startle()` tells everybody near who has a mind. Something with a `startled()` on `life.all` hears it. A family shares one `mind`, or it would be told several times. A hello or a rainbow is no fright: that is `life.greet()`, and `noticed()`.
 - `picture.sees(at)` is whether it is in the picture, whoever is looking.
 
 So a new plant that asks these needs nobody to know about it.
@@ -56,7 +56,7 @@ Touching an animal takes its picture and puts it in the field book: `interface/s
 - One of a kind is enough, and a kind that is in the book is not offered again. To add another, give it an outline in `pages`, a page in `leaves` and a home on the map in `homes`, all in `book.js`. Its name may need letters that `hand.js` does not have yet.
 - The photograph is what was on the page at that moment, from the same place, around that animal: `drawing/portrait.js` only draws that piece again with more pixels. Nobody is posed and nothing is moved aside.
 - The cursor and the click ask the same question: is one of them there, and can enough of it be seen? `drawing/sight.js` answers from the depth of the last frame. For that, `measure(tell)` tells every corner of an animal as last drawn. Those in the zoo have it already.
-- Give it `shown` if it is not always there to be seen. It answers with `reply()`, or by being a little startled.
+- Give it `shown` if it is not always there to be seen. It answers with `reply()`, or at least looks up (`noticed()`).
 - Nothing says how it works. A viewfinder settles on somebody now and then until the first picture, and that is all.
 
 ## Water
