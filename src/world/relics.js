@@ -7,9 +7,8 @@ import { driftNodes, duneNodes, paneNodes } from '../nodes/relics.js'
 
 const {lerp, clamp, smoothstep} = THREE.MathUtils
 const vec = (x, y, z) => new THREE.Vector3(x,y,z)
-const upright = vec(0,1,0)
 // Dry sand, the same as the ground's, for whatever has blown up against things.
-export const dune = new THREE.Color(.755,.56,.32)
+const dune = new THREE.Color(.755,.56,.32)
 
 // A spot on the beach: so far along it, and so far up from the waterline.
 const spot = (z, up) => { const x = shoreline(z)+up; return vec(x,height(x,z),z) }
@@ -350,12 +349,12 @@ export function relics(scene, sky, coarse) {
     }
 
     // A starfish, dropped by the last tide.
-    for (const [z,up,r,color,turn] of [[-7.4,1.7,.3,'#d9775a',.4]]) {
-      const at = spot(z,up), list = []
-      const p = i => { const t = i/10*2*Math.PI+turn, d = i%2 ? r*.38 : r, x = at.x+Math.cos(t)*d, zz = at.z+Math.sin(t)*d; return vec(x,height(x,zz)+(i%2 ? .02 : .035),zz) }
+    {
+      const at = spot(-7.4,1.7), list = []
+      const p = i => { const t = i/10*2*Math.PI+.4, d = i%2 ? .114 : .3, x = at.x+Math.cos(t)*d, zz = at.z+Math.sin(t)*d; return vec(x,height(x,zz)+(i%2 ? .02 : .035),zz) }
       const hub = vec(at.x,at.y+.12,at.z)
       for (let i = 0; i < 10; i++) list.push(hub,p(i+1),p(i))
-      parts.push(bake(facets(list),null,color,.05))
+      parts.push(bake(facets(list),null,'#d9775a',.05))
       notice('starfish',vec(at.x+.6,0,at.z+.5),hub,1)
     }
 
