@@ -15,7 +15,7 @@ const {sin, cos, PI, hypot, min, max, abs, exp} = Math
  * row, and left the spade standing. It has looked after itself since.
  */
 export function garden(world) {
-  const {flora, zoo, wind, robot, burn, life, coarse, sky, say} = world
+  const {flora, zoo, wind, robot, burn, life, coarse, sky, say, obstacles} = world
   let seed = 90210
   const dice = () => (seed = seed*16807%2147483647)/2147483647
   const between = (a, b) => a+(b-a)*dice()
@@ -40,7 +40,7 @@ export function garden(world) {
     }
     return geometry
   }
-  const perches = [], obstacles = [], rails = []
+  const perches = []
   const leans = posts.map(at => webSpan.includes(at) ? [.02,-.01] : [between(-.13,.13),between(-.12,.12)])
   posts.forEach((at,i) => {
     const [lx,lz] = leans[i], tall = at.tall*(webSpan.includes(at) ? 1 : between(.92,1.14)), slant = between(-.7,.7)
@@ -54,7 +54,7 @@ export function garden(world) {
     if (a.open) return
     const j = (i+1)%posts.length, b = posts[j], whole = a === webSpan[0]
     const l = hypot(b.x-a.x,b.z-a.z), ex = (b.x-a.x)/l, ez = (b.z-a.z)/l
-    rails.push(wall(a,b,.06,max(a.y,b.y)+.85))
+    obstacles.push(Object.assign(wall(a,b,.06,max(a.y,b.y)+.85),{open:true}))
     ;[.35,.77].forEach((up,k) => {
       // One has let go of its post and lies with an end in the grass.
       const fallen = i === 5 && k === 1
@@ -389,7 +389,7 @@ export function garden(world) {
   }
 
   return {
-    crops, scarecrow, perches, obstacles, rails, webSpan, gate, seedheads, blossoms, pumpkins,
+    crops, scarecrow, perches, webSpan, gate, seedheads, blossoms, pumpkins,
     spade:grip, tepee:{at:tepee, top:new THREE.Vector3(tepee.x+peak[0],tepee.y+2,tepee.z+peak[2])},
     // The shape of one, for whoever carries it off.
     carrot:patch.carrot,

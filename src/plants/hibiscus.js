@@ -515,10 +515,10 @@ export function hibiscus(world) {
     const fly = site.flower.health && !site.bee && world.flock?.flock.find(fly => fly.state === 'fly' && !fly.fear && !fly.guide && !fly.seat && fly.position.distanceTo(site.at) < 9)
     if (fly) fly.flower = site.flower
   }
+  // He can brush through the outer leaves, but not the middle.
+  world.obstacles.push(Object.assign(post(at,.65),{berth:.75}))
   let slow = 0, visit = between(10,40), drop = 6
   return {
-    // He can brush through the outer leaves, but not the middle.
-    obstacles:[Object.assign(post(at,.65),{berth:.75})],
     at, radius, fallen, tremble, perches, sites, bees, loose, shed,
     get open() { return sites.filter(site => site.open > .7) },
     update(dt, time) {

@@ -232,7 +232,7 @@ export function planter(world, seed) {
   const random = () => (seed = seed*16807%2147483647)/2147483647
   const span = (a, b) => a+random()*(b-a)
   const pick = list => list[Math.floor(random()*list.length)]
-  const dry = (x, z) => roomAt(world.obstacles ?? [],x,z,.06)
+  const dry = (x, z) => roomAt(world.obstacles,x,z,.06)
   // Kept free for feet, for what was here first, and for everyone's front door.
   const clear = (x, z) => verge(x,z) > .15 && Math.hypot(x-clearing.x,z-clearing.z) > 2.95 &&
     Math.hypot(x-cairn.x,z-cairn.z) > 1.6 && within(x,z) < -.35 && Math.hypot(x+14.4,z-5) > 2.5 &&

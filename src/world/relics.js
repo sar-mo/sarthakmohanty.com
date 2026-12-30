@@ -34,7 +34,7 @@ export function relics(scene, sky, coarse) {
   const clock = {value:0}
   const things = [], obstacles = [], targets = [], wet = [], afloat = [], drifts = [], tufts = [], perches = []
   const notice = (name, at, look, near) => things.push({name,at:vec(at.x,height(at.x,at.z),at.z),look,near})
-  const block = (x, z, radius) => obstacles.push(post(vec(x,height(x,z),z),radius))
+  const block = (x, z, radius) => obstacles.push(Object.assign(post(vec(x,height(x,z),z),radius),{round:true}))
 
   const tint = new THREE.Color(), other = new THREE.Color()
   const a = vec(0,0,0), b = vec(0,0,0), c = vec(0,0,0), middle = vec(0,0,0), normal = vec(0,0,0)

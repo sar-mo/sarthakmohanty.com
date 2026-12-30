@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { bank, breadth, brim, height, pools, risen, run, sand, wet } from '../world/terrain.js'
 import { picture } from '../drawing/picture.js'
-import { roomAt } from '../world/solids.js'
 import { boulderSpots } from '../plants/boulders.js'
 import { tilled } from '../plants/plot.js'
 import { gathered } from '../plants/flora.js'
@@ -47,9 +46,7 @@ const foot = () => skin([hoop(6,.34,.012,.012,.01),hoop(6,.2,.02,.06,.03,.02),ho
 const head = () => skin([hoop(6,.06,-.01,.05,.04),hoop(6,-.06,.035,.052,.046),hoop(6,-.14,.05,.045,.042),hoop(6,-.18,.04,.022,.02)],(i,j,at,way) => way.y > .2 ? pale : flesh)
 
 export function snails({scene, zoo, flora, life, robot, sky, oak, garden, rocks, trail, obstacles, coarse, say}) {
-  // What stands in the way of somebody this small. Fences do not.
-  const stops = [...obstacles,...garden?.obstacles ?? []]
-  const clear = (x, z, room = .1) => wet(x,z) > 1.04 && bank(x,z) > .25 && sand(x,z) < .3 && roomAt(stops,x,z,room)
+  const clear = (x, z, room = .1) => wet(x,z) > 1.04 && bank(x,z) > .25 && sand(x,z) < .3 && obstacles.every(thing => thing.open || thing.gap(x,z) > room)
 
   // The flat stones by the stream, where one of them lives.
   const x0 = -.4, z0 = run(x0)-breadth(x0)-.55

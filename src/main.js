@@ -112,7 +112,7 @@ const {laid, soil, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,
 door.loaded('place',0.3)
 await breath()
 const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms,burn)
-const {move, obstacles, footing, lumps} = rockCollision(rocks)
+const {move, obstacles, footing} = rockCollision(rocks)
 const oak = tree(scene,light.uniforms,view,coarse)
 obstacles.push(oak.obstacle)
 // Dead things that move are drawn the way animals are, all in one go.
@@ -131,7 +131,6 @@ renderer.shine?.(scene,light.sun)
 const stones = pebbles(loose,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
 obstacles.push(plank.core,...buried.obstacles,...large)
-for (const {center,radius} of buried.obstacles) lumps.push({x:center.x,z:center.z,r:radius})
 door.loaded('place',0.8)
 await breath()
 const player = new THREE.Vector3(0,0,4)
@@ -268,7 +267,6 @@ async function populate() {
     wind:gusts, detail:() => keepUp.level, say:listen, view, obstacles,
     robot:{at:player, get feet() { return feet() }, get head() { return head }, get pace() { return robot.pacing }, get driven() { return driven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
   })
-  for (const {obstacles:brought = [], rails = []} of Object.values(made.kinds)) obstacles.push(...brought,...rails)
   mind.meet(made.world)
   wild = made
   coming?.begin()

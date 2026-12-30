@@ -7,7 +7,8 @@ import { bounds, steps } from './terrain.js'
  * Whoever asks knows how big he is himself. `crest` is how high up it ends, for a head that could go
  * by above it, and `berth` how far his head keeps from it, where that is not as usual. bumped()
  * is for one that does something when he runs into it, and says whether that is all there is to
- * hear. One that he can shove() gives way instead.
+ * hear. One that he can shove() gives way instead. Small ones go under what is `open`, like a fence.
+ * Whoever makes one adds it to the list at once, and whoever asks goes by the list as it is then.
  */
 /* Is there room for something this big? */
 export const roomAt = (solids, x, z, size = 0) => solids.every(thing => thing.gap(x,z) > size)
@@ -92,7 +93,7 @@ export function rockCollision(rocks) {
     }
     return {center,far,edge,crest}
   })
-  const obstacles = outlines.map(({center,far,edge,crest}) => ({center, radius:far, crest, gap(x, z, normal) {
+  const obstacles = outlines.map(({center,far,edge,crest}) => ({center, radius:far, crest, edge, gap(x, z, normal) {
     // Most rocks are nowhere near.
     const rough = Math.hypot(x-center.x,z-center.z)-far
     if (rough > 1.3) { normal?.set(1,0,0); return rough }
@@ -121,7 +122,6 @@ export function rockCollision(rocks) {
     return pressed
   }
   /* Draw a foothold in toward the body until it is clear of the rocks. */
-  const lumps = []
   function footing(foot, body, inside) {
     // Over the ford it reaches for a stone, if there is one near enough.
     if (foot.z > 13 && Math.abs(foot.x) < 3) {
@@ -135,16 +135,17 @@ export function rockCollision(rocks) {
         foot.z = best.z+(foot.z-best.z)*best.r*.45/near
       }
     }
-    for (const {x,z,r} of lumps) {
-      const dx = foot.x-x, dz = foot.z-z, d = Math.hypot(dx,dz), clear = r+.17
+    for (const {center:{x,z},radius,round} of obstacles) {
+      if (!round) continue
+      const dx = foot.x-x, dz = foot.z-z, d = Math.hypot(dx,dz), clear = radius+.17
       if (d >= clear) continue
       // Round things turn it aside instead, toward whichever way the body is.
       const bx = dx/(d || 1)+.8*(body.x-x)/Math.hypot(body.x-x,body.z-z), bz = dz/(d || 1)+.8*(body.z-z)/Math.hypot(body.x-x,body.z-z), l = Math.hypot(bx,bz) || 1
       foot.x = x+bx/l*clear
       foot.z = z+bz/l*clear
     }
-    for (const {center,far,edge} of outlines) {
-      if (Math.hypot(foot.x-center.x,foot.z-center.z) > far+.3) continue
+    for (const {center,radius,edge} of obstacles) {
+      if (!edge || Math.hypot(foot.x-center.x,foot.z-center.z) > radius+.3) continue
       // Just as far as it has to go: in whole steps it would jump back and forth.
       for (let i = 0; i < 12; i++) {
         const short = .23-edge(foot.x,foot.z), away = Math.hypot(body.x-foot.x,body.z-foot.z)
@@ -160,13 +161,13 @@ export function rockCollision(rocks) {
     if (inside) aside(foot)
   }
   function aside(foot) {
-    for (const thing of obstacles.slice(outlines.length)) {
-      if (Math.hypot(foot.x-thing.center.x,foot.z-thing.center.z) > (thing.radius ?? 9)+.3) continue
+    for (const thing of obstacles) {
+      if (thing.edge || Math.hypot(foot.x-thing.center.x,foot.z-thing.center.z) > thing.radius+.3) continue
       const short = .24-thing.gap(foot.x,foot.z,normal)
       if (short > 0) foot.addScaledVector(normal,Math.min(short,.5))
     }
   }
   // On its way from one side of a trunk to the other a foot goes round it.
   footing.aside = aside
-  return {move, obstacles, footing, lumps}
+  return {move, obstacles, footing}
 }

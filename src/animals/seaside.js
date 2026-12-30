@@ -70,7 +70,7 @@ function mussel({zoo, sea}) {
 export function seaside(world) {
   const {robot, sky} = world, tone = new THREE.Color()
   const count = (list, key) => { let n = 0; for (const one of list) if (one[key]) n++; return n }
-  const things = (world.obstacles ?? []).filter(thing => (thing.center?.x ?? 0) < -12)
+  const things = world.obstacles.filter(thing => thing.center.x < -12)
   // Small things in the sand, which are no trouble to the robot.
   const litter = (world.buried?.things ?? []).filter(({name}) => name !== 'boat' && name !== 'rocks').map(({look}) => look)
   const beach = {
