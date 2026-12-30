@@ -13,6 +13,7 @@ import { strand } from './strand.js'
 import { dimpleShader } from './rain.js'
 import { pressed, splashing } from './splash.js'
 import { field } from '../drawing/stencil.js'
+import { either } from '../nodes/trial.js'
 
 // The strip of beach that remembers things: from far up the sand to the edge of
 // the world, along the whole coast. Measured across from the usual waterline.
@@ -539,12 +540,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
   })
 
   inside.wears(foam.wears(material))
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    window.brine = {old:material,neu:inside.wears(brineMaterial(laid,uniforms,scene,strip))}
-    if (!trial) material = window.brine.neu
-  }
+  material = either('sea',material,() => inside.wears(brineMaterial(laid,uniforms,scene,strip)))
 
   // Fine across the beach, coarse out at sea, and cut into lengths so that only
   // the stretch on screen is drawn.

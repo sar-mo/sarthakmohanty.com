@@ -8,6 +8,7 @@ import { clearOf, near, nearing, nearShader } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { oakMaterials } from './oak.js'
 import { sprig as drawn } from './sprig.js'
+import { either } from '../nodes/trial.js'
 
 const base = new THREE.Vector3(grove.x,height(grove.x,grove.z),grove.z)
 const girth = .5
@@ -445,16 +446,8 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   fallen.castShadow = fallen.receiveShadow = true
   scene.add(fallen)
   closely(fallen.material,'leaf')
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    const made = oakMaterials({...sky,...near,...uniforms},+tall)
-    window.oaken = Object.entries({bark,leaves,fallen,fern:ferns,bells}).map(([name,mesh]) => {
-      const pair = [mesh.material,inside.wears(made[name])]
-      if (!trial) mesh.material = pair[1]
-      return pair
-    })
-  }
+  let oaken
+  for (const [name,mesh] of Object.entries({bark,leaves,fallen,fern:ferns,bells})) mesh.material = either(name,mesh.material,() => inside.wears((oaken ??= oakMaterials({...sky,...near,...uniforms},+tall))[name]))
   const between = (a,b) => a+random()*(b-a)
   const hidden = new THREE.Matrix4().makeScale(0,0,0)
   const quaternion = new THREE.Quaternion()

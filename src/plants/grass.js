@@ -8,6 +8,7 @@ import { clearOf, near, nearShader } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { bladeMaterial } from './blades.js'
 import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
+import { either } from '../nodes/trial.js'
 
 const half = 48
 const blades = 9
@@ -239,13 +240,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       }`
   })
 
-  let material = inside.wears(made({})), fine = inside.wears(made({FINE:''}),true)
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    window.lawn = [[material,inside.wears(bladeMaterial(uniforms))],[fine,inside.wears(bladeMaterial(uniforms,true),true)]]
-    if (!trial) [material,fine] = window.lawn.map(([,neu]) => neu)
-  }
+  const material = either('grass',inside.wears(made({})),() => inside.wears(bladeMaterial(uniforms)))
+  const fine = either('fine grass',inside.wears(made({FINE:''}),true),() => inside.wears(bladeMaterial(uniforms,true),true))
 
   // Sow a jittered grid, thinner on phones.
   const step = coarse ? .4 : .33

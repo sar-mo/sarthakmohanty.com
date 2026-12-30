@@ -6,6 +6,7 @@ import { boulderSpots } from './boulders.js'
 import { inside } from '../drawing/inside.js'
 import { clockMaterials } from './clocks.js'
 import { near, nearShader } from './near.js'
+import { either } from '../nodes/trial.js'
 
 const seeds = 8
 // Seconds after losing its seeds: bare, then a yellow flower, then a clock.
@@ -315,13 +316,9 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         gl_FragColor = vec4(tint.rgb*mix(1.,.5,grain*(1.-parasol)),tint.a*a);
       }`
   }))
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    const [stem,head,seed] = clockMaterials(uniforms,{stages,landing,breeze})
-    window.clocks = [[stalkMesh,inside.wears(stem)],[discPoints,inside.wears(head)],[seedPoints,seed]].map(([mesh,neu]) => [mesh.material,neu])
-    if (!trial) [stalkMesh,discPoints,seedPoints].forEach((mesh,i) => { mesh.material = window.clocks[i][1] })
-  }
+  let made
+  const ported = i => () => { made ??= clockMaterials(uniforms,{stages,landing,breeze}); return i < 2 ? inside.wears(made[i]) : made[i] };
+  [stalkMesh,discPoints,seedPoints].forEach((mesh, i) => { mesh.material = either(['stalks','clocks','seeds'][i],mesh.material,ported(i)) })
   for (const mesh of [stalkMesh,discPoints,seedPoints]) {
     mesh.frustumCulled = false
     scene.add(mesh)

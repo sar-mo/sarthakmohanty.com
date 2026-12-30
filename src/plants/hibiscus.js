@@ -6,6 +6,7 @@ import { solid } from '../drawing/stencil.js'
 import { inside } from '../drawing/inside.js'
 import { clearOf, near, nearShader } from './near.js'
 import { shrubMaterials } from './shrub.js'
+import { either } from '../nodes/trial.js'
 
 const spot = {x:-14.4, z:5.2}
 const tall = 2.2, radius = 1.3
@@ -424,16 +425,10 @@ export function hibiscus(world) {
   flowers.castShadow = flowers.receiveShadow = true
   flowers.frustumCulled = false
   scene.add(flowers)
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    const made = shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk})
-    window.shrubs = [bush,flowers].map((mesh, i) => {
-      const pair = [mesh.material,inside.wears(made[i])]
-      if (!trial) mesh.material = pair[1]
-      return pair
-    })
-  }
+  let shrubs;
+  [bush,flowers].forEach((mesh, i) => {
+    mesh.material = either(['bush','hibiscus'][i],mesh.material,() => inside.wears((shrubs ??= shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk}))[i]))
+  })
 
   /* ---- Time ---- */
   const today = new Date()

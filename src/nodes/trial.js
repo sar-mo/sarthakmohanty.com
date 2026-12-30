@@ -5,9 +5,10 @@ import { upright } from '../shading/read.js'
 
 /*
  * Trial: the same shaders made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
- * Each file in here is named after the one that has the GLSL. Change both.
+ * Each file in here is named after the one that has the GLSL. Change both. Grass, plants and water
+ * have theirs beside them, and the shared functions are in shading/.
  */
-const trial = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('tsl')
+export const trial = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('tsl')
 /* `old`, or what `make` makes in its place. */
 export function either(name, old, make) {
   if (trial === null) return old

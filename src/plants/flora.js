@@ -7,6 +7,7 @@ import { givesWay, near, nearing, nearShader } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { trailShader } from '../world/trail.js'
 import { solid } from '../drawing/stencil.js'
+import { either } from '../nodes/trial.js'
 
 const side = 14
 // How many stalks can move on their own account, and how many things can be
@@ -127,14 +128,8 @@ export function flora(scene, burn, sky, trail) {
     material.customProgramCacheKey = () => 'flora'+fine
     return material
   }
-  let material = grown(false), closely = grown(true)
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    window.greens = [[material,inside.wears(greenMaterial(slots,false,pushers))],[closely,inside.wears(greenMaterial(slots,true,pushers),true)]]
-    window.greenSlots = slots
-    if (!trial) [material,closely] = window.greens.map(([,neu]) => neu)
-  }
+  const material = either('flora',grown(false),() => inside.wears(greenMaterial(slots,false,pushers)))
+  const closely = either('fine flora',grown(true),() => inside.wears(greenMaterial(slots,true,pushers),true))
   const spot = new THREE.Matrix4(), turn = new THREE.Matrix3(), quarter = new THREE.Quaternion(), angles = new THREE.Euler(0,0,0,'YXZ')
   const point = new THREE.Vector3(), scale = new THREE.Vector3(), tint = new THREE.Color()
   const stalks = []

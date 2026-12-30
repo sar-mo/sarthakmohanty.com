@@ -4,6 +4,7 @@ import { burnShader, regrow } from '../world/burn.js'
 import { solid } from '../drawing/stencil.js'
 import { willowMaterial } from './willow.js'
 import { keep, recall } from '../keep.js'
+import { either } from '../nodes/trial.js'
 
 const most = 14
 const {clamp, smoothstep:smooth} = THREE.MathUtils
@@ -128,12 +129,7 @@ export function fireweed(world) {
     return material
   }
   const mesh = new THREE.Mesh(geometry,paint(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,...solid})))
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    window.willow = [[mesh.material,willowMaterial(burn.uniforms,low)]]
-    if (!trial) mesh.material = window.willow[0][1]
-  }
+  mesh.material = either('fireweed',mesh.material,() => willowMaterial(burn.uniforms,low))
   mesh.customDepthMaterial = new THREE.MeshDepthMaterial({side:THREE.DoubleSide})
   mesh.customDepthMaterial.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,burn.uniforms)

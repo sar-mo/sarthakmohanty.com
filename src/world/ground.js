@@ -13,6 +13,7 @@ import { inside } from '../drawing/inside.js'
 import { foam } from './foam.js'
 import { runoffShader } from './runoff.js'
 import { field as open } from '../drawing/stencil.js'
+import { either } from '../nodes/trial.js'
 
 // The corners of a whole tile's triangles.
 const each = 40*40*6
@@ -255,9 +256,8 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
       // The final pass reads this to know where to put reflections.
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 1.-wet*under;')
   }
-  window.soils = {old:soil,make:() => inside.wears(soilMaterial(open,{...burn.uniforms,...sky,...shore,...near,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains.map}}))}
+  const laidWith = either('ground',soil,() => inside.wears(soilMaterial(open,{...burn.uniforms,...sky,...shore,...near,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains.map}})))
   // Only for whoever looks out of his eyes.
-  const laidWith = new URLSearchParams(location.search).get('tsl') === '' ? window.soils.make() : soil
   const far = new THREE.Mesh(beyond(56),laidWith)
   far.rotation.x = -Math.PI/2
   far.updateMatrixWorld()

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { skyShader } from './sky.js'
 import { base, lookUp, painted } from './clouds.js'
 import { vaultMaterial } from './vault.js'
+import { either } from '../nodes/trial.js'
 
 /*
  * What is overhead, for whoever looks up. From above nobody ever sees it, so it costs
@@ -381,12 +382,7 @@ export function heavens(scene, sky, sun) {
         gl_FragColor = vec4(ray.y < 0. ? color-rimAt(ray)+low : color,1.);
       }`
   }))
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    window.vault = {old:mesh.material,neu:vaultMaterial(uniforms)}
-    if (!trial) mesh.material = window.vault.neu
-  }
+  mesh.material = either('sky',mesh.material,() => vaultMaterial(uniforms))
   const turned = new THREE.Matrix4()
   const sheets = painted()
   let hidden = 0

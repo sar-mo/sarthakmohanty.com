@@ -69,6 +69,7 @@ import { trails } from './world/trail.js'
 import { water } from './world/water.js'
 import { showers } from './world/weather.js'
 import { wind } from './world/wind.js'
+import { trial } from './nodes/trial.js'
 
 /*
  * Puts the world together, piece by piece, and then keeps it going. What any one
@@ -84,7 +85,7 @@ const renderer = await renderers()
 // Asking each shader whether it is all right makes the page wait for the answer.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = true
-if (location.search.includes('tsl') && !onGPU) renderer.setNodesHandler(new Nodes())
+if (trial !== null) renderer.setNodesHandler(new Nodes())
 renderer.shadowMap.type = shadowType
 document.body.prepend(renderer.domElement)
 const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
@@ -92,8 +93,7 @@ const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
 // The place. It is made in a few turns, so the page can show its first words meanwhile.
 const breath = () => new Promise(done => setTimeout(done))
 const light = daylight(scene,coarse)
-if (location.search.includes('tsl')) soften(light.sun.shadow)
-renderer.shine?.(scene,light.sun)
+if (trial !== null) soften(light.sun.shadow)
 const moon = tides(flood,light)
 const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)

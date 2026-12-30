@@ -1,12 +1,8 @@
-Scripts from the trial of one shader in TSL. They have paths of the scratch folder in them.
+Comparing the shaders made of nodes with those in GLSL. Paths of the scratch folder are in them; `look.mjs` and `gate.mjs` are there.
 
-- `gen.mjs` takes the ground's GLSL and has three's transpiler turn it into TSL, `asm.py` makes `soil.js` of that.
-  Afterwards by hand: `mat2` of four numbers became two columns, because TSL reads plain numbers row by row, and
-  `i % 3` became `float(i).mod(3)`, because `remainder` does not exist.
-- `tsl-ab.js` and `tsl-bare.js` compare both in the same frame. `tsl-time.mjs` and `tsl-build.mjs` time them.
+- `whole.js`: the whole picture, all nodes against all GLSL, in many places and weathers. Names the shader when it differs.
+- `rest-ab.js`: one thing after another, and how much each adds at all. Fills in what seldom happens.
+- `functions.js` (with `functions-page.js`, `shared.json`): every function in `src/shading/` against its GLSL, over 16384 throws of the dice.
+- `swap.mjs`: what all of it costs, script and picture.
 
-## Step 0: what is shared
-- `shared.mjs` made `src/shading/{sky,land,burn,marks,grain,near,waves,ocean,foam,drops,heavens}.js` out of the GLSL, once. They are kept by hand from here on; running it again overwrites them.
-- `functions.js` (with `functions-page.js`, `shared.json`) compares every shared function with its GLSL, over 16384 throws of the dice.
-- `tsl-proofs.js` compares the flowers, stems and motes, `tsl-ab.js` and `tsl-bare.js` the ground.
-- `draws.mjs` times the script for each draw.
+`src/shading/` was made out of the GLSL by a script once, and is kept by hand since.

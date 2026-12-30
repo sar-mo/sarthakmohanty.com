@@ -4,6 +4,7 @@ import { off, wake, wakes } from './streambed.js'
 import { foam } from './foam.js'
 import { skyShader } from './sky.js'
 import { brookMaterial } from './brook.js'
+import { either } from '../nodes/trial.js'
 
 // The surface is laid on in short strokes that lie along the current and go with it, and
 // each is one colour, the way the sea is painted. Small folds run through them.
@@ -163,13 +164,7 @@ export function stream(scene, sky, clock, stones, sparks) {
       }`
   })
   foam.wears(material)
-  const mesh = new THREE.Mesh(geometry,material)
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    window.brook = {old:material,neu:brookMaterial(laid,material.uniforms,scene)}
-    if (!trial) mesh.material = window.brook.neu
-  }
+  const mesh = new THREE.Mesh(geometry,either('stream',material,old => brookMaterial(laid,old.uniforms,scene)))
   scene.add(mesh)
 
   // Drops jump from the foot of the big ones while somebody is near enough to see them.

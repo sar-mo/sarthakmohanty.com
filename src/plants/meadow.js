@@ -39,17 +39,14 @@ export function meadow(scene, sky) {
   fineStems.material.onBeforeCompile = shader => skyward(shader,1,sky,true)
   const finePetal = inside.wears(petal.clone(),true)
   finePetal.onBeforeCompile = dyeing(true)
+  for (const material of [fineStems.material,finePetal]) material.customProgramCacheKey = () => 'fine'
   const fine = [fineStems,...kinds.map(kind => new THREE.InstancedMesh(kind.fine(),finePetal,120))], whole = [stems,...blooms]
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
-  const trial = new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    const slots = {...sky,...near}, stem = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}, leaf = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
-    window.grown = [[stems.material,inside.wears(openly(stem,1,slots))],[petal,inside.wears(openly(leaf,.46,slots,{glow:.13}))],
-      [fineStems.material,inside.wears(openly(stem,1,slots,{fine:true}),true)],[finePetal,inside.wears(openly(leaf,.46,slots,{fine:true,glow:.13}),true)]]
-    if (!trial) for (const mesh of [...whole,...fine]) mesh.material = window.grown.find(([old]) => old === mesh.material)[1]
-  }
+  // The same made of nodes; see nodes/trial.js.
+  const slots = {...sky,...near}, green = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}, leafy = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
+  const ported = new Map([[stems.material,['stems',green,1,{}]],[petal,['petals',leafy,.46,{glow:.13}]],[fineStems.material,['fine stems',green,1,{fine:true}]],[finePetal,['fine petals',leafy,.46,{fine:true,glow:.13}]]]
+    .map(([old,[name,look,much,how]]) => [old,either(name,old,() => inside.wears(openly(look,much,slots,how),!!how.fine))]))
+  for (const mesh of [...whole,...fine]) mesh.material = ported.get(mesh.material)
   for (const mesh of fine) {
-    if (!mesh.material.isNodeMaterial) mesh.material.customProgramCacheKey = () => 'fine'
     mesh.setColorAt(0,new THREE.Color())
     mesh.frustumCulled = mesh.visible = false
     inside.brings(scene,mesh)
