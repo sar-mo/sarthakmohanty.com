@@ -425,7 +425,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   // Whether the last picture had fresh shadows, and whether it was out of his eyes.
   let shaded = false, inwards = false
   function run(material, into) {
-    quad.material = chosen(material)
+    const one = chosen(material)
+    quad.material = one.now ?? one
     renderer.setRenderTarget(into)
     renderer.render(quad,flat)
   }

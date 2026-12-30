@@ -16,14 +16,14 @@ import { skyLight } from '../shading/sky.js'
  */
 const at = uv()
 const pass = (draw, eyesToo) => {
-  const material = new NodeMaterial()
-  Object.assign(material,{fog:false,depthTest:false,depthWrite:false,vertexNode:vec4(positionGeometry.xy,0,1)})
-  if (!eyesToo) { material.fragmentNode = draw(false); return material }
-  // Twice: for whoever looks down from above there is much that need not be asked.
-  const above = draw(false), within = draw(true)
-  material.dress = eyes => { material.fragmentNode = eyes ? within : above; material.needsUpdate = true }
-  material.dress(false)
-  return material
+  const [above,within] = (eyesToo ? [false,true] : [false]).map(eyes => {
+    const material = new NodeMaterial()
+    return Object.assign(material,{fog:false,depthTest:false,depthWrite:false,vertexNode:vec4(positionGeometry.xy,0,1),fragmentNode:draw(eyes)})
+  })
+  // Twice: for whoever looks down from above there is much that need not be asked. One that is
+  // changed over would be built anew each time, so there are two, and `now` is the one to draw with.
+  if (eyesToo) Object.assign(above,{now:above,dress:eyes => { above.now = eyes ? within : above }})
+  return above
 }
 const weave = Fn(([p]) => fract(mul(52.9829189,fract(dot(floor(p),vec2(.06711056,.00583715))))),{p:'vec2',return:'float'})
 const measured = (range, eyeAt, lit) => d => lit(range.x.mul(range.y).div(range.y.sub(d.mul(range.y.sub(range.x)))),range.x.add(d.mul(range.y.sub(range.x))))
