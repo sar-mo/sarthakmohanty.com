@@ -18,11 +18,12 @@ export function portraits({renderer, scene, post, scales, night}) {
   const frame = target(1,{depthBuffer:true,stencilBuffer:true,samples:post.frame.samples,storeMultisampledDepthBuffer:post.frame.storeMultisampledDepthBuffer,storeMultisampledColorBuffer:false,storeMultisampledStencilBuffer:false}), finished = target(1), glows = [target(2),target(2)]
   frame.depthTexture = new THREE.DepthTexture(across,down,THREE.UnsignedInt248Type)
   frame.depthTexture.format = THREE.DepthStencilFormat
-  const paper = target(1,{type:THREE.UnsignedByteType}), dots = new Uint8Array(across*down*4)
+  const paper = target(1,{type:THREE.UnsignedByteType})
   const develop = developing(flash)({image:{value:finished.texture},night})
 
   /* `camera` is the one the page is seen through, and the rest the piece of the page, in its
-     pixels. `threads` are widths, in metres to a pixel, of what is always one pixel wide. */
+     pixels. `threads` are widths, in metres to a pixel, of what is always one pixel wide. The print
+     takes a moment to develop. */
   function take(camera, {x, y, wide, tall}, threads = []) {
     // Not a copy of it: his own head is left out for that one camera only.
     const finer = across/wide*innerWidth/(post.frame.width-2)
@@ -52,9 +53,7 @@ export function portraits({renderer, scene, post, scales, night}) {
     }
     run(compose,finished)
     run(develop,paper)
-    // WebGPU cannot say what it drew before the next picture, and the print stays empty until then.
-    const later = !renderer.readRenderTargetPixels && renderer.readRenderTargetPixelsAsync(paper,0,0,across,down,dots)
-    if (!later) renderer.readRenderTargetPixels(paper,0,0,across,down,dots)
+    const dots = new Uint8Array(across*down*4), drawn = renderer.readRenderTargetPixelsAsync(paper,0,0,across,down,dots)
     renderer.setRenderTarget(null)
     renderer.shadowMap.autoUpdate = shadows
     camera.clearViewOffset()
@@ -64,19 +63,17 @@ export function portraits({renderer, scene, post, scales, night}) {
     const print = document.createElement('canvas'), pen = print.getContext('2d')
     print.width = across
     print.height = down
-    const fix = () => {
+    return drawn.then(() => {
       const picture = pen.createImageData(across,down)
       for (let row = 0; row < down; row++) picture.data.set(dots.subarray((down-1-row)*across*4,(down-row)*across*4),row*across*4)
       pen.putImageData(picture,0,0)
-    }
-    if (later) later.then(fix,() => {})
-    else fix()
-    return print
+      return print
+    })
   }
   const looks = sight({renderer,post})
   return {
     take, sight:looks, materials:[develop,looks.material],
     /* Once behind the veil, so that the first photograph is as quick as the rest. */
-    rehearse(camera) { take(camera,{x:0,y:0,wide:innerWidth,tall:innerHeight}); looks.rehearse(); looks.now([]) }
+    rehearse(camera) { take(camera,{x:0,y:0,wide:innerWidth,tall:innerHeight}).catch(() => {}); looks.shares([]).catch(() => {}) }
   }
 }

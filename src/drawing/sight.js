@@ -10,7 +10,7 @@ import { asking } from './passes.js'
 const cells = 32, most = 4
 
 export function sight({renderer, post}) {
-  const ask = new Float32Array(cells*cells*most*4), given = new Uint8Array(cells*cells*most*4)
+  const ask = new Float32Array(cells*cells*most*4)
   const asked = new THREE.DataTexture(ask,cells,cells*most,THREE.RGBAFormat,THREE.FloatType)
   const answer = new THREE.WebGLRenderTarget(cells,cells*most,{depthBuffer:false})
   const {shared, run} = post.parts
@@ -66,34 +66,21 @@ export function sight({renderer, post}) {
     }
     return count && {left:pageX(left), right:pageX(right), top:pageY(bottom), bottom:pageY(top), deep:deep/n, near, filled, count}
   }
-  // How much of each of them is to be seen, from 0 to 1.
-  const pose = outlines => {
-    ask.fill(0)
-    outlines.forEach(({filled},i) => ask.set(filled,i*filled.length))
-    asked.needsUpdate = true
-    run(material,answer)
-  }
-  const shares = outlines => outlines.map(({count},i) => {
-    let seen = 0
-    for (let k = i*cells*cells; k < (i+1)*cells*cells; k++) if (given[k*4] > 127) seen++
-    return seen/count
-  })
   return {
     most, material, outline,
-    /* So that asking for the first time holds nothing up. */
-    rehearse() { pose([]) },
-    now(outlines) {
-      // With WebGPU there is only `soon`. Nobody counts as hidden then.
-      if (!renderer.readRenderTargetPixels) return outlines.map(() => 1)
-      pose(outlines)
-      renderer.readRenderTargetPixels(answer,0,0,cells,cells*most,given)
-      return shares(outlines)
-    },
-    /* The same, without the page waiting for it. */
-    async soon(outlines) {
-      pose(outlines)
+    /* How much of each of them is to be seen, from 0 to 1. The graphics card answers in a moment. */
+    async shares(outlines) {
+      ask.fill(0)
+      outlines.forEach(({filled},i) => ask.set(filled,i*filled.length))
+      asked.needsUpdate = true
+      run(material,answer)
+      const given = new Uint8Array(cells*cells*most*4)
       await renderer.readRenderTargetPixelsAsync(answer,0,0,cells,cells*most,given)
-      return shares(outlines)
+      return outlines.map(({count},i) => {
+        let seen = 0
+        for (let k = i*cells*cells; k < (i+1)*cells*cells; k++) if (given[k*4] > 127) seen++
+        return seen/count
+      })
     }
   }
 }

@@ -47,7 +47,8 @@ export function book({calm}) {
   const [back,on] = ['.back','.on'].map(name => sheet.querySelector(name))
   // Earlier books had other prints in them.
   for (const old of ['spotted','prints']) if (recall(old)) keep(old,undefined)
-  const found = Object.fromEntries(Object.entries(recall('fieldbook',{})).filter(([kind,shot]) => pages[kind] && shot?.print)), shots = {}
+  // For a while some were stored before there was anything on them.
+  const found = Object.fromEntries(Object.entries(recall('fieldbook',{})).filter(([kind,shot]) => pages[kind] && shot?.print?.length > 2000)), shots = {}
   const make = (name, look = '', inside = '') => Object.assign(document.createElement(name),{className:look,innerHTML:inside})
   let at = 0, single = false, wide = 0, tall = 0, painted = new Map()
 
@@ -57,8 +58,8 @@ export function book({calm}) {
     made.width = across*coarse
     made.height = down*coarse
     const pen = made.getContext('2d'), draw = image => { pen.imageSmoothingEnabled = false; pen.drawImage(image,0,0,made.width,made.height) }
-    if (shots[kind]) draw(shots[kind])
-    else { const image = new Image(); image.onload = () => { shots[kind] = image; draw(image) }; image.src = found[kind].print }
+    shots[kind] ??= new Promise((done, failed) => { const image = new Image(); image.onload = () => done(image); image.onerror = failed; image.src = found[kind].print })
+    shots[kind].then(draw,() => {})
     return made
   }
   function print(kind) {
@@ -311,9 +312,10 @@ export function book({calm}) {
   /* A picture has been taken of `kind`, of that piece of the screen. It comes up out of there,
      is named, and goes away into the book. Only the print is shown, never the page. */
   function receive(kind, image, piece, {x, z}) {
-    found[kind] = {print:image.toDataURL('image/png'), x:+x.toFixed(1), z:+z.toFixed(1)}
+    const page = found[kind] = {x:+x.toFixed(1), z:+z.toFixed(1)}
     shots[kind] = image
-    keep('fieldbook',found)
+    // Only what can be seen on it is worth keeping.
+    image.then(print => { page.print = print.toDataURL('image/png'); keep('fieldbook',found) },() => { delete found[kind] })
     arriving?.()
     if (sheet.open) return
     // Whoever opens the book now wants to see this one.

@@ -7,7 +7,7 @@ import { thumbs } from './thumbs.js'
  */
 const steering = ['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']
 
-export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, touched}) {
+export function controls({canvas, watcher, coarse, door, busy, spotted, pointed, eyes, touched}) {
   const {camera, offset} = watcher
   const keys = new Set(), direction = new THREE.Vector3(), touch = new THREE.Vector2(), pointer = new THREE.Vector2()
   const pivot = new THREE.Vector3()
@@ -22,8 +22,8 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
   const gripped = () => document.pointerLockElement === canvas
   const dot = document.querySelector('#dot')
   // Whoever is there has his picture taken. Anything else is touched, and from inside he looks at it.
-  function tap(x, y, finger) {
-    if (door.open || spotted(x,y,finger)) return
+  async function tap(x, y, finger) {
+    if (door.open || (finger ? await spotted(x,y) : pointed(x,y))) return
     const far = touched(x,y)
     if (!eyes.on) return
     eyes.toward(x,y,far)
@@ -64,7 +64,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, eyes, to
     if (event.pointerType === 'mouse' && event.button === 0) {
       // Nobody means to shoot the one they are pointing at.
       if (!door.open && !eyes.on) {
-        if (spotted(event.clientX,event.clientY)) return
+        if (pointed(event.clientX,event.clientY)) return
         if (!document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       }
       if (eyes.on) press = gripped() ? {x:innerWidth/2, y:innerHeight/2, age:0} : {x:event.clientX, y:event.clientY, age:0}

@@ -71,9 +71,9 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
     return found.sort((a,b) => a.shape.near-b.shape.near || a.shape.deep-b.shape.deep).slice(0,sight.most)
   }
   const first = (found, shares) => found.find((_,i) => shares[i] > enough)?.animal ?? null
-  function who(x, y, finger) {
+  async function who(x, y, finger) {
     const found = near(x,y,finger)
-    return found.length ? first(found,sight.now(found.map(({shape}) => shape))) : null
+    return found.length ? first(found,await sight.shares(found.map(({shape}) => shape))) : null
   }
 
   // Small ones are taken from closer by, but never so close that nothing is round them.
@@ -122,7 +122,7 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
       if (shape) found.push({animal,shape,score:Math.min(40,shape.right-shape.left)/(1+Math.hypot(point.x,point.y)*1.5)})
     }
     found.sort((a,b) => b.score-a.score).length = Math.min(found.length,sight.most)
-    return found.length ? first(found,await sight.soon(found.map(({shape}) => shape))) : null
+    return found.length ? first(found,await sight.shares(found.map(({shape}) => shape))) : null
   }
   function letOn(dt) {
     if (hint.animal) {
@@ -154,10 +154,10 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
   canvas.addEventListener('pointerleave',() => { over.here = false })
   // They move about under a mouse that does not, so it is asked again all the time.
   async function look() {
-    const {x, y} = over, found = near(x,y)
+    const {x, y} = over
     over.asking = true
     let animal = null
-    try { if (found.length) animal = first(found,await sight.soon(found.map(({shape}) => shape))) }
+    try { animal = await who(x,y) }
     catch {}
     finally { over.asking = false }
     Object.assign(over,{animal,at:{x,y}})
@@ -166,12 +166,18 @@ export function spotting({eye, canvas, life, butterflies, glowing, wild, portrai
   let turn = 0
   return {
     book, everybody, sight, outline, framed, picture,
-    /* Whether there was somebody there to take a picture of. */
-    touch(x, y, ground, finger) {
-      if (away()) return false
-      const animal = !finger && over.at?.x === x && over.at.y === y ? over.animal : who(x,y,finger)
+    /* A finger comes down. Whether there was somebody to take a picture of. */
+    async touch(x, y, ground) {
+      const animal = away() ? null : await who(x,y,true)
       if (animal) shoot(animal,ground)
       return !!animal
+    },
+    /* The mouse means what its cursor says, unless it has just come from somewhere else. */
+    point(x, y, ground) {
+      const {animal, at} = over
+      if (away() || !animal || Math.hypot(at.x-x,at.y-y) > 24) return false
+      shoot(animal,ground)
+      return true
     },
     update(dt) {
       if (away()) { finder.classList.remove('on'); hint.animal = null; return }
