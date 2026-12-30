@@ -5,7 +5,7 @@ import { ours, theirs } from './depth.js'
 import { inside as only } from './inside.js'
 
 // Which layers he is on, and what stands about near water.
-const his = 1, others = 2
+const his = 1, others = 2, nobody = 8
 // How far the water leans toward whoever looks into it, in radians.
 const lean = .42
 
@@ -214,7 +214,8 @@ export function twin(renderer, scene, coarse) {
       // leans toward him a little, hinged where his feet are, so that they stay together.
       const low = Math.atan2(-ahead.y,l)+eye.fov*Math.PI/360
       renderer.setRenderTarget(full)
-      if (low < 1.05-lean) return renderer.clear()
+      // Drawing nothing wipes it as well, and WebGPU can leave the depth alone then.
+      if (low < 1.05-lean) return renderer.isWebGPURenderer ? draw(inside,full,nobody) : renderer.clear()
       normal.set(-x*Math.sin(lean),Math.cos(lean),-z*Math.sin(lean))
       // And whoever looks at his own eye finds it looking back, however he holds his head.
       // It is a little nearer his shoulders than it would be, or he would be all neck.

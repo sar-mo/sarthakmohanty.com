@@ -40,6 +40,8 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
     const paint = eyes => Fn(() => { if (eyes) clearOf(dithered()); return ash(tone()) })()
     const above = [place(false),paint(false)], within = [place(true),paint(true)]
     material.receivedShadowPositionNode = upright()
+    // Its shadow stays as it is seen from above. Only WebGPU asks for this one.
+    material.castShadowPositionNode = above[0]
     material.dress = eyes => { [material.positionNode,material.colorNode] = eyes ? within : above; material.needsUpdate = true }
     material.dress(false)
     return material

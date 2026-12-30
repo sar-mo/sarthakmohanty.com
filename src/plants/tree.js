@@ -340,6 +340,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
       gl_Position = projectionMatrix*mvPosition;`)
   }
   let among = false
+  const stirring = {value:0}
   const closer = () => {
     // From further off nobody can tell.
     const {x,z} = near.lensAt.value, close = nearing.on && Math.hypot(x-base.x,z-base.z) < (among ? 15 : 14)
@@ -347,6 +348,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
     among = close
     for (const [mesh,plain,own] of finer) mesh.geometry = among ? own : plain
     leaves.customDepthMaterial = among ? stirred : undefined
+    stirring.value = among ? 1 : 0
   }
 
   // What grows in the shade: ferns by the roots, bluebells further out.
@@ -447,7 +449,7 @@ export function tree(scene, sky, view, coarse, random = Math.random) {
   scene.add(fallen)
   closely(fallen.material,'leaf')
   let oaken
-  for (const [name,mesh] of Object.entries({bark,leaves,fallen,fern:ferns,bells})) mesh.material = either(name,mesh.material,() => inside.wears((oaken ??= oakMaterials({...sky,...near,...uniforms},+tall))[name]))
+  for (const [name,mesh] of Object.entries({bark,leaves,fallen,fern:ferns,bells})) mesh.material = either(name,mesh.material,() => inside.wears((oaken ??= oakMaterials({...sky,...near,...uniforms,stirring},+tall))[name]))
   const between = (a,b) => a+random()*(b-a)
   const hidden = new THREE.Matrix4().makeScale(0,0,0)
   const quaternion = new THREE.Quaternion()

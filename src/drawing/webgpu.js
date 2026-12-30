@@ -1,6 +1,6 @@
 import { DoubleSide, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh } from 'three'
 import { NodeMaterial, WebGPURenderer } from 'three/webgpu'
-import { Fn, pointUV, screenSize, shadow, varyingProperty, vec2, vertexIndex } from 'three/tsl'
+import { Fn, pointUV, positionLocal, screenSize, shadow, varyingProperty, vec2, vertexIndex } from 'three/tsl'
 import { wide } from './nodes.js'
 import { casting } from '../shading/read.js'
 import { shadowType } from './shadows.js'
@@ -46,6 +46,14 @@ pointUV.generate = builder => corner.build(builder)
 
 // Names that things have in our shaders and may not have in WebGPU's.
 const reserved = /\b(abstract|active|as|async|attribute|auto|await|become|cast|catch|class|common|compile|demote|do|enum|explicit|export|extends|extern|external|filter|final|finally|friend|from|get|goto|half|handle|impl|implements|import|inline|instanceof|interface|layout|lowp|macro|match|meta|mod|module|move|mut|namespace|new|nil|noexcept|null|of|operator|package|partition|pass|patch|precise|precision|protected|pub|public|ref|register|resource|self|set|shared|sizeof|smooth|static|super|target|template|this|throw|trait|try|type|typedef|typeof|union|unsafe|use|using|varying|virtual|volatile|where|with|writeonly|yield)\b/g
+
+// Three writes a table of numbers out wherever it is looked at, on every round of a loop. See nodes.js.
+const table = /array< ((?:vec[234]<)?[fiu]32>?), (\d+) >\( ((?:vec[234]<[fiu]32>\( [-\d., eu]+ \)|[-\d.eu]+)(?:, (?:vec[234]<[fiu]32>\( [-\d., eu]+ \)|[-\d.eu]+))*) \)/g
+function tabled(shader) {
+  const known = new Map()
+  const text = shader.replace(table,all => { if (!known.has(all)) known.set(all,`table${known.size}`); return known.get(all) })
+  return text+[...known].map(([numbers,name]) => `\nconst ${name} = ${numbers};`).join('')
+}
 
 /* A shader for WebGL, or a change to one of three's. */
 const foreign = material => material.isShaderMaterial || !material.isNodeMaterial && Object.hasOwn(material,'onBeforeCompile')
@@ -101,6 +109,8 @@ export async function webgpu(asked) {
   }
   function show(object, scene, camera, geometry, material, group, ...more) {
     if (foreign(material)) { if (!left.has(material)) left.set(material,object); return }
+    // Shadows are cast from where a thing stands still, unless it has a material of its own for that.
+    if (casting.on && !material.castShadowPositionNode && material.positionNode && !object.customDepthMaterial) material.castShadowPositionNode = positionLocal
     if (!object.isPoints) return draw.call(this,object,scene,camera,geometry,material,group,...more)
     const stand = square(object)
     object.onBeforeRender(this,scene,camera,geometry,material,group)
@@ -120,6 +130,7 @@ export async function webgpu(asked) {
       const built = build.apply(this,how)
       if (!this.vertexShader) return built
       if (!over) for (const stage of ['vertexShader','fragmentShader']) this[stage] = this[stage].replace(reserved,'$&_')
+      if (!over && !asked.get('webgpu').includes('loose')) for (const stage of ['vertexShader','fragmentShader']) this[stage] = tabled(this[stage])
       const matrix = this.vertexShader.match(/\w+\.cameraProjectionMatrix/)?.[0] ?? 'cameraProjectionMatrix'
       this.vertexShader = this.vertexShader.replace(/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => over ? `${to}${matrix}[ 2 ][ 3 ] == 0. ? vec3( 0., 0., 1. ) : ${sum};` : `${to}select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. );`)
       return built

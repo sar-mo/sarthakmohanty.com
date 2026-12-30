@@ -10,7 +10,7 @@ import { clearOf, dithered } from '../shading/skyward.js'
 /* What tree.js paints, made of nodes. Change both. `tall` is where the crown is, up the trunk. */
 export function oakMaterials(slots, tall) {
   const {night, cover, direct, toSun, cloudLight, gustAt} = skyLight(slots), {closeTo, aside} = nearness(slots)
-  const time = live(slots.time,'float'), veil = live(slots.veil,'float'), rattle = live(slots.rattle,'float'), sway = live(slots.sway,'vec2'), lag = live(slots.lag,'vec2')
+  const time = live(slots.time,'float'), stirring = live(slots.stirring,'float'), veil = live(slots.veil,'float'), rattle = live(slots.rattle,'float'), sway = live(slots.sway,'vec2'), lag = live(slots.lag,'vec2')
 
   /* ---- Bark: long plates with deep furrows between them, broken across here and there ---- */
   function bark() {
@@ -84,6 +84,10 @@ export function oakMaterials(slots, tall) {
       p.addAssign(outward.xyz.mul(.6).add(vec3(luck.sub(.5),.3,float(.5).sub(luck))).mul(tip).mul(sin(time.mul(luck.mul(2.3).add(2.1)).add(luck.mul(50))).mul(.05).add(squall.mul(.13).add(rattle.mul(.11)).mul(sin(time.mul(luck.mul(2.6).add(7)).add(luck.mul(91)))))))
       return p
     })()
+    // Only WebGPU asks for this one. The shade under it moves for whoever stands there, see tree.js.
+    const ride = time.mul(trait.x.mul(.09).add(.75)).add(trait.x.mul(2.1)).toVar()
+    material.castShadowPositionNode = positionLocal.add(stirring.mul(trait.y.mul(.05).mul(vec3(sin(ride).mul(.9),sin(ride.mul(1.31).add(1)).mul(1.2),cos(ride).mul(.6)))
+      .add(outward.xyz.add(luck).sub(.5).mul(length(positionGeometry)).mul(.16).mul(sin(time.mul(luck.mul(1.4).add(1.3)).add(luck.mul(50)))))))
     material.normalNode = normalViewGeometry
     material.receivedShadowPositionNode = upright(null,still)
     // Light comes through leaves.
