@@ -83,7 +83,7 @@ export function portraits({renderer, scene, post, scales, night}) {
       for (let row = 0; row < down; row++) picture.data.set(dots.subarray((down-1-row)*across*4,(down-row)*across*4),row*across*4)
       pen.putImageData(picture,0,0)
     }
-    if (later) later.then(fix)
+    if (later) later.then(fix,() => {})
     else fix()
     return print
   }

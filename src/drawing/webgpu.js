@@ -58,9 +58,16 @@ function tabled(shader) {
 /* A shader for WebGL, or a change to one of three's. */
 const foreign = material => material.isShaderMaterial || !material.isNodeMaterial && Object.hasOwn(material,'onBeforeCompile')
 
+/* Three also takes a graphics card that can do only part of it, or none at all, played by the
+   processor. WebGL is the better way there. */
+async function strong() {
+  const card = await navigator.gpu?.requestAdapter().catch(() => null)
+  return !!card && !(card.info?.isFallbackAdapter ?? card.isFallbackAdapter)
+}
+
 export async function webgpu(asked) {
-  let over = asked.get('webgpu').startsWith('gl')
-  const renderer = new WebGPURenderer({antialias:false,forceWebGL:over})
+  let over = asked.get('webgpu').startsWith('gl') || !await strong()
+  const renderer = new WebGPURenderer({antialias:false,depth:false,forceWebGL:over})
   // Our own last pass turns the colors into what a screen wants.
   renderer.outputColorSpace = LinearSRGBColorSpace
   renderer.shadowMap.enabled = true
@@ -69,6 +76,14 @@ export async function webgpu(asked) {
   const wrong = window.wrong = []
   await renderer.init()
   over = !renderer.backend.isWebGPUBackend
+  // The graphics card can be taken away, and nothing here can draw after that. Then the page starts over the usual way.
+  const lost = renderer.onDeviceLost
+  renderer.onDeviceLost = info => {
+    lost.call(renderer,info)
+    const there = new URL(location.href)
+    for (const name of ['webgpu','tsl']) there.searchParams.delete(name)
+    location.replace(there)
+  }
   if (renderer.backend.device) renderer.backend.device.onuncapturederror = ({error}) => { if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
 
   // Like the other renderer: into `given`, from the bottom row up.
