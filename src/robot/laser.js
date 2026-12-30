@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { glowing as additive } from '../drawing/stencil.js'
 
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
+import { either } from '../nodes/trial.js'
+import { beamNodes, scorchNodes, throughNodes } from '../nodes/laser.js'
 
 const chargeTime = .7
 const duration = .4
@@ -92,14 +94,14 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
       gl_FragColor=vec4(gl_FragColor.rgb*max(cover,heat*.8),cover*.92);
     }`
   const strip = new THREE.PlaneGeometry(1,1)
-  const beamMaterial = extra => new THREE.ShaderMaterial({
+  const beamMaterial = (name, extra) => either(name,new THREE.ShaderMaterial({
     uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:false,side:THREE.DoubleSide,
     blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,...extra
-  })
+  }),beamNodes)
   // First what is in plain view, then what only the hillside is covering.
   // Pixels marked solid (the robot, rocks, flowers) are left alone.
   const beam = new THREE.Group()
-  for (const material of [beamMaterial({}),beamMaterial({
+  for (const material of [beamMaterial('beam',{}),beamMaterial('beamHidden',{
     depthFunc:THREE.GreaterDepth,stencilWrite:true,stencilRef:0,stencilFunc:THREE.EqualStencilFunc
   })]) {
     const mesh = new THREE.Mesh(strip,material)
@@ -120,7 +122,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
   const tube = new THREE.BufferGeometry()
   tube.setAttribute('position',new THREE.Float32BufferAttribute(around,3))
   tube.setIndex(faces)
-  const through = new THREE.Mesh(tube,new THREE.ShaderMaterial({
+  const through = new THREE.Mesh(tube,either('through',new THREE.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
     blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,
@@ -163,7 +165,7 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
         float cover = smoothstep(.05,.6,heat);
         gl_FragColor = vec4(gl_FragColor.rgb*cover*mix(1.1,.8,close),cover*mix(.92,.6,close));
       }`
-  }))
+  }),throughNodes))
   through.renderOrder = 2
   through.frustumCulled = false
   through.visible = false
@@ -201,10 +203,12 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
           #include <colorspace_fragment>
         }`
     })
+  // Made of nodes there is only one, and what is a mark's own goes with the mark.
+  const marked = either('scorch',burning(),scorchNodes), charring = marked.isNodeMaterial ? () => marked : burning
   const shocking = () => new THREE.MeshBasicMaterial({color:0xffc880,...additive,depthTest:false,side:THREE.DoubleSide})
   const breaking = color => new THREE.MeshBasicMaterial({color,transparent:true,depthWrite:false})
   const spare = new THREE.Group()
-  spare.add(new THREE.Mesh(strip,burning()),new THREE.Mesh(ring,shocking()),new THREE.Mesh(spark,breaking(0xff631c)))
+  spare.add(new THREE.Mesh(strip,marked),new THREE.Mesh(ring,shocking()),new THREE.Mesh(spark,breaking(0xff631c)))
   spare.visible = false
   scene.add(spare)
 
@@ -216,8 +220,8 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
     const geometry = new DecalGeometry(hit.object,hit.point,rotation,
       // Round things need a smaller mark that wraps further.
       hit.object.userData.round ? new THREE.Vector3(.62,.8,.7) : new THREE.Vector3(1.35,1.35,.55))
-    const material = burning()
-    const mark = new THREE.Mesh(geometry,material)
+    const mark = new THREE.Mesh(geometry,charring())
+    mark.userData.age = mark.material.uniforms?.age ?? {value:0}
     scene.add(mark)
     marks.push(mark)
   }
@@ -461,11 +465,11 @@ export function laser(scene, targets = [], {onFire, dust, reach = () => 32, grou
     flare.scale.setScalar(6.5*(1-flareAge/.16)+.5)
     for (let i=marks.length-1;i>=0;i--) {
       const mark = marks[i]
-      mark.material.uniforms.age.value += dt
-      if (mark.material.uniforms.age.value >= 4) {
+      mark.userData.age.value += dt
+      if (mark.userData.age.value >= 4) {
         scene.remove(mark)
         mark.geometry.dispose()
-        mark.material.dispose()
+        if (mark.material !== marked) mark.material.dispose()
         marks.splice(i,1)
       }
     }

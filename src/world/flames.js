@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { height, sand, wet } from './terrain.js'
 import { glowing, solid } from '../drawing/stencil.js'
 import { above } from './burn.js'
+import { either } from '../nodes/trial.js'
+import { coalNodes, fireNodes, shineNodes } from '../nodes/flames.js'
 
 const limit = 64
 const ash = new THREE.Color(.09,.08,.085)
@@ -37,8 +39,8 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
     shape.instanceCount = 1
     return shape
   }
-  const put = (shape, material, order) => {
-    const mesh = new THREE.Mesh(shape,new THREE.ShaderMaterial({uniforms:{time},side:THREE.DoubleSide,...material}))
+  const put = (shape, material, order, name, nodes) => {
+    const mesh = new THREE.Mesh(shape,either(name,new THREE.ShaderMaterial({uniforms:{time},side:THREE.DoubleSide,...material}),nodes))
     mesh.frustumCulled = false
     mesh.renderOrder = order
     scene.add(mesh)
@@ -113,7 +115,7 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
       }`,
     fragmentShader:`
       varying vec4 tint;
-      void main() { gl_FragColor = tint; }`},2)
+      void main() { gl_FragColor = tint; }`},2,'fire',fireNodes)
   fire.onBeforeRender = (renderer, scene, camera) => toward.setFromMatrixColumn(camera.matrixWorld,2)
 
   // What it burns: charred lumps and sticks with the heat still showing in the
@@ -185,10 +187,10 @@ export function flames(scene, sparks, random = Math.random, sky = {}) {
         color += mix(vec3(.8,.07,.01),vec3(1.7,.62,.1),clamp(glow,0.,1.))*glow;
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
-      }`},0)
+      }`},0,'coals',coalNodes)
   coals.geometry.setAttribute('bed',bed)
 
-  const cards = (low, material) => put(instanced([-1,low,0, 1,low,0, 1,1,0, -1,1,0],[],[0,1,2,0,2,3]),material,1)
+  const cards = (low, material) => put(instanced([-1,low,0, 1,low,0, 1,1,0, -1,1,0],[],[0,1,2,0,2,3]),material,1,'shine',shineNodes)
   // What it throws on the grass around it.
   const glow = cards(-1,{...glowing, depthTest:false,
     vertexShader:`

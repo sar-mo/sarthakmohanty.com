@@ -29,7 +29,7 @@ export function streaks(scene, sky, view, random = Math.random) {
   geometry.setAttribute('birth',birth)
   geometry.setIndex(index)
   const uniforms = {clock:{value:0}, night:sky.night, view:{value:view.clone()}}
-  const mesh = new THREE.Mesh(geometry,either('streaks',new THREE.ShaderMaterial({
+  const mesh = new THREE.Mesh(geometry,either('strokes',new THREE.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     // Leaves the alpha channel alone: puddles are marked there.
     blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,

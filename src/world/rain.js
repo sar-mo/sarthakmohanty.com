@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { coastShader, floodShader, grove, height, hillShader, poolShader, tide } from './terrain.js'
 import { skyShader } from './sky.js'
+import { either } from '../nodes/trial.js'
+import { rainNodes } from '../nodes/rain.js'
 
 const box = {x:38, z:44}, high = 9, pace = 27, fall = high/pace, spray = .3
 const f = n => n.toFixed(3)
@@ -77,20 +79,22 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor
   }
-  const make = (corners, vertexShader, fragmentShader) => {
+  const n = x => +f(x)
+  const nodes = which => old => rainNodes(uniforms,{pads:pads.map(([x,y,z,r]) => [n(grove.x+x),n(base+y+.25),n(grove.z+z),n(r*.95)]),grove:{x:n(grove.x),z:n(grove.z)},box,high,pace,fall:n(fall),spray,tide:n(tide)})[which](old)
+  const make = (name, corners, vertexShader, fragmentShader) => {
     const shape = new THREE.InstancedBufferGeometry()
     shape.setAttribute('position',new THREE.Float32BufferAttribute(corners,3))
     shape.setIndex([0,1,2,2,1,3])
     shape.setAttribute('luck',attribute)
     shape.instanceCount = amount
-    const mesh = new THREE.Mesh(shape,new THREE.ShaderMaterial({...over,vertexShader:common+vertexShader,fragmentShader}))
+    const mesh = new THREE.Mesh(shape,either(name,new THREE.ShaderMaterial({...over,vertexShader:common+vertexShader,fragmentShader}),nodes(name)))
     mesh.frustumCulled = false
     mesh.renderOrder = 5
     scene.add(mesh)
     return mesh
   }
   const nowhere = 'gl_Position = vec4(2.,2.,2.,1.);'
-  const streaks = make([-1,0,0, 1,0,0, -1,1,0, 1,1,0],`
+  const streaks = make('streaks',[-1,0,0, 1,0,0, -1,1,0, 1,1,0],`
     varying vec4 tint;
     varying float along;
     void main() {
@@ -133,7 +137,7 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
       gl_FragColor = vec4(tint.rgb*(along < .3 ? 1.12 : .94),tint.a*(along < .3 ? 1. : along < .72 ? .62 : .3));
       #include <colorspace_fragment>
     }`)
-  const splashes = make([-1,-.5,0, 1,-.5,0, -1,1,0, 1,1,0],`
+  const splashes = make('splashes',[-1,-.5,0, 1,-.5,0, -1,1,0, 1,1,0],`
     varying vec4 tint;
     varying vec3 at;
     varying float pool;
