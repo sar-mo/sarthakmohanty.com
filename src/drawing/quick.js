@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, CustomBlending, InterleavedBuffer, Object3D, REVISION } from 'three'
-import { MaterialReferenceNode, Node, ReferenceNode, UniformNode } from 'three/webgpu'
+import { MaterialReferenceNode, ModelNode, Node, ReferenceNode, UniformNode } from 'three/webgpu'
+import { modelNormalMatrix } from 'three/tsl'
 
 /*
  * A short way through three's WebGPURenderer. For every single thing it draws, on every picture, it
@@ -70,19 +71,22 @@ export function quicken(renderer, begins) {
   function planOf(state) {
     let plan = plans.get(state)
     if (plan) return plan
-    const read = new Set(), once = [], worn = [], each = []
+    const read = new Set(), once = [], worn = [], each = [], stands = [], placed = new Set()
     for (const {bindings} of state.bindings) for (const {uniforms} of bindings) for (const {nodeUniform} of uniforms ?? []) read.add(nodeUniform.node)
     for (const node of state.updateNodes) {
       const own = node.getUpdateType() === 'object'
       if (own && node.isUniformGroup) continue
       // Three keeps numbers up to date that this shader never reads.
       if (own && node.constructor === UniformNode && !read.has(node)) continue
-      if (node instanceof MaterialReferenceNode) worn.push(node)
+      const matrix = node instanceof ModelNode && node.scope === ModelNode.WORLD_MATRIX
+      // These two only change when it moves.
+      if (matrix || node === modelNormalMatrix) { stands.push(node); placed.add(matrix ? node.uniformNode : node) }
+      else if (node instanceof MaterialReferenceNode) worn.push(node)
       else if (own ? node instanceof ReferenceNode && node.object : node.updateReference === Node.prototype.updateReference) once.push(ranOf(node))
       else each.push(node)
     }
     const early = state.updateBeforeNodes
-    plans.set(state,plan = {at:-1,early,once,worn,each,odd:state.updateAfterNodes.length > 0 || early.some(node => node.getUpdateBeforeType() === 'object')})
+    plans.set(state,plan = {at:-1,early,once,worn,each,stands,placed,odd:state.updateAfterNodes.length > 0 || early.some(node => node.getUpdateBeforeType() === 'object')})
     return plan
   }
 
@@ -92,12 +96,14 @@ export function quicken(renderer, begins) {
     binding, last:binding.values,
     all:binding.uniforms.map(uniform => ({node:uniform.nodeUniform.node,at:uniform.offset,kind:kinds.findIndex(kind => uniform[kind]),into:binding._getBufferForType(uniform.getType())}))
   })
-  function send(list) {
+  function send(list, moved, placed) {
     const {binding, last, all} = list
     if (!all) {
       // A whole row of them, which three sends whether it is new or not.
       const {buffer} = binding, {sent} = list
-      if (sent?.length === buffer.length && buffer.every((value, i) => value === sent[i])) return
+      let i = sent?.length === buffer.length ? 0 : -1
+      while (i >= 0 && i < sent.length && sent[i] === buffer[i]) i++
+      if (i === sent?.length) return
       list.sent = buffer.slice()
       backend.updateBinding(binding)
       return binding.clearUpdateRanges()
@@ -105,6 +111,7 @@ export function quicken(renderer, begins) {
     let fresh = false
     const put = (into, at, value) => { if (last[at] !== value) { into[at] = last[at] = value; fresh = true } }
     for (const {node, at, kind, into} of all) {
+      if (moved === false && placed.has(node)) continue
       const {value} = node
       if (kind === 0) put(into,at,value)
       else if (kind === 6) { const {elements} = value; for (let i = 0; i < 16; i++) put(into,at+i,elements[i]) }
@@ -157,7 +164,7 @@ export function quicken(renderer, begins) {
     const known = {
       object, material, source, group, passed:side, all:things.get(object) ?? [], thing, plan, lights, geometry, look:lookOf(source ?? material), turn:0, version:thing.version, pass:pass.turn,
       side:material.side, receives:object.receiveShadow, clipping:thing.clippingContextCacheKey, flipped:object.isMesh && object.matrixWorld.determinantAffine() < 0,
-      index:thing.getIndex(), names:[], named:[], asked:[], buffers:[], moving:[], seen:-1, gone:attributes.disposeVersion,
+      stood:new Array(16).fill(NaN), index:thing.getIndex(), names:[], named:[], asked:[], buffers:[], moving:[], seen:-1, gone:attributes.disposeVersion,
       groups:thing.getBindings(), shared:[], own:[]
     }
     ask(known.look,source ?? material)
@@ -198,7 +205,6 @@ export function quicken(renderer, begins) {
     if (hooked || look.at !== frame.renderId) { ask(look,source ?? material); look.at = hooked ? -1 : frame.renderId }
     if (look.turn !== known.turn || object.geometry !== geometry || object.receiveShadow !== known.receives || geometry.index !== known.index || attributes.disposeVersion !== known.gone) return false
     if (clipping !== null && clipping.cacheKey !== known.clipping) return false
-    if (object.isMesh && object.matrixWorld.determinantAffine() < 0 !== known.flipped) return false
     if (known.seen === shapes) return true
     const {names, named, asked, buffers} = known
     for (let i = 0; i < names.length; i++) if (geometry.attributes[names[i]] !== named[i]) return false
@@ -208,11 +214,20 @@ export function quicken(renderer, begins) {
     return true
   }
 
+  function move({object, stood}) {
+    const {elements} = object.matrixWorld
+    for (let i = 0; i < 16; i++) if (stood[i] !== elements[i]) {
+      for (; i < 16; i++) stood[i] = elements[i]
+      return true
+    }
+    return false
+  }
   const anew = ({texture, version, textureNode}) => texture !== textureNode.value || version !== texture.version
+  const repainted = ({pictures}) => pictures.some(anew), often = one => one.often
 
   // Whose numbers the nodes of materials hold now. All shaders share those.
   let wearing = null, wearer = null
-  function issue(known, camera, hooked) {
+  function issue(known, camera, hooked, moved) {
     const {thing, plan, shared, own} = known, id = frame.renderId
     thing.camera = camera
     thing.drawRange = thing.geometry.drawRange
@@ -236,17 +251,19 @@ export function quicken(renderer, begins) {
       wearer = plan
     }
     for (const node of plan.each) frame.updateNode(node)
-    let moved = false
-    for (const one of known.moving) if (one.version !== one.buffer.version) { one.version = one.buffer.version; moved = true }
-    if (moved) geometries.updateForRender(thing)
+    // What three sends itself, it sends whole, and so it has to know where this one stands.
+    if (moved || shared.some(often) || own.some(repainted)) for (const node of plan.stands) node.update(frame)
+    let reshaped = false
+    for (const one of known.moving) if (one.version !== one.buffer.version) { one.version = one.buffer.version; reshaped = true }
+    if (reshaped) geometries.updateForRender(thing)
     for (const one of shared) if (one.often || one.at !== id) {
       one.at = id
-      if (one.lists) one.lists.forEach(send)
+      if (one.lists) for (const list of one.lists) send(list)
       else bindings._update(one.group,known.groups)
     }
     for (const {group, lists, pictures} of own) {
       if (pictures.some(anew)) bindings._update(group,known.groups)
-      else lists.forEach(send)
+      else for (const list of lists) send(list,moved,plan.placed)
     }
     if (known.usual) tell(known)
     else backend.draw(thing,renderer.info)
@@ -281,7 +298,11 @@ export function quicken(renderer, begins) {
     // Mostly they come in the order of the last picture, and then nobody has to be looked up.
     let known = row[place]
     if (!known || !is(known,object,material,source,group,side)) known = row[place] = find(pass.shelf.things,object,material,source,group,side)
-    if (known && same(known,object,material,lights,clipping,hooked)) return issue(known,camera,hooked)
+    if (known && same(known,object,material,lights,clipping,hooked)) {
+      const moved = move(known)
+      // Turned inside out, it needs another pipeline.
+      if (!moved || !object.isMesh || object.matrixWorld.determinantAffine() < 0 === known.flipped) return issue(known,camera,hooked,moved)
+    }
     wearing = null
     if (known) forget(known)
     slow.call(this,object,material,scene,camera,lights,group,clipping,side)
