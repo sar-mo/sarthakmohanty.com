@@ -1,8 +1,9 @@
 import { NodeMaterial } from 'three/webgpu'
-import { Continue, Discard, Fn, If, Loop, abs, array, attribute, cameraProjectionMatrix, exp, float, floor, fract, max, min, mix, modelViewMatrix, normalize, positionGeometry, select, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Continue, Discard, Fn, If, Loop, abs, array, attribute, cameraProjectionMatrix, exp, float, floor, max, min, mix, modelViewMatrix, normalize, positionGeometry, select, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { currents } from '../shading/current.js'
 import { fogging } from '../shading/fog.js'
 import { froth } from '../shading/froth.js'
-import { bankAt, bell, breadthAt, offshore, runAt, saltAt } from '../shading/land.js'
+import { bankAt, bell, breadthAt, offshore, saltAt } from '../shading/land.js'
 import { live, many, map, see } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { foam } from './foam.js'
@@ -12,21 +13,8 @@ import { falls } from './terrain.js'
 /* The look of the stream, for stream.js. */
 export function brookMaterial(options, slots, scene) {
   const {brim, ambient, direct, toSun, cloudMap, shadowAt, cloudLight, lampLight, fireLight} = skyLight(slots), {fogDepth, fogged} = fogging(scene)
-  const clock = live(slots.clock,'float'), wakeMap = map(slots.wakeMap), bores = many(slots.bores,'vec2')
+  const {strokeAt, foldAt} = currents(slots), clock = live(slots.clock,'float'), wakeMap = map(slots.wakeMap), bores = many(slots.bores,'vec2')
   const field = varyingProperty('vec3','field'), way = varyingProperty('vec2','way')
-  // Where the middle of the stroke here is, and its own luck.
-  const strokeAt = Fn(([p,size,drift]) => {
-    const q = vec2(p.x,p.y.sub(select(drift.greaterThan(0),runAt(p.x),0))).div(size).toVar()
-    const row = floor(q.y).toVar(), slip = fract(sin(row.mul(78.23)).mul(43758.545)).toVar(), on = drift.mul(slip.mul(.4).add(.8)).toVar()
-    q.x.addAssign(slip.mul(9).add(on))
-    const cell = floor(q.x).toVar(), middle = vec2(cell.add(.5).sub(slip.mul(9)).sub(on),row.add(.5)).mul(size).toVar()
-    return vec3(middle.x,middle.y.add(select(drift.greaterThan(0),runAt(middle.x),0)),fract(sin(cell.mul(41.3).add(row.mul(289.1))).mul(45758.5453)))
-  },{p:'vec2',size:'vec2',drift:'float',return:'vec3'})
-  const foldAt = Fn(([p]) => {
-    const across = p.y.sub(runAt(p.x)), quick = float(.8).div(breadthAt(p.x)), q = vec2(p.x.mul(.16).add(clock.mul(.05)),across.mul(.42)).toVar()
-    return see(cloudMap,q).r.mul(.6).add(see(cloudMap,q.mul(vec2(2.7,2.1)).add(vec2(clock.mul(.06).mul(min(quick,1.3)),.37))).r.mul(.4))
-  },{p:'vec2',return:'float'})
-  // How high a wave from the sea stands here, and how near its front this is.
   // A wave that comes in at the mouth does not stop there. It goes on up the stream as a low
   // swell with a ragged front, slower and flatter all the way, and dies out in the pond.
   // x is how high it stands here, and y how near its front this is.
