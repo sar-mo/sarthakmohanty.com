@@ -16,6 +16,8 @@ export const own = (slot, type) => tied(uniform(new kinds[type](),type),slot,nul
 // For whatever is not there yet when the shader is built.
 const none = new Texture(), noShade = new DepthTexture(1,1)
 noShade.compareFunction = byHand ? null : LessEqualCompare
+// Or it is never sent, and nothing that asks for shade can be drawn before the first shadows are.
+noShade.needsUpdate = true
 export const map = once(slot => tied(texture(none),slot,none))
 export const shadeMap = once(slot => tied(texture(noShade),slot,noShade))
 export const many = once((slot, type) => uniformArray(slot.value,slot.value[0].isColor ? 'color' : type).setGroup(renderGroup))
