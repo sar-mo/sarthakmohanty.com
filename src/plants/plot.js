@@ -17,7 +17,7 @@ export const within = (x, z) => {
 // rails are gone: that is how everyone gets in.
 const w = plot.wide/2, d = plot.deep/2
 export const posts = [[-w,-d],[-w/3,-d],[w/3,-d,'open'],[w,-d],[w,0],[w,d],[w/3,d],[-w/3,d],[-w,d,'open'],[-w,0]]
-  .map(([u,v,open]) => ({...inPlot(u,v),open:Boolean(open),tall:.95}))
+  .map(([u,v,open]) => ({...inPlot(u,v),open:Boolean(open)}))
 // The spider's corner: the span nearest the viewer, in full sun.
 export const webSpan = [posts[6],posts[7]]
 // Grass keeps low on this side of it, or nobody would see the web. 0 to 1.
@@ -26,7 +26,8 @@ export function beforeWeb(x, z) {
   return Math.max(0,Math.min(1,(1.2-u)*3))*Math.max(0,Math.min(1,(1.15-Math.abs(v-.55))*2.5))
 }
 export const scarecrow = inPlot(.9,-.5)
-export const rows = [-1.5,-.5,.55,1.5].map(v => ({from:inPlot(-3,v),to:inPlot(3,v)}))
+const beds = [-1.5,-.5,.55,1.5]
+export const rows = beds.map(v => ({from:inPlot(-3,v),to:inPlot(3,v)}))
 // Where the rabbits live: a ledge of rock north-east of the garden, with the
 // lawn in front of it nibbled down to nothing. 1 in the middle, 0 outside.
 export const lawn = {x:21.3, z:3.5, wide:3.7, deep:2.1}
@@ -35,12 +36,11 @@ export const cropped = (x, z) => {
   return 1-smooth(.62,1.05,d)
 }
 // Ways into the warren, under the ledge.
-export const burrows = [19.4,21.35,23.1].map(x => ({x,z:ledgeFoot(x)+.34})).map(at => ({...at,y:height(at.x,at.z)}))
+export const burrows = [19.4,21.35,23.1].map(x => { const z = ledgeFoot(x)+.34; return {x,z,y:height(x,z)} })
 
 // The rows were never straight. How far across the plot each one is, by how far
 // along, and how much bare earth is left at a spot, from 0 to 1.
 export const dugTo = .95
-const beds = [-1.5,-.5,.55,1.5]
 export const crook = (row, u) => beds[row]+.12*Math.sin(u*1.05+row*2.1)+.05*Math.sin(u*2.6+row)
 export const inRow = (row, u, off = 0) => inPlot(u,crook(row,u)+off)
 export function tilled(x, z) {

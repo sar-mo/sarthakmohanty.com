@@ -43,7 +43,7 @@ export function garden(world) {
   const perches = []
   const leans = posts.map(at => webSpan.includes(at) ? [.02,-.01] : [between(-.13,.13),between(-.12,.12)])
   posts.forEach((at,i) => {
-    const [lx,lz] = leans[i], tall = at.tall*(webSpan.includes(at) ? 1 : between(.92,1.14)), slant = between(-.7,.7)
+    const [lx,lz] = leans[i], tall = .95*(webSpan.includes(at) ? 1 : between(.92,1.14)), slant = between(-.7,.7)
     const wood = shape().paint(['#a9a59d','#9a968f','#b0aba0'][i%3],{sway:-1,vary:.1})
       .beam([[0,-.2,0],[lx*.5,tall*.5,lz*.5],[lx,tall,lz]],[.1,.092,.078],{sides:5,rough:.22,turn:dice()*6})
     flora.add(mossy(wood.done((x,y,z) => [x,y > tall*.8 ? y+(x-lx)*slant : y,z])),{x:at.x,z:at.z})
