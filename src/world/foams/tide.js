@@ -6,6 +6,7 @@ import { wake } from '../streambed.js'
 import { growing } from './growing.js'
 import { course, strip } from './measures.js'
 import { spray } from './spray.js'
+import { trial } from '../../nodes/trial.js'
 
 /*
  * A strip of the beach on which foam lives. Every frame it is worked out from what it was a
@@ -173,7 +174,7 @@ export function tank(wide, tall, made, uniforms) {
 
 /* The strip itself, and the stream. `life` is the shader that says what becomes of each spot, and
    `grow` the same made of nodes. */
-export function tide({renderer, sea, shore, brook, clock, sky, sparks, coarse, nodes = renderer?.isWebGPURenderer || new URLSearchParams(location.search).get('tsl') === ''}, life, grow, cell = coarse ? .06 : .042) {
+export function tide({renderer, sea, shore, brook, clock, sky, sparks, coarse, nodes = renderer?.isWebGPURenderer || trial === ''}, life, grow, cell = coarse ? .06 : .042) {
   const shader = (water, wide, tall, span, cell, fine) => `
     layout(location = 0) out vec4 now;
     in vec2 at;

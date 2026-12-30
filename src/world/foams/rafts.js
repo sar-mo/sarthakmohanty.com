@@ -7,6 +7,7 @@ import { patMaterial } from './pats.js'
 import { spray } from './spray.js'
 import { skyShader } from '../sky.js'
 import { field } from '../../drawing/stencil.js'
+import { either } from '../../nodes/trial.js'
 
 /*
  * Foam as things afloat: some hundreds of pats of it, each cut in a few flat faces. A
@@ -101,12 +102,7 @@ function afloat({renderer, scene, sky, sea, shore, brook, sparks, coarse}) {
         #include <fog_fragment>
       }`
   })
-  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
-  const trial = renderer.isWebGPURenderer ? '' : new URLSearchParams(location.search).get('tsl')
-  if (trial !== null) {
-    window.pats = {old:material,neu:patMaterial(material.uniforms,scene)}
-    if (!trial) material = window.pats.neu
-  }
+  material = renderer.isWebGPURenderer ? patMaterial(material.uniforms,scene) : either('pats',material,old => patMaterial(old.uniforms,scene))
   const mesh = new THREE.Mesh(shape,material)
   mesh.frustumCulled = false
   mesh.renderOrder = 1
