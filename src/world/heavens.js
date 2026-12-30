@@ -44,7 +44,7 @@ function cloudAt({x,y,z}, sky, sheets, time) {
     const v = (rise/Math.cos(off)-low*(.74+.52*three))*(.72+.8*four*four+.09*k+.7*smoothstep(heavy,.3,.8))/wide/big+base
     if (Math.abs(u) > .5 || v < base || v > .98) continue
     if (two > .5) u = -u
-    if (lookUp(sheets.heaps,(Math.floor(three*8)%4+u+.5)*.25,(Math.floor(three*2)%2+v)*.5) > .52) left *= 1-(1-laden)*(1-rays.value.x)
+    if (lookUp(sheets.heaps.image,(Math.floor(three*8)%4+u+.5)*.25,(Math.floor(three*2)%2+v)*.5) > .52) left *= 1-(1-laden)*(1-rays.value.x)
   }
   const gloomy = smoothstep(heavy,.05,.5), reach = Math.max(smoothstep(y,.4,.75),gloomy)
   const qx = x/(y+.1)*.24-drift.x*1.6, qz = z/(y+.1)*.24-drift.y*.8
@@ -54,7 +54,7 @@ function cloudAt({x,y,z}, sky, sheets, time) {
   const thin = lookUp(cloudMap.value.image,qx*.8+.37,qz*.8+.37)+(lookUp(cloudMap.value.image,qx*2.6+drift.x*2.1+.11,qz*2.6-drift.y*1.7+.11)-.5)*.24+.17*Math.exp(-far*3)
   // Through thin cloud there is still half a sun.
   const open = Math.max(smoothstep(thin,torn,torn+.07),.55*smoothstep(thin,torn-.2,torn))
-  const on = lerp(smoothstep(lookUp(sheets.bellies,qx,qz)-line,-.06*laden,.018+.04*laden),1,laden*.85)*(1-rays.value.x*laden*open)
+  const on = lerp(smoothstep(lookUp(sheets.bellies.image,qx,qz)-line,-.06*laden,.018+.04*laden),1,laden*.85)*(1-rays.value.x*laden*open)
   return 1-left*(1-on*lerp(1,smoothstep(y,.015,.07),gloomy))
 }
 
@@ -64,9 +64,9 @@ export function heavens(scene, sky, sun) {
   const turned = new THREE.Matrix4()
   const sheets = painted()
   let hidden = 0
-  sky.heapMap.value = sheets.heaps.map
-  sky.bellyMap.value = sheets.bellies.map
-  sky.billowMap.value = sheets.billows.map
+  sky.heapMap.value = sheets.heaps
+  sky.bellyMap.value = sheets.bellies
+  sky.billowMap.value = sheets.billows
   mesh.frustumCulled = false
   // After everything solid, so that nothing is painted that something stands in front of.
   mesh.renderOrder = 99
@@ -76,7 +76,6 @@ export function heavens(scene, sky, sun) {
   mesh.onBeforeRender = (_, __, camera) => {
     const {elements:e} = camera.projectionMatrix
     uniforms.toFar.value.set(1/e[0],0,0,e[8]/e[0], 0,1/e[5],0,e[9]/e[5], 0,0,0,-1, 0,0,0,1).premultiply(turned.extractRotation(camera.matrixWorld))
-    mesh.material.uniformsNeedUpdate = true
   }
   return {
     get shown() { return mesh.visible },

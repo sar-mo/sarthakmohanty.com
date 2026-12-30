@@ -128,7 +128,7 @@ function heaps() {
     else map.needsUpdate = true
   }
   paint(0)
-  return {data,w,h,map}
+  return map
 }
 
 function bellies() {
@@ -161,7 +161,7 @@ function bellies() {
   }
   const data = stamp(w,h,lumps)
   for (let i = 0; i < w*h; i++) data[i*4+3] = high[i]*255
-  return {data,w,h,map:sheet(data,w,h)}
+  return sheet(data,w,h)
 }
 
 /*
@@ -190,13 +190,13 @@ function billows() {
       data[at] += (40+(dark-40)*belly*belly*(3-2*belly)-data[at])*in_
     }
   }
-  return {data,w,h,map:sheet(data,w,h)}
+  return sheet(data,w,h)
 }
 
 export const painted = () => ({heaps:heaps(),bellies:bellies(),billows:billows()})
 
 /* What the graphics card would find there, for whoever has to know it as well. */
-export function lookUp({data,w,h,width = w,height = h}, u, v) {
+export function lookUp({data,width,height}, u, v) {
   const x = (u-Math.floor(u))*width-.5, y = (v-Math.floor(v))*height-.5, i = Math.floor(x), j = Math.floor(y), s = x-i, t = y-j
   const at = (a, b) => data[((b+height)%height*width+(a+width)%width)*4]/255
   return (at(i,j)*(1-s)+at(i+1,j)*s)*(1-t)+(at(i,j+1)*(1-s)+at(i+1,j+1)*s)*t
