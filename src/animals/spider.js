@@ -184,7 +184,7 @@ export function spider(world) {
     quiver *= .985
     const h2 = 1/3600, wet = life.weather.rain.value
     for (let i = 4; i < knots; i++) {
-      if (!live[i] || i === tail) continue
+      if (!live[i]) continue
       const j = i*3, x = P[j], y = P[j+1], z = P[j+2]
       const wave = Math.sin(time*(2.1+squall*9)+x*3.4+y*5.1)+.6*Math.sin(time*(5.3+squall*13)-x*7.7+y*3.3)
       const n = blown*(-.75+.62*wave)+quiver*Math.sin(time*47+i*1.7)*9
@@ -230,7 +230,7 @@ export function spider(world) {
     dewy[i] *= .3
   }
   const pearl = new THREE.Color('#dfe9ee')
-  const spill = (i, size = .035) => sparks?.droplet(P[i*3],P[i*3+1],P[i*3+2],between(-.15,.15),between(-.1,.2),between(-.15,.15),pearl,1.2,size)
+  const spill = i => sparks.droplet(P[i*3],P[i*3+1],P[i*3+2],between(-.15,.15),between(-.1,.2),between(-.15,.15),pearl,1.2,.035)
   let spilt = 0
   /* Shaken: the drops let go, some of them where you can see it. */
   function rattle(force) {
@@ -243,7 +243,7 @@ export function spider(world) {
     }
   }
   /* Something goes through it: at a place in the world, .2 a nick, 1 most of it. */
-  function tear(at, force = .5) {
+  function tear(at, force) {
     const {x,y,z} = at ?? inWorld(heart[0]+between(-.25,.25),heart[1]+between(-.25,.2),other)
     const reach = .07+.3*force
     for (let i = 0; i < total; i++) {
@@ -256,7 +256,7 @@ export function spider(world) {
     // The rest springs back, and the shock runs out to the posts.
     for (let i = 8; i < knots; i++) {
       const j = i*3, kick = .035*force*Math.max(0,1-Math.hypot(P[j]-x,P[j+1]-y,P[j+2]-z)/(reach*2.2))
-      if (kick && i !== tail) jolt(i,-N.x*kick,0,-N.z*kick)
+      if (kick) jolt(i,-N.x*kick,0,-N.z*kick)
     }
     rattle(.25+force*.6)
     broken = true
@@ -270,7 +270,7 @@ export function spider(world) {
   let settled = false
   function shed(bead) {
     bead.on = false
-    if (near) sparks?.droplet(bead.at.x,bead.at.y-.02,bead.at.z,0,-.05,0,pearl,1.4,bead.size*1.9)
+    if (near) sparks.droplet(bead.at.x,bead.at.y-.02,bead.at.z,0,-.05,0,pearl,1.4,bead.size*1.9)
     // Rid of the weight, the thread springs up.
     for (const i of [A[bead.i],B[bead.i]]) if (i > 7) jolt(i,0,bead.size*.16,0)
   }
@@ -462,7 +462,6 @@ export function spider(world) {
     A[i] = a; B[i] = b
     rest[i] = threads[i].rest
     held[i] = shown[i] = 1
-    kind[i] = threads[i].kind
     dewy[i] = 0
   }
   function work(dt) {
@@ -823,7 +822,7 @@ export function spider(world) {
   let near = true, thought = 0
   function draw(dt, time) {
     clock.value = time
-    if (sparks) grain.value = picture.grain(middle)
+    grain.value = picture.grain(middle)
     const f = from.array, t = to.array, w = trait.array
     put(tail,spin.x,spin.y,spin.z)
     A[drawn] = Math.max(0,trailing)
