@@ -1,4 +1,5 @@
 import { Fn, If, abs, cameraViewMatrix, dot, float, floor, fract, length, materialColor, materialRoughness, max, mix, normalView, positionWorld, property, sin, smoothstep, vec3, vec4 } from 'three/tsl'
+import { softly } from '../shading/dice.js'
 import { nearness } from '../shading/near.js'
 import { skyLight } from '../shading/sky.js'
 import { lit } from './kit.js'
@@ -10,11 +11,7 @@ const rockDice = Fn(([at]) => {
   p.addAssign(dot(p,p.yzx.add(33.33)))
   return fract(p.x.add(p.y).mul(p.z))
 },{at:'vec3',return:'float'})
-const rockGrain = Fn(([p]) => {
-  const i = floor(p).toVar(), f = fract(p).toVar(), at = (x, y, z) => rockDice(i.add(vec3(x,y,z)))
-  f.assign(f.mul(f).mul(vec3(3).sub(f.mul(2))))
-  return mix(mix(mix(at(0,0,0),at(1,0,0),f.x),mix(at(0,1,0),at(1,1,0),f.x),f.y),mix(mix(at(0,0,1),at(1,0,1),f.x),mix(at(0,1,1),at(1,1,1),f.x),f.y),f.z)
-},{p:'vec3',return:'float'})
+const rockGrain = softly(rockDice)
 
 /* `slots` is the sky, and for `eyes` what is near as well. */
 export function dampNodes(plain, slots, {dark = .7, gloss = .4, eyes = false} = {}) {

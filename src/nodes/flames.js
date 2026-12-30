@@ -1,4 +1,5 @@
 import { Fn, abs, attribute, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, length, mat2, max, min, mix, normalize, positionGeometry, pow, select, sin, smoothstep, sqrt, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { softly } from '../shading/dice.js'
 import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { bare } from './kit.js'
@@ -55,14 +56,7 @@ export function coalNodes(how) {
   const {ambient, direct, toSun} = skyLight(how.uniforms), time = live(how.uniforms.time,'float')
   const material = bare(how), at = varyingProperty('vec3','at'), face = varyingProperty('vec3','face'), heat = varyingProperty('vec2','heat')
   const dice = p => fract(sin(dot(p,vec3(127.1,311.7,74.7))).mul(43758.545))
-  const grain = Fn(([p]) => {
-    const i = floor(p).toVar(), f = fract(p).toVar()
-    f.assign(f.mul(f).mul(vec3(3).sub(f.mul(2))))
-    const low = vec4(dice(i),dice(i.add(vec3(1,0,0))),dice(i.add(vec3(0,1,0))),dice(i.add(vec3(1,1,0))))
-    const high = vec4(dice(i.add(vec3(0,0,1))),dice(i.add(vec3(1,0,1))),dice(i.add(vec3(0,1,1))),dice(i.add(vec3(1,1,1))))
-    const m = mix(low,high,f.z).toVar()
-    return mix(mix(m.x,m.y,f.x),mix(m.z,m.w,f.x),f.y)
-  },{p:'vec3',return:'float'})
+  const grain = softly(dice)
   material.vertexNode = Fn(() => {
     const place = attribute('place','vec4'), trait = attribute('trait','vec2'), bed = attribute('bed','vec3')
     const c = cos(trait.x.mul(6.28)).toVar(), s = sin(trait.x.mul(6.28)).toVar(), turn = mat2(vec2(c,s),vec2(s.negate(),c)), n = attribute('normal','vec3')

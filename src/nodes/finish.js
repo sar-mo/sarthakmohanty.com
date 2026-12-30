@@ -1,4 +1,5 @@
-import { Fn, If, abs, attribute, clamp, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, length, materialColor, materialRoughness, max, min, mix, normalize, property, select, smoothstep, step, varying, vec2, vec3, vec4, vertexColor } from 'three/tsl'
+import { Fn, If, abs, attribute, clamp, cross, dFdx, dFdy, dot, float, fract, fwidth, length, materialColor, materialRoughness, max, min, mix, normalize, property, select, smoothstep, step, varying, vec2, vec3, vec4, vertexColor } from 'three/tsl'
+import { softly } from '../shading/dice.js'
 import { live } from '../shading/read.js'
 import { lit } from './kit.js'
 
@@ -7,11 +8,7 @@ const hash = Fn(([at]) => {
   p.addAssign(dot(p,p.yxz.add(33.33)))
   return fract(p.x.add(p.y).mul(p.z))
 },{at:'vec3',return:'float'})
-const blotch = Fn(([p]) => {
-  const i = floor(p).toVar(), f = fract(p).toVar(), at = (x, y, z) => hash(i.add(vec3(x,y,z)))
-  f.assign(f.mul(f).mul(vec3(3).sub(f.mul(2))))
-  return mix(mix(mix(at(0,0,0),at(1,0,0),f.x),mix(at(0,1,0),at(1,1,0),f.x),f.y),mix(mix(at(0,0,1),at(1,0,1),f.x),mix(at(0,1,1),at(1,1,1),f.x),f.y),f.z)
-},{p:'vec3',return:'float'})
+const blotch = softly(hash)
 
 export function enamelNodes(plain, wetness) {
   const drench = live(wetness.drench,'float'), waded = live(wetness.waded,'float'), material = lit(plain)
