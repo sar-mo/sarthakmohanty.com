@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { diceOf } from '../random.js'
 import { height, cairn, pools, bank, run, reclaimed, sand, verge, glade, shade } from '../world/terrain.js'
-import { near } from './near.js'
+import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { before, join } from '../drawing/joined.js'
 import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
@@ -15,16 +15,26 @@ const facing = Math.atan2(3,9)
 const across = {x:Math.cos(facing), z:-Math.sin(facing)}, away = {x:Math.sin(facing), z:Math.cos(facing)}
 const wide = 2.8, long = 6.5
 
+// Dice of its own: every tuft has long stood where these fell.
+const thrower = seed => () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0)/4294967296
+
+/* The same tuft for many places. */
+export function sown(tuft) {
+  const shape = new THREE.InstancedBufferGeometry()
+  for (const [name,part] of Object.entries(tuft.attributes)) shape.setAttribute(name,part)
+  return shape.setIndex(tuft.index)
+}
+/* Those places: nine numbers for each, from `first` on in a list that many share. */
+export function placed(shape, list, first) {
+  for (const [name,size,at] of [['spot',4,0],['trait',4,4],['rank',1,8]]) shape.setAttribute(name,new THREE.InterleavedBufferAttribute(list,size,first+at))
+}
+
 /*
  * One tuft, drawn many times. The field is cut into beds so that only the
  * ones on screen are drawn, which pays for the extra density.
  */
 export function grass(scene, burn, sky, obstacles, trail, coarse) {
-  let seed = 721
-  function random() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
+  const random = thrower(721)
 
   // `joints` are how far up a blade bends, `slim` how narrow it is, and `loose` how far apart they stand.
   function tuft(blades, joints, slim, random, loose = 1) {
@@ -54,10 +64,9 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     for (const [name,wide] of [['position',3],['stem',4],['broad',3]]) geometry.setAttribute(name,new THREE.Float32BufferAttribute(shape[name],wide))
     return geometry.setIndex(shape.index)
   }
-  let again = seed
   const plain = tuft(blades,[0,.52,1],1,random)
   // The same blades for far off, where each is a pixel wide: straight, and a little broader for it.
-  const straight = tuft(blades,[0,1],1.3,() => (again = (Math.imul(again,1664525)+1013904223) >>> 0)/4294967296)
+  const straight = tuft(blades,[0,1],1.3,thrower(721))
   // For between those, right in front of him.
   const slender = tuft(15,[0,.3,.58,.82,1],.42,diceOf(88))
 
@@ -127,7 +136,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   const count = (full, share) => Math.ceil(full*Math.min(1,Math.min(uniforms.density.value,share)+.15))
   // All of them lie in one buffer, bed after bed and column after column, so that beds that
   // follow each other can be drawn in one go.
-  const all = new THREE.InstancedInterleavedBuffer(new Float32Array(tufts*9),9), of = (size, at, list = all) => new THREE.InterleavedBufferAttribute(list,size,at)
+  const all = new THREE.InstancedInterleavedBuffer(new Float32Array(tufts*9),9)
   let laid = 0
   plots.forEach(plot => {
     // Shuffled, so drawing only some of them thins the field evenly.
@@ -137,34 +146,20 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
         [list[a*4+k],list[b*4+k]] = [list[b*4+k],list[a*4+k]]
       }
     }
-    const geometry = new THREE.InstancedBufferGeometry()
-    for (const [name,list] of Object.entries(plain.attributes)) geometry.setAttribute(name,list)
-    geometry.setIndex(plain.index)
-    const amount = plot.spot.length/4
+    const shapes = [plain,slender,straight].map(sown), [geometry,between,distant] = shapes, amount = plot.spot.length/4
     plot.fill = () => {
       const from = plot.from = laid*9
       for (let i = 0; i < amount; i++) all.array.set([...plot.spot.slice(i*4,i*4+4),...plot.trait.slice(i*4,i*4+4),i/amount],from+i*9)
-      for (const shape of [geometry,between,distant]) for (const [name,size,at] of [['spot',4,0],['trait',4,4],['rank',1,8]]) shape.setAttribute(name,of(size,from+at))
+      for (const shape of shapes) placed(shape,all,from)
       laid += amount
     }
-    geometry.instanceCount = amount
     const u = (plot.column+.5)*wide, v = (plot.row+.5)*long
     const center = new THREE.Vector3(u*across.x+v*away.x,(plot.low+plot.high)/2,u*across.z+v*away.z)
-    const mesh = new THREE.Mesh(geometry,material)
-    geometry.boundingSphere = new THREE.Sphere(center,Math.hypot(wide/2,long/2,(plot.high-plot.low)/2)+4)
-    const between = new THREE.InstancedBufferGeometry()
-    for (const [name,list] of Object.entries(slender.attributes)) between.setAttribute(name,list)
-    between.setIndex(slender.index)
-    between.instanceCount = amount
-    between.boundingSphere = geometry.boundingSphere
-    const thicket = new THREE.Mesh(between,fine)
+    const bounds = new THREE.Sphere(center,Math.hypot(wide/2,long/2,(plot.high-plot.low)/2)+4)
+    for (const shape of shapes) Object.assign(shape,{instanceCount:amount,boundingSphere:bounds})
+    const mesh = new THREE.Mesh(geometry,material), thicket = new THREE.Mesh(between,fine)
     thicket.matrixAutoUpdate = thicket.visible = false
     inside.brings(scene,thicket)
-    const distant = new THREE.InstancedBufferGeometry()
-    for (const [name,list] of Object.entries(straight.attributes)) distant.setAttribute(name,list)
-    distant.setIndex(straight.index)
-    distant.instanceCount = amount
-    distant.boundingSphere = geometry.boundingSphere
     fields.push({plot,mesh,thicket,geometry,distant,full:amount,center,rise:(plot.high-plot.low)/2,size:plot.size})
     // It never moves, so its place is not worked out again every frame.
     mesh.matrixAutoUpdate = false
@@ -185,12 +180,10 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     }
     let end = 0
     return [...sets.values()].filter(beds => beds.length > 1).map(beds => {
-      const geometry = new THREE.InstancedBufferGeometry(), first = end, bounds = geometry.boundingSphere = new THREE.Sphere()
+      const geometry = sown(straight), first = end, bounds = geometry.boundingSphere = new THREE.Sphere()
       const order = beds.flatMap(({plot,full}) => Array.from({length:full},(_,i) => ({at:plot.from+i*9,rank:i/full}))).sort((a,b) => a.rank-b.rank)
       for (const {at} of order) { list.array.set(all.array.subarray(at,at+9),end); end += 9 }
-      for (const [name,part] of Object.entries(straight.attributes)) geometry.setAttribute(name,part)
-      geometry.setIndex(straight.index)
-      for (const [name,size,at] of [['spot',4,0],['trait',4,4],['rank',1,8]]) geometry.setAttribute(name,of(size,first+at,list))
+      placed(geometry,list,first)
       for (const bed of beds) bounds.union(bed.geometry.boundingSphere)
       const mesh = new THREE.Mesh(geometry,material)
       mesh.matrixAutoUpdate = false
@@ -231,10 +224,9 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     from.setFromMatrixPosition(camera.matrixWorld)
     // three looks at each of them once more by its round bounds. That has to be known before any
     // are joined, or the first of a row could take the others with it.
+    const lean = 1.8+1.7*uniforms.gust.value.w+2.2*Math.exp(-2.6*uniforms.blastAge.value)
     if (!camera.isPerspectiveCamera) {
       camera.matrixWorld.extractBasis(right,up,ahead)
-      const {gust,blastAge} = uniforms
-      const lean = 1.8+1.7*gust.value.w+2.2*Math.exp(-2.6*blastAge.value)
       frame(horizontal,camera.left,camera.right,camera.zoom,lean)
       frame(vertical,camera.bottom,camera.top,camera.zoom,lean)
       uniforms.sparse.value = 0
@@ -257,11 +249,11 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       const w = Math.abs(x*across.x+z*across.z), l = Math.abs(x*away.x+z*away.z)
       rooms[i] = (wide/2+.25)*w+(long/2+.25)*l
       slopes[i] = Math.abs(y)
-      leans[i] = (1.8+1.7*uniforms.gust.value.w+2.2*Math.exp(-2.6*uniforms.blastAge.value))*(w+l)+2.4*Math.max(0,y)
+      leans[i] = lean*(w+l)+2.4*Math.max(0,y)
     }
     // Fewer and fewer of them the further away.
     const share = off => THREE.MathUtils.lerp(1,sparse,THREE.MathUtils.smoothstep(off,9,34))
-    const eye = near.lensAt.value, eyed = near.lensTo.value.z > .5
+    const eye = near.lensAt.value, eyed = nearing.on
     for (const field of fields) {
       const {mesh,thicket,geometry,distant,full,center} = field
       const dx = center.x-from.x, dz = center.z-from.z
@@ -288,7 +280,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     join(fields,camera)
   })
   return {
-    tufts, tuft, material, density:uniforms.density,
+    tuft, material, density:uniforms.density,
     thin(share) {
       if (share === uniforms.density.value) return
       uniforms.density.value = share

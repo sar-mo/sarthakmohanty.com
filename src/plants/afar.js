@@ -5,6 +5,7 @@ import { joined } from '../drawing/joined.js'
 import { rows } from '../drawing/rows.js'
 import { offshore, bank, sand, verge } from '../world/terrain.js'
 import { cobble } from './boulders.js'
+import { placed, sown } from './grass.js'
 
 /*
  * What grows on the land past the edge, where nobody can go: the meadow, getting thinner until the
@@ -160,10 +161,8 @@ export function afar(land, lie, lawn, coarse) {
     const list = new THREE.InstancedInterleavedBuffer(new Float32Array(picked.flat(2)),9)
     let laid = 0
     return picked.filter(bed => bed.length).map(bed => {
-      const shape = new THREE.InstancedBufferGeometry(), box = new THREE.Box3()
-      for (const [name,part] of Object.entries(tuft.attributes)) shape.setAttribute(name,part)
-      shape.setIndex(tuft.index)
-      for (const [name,size,at] of [['spot',4,0],['trait',4,4],['rank',1,8]]) shape.setAttribute(name,new THREE.InterleavedBufferAttribute(list,size,laid+at))
+      const shape = sown(tuft), box = new THREE.Box3()
+      placed(shape,list,laid)
       laid += bed.length*9
       for (const [x,y,z] of bed) box.expandByPoint(p.set(x,y,z))
       box.getBoundingSphere(shape.boundingSphere = new THREE.Sphere()).radius += 1.5
