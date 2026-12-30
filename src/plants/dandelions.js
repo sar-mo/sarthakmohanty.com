@@ -54,13 +54,13 @@ function planted(amount) {
  * A clearing with dandelions of every age. The graphics card works out where
  * each seed is from the moment its head was blown, so a puff of them costs little.
  */
-export function dandelions(scene, burn, sky, scale, coarse, random = Math.random) {
-  const between = (a,b) => a+random()*(b-a)
+export function dandelions(scene, burn, sky, scale, coarse, gusts) {
+  const between = (a,b) => a+Math.random()*(b-a)
   const heads = planted(coarse ? 68 : 84)
   const clocks = heads.filter(head => head.stage === clock)
   // They come back one after another, not all in the same moment.
   for (const head of heads) head.pace = .85+.45*head.luck
-  for (const head of clocks) if (!head.worn && random() < .1) head.blown = -between(4,46)
+  for (const head of clocks) if (!head.worn && Math.random() < .1) head.blown = -between(4,46)
   const count = heads.length
 
   const uniforms = {...burn.uniforms,...sky,...near,scale,time:{value:0},feet:{value:[0,1,2,3].map(() => new THREE.Vector2(99,99))}}
@@ -101,7 +101,7 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
       const angle = k*2.39996+head.luck*9
       const flat = Math.sqrt(1-y*y)
       seedRoot.set([head.x,head.y,head.z,head.length],n*4)
-      spoke.set([Math.cos(angle)*flat*head.size,y*head.size,Math.sin(angle)*flat*head.size,random()],n*4)
+      spoke.set([Math.cos(angle)*flat*head.size,y*head.size,Math.sin(angle)*flat*head.size,Math.random()],n*4)
       lucky[n] = head.luck
       blown.setXYZW(n,-200,0,0,-99)
     }
@@ -125,14 +125,14 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
   discPoints.renderOrder = 1
   seedPoints.renderOrder = 2
 
-  const gale = {x:0, z:0, at:() => 0}
   const ripe = head => uniforms.time.value-head.blown > (stages.ripe+2)*head.pace
   function release(head, x, z) {
     const now = uniforms.time.value
     api.released?.(head)
     head.blown = loose = now
     blownHeads.setX(heads.indexOf(head),now)
-    let px = gale.x*gale.at(head)*.8, pz = gale.z*gale.at(head)*.8
+    const {x:east, z:south} = gusts.direction, squall = gusts.at(head)*.8
+    let px = east*squall, pz = south*squall
     for (const foot of uniforms.feet.value) {
       const dx = head.x-foot.x, dz = head.z-foot.y, d = Math.max(.05,Math.hypot(dx,dz))
       const push = 1.1*(1-THREE.MathUtils.smoothstep(d,.14,.48))/d
@@ -160,7 +160,6 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
   }
 
   const api = {
-    heads,
     /* How much of the clearing is ready to be run through. */
     get ripeness() { return clocks.filter(ripe).length/clocks.length },
     /* Blow on whatever is within reach. */
@@ -178,12 +177,9 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
         release(head,way.x-way.z*push,way.z+way.x*push)
       }
     },
-    update(dt, time, feet, velocity, gusts) {
+    update(dt, time, feet, velocity) {
       uniforms.time.value = time
       seedPoints.visible = time-loose < flying+dt
-      gale.x = gusts.direction.x
-      gale.z = gusts.direction.z
-      gale.at = gusts.blowing ? gusts.at : () => 0
       feet.forEach((foot,i) => uniforms.feet.value[i].set(foot.x,foot.z))
       const speed = Math.hypot(velocity.x,velocity.z)
       // At a run the air he pushes along reaches further than his feet.
@@ -194,17 +190,17 @@ export function dandelions(scene, burn, sky, scale, coarse, random = Math.random
           const x = head.x-foot.x, z = head.z-foot.z, away = Math.hypot(x,z)
           if (away < d) { d = away; dx = x; dz = z }
         }
-        const squall = gusts.blowing ? gusts.at(head) : 0
+        const squall = gusts.at(head)
         // Walking softly loses a few; running loses nearly all.
         const chance = d < reach ? .4*speed+Math.max(0,speed-1.6)*7 : 0
         // A gust strips each one as its front goes through; a few hang on.
         const gone = head.luck < .95 && squall > .3+.4*head.luck
         if (!(chance || gone) || !ripe(head)) {
           // Now and then one goes by itself.
-          if (random() < dt*.00035 && ripe(head)) release(head,.3,-.1)
+          if (Math.random() < dt*.00035 && ripe(head)) release(head,.3,-.1)
           continue
         }
-        if (gone || random() < dt*chance) {
+        if (gone || Math.random() < dt*chance) {
           const out = 1.1/Math.max(.3,d)
           release(head,dx*out+velocity.x*.35+gusts.direction.x*squall*8,dz*out+velocity.z*.35+gusts.direction.z*squall*8)
         }
