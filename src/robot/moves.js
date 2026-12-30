@@ -11,12 +11,21 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   let steering = 0
   const free = (point, margin = 0) => roams(point) &&
     obstacles.every(rock => rock === intent.past || rock.gap(point.x,point.z) > hull+margin) && !tree?.covers(point,.9)
-  // Nothing tall between this spot and the camera.
-  const visible = point => obstacles.every(({center,radius}) => {
-    const along = (center.x-point.x)*view.x + (center.z-point.z)*view.z
-    const across = (center.x-point.x)*view.z - (center.z-point.z)*view.x
-    return along < 0 || along > 3.2 || Math.abs(across) > radius+.36
-  }) && !shaded(point)
+  // Whether most of him would show from the camera, looking past whatever is in between on a line
+  // from the middle of him and from either side. A post does not hide him, and a low rock does not.
+  const visible = point => {
+    const far = Math.hypot(view.x,view.z), x = view.x/far, z = view.z/far, waist = height(point.x,point.z)+1
+    const hides = (thing, side) => {
+      const {center, radius, crest = Infinity} = thing, dx = center.x-point.x, dz = center.z-point.z
+      const along = dx*x+dz*z
+      if (thing.open || along+radius < 0 || Math.abs(dx*z-dz*x-side) > radius) return false
+      for (let s = Math.max(.2,along-radius); s < Math.min(9,along+radius); s += .15) {
+        if (waist+s*view.y/far < crest && thing.gap(point.x+x*s+z*side,point.z+z*s-x*side) < 0) return true
+      }
+      return false
+    }
+    return [-.4,0,.4].filter(side => obstacles.some(thing => hides(thing,side))).length < 2 && !shaded(point)
+  }
   // The hibiscus is wider than the part of it he can bump into.
   const shaded = point => {
     const bush = now.wild?.hibiscus
