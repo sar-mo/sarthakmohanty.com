@@ -3,7 +3,7 @@ import { Fn, If, Loop, abs, add, all, atan, clamp, cos, dot, exp, float, floor, 
 import { burning } from '../shading/burn.js'
 import { froth as foamOf } from '../shading/froth.js'
 import { graining } from '../shading/grain.js'
-import { bankAt, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt, offshore } from '../shading/land.js'
+import { bankAt, edge as reach, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt, offshore } from '../shading/land.js'
 import { inStrip, onStrip, running, worn } from '../shading/marks.js'
 import { nearness } from '../shading/near.js'
 import { puddling } from '../shading/puddle.js'
@@ -36,7 +36,7 @@ export function soilMaterial(options, slots, eyes) {
     const turf = vec4(0).toVar()
     const bed = vec4(0).toVar()
     If(all(lessThan(abs(p),vec2(55.8))),() => {
-      const at = p.div(112).add(.5).toVar()
+      const at = p.div(reach*2).add(.5).toVar()
       turf.assign(see(turfMap,at))
       bed.assign(see(bedMap,at))
     }).Else(() => {

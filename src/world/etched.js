@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { NodeMaterial } from 'three/webgpu'
 import { Fn, dot, floor, fract, min, positionGeometry, sin, step, vec2, vec4 } from 'three/tsl'
-import { bankAt, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt } from '../shading/land.js'
+import { bankAt, edge, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt } from '../shading/land.js'
 import { pixel } from '../shading/read.js'
 
 /*
@@ -9,7 +9,7 @@ import { pixel } from '../shading/read.js'
  * pixel of it in every picture. So the graphics card does that once, at the start, and draws it
  * into textures. The noise that roughens it is drawn once too.
  */
-const reach = 56, cells = 1024, grains = 256
+const cells = 1024, grains = 256
 export function etch(renderer) {
   const flat = new THREE.OrthographicCamera(-1,1,1,-1,0,1), before = renderer.getRenderTarget()
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2))
@@ -23,7 +23,7 @@ export function etch(renderer) {
     material.dispose()
     return page.texture
   }
-  const lie = () => pixel.div(cells).sub(.5).mul(reach*2).toVar()
+  const lie = () => pixel.div(cells).sub(.5).mul(edge*2).toVar()
   // The verge, what has grown back, what is dug, and the shade of the oak. Then how sandy it is,
   // how far from the stream, and how far from a puddle.
   const turf = draw(cells,{},Fn(() => { const p = lie(); return vec4(vergeAt(p),reclaimedAt(p),tilledAt(p),shadeOf(p)) })())

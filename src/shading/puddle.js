@@ -1,4 +1,5 @@
 import { Fn, exp, float, floor, fract, mix, mul, select, smoothstep, step, sub, vec2, vec4 } from 'three/tsl'
+import { burnt } from '../world/burn.js'
 import { risen } from '../world/terrain.js'
 import { burning } from './burn.js'
 import { graining } from './grain.js'
@@ -21,7 +22,7 @@ export const puddling = slots => {
   },{p:'vec2',return:'vec4'})
   // The map is coarse, so blend its four nearest cells.
   const smoothSoot = Fn(([p]) => {
-    const c = float(.11722488).toVar()
+    const c = float(burnt.size/burnt.cells).toVar()
     const g = p.div(c).sub(.5).toVar()
     const f = fract(g).toVar()
     const a = floor(g).add(.5).mul(c).toVar()
