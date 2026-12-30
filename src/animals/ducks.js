@@ -267,7 +267,7 @@ export function ducks(world) {
     seed:Math.random()*9, afloat:0, soaked:0, drop:0, odo:0, paddle:Math.random()*6, tilt:0, on:null, slope:0, lean:0, mode:'near', wait:0, rush:0
   })
   const mother = bird(false)
-  Object.assign(mother,{hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,away:false,last:'',lured:-99,pause:0,gap:gaps[1],lane:-.8})
+  Object.assign(mother,{hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,last:'',lured:-99,pause:0,gap:gaps[1],lane:-.8})
   const brood = natures.map((nature,i) => Object.assign(bird(true),nature,{i,s:0,space:.27,hush:0,tired:Math.random()*.5,thing:null,rides:between(120,400)}))
   const late = brood.at(-1), family = [mother,...brood]
 
@@ -592,7 +592,18 @@ export function ducks(world) {
   }
 
   // ---- her ----
-  const plan = (...steps) => { mother.queue = steps; mother.step = null }
+  // What she is doing goes on until the next thing begins, or the little ones would be up in between.
+  const over = () => { if (mother.step) mother.step.over = true }
+  const plan = (...steps) => { mother.queue = steps; over() }
+  Object.defineProperties(mother,{
+    /* With all of them under her. */
+    brooding:{get:() => mother.mood === 'calm' && Boolean(mother.step?.brood)},
+    /* On her way somewhere, so that they had better come. */
+    away:{get() {
+      const {mood, step, at} = mother
+      return mood === 'lead' || mood === 'home' || mood === 'calm' && Boolean(step) && !step.act && Math.hypot(step.x-at.x,step.z-at.z) > .9
+    }}
+  })
   const goTo = ({x,z}, speed = .42, doing) => ({x,z,speed,doing})
   const doIt = (name, from, to = from) => ({act:name,left:between(from,to)})
   function forage(n) {
@@ -692,14 +703,13 @@ export function ducks(world) {
 
   function carryOn(dt) {
     let s = mother.step
-    if (!s) {
+    if (!s || s.over) {
       s = mother.queue.shift()
       while (s && clock < guest && (!s.act || s.brood)) s = mother.queue.shift()
-      mother.step = s ??= null
-      if (!s) { mother.brooding = false; return choose() }
+      if (!s) return choose()
+      mother.step = s
       s.age = 0
       if (s.act) { act(mother,s.act,s.left); stop(mother,['preen','flap','rest','shake','upend','dabble','drink'].includes(s.act) ? sideOn() : null) } else act(mother,'idle',9)
-      mother.brooding = Boolean(s.brood)
       if (s.act === 'flap') copy('flap',1.2,.5)
       if (s.act === 'drink') copy('drink',3.2,.95)
     }
@@ -707,11 +717,10 @@ export function ducks(world) {
     if (s.act) {
       if (s.count) watch(mother,brood[Math.floor(s.age*1.1)%brood.length].at,.2)
       if (s.act === 'flap' && mother.afloat > .5 && s.age > .4 && s.age < 1.1 && Math.random() < dt*20) { spray(mother,2,.7,1); ripple(mother,.16,1) }
-      if (s.age > s.left) mother.step = null
+      if (s.age > s.left) over()
       return
     }
     const d = Math.hypot(s.x-mother.at.x,s.z-mother.at.z)
-    mother.away = d > .9
     // Someone is missing: stop, turn and look, and give it a while.
     if (mother.pause > 0) {
       mother.pause -= dt
@@ -726,7 +735,7 @@ export function ducks(world) {
     const to = route(mother,s.x,s.z,mother.lane)
     // The narrow part lies behind tall grass, where there is nothing to stop for.
     go(mother,to.x,to.z,s.speed*(land() ? .8 : mother.at.x > -8 && mother.at.x < -2.2 ? 1.6 : 1))
-    if (d < .14 || s.age > 60) { mother.step = null; mother.away = false; stop(mother) }
+    if (d < .14 || s.age > 60) { over(); stop(mother) }
   }
   // Whatever she does, some of them have to try too.
   function copy(name, left, chance) { for (const b of brood) if (b.mode === 'near' && Math.random() < chance) { b.mimic = name; b.mimicFor = left; b.wait = between(.2,1.6) } }
@@ -754,7 +763,6 @@ export function ducks(world) {
     })
     // Wherever she was going, she gets there before she looks round.
     mother.bound = mother.step && !mother.step.act ? {x:mother.step.x,z:mother.step.z} : null
-    mother.queue = []; mother.step = null; mother.brooding = mother.away = false
     mood('blind')
     return true
   }
@@ -813,7 +821,11 @@ export function ducks(world) {
 
   // ---- danger ----
   const danger = {x:0,z:0}, haven = {x:-11,z:lane(-11,0)}
-  function mood(name) { mother.mood = name; mother.moodFor = 0; mother.pause = 0 }
+  // Whatever belongs to the one is gone with it, and so is what she was in the middle of.
+  function mood(name) {
+    Object.assign(mother,{mood:name,moodFor:0,pause:0,ease:0,called:false})
+    if (name !== 'calm') { mother.queue = []; mother.step = null }
+  }
   function refuge() {
     let most = -99
     for (let x = -16.5; x < 3.6; x += .8) {
@@ -858,10 +870,7 @@ export function ducks(world) {
     if (mother.mood === 'rush' && mother.moodFor < 1.2) return
     troop.on = false
     mood('rush')
-    // Whatever she was in the middle of has to be begun again.
-    mother.called = false; mother.ease = 0
     scares.push({x:mother.at.x,z:mother.at.z,when:clock}); if (scares.length > 5) scares.shift()
-    mother.queue = []; mother.step = null; mother.brooding = false; mother.away = false
     refuge(); scatter(danger)
     mother.rush = 1; mother.rushFor = between(1.3,2.1); act(mother,'idle',9)
     life.startle(mother.at,4,mother.life,.45)
@@ -889,7 +898,7 @@ export function ducks(world) {
     if (mother.mood === 'calm' && near < keepOff) {
       danger.x = robot.at.x; danger.z = robot.at.z
       if (pace > 1.5 && near < bolt) flee()
-      else { mood('alarm'); mother.alarmFor = between(.7,1.3); mother.queue = []; mother.step = null }
+      else { mood('alarm'); mother.alarmFor = between(.7,1.3) }
     } else if (mother.mood !== 'calm' && mother.mood !== 'rush') {
       danger.x = robot.at.x; danger.z = robot.at.z
       if (pace > 1.8 && near < bolt-.4 && mother.moodFor > (pace > 4 ? .15 : .5)) flee()
@@ -905,7 +914,7 @@ export function ducks(world) {
     if (clock < foeIn) return
     for (const b of brood) {
       foe = life.near(b.at,1.7,foes)
-      if (foe && (foe.at.y ?? 0) < b.at.y+1.2) { mood('chase'); mother.queue = []; mother.step = null; foeIn = clock+45; return }
+      if (foe && (foe.at.y ?? 0) < b.at.y+1.2) { mood('chase'); foeIn = clock+45; return }
     }
     foe = null
     const guest = life.near(mother.at,1.5,['rabbit','bird'])
@@ -930,7 +939,7 @@ export function ducks(world) {
     switch (mother.mood) {
       case 'alarm':
         stop(mother)
-        if (mother.act !== 'alarm') { act(mother,'alarm',9); mother.brooding = mother.away = false; for (const b of brood) if (b.mode !== 'ride') { b.hush = between(.4,1); act(b,'alarm',2) } }
+        if (mother.act !== 'alarm') { act(mother,'alarm',9); for (const b of brood) if (b.mode !== 'ride') { b.hush = between(.4,1); act(b,'alarm',2) } }
         watch(mother,danger,.2)
         if (t < mother.alarmFor) return
         if (mother.safe) { mood('calm'); act(mother,'idle',1); return }
@@ -948,10 +957,9 @@ export function ducks(world) {
         const gathered = brood.every(b => flat(b.at,at) < 1.3), to = gathered || t > 5 ? route(mother,haven.x,haven.z) : route(mother,x,z)
         if (mother.act !== 'idle' && t > .8) act(mother,'idle',9)
         go(mother,to.x,to.z,near < 1.6 ? .8 : .55)
-        mother.away = true
         watch(mother,danger,.2)
-        if (mother.safe) mother.ease = (mother.ease ?? 0)+dt; else mother.ease = 0
-        if (mother.ease > 2 || t > 30) { mood('calm'); mother.away = false; plan(doIt('idle',1,2),doIt('wag',.8)) }
+        mother.ease = mother.safe ? mother.ease+dt : 0
+        if (mother.ease > 2 || t > 30) { mood('calm'); plan(doIt('idle',1,2),doIt('wag',.8)) }
         return
       }
       case 'lure': {
@@ -982,7 +990,7 @@ export function ducks(world) {
         stop(mother,t > .5 ? toward(mother,late.at.x,late.at.z) : null)
         watch(mother,brood[Math.floor(t*1.4)%brood.length].at,.2)
         if (t > 1.1 && !mother.called) { calling(); mother.called = true }
-        if (t > 2 && brood.every(b => flat(b.at,at) < .9) || t > 14) { mother.called = false; mood('calm'); plan(doIt('idle',1,2),doIt('flap',1.5),doIt('wag',.8),doIt('preen',2,5)) }
+        if (t > 2 && brood.every(b => flat(b.at,at) < .9) || t > 14) { mood('calm'); plan(doIt('idle',1,2),doIt('flap',1.5),doIt('wag',.8),doIt('preen',2,5)) }
         return
       case 'chase':
         if (!foe || t > 5 || flat(foe.at,at) > 3.2) { mood('calm'); act(mother,'idle',1); plan(doIt('alarm',.8,1.4),doIt('shake',.9),doIt('wag',.8)); return }
@@ -1021,7 +1029,6 @@ export function ducks(world) {
           troop.phase = 'home'
           mood('home')
           act(mother,'idle',9)
-          mother.away = true
           haven.x = clamp(at.x,-13,2.2); haven.z = lane(haven.x,0)
           brood.forEach(b => { b.mode = 'line'; rejoin(b); b.rush = 0; b.strayIn = clock+40; act(b,'idle',9); b.hush = b === late ? 2.6 : .15+.2*b.i; if (b === late) { act(b,'peer',9); stop(b,toward(b,robot.at.x,robot.at.z)) } })
         }
@@ -1030,7 +1037,7 @@ export function ducks(world) {
         const d = Math.hypot(haven.x-at.x,haven.z-at.z)
         go(mother,haven.x,haven.z,.62)
         for (const b of brood) if (b.mode === 'line' && b.s < laid-140) rejoin(b)
-        if (d < .3 || t > 16) { troop.on = false; mood('calm'); mother.away = false; plan(doIt('idle',1),doIt('flap',1.4),doIt('wag',.8),doIt('preen',2,4)) }
+        if (d < .3 || t > 16) { troop.on = false; mood('calm'); plan(doIt('idle',1),doIt('flap',1.4),doIt('wag',.8),doIt('preen',2,4)) }
         return
       }
       default: carryOn(dt)
