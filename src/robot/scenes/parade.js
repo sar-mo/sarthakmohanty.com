@@ -83,7 +83,7 @@ export function parade({around, blink, body, during, either, free, intent, jolt,
         intent.neck = .1
         intent.eye = 1.5
         yield* act(rest(.35))
-        now.wild.world?.say?.tiny?.('beg',troop.middle,1)
+        now.wild.say.tiny('beg',troop.middle,1)
         intent.gaze = them
         intent.height = .04
         blink()
