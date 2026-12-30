@@ -336,9 +336,11 @@ export function spider(world) {
   // What it needs: food, and to be left alone. Both change slowly.
   const mood = {hunger:between(.3,.7), nerves:.2}
   let facing = -Math.PI/2, wantFacing = facing, speed = 0, tuck = 0, dip = 0, calm = 0, resting = between(8,20), looking = between(1.5,3), renewal = between(150,330)
-  let state = 'hub', resume = false, pause = 0, jobs = [], done = 0, trailing = -1, out = 0, threat = 0, spared = 0, ripping = 0, gusted = false
+  let state = 'hub', pause = 0, jobs = [], done = 0, trailing = -1, out = 0, threat = 0, spared = 0, ripping = 0, gusted = false
   const lift = new THREE.Vector3(), spin = new THREE.Vector3(), pluck = {leg:null,t:1}
   const setOff = next => { state = next; speed = 0 }
+  // Back to the web it was making, if it was making one.
+  const onward = () => setOff(done < jobs.length ? 'spin' : 'home')
   // The spoke closest to a place, for feet to find.
   function footing(u, v, target) {
     const dx = u-heart[0], dy = v-heart[1], far = Math.hypot(dx,dy)
@@ -615,7 +617,6 @@ export function spider(world) {
     if (state === 'nook' || state === 'flee' || state === 'drop') return
     mood.nerves = Math.min(1,mood.nerves+.18)
     if (guest.phase === 'carried' || guest.phase === 'eaten') letFall()
-    if (state === 'spin') resume = true
     trailing = -1
     const atHub = Math.hypot(place[0]-heart[0],place[1]-heart[1]) < .1
     setOff(sudden && atHub && live[hub] && Math.random() < .6 ? 'drop' : 'flee')
@@ -662,7 +663,7 @@ export function spider(world) {
         return
       }
       tuck = Math.max(0,tuck-dt*2)
-      if (!live[hub] || walk(dt,heart[0],heart[1],.16+.1*Math.max(0,Math.sin(time*5)))) { trailing = -1; setOff(resume ? 'spin' : 'home'); resume = false }
+      if (!live[hub] || walk(dt,heart[0],heart[1],.16+.1*Math.max(0,Math.sin(time*5)))) { trailing = -1; onward() }
       return
     }
     out += (0-out)*(1-Math.exp(-6*dt))
@@ -670,8 +671,7 @@ export function spider(world) {
       tuck += ((Math.hypot(place[0]-nook[0],place[1]-nook[1]) < .12 ? 1 : 0)-tuck)*(1-Math.exp(-6*dt))
       if (state === 'flee') { if (walk(dt,...nook,1.25)) { setOff('nook'); wantFacing = -Math.PI/2+.5 }; return }
       if (threat > 0 || (calm -= dt) > 0) return
-      setOff(resume ? 'spin' : 'home')
-      resume = false
+      onward()
       return
     }
     tuck += (0-tuck)*(1-Math.exp(-4*dt))
