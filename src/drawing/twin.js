@@ -28,6 +28,8 @@ export function twin(renderer, scene, coarse) {
   // and `ownPart` which piece of that frame is being drawn: a photograph is not all of it.
   const shown = {ownMap:{value:small.texture}, ownScreen:{value:new THREE.Matrix4()}, ownLevel:{value:-99}, ownHere:{value:0}, aroundMap:{value:around.texture}, aroundScreen:{value:new THREE.Matrix4()}, ownPart:{value:new THREE.Vector4(0,0,1,1)}}
   let him = null, face = null, neck = null, glow = null, things = null
+  // The animals and the taller plants come later than he does.
+  scene.addEventListener('childadded',() => { things = null })
   // The water he is in: how high it stands, and how much there is to see in it. `through` is who
   // looks, and `cold` until they have seen the first of it.
   let level = null, here = 0, then = 0, through = null, cold = true, round = 0, found = null, stale = true
