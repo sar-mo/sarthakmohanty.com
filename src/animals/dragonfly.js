@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { nearing } from '../plants/near.js'
 import { depthAt, height, pond, surface } from '../world/terrain.js'
+import { picture } from '../drawing/picture.js'
 import { dragonflyShapes } from './tinyshapes.js'
 
 const {clamp, lerp} = THREE.MathUtils
@@ -134,7 +135,7 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     update(dt, time) {
       for (const fly of all) {
         const {root} = fly
-        root.visible = flat(robot.at,fly.at) < Math.max(17,life.now.far)
+        root.visible = picture.sees(fly.at)
         if (!root.visible) continue
         if (fly.state === 'perch') perched(fly,dt,time)
         else flying(fly,dt,time)

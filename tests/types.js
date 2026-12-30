@@ -10,7 +10,7 @@ import { readFileSync, readdirSync } from 'node:fs'
  */
 const certain = [
   'TS1', // Does not read as JavaScript at all.
-  'TS2300','TS2304','TS2305','TS2307','TS2448','TS2451','TS2454','TS2459','TS2552','TS2588','TS2614','TS2724'
+  'TS2300','TS2304','TS2305','TS2307','TS2395','TS2448','TS2451','TS2454','TS2459','TS2552','TS2588','TS2614','TS2724'
 ]
 const plain = /does not exist on type '(number|string|boolean|void|\(.*\) => .*)'/
 const {stdout, error} = spawnSync('tsc',['--pretty','false'],{encoding:'utf8'})

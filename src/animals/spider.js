@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from '../world/terrain.js'
+import { picture } from '../drawing/picture.js'
 import { webSpan } from '../plants/plot.js'
 import { silkNodes } from '../nodes/spider.js'
 
@@ -873,7 +874,7 @@ export function spider(world) {
   let near = true, thought = 0
   function draw(dt, time) {
     clock.value = time
-    if (sparks) grain.value = (life.now.far ? Math.max(.5,robot.at.distanceTo(middle)) : 1)/sparks.scale.value
+    if (sparks) grain.value = picture.grain(middle)
     const f = from.array, t = to.array, w = trait.array
     put(tail,spin.x,spin.y,spin.z)
     A[drawn] = Math.max(0,trailing)
@@ -906,7 +907,7 @@ export function spider(world) {
     get doing() { return state },
     get step() { return done+'/'+jobs.length },
     update(dt, time) {
-      near = Math.hypot(robot.at.x-middle.x,robot.at.z-middle.z) < Math.max(15,life.now.far)
+      near = picture.sees(middle)
       net.visible = she.root.visible = near
       if ((thought += dt) > (near ? .1 : .5)) {
         think(thought)

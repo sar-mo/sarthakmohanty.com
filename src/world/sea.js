@@ -5,6 +5,7 @@ import { ocean } from './ocean.js'
 import { surge } from './surge.js'
 import { foam } from './foam.js'
 import { inside } from '../drawing/inside.js'
+import { picture } from '../drawing/picture.js'
 import { above } from './burn.js'
 import { pressed, splashing } from './splash.js'
 import { rows } from '../drawing/rows.js'
@@ -13,6 +14,8 @@ import { strand } from './strand.js'
 
 // The strip of beach that remembers things: from far up the sand to the edge of
 // the world, along the whole coast. Measured across from the usual waterline.
+// All of it, from the grass out.
+const everywhere = new THREE.Box3(new THREE.Vector3(-600,-2,-600),new THREE.Vector3(-8,3,600))
 const strip = {from:-10.4, to:18, along:48}
 const most = 8
 const clamp = THREE.MathUtils.clamp
@@ -158,8 +161,8 @@ export function sea(scene, sky, shore, sparks, coarse) {
 
   return {
     uniforms,
-    // Running even when nobody is close enough to the water to see it.
-    always:false,
+    /* Whether any of it is in the picture. */
+    get seen() { return picture.meets(everywhere) },
     /* Whether anybody can see all the way out. */
     far:false,
     get time() { return time },
@@ -204,7 +207,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     roll() { swell.update(time) },
 
     update(dt, player, yaw) {
-      const near = this.always || player.x < -4
+      const near = player.x < -4 || this.seen
       meshes.visible = near
       outer.visible = this.far
       if (!near) return

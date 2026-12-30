@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { bank, flood, height, shoreline, surface, tide, waterline } from '../world/terrain.js'
+import { picture } from '../drawing/picture.js'
 import { wash } from '../world/shore.js'
 import { gull, tall } from './gull.js'
 import { between, ease, foothold, pick, tread, turned } from './shellwork.js'
@@ -13,18 +14,13 @@ const heads = {
 }
 
 export function gulls(world, beach) {
-  const {zoo, life, sea, robot, coarse, wind, camera, sparks} = world, {shell, things, free, gulls:list} = beach
+  const {zoo, life, sea, robot, coarse, wind, sparks} = world, {shell, things, free, gulls:list} = beach
   const perches = world.buried?.perches ?? []
   // The breeze comes in off the sea, and everybody faces it.
   const down = wind?.direction ?? new THREE.Vector3(.94,0,-.34), into = Math.atan2(-down.x,-down.z)
   const water = (x, z) => sea?.water(x,z) ?? 0, top = (x, z) => height(x,z)+water(x,z)
-  const right = new THREE.Vector3(), above = new THREE.Vector3(), rel = new THREE.Vector3(), crown = new THREE.Vector3()
+  const crown = new THREE.Vector3()
   const spray = new THREE.Color('#dfe9e6')
-  const inView = (p, more) => {
-    right.setFromMatrixColumn(camera.matrixWorld,0); above.setFromMatrixColumn(camera.matrixWorld,1)
-    rel.subVectors(p,robot.at)
-    return Math.abs(rel.dot(right)) < camera.right+more && Math.abs(rel.dot(above)-.8) < camera.top+more
-  }
   const watched = () => robot.at.x < -7
   const along = reach => clamp((watched() ? robot.at.z : 2)+between(-reach,reach),-19,21)
   const crowd = (x, z, room) => list.some(g => g.here && away(g.at,x,z) < room)
@@ -187,7 +183,7 @@ export function gulls(world, beach) {
       me.doing = 'skim'
       const way = at.z > (watched() ? robot.at.z : 0) ? -1 : 1
       cruise = 4.6
-      for (let t = 0; t < 9 && !shy && Math.abs(at.z) < 24 && (t < 3 || inView(at,2)); t += dt) {
+      for (let t = 0; t < 9 && !shy && Math.abs(at.z) < 24 && (t < 3 || picture.sees(at)); t += dt) {
         const z = at.z+way*3
         steer(waterline(z)-2.9-.7*Math.sin(clock*.7),tide+flood.value+.75+.25*Math.sin(clock*1.1),z)
         fly()
@@ -199,7 +195,7 @@ export function gulls(world, beach) {
       me.doing = 'leave'
       cruise = 4.5
       const a = into+between(-.7,.7)
-      for (let t = 0; t < 40 && (t < 2 || inView(at,2.5) || at.x > (life.now.far ? -70 : -24)); t += dt) {
+      for (let t = 0; t < 40 && (t < 2 || picture.sees(at) || at.x > -24); t += dt) {
         aimYaw = a+.25*Math.sin(clock*.3); aimY = 1.6
         fly()
         yield
@@ -213,8 +209,7 @@ export function gulls(world, beach) {
       while (life.weather.rain.value > .6 || beach.here() >= (life.now.night > .45 ? 3 : 2)) yield* wait(between(3,8))
       // In from the sea, from somewhere out of the picture.
       at.set(-31,between(.4,1.4),along(8))
-      for (let i = 0; i < 12 && inView(at,1.6); i++) at.x -= 1.5
-      if (life.now.far) at.x = -70
+      for (let i = 0; i < 26 && picture.sees(at); i++) at.x -= 1.5
       yaw = Math.PI/2+between(-.3,.3); speed = 4; roll = vy = pitch = 0
       me.here = me.flying = true
       figure.wet = false

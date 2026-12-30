@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { height, path } from '../world/terrain.js'
+import { picture } from '../drawing/picture.js'
 import { roomAt } from '../world/solids.js'
 import { gathered } from '../plants/flora.js'
 import { patterned, sheer } from './spider.js'
@@ -275,7 +276,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
     crew, each, prize, nest, line, scatter,
     get known() { return known },
     update(dt) {
-      near = flat(robot.at,middle.x,middle.z) < Math.max(13,life.now.far)
+      near = picture.sees(middle)
       mesh.visible = near
       if ((thinking += dt) > .1) { think(thinking); if (!near) move(Math.min(.2,thinking)); follow(); thinking = 0 }
       if (!near) return
@@ -342,11 +343,11 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
     all,
     update(dt, time) {
       for (const bug of all) {
-        const {root,at,flower} = bug, seen = flat(robot.at,at.x,at.z) < Math.max(13,life.now.far)
+        const {root,at,flower} = bug, seen = picture.sees(at)
         root.visible = seen
         // Left behind, it turns up again near by, out of sight.
         if (!seen) {
-          if (Math.random() < dt*.2) { const f = pick(robot.at,9.5,12.5); if (f) { life.leave(bug.state === 'fly' ? bug.next : flower,bug); life.claim(f,bug); bug.flower = f; bug.state = 'climb'; bug.up = .3; bug.rise = 0; f.top(at) } }
+          if (Math.random() < dt*.2) { const f = pick(robot.at,9.5,12.5); if (f && !picture.sees(f)) { life.leave(bug.state === 'fly' ? bug.next : flower,bug); life.claim(f,bug); bug.flower = f; bug.state = 'climb'; bug.up = .3; bug.rise = 0; f.top(at) } }
           continue
         }
         bug.timer -= dt
@@ -467,7 +468,7 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
   return {
     all, stone, shut,
     update(dt, time) {
-      const near = flat(robot.at,stone.x,stone.z) < Math.max(13,life.now.far)
+      const near = picture.sees(stone)
       for (const bug of all) bug.root.visible = near
       if (!near) return
       // Away from the sun, by day; anywhere it likes after dark or in the wet.

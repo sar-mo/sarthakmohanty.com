@@ -307,11 +307,11 @@ function eyeAt() {
 const paint = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, dim:eyes.drowsy})
 const draw = () => coming ? coming.draw(paint) : paint()
 let ebb = 0
-// The whole coast near him, and whether any of it is in front of his eyes.
+// As much of the coast as can still be made out through his eye.
 const strand = new THREE.Box3()
-function coastSeen(reach = 34) {
-  strand.min.set(-26-reach,-2,focus.z-reach)
-  strand.max.set(-8,3,focus.z+reach)
+function coastNear() {
+  strand.min.set(-60,-2,focus.z-34)
+  strand.max.set(-8,3,focus.z+34)
   return picture.meets(strand)
 }
 function frame(now) {
@@ -329,23 +329,21 @@ function frame(now) {
   const steering = controls.read(dt), firing = controls.firing
   const taken = robot.taken(dt,steering || controls.calling,firing,eyes.on) || panel.still
   if (taken !== driven) document.body.classList.toggle('driven',driven = taken)
-  if (mind) {
-    mind.sill = eyes.on ? eyes.sill : null
-    mind.update(dt,driven,fire.charge)
-    panel.perform()
-    if (!driven && !fire.locked) robot.roam(dt,mind)
-  }
+  mind.sill = eyes.on ? eyes.sill : null
+  mind.update(dt,driven,fire.charge)
+  panel.perform()
+  if (!driven && !fire.locked) robot.roam(dt,mind)
   robot.update(dt,time,{driven, steering:steering && !fire.locked, direction, running:controls.running, water:sea.water(player.x,player.z), mind, facing:eyes.on ? eyes.facing : null, up:eyes.look.pitch})
-  robot.walk(dt,walk,mind?.pose)
+  robot.walk(dt,walk,mind.pose)
 
   // The world, and what he does to it.
   gusts.update(dt,focus)
   weather.update(dt)
   bow.update(dt,player)
-  if (body) rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
+  rain.over(player.x,height(player.x,player.z)+1.5,player.z,.62)
   rain.update(dt,time,focus)
   lawn.update(time)
-  flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 ? null : mind?.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
+  flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 ? null : mind.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
   blow(dt)
   strokes.update(dt,time,focus,gusts)
   if (driven && robot.pacing > 1.5) for (const foot of feet()) stones.disturb(foot,.38,direction.x,direction.z,3)
@@ -353,7 +351,7 @@ function frame(now) {
   if (gusts.blowing && stones.placed() > 3 && gusts.at(stones.pile) > .8 && Math.random() < dt*.5) stones.topple()
   clocks.update(dt,time,feet(),robot.going,gusts)
   if (eyes.on && robot.pacing > 1.4) stir(dt)
-  plank.update(dt,time,body?.update() ?? [],gusts)
+  plank.update(dt,time,body.update(),gusts)
   if (plank.knock > .5) mind.shove(plank.from,plank.knock)
   edge.update(dt,time,player,robot.pressing)
   blaze.rain = weather.rain.value
@@ -362,11 +360,11 @@ function frame(now) {
   wetness.update(dt,player,head)
   dripping.update(dt)
   marks.tread(dt,feet(),body)
-  mud.update(dt,feet(),walk?.yaw ?? 0)
+  mud.update(dt,feet(),walk.yaw)
   puddles.update(dt,time)
   brook.update(dt,focus,sea,puddles)
   moon.update(dt)
-  sea.update(dt,player,walk?.yaw ?? 0)
+  sea.update(dt,player,walk.yaw)
   buried.update(dt,time)
   drops.update(time,focus)
   adrift.update(dt,time,feet(),{x:player.x,pace:robot.pacing},gusts)
@@ -375,34 +373,32 @@ function frame(now) {
   sparks.update(dt)
   bendFlowers(dt)
   grown.size = coming?.size ?? 1
-  wild?.update(dt,time,eyes.on ? 45 : 0)
+  wild?.update(dt,time)
   dust.update(dt)
 
   // Where it is all seen from.
   const glanced = glance.update(dt)
-  watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.drive, friend:driven ? null : mind?.beside, frame:driven ? null : mind?.frame, framing:door.update(dt), fire, close:mind?.close ?? 1, glance:glanced})
-  sparks.scale.value = glowing.scale.value = drops.scale.value = eyes.on ? eyes.grain(watcher) : watcher.grain*glanced
-  // From further back there is sea in the picture sooner.
-  adrift.always = sea.always = eyes.on || watcher.wide/glanced > 1.05
+  watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.drive, friend:driven ? null : mind.beside, frame:driven ? null : mind.frame, framing:door.update(dt), fire, close:mind.close, glance:glanced})
   distance.visible = sea.far = eyes.on && !eyes.drowsy
   light.update(dt,time,focus,eyes.on ? eyes.facing : null,camera)
   if (light.night > .5 !== dark) { document.body.classList.toggle('night',dark = light.night > .5); nameToggle() }
   camera.updateMatrixWorld()
 
   // The rest of him, now that it is known where he stands and who is looking.
-  if (mind) {
-    if (driven && !fire.locked) controls.aim(dt,{head, mind, drive:robot.drive, fire, firing})
-    mind.apply(dt,fire.locked)
-    wire.update(dt)
-  }
-  if (eyes.on && head) {
+  if (driven && !fire.locked) controls.aim(dt,{head, mind, drive:robot.drive, fire, firing})
+  mind.apply(dt,fire.locked)
+  wire.update(dt)
+  if (eyes.on) {
     // He screws up his eye a little to take aim.
     eyes.camera.zoom = 1+.07*fire.charge
     eyes.update(dt,time,{head, at:player, driven, feet:feet(), knees:walk.knees, pace:robot.pacing, going:robot.going, room:robot.room, down:mind.down, crane:mind.crane, shaking:wetness.shaking})
   }
-  nearing.look(eyes.on && !eyes.drowsy && head ? eyes.camera : null,dt)
-  fit(eyes.on && head ? eyes.camera.position : null)
-  picture.look(eyes.on && head ? eyes.camera : camera)
+  nearing.look(eyes.on && !eyes.drowsy ? eyes.camera : null,dt)
+  fit(eyes.on ? eyes.camera.position : null)
+  // From here on it is known who looks, and from where.
+  const grain = eyes.on ? eyes.grain(watcher) : watcher.grain*glanced
+  picture.look(eyes.on ? eyes.camera : camera,grain)
+  sparks.scale.value = glowing.scale.value = drops.scale.value = grain
   loose.update()
   wild?.show()
   fire.update(dt,head,firing && driven,eyes.on ? eyes.camera : null)
@@ -412,14 +408,12 @@ function frame(now) {
   blaze.lend(fire.flash,player)
   controls.thumb.charge(fire.charge,fire.locked)
   burn.uniforms.blastLight.value = fire.light
-  if (head) {
-    head.localToWorld(lens.set(0,.39,-.86))
-    ahead.set(0,0,-1).transformDirection(head.matrixWorld)
-    // Whoever looks along it has the brightest of it right in front of him.
-    light.shine(lens,ahead,mind.lantern*(eyes.on ? .45 : 1),eyes.on)
-    oak.update(dt,time,player,head,gusts,eyes.on ? [...walk.feet,wake] : walk.feet)
-    zzz.update(dt,head,mind.asleep,camera,light.night)
-  }
+  head.localToWorld(lens.set(0,.39,-.86))
+  ahead.set(0,0,-1).transformDirection(head.matrixWorld)
+  // Whoever looks along it has the brightest of it right in front of him.
+  light.shine(lens,ahead,mind.lantern*(eyes.on ? .45 : 1),eyes.on)
+  oak.update(dt,time,player,head,gusts,eyes.on ? [...walk.feet,wake] : walk.feet)
+  zzz.update(dt,head,mind.asleep,camera,light.night)
   glowing.update(dt,time,focus,gusts)
   listen.update(dt,{pace:robot.pacing, night:light.night, wind:gusts.at(player), fires:light.uniforms.fires.value, charge:fire.locked ? 0 : fire.charge, mind, player})
 
@@ -429,14 +423,14 @@ function frame(now) {
     setTimeout(listen.prepare,100)
   }
   // With his back to all of it nobody sees what the open water does.
-  if (eyes.on ? player.x <= -8 || coastSeen(600) : sea.always || player.x < -4) sea.roll()
+  if (sea.seen) sea.roll()
   // How much of the coast the camera takes in, looking down it at a slant. What the water does to
   // the sand is too fine to see from the far side of the meadow, and a phone works it out some
   // 30 times a second. With his back to it, a few times a second keeps it going until he turns
   // round, as long as he is not leaving footprints in it.
-  if (eyes.on ? player.x < 6 : sea.always || player.x < -4) {
+  if (player.x < (eyes.on ? 6 : -4) || sea.seen && !eyes.on) {
     ebb += dt
-    if (ebb > (eyes.on && player.x > -8 && !coastSeen() ? .12 : coarse ? .03 : 0)) {
+    if (ebb > (eyes.on && player.x > -8 && !coastNear() ? .12 : coarse ? .03 : 0)) {
       const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1
       shore.render(renderer,ebb,focus.z,reach)
       foam.render(renderer,ebb,focus,reach)
@@ -447,7 +441,7 @@ function frame(now) {
   spots.update(dt)
   if (coming?.rise(dt)) coming = null
   draw()
-  eyes.over(dt,{time, asleep:!!mind?.asleep, light:1-.6*light.night})
+  eyes.over(dt,{time, asleep:!!mind.asleep, light:1-.6*light.night})
   drawn?.()
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) door.ready(eyeAt)

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { bank, breadth, falls, height, level, path, run, steps } from '../world/terrain.js'
+import { picture } from '../drawing/picture.js'
 import { boulders } from '../plants/meadow.js'
 import { keep, recall } from '../keep.js'
 import { eye, joined } from './finch.js'
@@ -1283,7 +1284,7 @@ export function ducks(world) {
       since += dt
       // Some of them may be a long way from her, and right behind him.
       const off = Math.min(flat(mother.at,robot.at),...brood.map(b => flat(b.at,robot.at)))
-      shown = off < Math.max(18,life.now.far)
+      shown = picture.sees(mother.at) || brood.some(b => picture.sees(b.at))
       if (!shown && since < .09) return
       dt = Math.min(since,.1); since = 0
       clock += dt
