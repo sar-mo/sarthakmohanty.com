@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { pools, poolShader } from './terrain.js'
 import { skyShader } from './sky.js'
 import { burnShader } from './burn.js'
+import { pooledMaterial } from './pooled.js'
 
 /* The surface of the puddles, lying over the hollows they stand in: brown and clear at the
    edge, and dark where the bottom is out of sight. The last pass puts the sky on it. */
@@ -14,11 +15,14 @@ export function puddleTops(scene, sky, burn) {
   const shape = new THREE.BufferGeometry()
   shape.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
   shape.setIndex(index)
-  const mesh = new THREE.Mesh(shape,new THREE.ShaderMaterial({
-    uniforms:{...sky,...burn.uniforms,...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)}, fog:true, transparent:true,
+  const laid = {
+    transparent:true,
     // As with the stream: how solid it looks is also how much of the sky it shows.
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor
+  }
+  const mesh = new THREE.Mesh(shape,new THREE.ShaderMaterial({
+    uniforms:{...sky,...burn.uniforms,...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)}, fog:true, ...laid,
     vertexShader:`
       #include <fog_pars_vertex>
       uniform float brim;
@@ -59,5 +63,11 @@ export function puddleTops(scene, sky, burn) {
         #include <fog_fragment>
       }`
   }))
+  // Trial: the same made of nodes, with `?tsl`. `?tsl=ab` only makes it, to compare.
+  const trial = new URLSearchParams(location.search).get('tsl')
+  if (trial !== null) {
+    window.pooled = {old:mesh.material,neu:pooledMaterial(laid,mesh.material.uniforms,scene)}
+    if (!trial) mesh.material = window.pooled.neu
+  }
   scene.add(mesh)
 }
