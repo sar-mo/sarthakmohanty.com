@@ -27,10 +27,11 @@ export function skyward(options, much, slots, {fine = false, glow = 0} = {}) {
     return positionLocal.add(aside(root.xz,positionLocal,2.4))
   })()
   const parting = Fn(() => { givesWay(dithered(),tier,fine); return materialColor })()
+  const shining = still ? still.add(through) : through
   material.dress = eyes => {
     material.positionNode = eyes ? leaning : null
     material.colorNode = eyes ? parting : null
-    material.emissiveNode = eyes ? still ? still.add(through) : through : still
+    material.emissiveNode = eyes ? shining : still
     material.needsUpdate = true
   }
   material.dress(false)

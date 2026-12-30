@@ -86,11 +86,12 @@ export function greenMaterial(slots, fine, pushers) {
   material.receivedShadowPositionNode = upright(fine ? toSun.mul(.34) : null)
   // Seen from the side they would be all shade.
   const upward = normalize(mix(normalViewGeometry,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,fine ? .2 : .45))
+  const lit = select(lensTo.z.greaterThan(.5),upward,normalViewGeometry)
   /* Whether somebody looks at it from among them; see inside.js. */
   material.dress = eyes => {
     [material.positionNode,material.colorNode] = eyes ? within : above ?? within
     // Lit from both sides alike: leaves let the light through.
-    material.normalNode = eyes ? select(lensTo.z.greaterThan(.5),upward,normalViewGeometry) : normalViewGeometry
+    material.normalNode = eyes ? lit : normalViewGeometry
     material.needsUpdate = true
   }
   material.dress(fine)

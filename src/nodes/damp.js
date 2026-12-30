@@ -45,7 +45,9 @@ export function dampNodes(old, slots, {dark = .7, gloss = .4, grained = false} =
     return vec4(color,1)
   })()
   material.roughnessNode = mix(materialRoughness,gloss,wetHere)
-  if (grained) material.dress = eyes => { material.colorNode = tone(eyes); material.needsUpdate = true }
-  material.colorNode = tone(false)
+  // Made once: new nodes would be a new shader each time he goes in or out of his eyes.
+  const above = tone(false), within = grained && tone(true)
+  if (grained) material.dress = eyes => { material.colorNode = eyes ? within : above; material.needsUpdate = true }
+  material.colorNode = above
   return material
 }
