@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { solid } from '../drawing/stencil.js'
+import { joined } from '../drawing/joined.js'
 import { rows } from '../drawing/rows.js'
 import { offshore, bank, sand, verge } from '../world/terrain.js'
 import { cobble } from './boulders.js'
@@ -169,22 +170,8 @@ export function afar(land, lie, lawn, coarse) {
       const mesh = new THREE.Mesh(shape,lawn.material)
       mesh.matrixAutoUpdate = false
       land.add(mesh)
-      return {mesh,shape,many:bed.length}
+      return {mesh,ball:shape.boundingSphere,many:bed.length}
     })
   })
-  const sides = new THREE.Frustum(), seen = new THREE.Matrix4(), before = scene.onBeforeRender
-  scene.onBeforeRender = (renderer, _, camera, target) => {
-    before(renderer,_,camera,target)
-    if (!land.visible) return
-    sides.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
-    halves.forEach((beds, half) => {
-      let first = null
-      for (const {mesh,shape,many} of beds) {
-        mesh.visible = (!half || lawn.density.value > .7) && (!mesh.frustumCulled || sides.intersectsSphere(shape.boundingSphere))
-        if (!mesh.visible || !mesh.layers.test(camera.layers)) { first = null; continue }
-        if (first) { first.instanceCount += many; mesh.visible = false }
-        else { first = shape; first.instanceCount = many }
-      }
-    })
-  }
+  halves.forEach((beds, half) => joined(scene,beds,() => land.visible && (!half || lawn.density.value > .7)))
 }

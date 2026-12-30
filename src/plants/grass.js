@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { height, cairn, pools, bank, run, reclaimed, sand, verge, glade, shade } from '../world/terrain.js'
 import { near } from './near.js'
 import { inside } from '../drawing/inside.js'
+import { before, join } from '../drawing/joined.js'
 import { burrows, beforeWeb, cropped, tilled, within } from './plot.js'
 import { bladeMaterial } from './blades.js'
 
@@ -123,6 +124,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   }
   const fields = []
   // How many of a bed's tufts are worth drawing at all.
+  const draws = (field, share) => { field.many = count(field.full,share); field.short = field.many < field.full }
   const count = (full, share) => Math.ceil(full*Math.min(1,Math.min(uniforms.density.value,share)+.15))
   // All of them lie in one buffer, bed after bed and column after column, so that beds that
   // follow each other can be drawn in one go.
@@ -171,18 +173,6 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
   })
   fields.sort((a,b) => a.plot.column-b.plot.column || a.plot.row-b.plot.row)
   for (const {plot} of fields) plot.fill()
-  // Beds that follow each other, are drawn whole and have the same blades, go with the first.
-  // In the water only those near him are, each by itself.
-  function join(camera) {
-    let first = null, plain = false
-    for (const {mesh,distant,full} of fields) {
-      const {geometry} = mesh, far = geometry === distant, amount = geometry.instanceCount
-      if (!mesh.visible || !mesh.layers.test(camera.layers)) { first = null; continue }
-      if (first && far === plain) { first.instanceCount += amount; mesh.visible = false }
-      else { first = geometry; plain = far }
-      if (amount < full) first = null
-    }
-  }
   // Far off only some of each bed is drawn, so there they cannot go together as they lie. For whoever
   // looks out over the field they lie in a second list, three beds side by side at a time, and of
   // those three first what is drawn from furthest away. Made the first time somebody does.
@@ -231,20 +221,17 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     return at+half+size*edge.above > edge.low && at-half-size*edge.below < edge.high
   }
   // The same for somebody who stands in it, whose picture gets wider with distance.
-  const sides = new THREE.Frustum(), seen = new THREE.Matrix4(), rooms = [0,0,0,0], slopes = [0,0,0,0], leans = [0,0,0,0]
-  function framed({center,rise,size}) {
+  const rooms = [0,0,0,0], slopes = [0,0,0,0], leans = [0,0,0,0]
+  function framed(sides, {center,rise,size}) {
     for (let i = 0; i < 4; i++) if (sides.planes[i].distanceToPoint(center)+rooms[i]+rise*slopes[i]+size*leans[i] < 0) return false
     return true
   }
-  const before = scene.onBeforeRender
-  scene.onBeforeRender = (renderer, _, camera) => {
-    before(renderer,_,camera)
+  before(scene,(camera,sides) => {
     // The pass for his reflection alone has no grass.
     if (!camera.layers.isEnabled(0) && !camera.layers.isEnabled(2)) return
     from.setFromMatrixPosition(camera.matrixWorld)
     // three looks at each of them once more by its round bounds. That has to be known before any
     // are joined, or the first of a row could take the others with it.
-    sides.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
     if (!camera.isPerspectiveCamera) {
       camera.matrixWorld.extractBasis(right,up,ahead)
       const {gust,blastAge} = uniforms
@@ -253,14 +240,14 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       frame(vertical,camera.bottom,camera.top,camera.zoom,lean)
       uniforms.sparse.value = 0
       for (const field of fields) {
-        const {mesh,geometry,thicket,full} = field
+        const {mesh,geometry,thicket} = field
         thicket.visible = false
         if (!(mesh.visible = !mesh.frustumCulled || sees(horizontal,field) && sees(vertical,field) && sides.intersectsSphere(geometry.boundingSphere))) continue
         mesh.geometry = geometry
-        geometry.instanceCount = count(full,1)
+        draws(field,1)
       }
       if (clumps) for (const {mesh} of clumps) mesh.visible = false
-      join(camera)
+      join(fields,camera)
       return
     }
     const sparse = uniforms.sparse.value = .25
@@ -281,9 +268,9 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       const dx = center.x-from.x, dz = center.z-from.z
       const off = field.off = Math.sqrt(dx*dx+dz*dz)-long/2-wide/2
       thicket.visible = false
-      if (!(mesh.visible = !mesh.frustumCulled || framed(field) && sides.intersectsSphere(geometry.boundingSphere))) continue
+      if (!(mesh.visible = !mesh.frustumCulled || framed(sides,field) && sides.intersectsSphere(geometry.boundingSphere))) continue
       mesh.geometry = off > 15 ? distant : geometry
-      mesh.geometry.instanceCount = count(full,share(off))
+      draws(field,share(off))
       // Even in a reflection the fine blades fade by distance to his real eye.
       // The closest root can lie .24 m beyond the edge of this bed.
       if (!eyed || off >= 9) continue
@@ -299,8 +286,8 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
       for (const bed of beds) bed.mesh.visible = false
       mesh.geometry.instanceCount = Math.min(full,count(full,share(closest))+beds.length)
     }
-    join(camera)
-  }
+    join(fields,camera)
+  })
   return {
     tufts, tuft, material, density:uniforms.density,
     thin(share) {

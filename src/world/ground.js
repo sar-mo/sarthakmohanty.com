@@ -3,6 +3,7 @@ import { fresh, height, offshore } from './terrain.js'
 import { apart, cells as side, edge, landMap } from '../shading/land.js'
 import { near } from '../plants/near.js'
 import { inside } from '../drawing/inside.js'
+import { joined } from '../drawing/joined.js'
 import { foam } from './foam.js'
 import { field as open } from '../drawing/stencil.js'
 import { soilMaterial } from './soil.js'
@@ -14,10 +15,9 @@ const tiles = 14
 export function ground(scene, burn, sky, shore, trail, drains, etched) {
   const slots = {...burn.uniforms,...sky,...shore,...near,...foam.uniforms,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains.map}}
   const laidWith = inside.wears(eyes => foam.wears(soilMaterial(open,slots,eyes)))
-  const laying = lie(), all = [], strips = []
+  const laying = lie(), all = []
   const lay = () => {
     const {value, done} = laying.next(), strip = []
-    if (value) strips.push(strip)
     for (const tile of value ?? []) {
       const mesh = new THREE.Mesh(tile,laidWith)
       mesh.rotation.x = -Math.PI / 2
@@ -28,29 +28,13 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
       // Last of all that is solid, so that nothing is worked out for the ground under the grass.
       mesh.renderOrder = 1
       scene.add(mesh)
-      const it = {mesh,tile,center:tile.boundingSphere.center.clone().applyMatrix4(mesh.matrixWorld),radius:tile.boundingSphere.radius}
+      const it = {mesh,tile,ball:tile.boundingSphere.clone().applyMatrix4(mesh.matrixWorld),many:tile.index.count/tiles}
       all.push(it)
       strip.push(it)
     }
+    // Those beside each other, and as fine as each other, are drawn in one go.
+    joined(scene,strip)
     return done
-  }
-  // Tiles beside each other that are in the picture, and as fine as each other, are drawn in one go,
-  // with the first of them.
-  const sides = new THREE.Frustum(), seen = new THREE.Matrix4(), ball = new THREE.Sphere()
-  scene.onBeforeRender = (renderer, _, camera) => {
-    sides.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
-    for (const strip of strips) {
-      let first = null
-      for (const {mesh,center,radius} of strip) {
-        const {geometry} = mesh, each = geometry.index.count/tiles
-        ball.center.copy(center)
-        ball.radius = radius
-        mesh.visible = !mesh.frustumCulled || sides.intersectsSphere(ball)
-        if (!mesh.visible || !mesh.layers.test(camera.layers)) { first = null; continue }
-        if (first?.index === geometry.index) { first.drawRange.count += each; mesh.visible = false }
-        else { first = geometry; first.drawRange.count = each }
-      }
-    }
   }
   // The first strip gives the graphics card its shader to build. The rest are
   // laid while it does, one at a time, so the page never stops for them.
@@ -69,13 +53,15 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
     if (!eye && !simple) return
     simple = !!eye
     // Far off, a tile may be a little wrong, as long as it is by less than half a pixel.
-    for (const {mesh,tile,center,radius} of all) {
+    for (const it of all) {
+      const {tile,ball} = it
       let shape = tile
       if (eye) {
-        const away = center.distanceTo(eye)-radius
+        const away = ball.distanceToPoint(eye)
         if (away > 5) for (const {simple,off} of tile.userData.rougher) if (off < away*.0012) shape = simple
       }
-      mesh.geometry = shape
+      it.mesh.geometry = shape
+      it.many = shape.index.count/tiles
     }
   }}
 }

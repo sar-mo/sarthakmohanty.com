@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { joined } from './joined.js'
 
-const all = [], sides = new THREE.Frustum(), seen = new THREE.Matrix4()
+const all = []
 
 /*
  * Things of one look that stand still, parted into squares of ground: `squares` has the shape of
@@ -26,7 +27,7 @@ export function rows(scene, squares, material, {room = 0, parent = scene, order 
     mesh.renderOrder = order
     mesh.receiveShadow = shadow
     mesh.matrixAutoUpdate = false
-    return {mesh,own,count}
+    return {mesh,own,ball:own.boundingSphere,many:count}
   })
   parent.add(...parts.map(({mesh}) => mesh))
   if (shadow) {
@@ -36,18 +37,7 @@ export function rows(scene, squares, material, {room = 0, parent = scene, order 
   shade.castShadow = shade.receiveShadow = true
   shade.matrixAutoUpdate = shade.frustumCulled = shade.visible = false
   shade.onAfterShadow = () => { shade.visible = false }
-  const before = scene.onBeforeRender
-  scene.onBeforeRender = (renderer, _, camera, target) => {
-    before(renderer,_,camera,target)
-    sides.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
-    let first = null
-    for (const {mesh,own,count} of parts) {
-      mesh.visible = !mesh.frustumCulled || sides.intersectsSphere(own.boundingSphere)
-      if (!mesh.visible || !mesh.layers.test(camera.layers)) { first = null; continue }
-      if (first) { first.drawRange.count += count; mesh.visible = false }
-      else { first = own; own.drawRange.count = count }
-    }
-  }
+  joined(scene,parts)
   return shade
 }
 
@@ -62,7 +52,7 @@ export function shading({shadow}) {
       const lit = parts.filter(({mesh,own}) => !mesh.frustumCulled || frame.intersectsSphere(own.boundingSphere))
       if (!(shade.visible = lit.length > 0)) continue
       const from = lit[0].own.drawRange.start, last = lit.at(-1)
-      shade.geometry.setDrawRange(from,last.own.drawRange.start+last.count-from)
+      shade.geometry.setDrawRange(from,last.own.drawRange.start+last.many-from)
     }
   }
 }
