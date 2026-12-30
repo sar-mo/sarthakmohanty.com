@@ -1,7 +1,7 @@
 import { tread as height } from '../world/terrain.js'
 import * as THREE from 'three'
 import { solid } from '../drawing/stencil.js'
-import { finishPlate, weld } from './finish.js'
+import { finishPlate, linked, weld } from './finish.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const up = new THREE.Vector3(0, 1, 0)
@@ -69,6 +69,9 @@ export function gait(scene, model, footing) {
       progress: 1, duration: 0, lift: .4
     }
   })
+
+  const limbs = linked(legs.flatMap(({thigh,shin,ankle}) => [thigh,shin,ankle]))
+  scene.add(limbs)
 
   // Second-order response with the inspector's frequency, damping and response.
   const frequency = 2
@@ -303,5 +306,5 @@ export function gait(scene, model, footing) {
     yawing = sag = stretch = 0
     for (const leg of legs) leg.progress = 1
   }
-  return Object.assign(update,{parts:legs.flatMap(({thigh,shin,ankle}) => [thigh,shin,ankle]), feet:legs.map(leg => leg.ankle.position), knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
+  return Object.assign(update,{limbs, feet:legs.map(leg => leg.ankle.position), knees:legs.map(leg => leg.shin.position), get paw() { return paw }})
 }

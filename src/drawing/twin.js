@@ -152,10 +152,10 @@ export function twin(renderer, scene, coarse) {
   return {
     shown,
     /* The one it is all about. Lights have to be on the same layer, or he would be dark. */
-    of(robot, legs, head) {
+    of(robot, limbs, head) {
       him = robot
       face = head
-      for (const thing of [robot,...legs]) thing.traverse(part => part.layers.enable(his))
+      for (const thing of [robot,limbs]) thing.traverse(part => part.layers.enable(his))
       scene.traverse(thing => { if (thing.isLight) { thing.layers.enable(his); thing.layers.enable(others) } })
     },
     /* All that may ever stand in the water, wherever it is now, in one go. */

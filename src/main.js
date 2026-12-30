@@ -201,7 +201,7 @@ const arrival = loadRobot().then(made => {
   wire = cable(him,head)
   weld(him,['Yaw_bearing'])
   weld(head,['Light','Aerial'])
-  post.own.of(him,walk.parts,head)
+  post.own.of(him,walk.limbs,head)
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
   // On its own it walks around its pile, though a driver can plow through.

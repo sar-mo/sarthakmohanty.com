@@ -178,4 +178,28 @@ export function weld(group, loose = []) {
   whole.receiveShadow = gone[0].receiveShadow
   for (const part of gone) group.remove(part)
   group.add(whole)
+  // What is left and looks alike, such as the rings around his lamps, goes together as well.
+  const alike = new Map()
+  for (const part of group.children) if (part.isMesh && part !== whole && !part.children.length && !loose.includes(part.name) && part.visible) alike.set(part.material,[...alike.get(part.material) ?? [],part])
+  for (const [material,parts] of alike) if (parts.length > 1) {
+    const one = new THREE.Mesh(mergeGeometries(parts.map(part => { part.updateMatrix(); return part.geometry.clone().applyMatrix4(part.matrix) })),material)
+    one.castShadow = true
+    group.remove(...parts)
+    group.add(one)
+  }
+}
+
+/* Welded things that do move against each other, but have the same finish: one draw for them all. */
+export function linked(groups) {
+  const all = groups.map(group => group.children[0]), sum = list => list.reduce((a,b) => a+b.count,0)
+  const mesh = new THREE.BatchedMesh(all.length,sum(all.map(({geometry}) => geometry.attributes.position)),sum(all.map(({geometry}) => geometry.index)),all[0].material)
+  mesh.sortObjects = mesh.perObjectFrustumCulled = mesh.frustumCulled = false
+  mesh.castShadow = true
+  const were = all.map(({geometry},i) => { mesh.addInstance(mesh.addGeometry(geometry)); groups[i].clear(); return new THREE.Matrix4() })
+  // Each stays where its group is, looked up as late as can be: in the water he is drawn in a pose of his own.
+  for (const when of ['onBeforeRender','onBeforeShadow']) mesh[when] = function (...how) {
+    groups.forEach(({matrixWorld},i) => { if (!were[i].equals(matrixWorld)) mesh.setMatrixAt(i,were[i].copy(matrixWorld)) })
+    THREE.BatchedMesh.prototype[when].apply(mesh,how)
+  }
+  return mesh
 }
