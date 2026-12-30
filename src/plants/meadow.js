@@ -494,11 +494,16 @@ export function rockCollision(rocks) {
     // Whoever looks down along his legs sees what they stand in, so there they keep out of the
     // rest as well: the trunk, posts, the boat and the smaller stones. Straight off it and no
     // further than that, or his knee comes up before his eye.
-    if (inside) for (const thing of obstacles.slice(outlines.length)) {
+    if (inside) aside(foot)
+  }
+  function aside(foot) {
+    for (const thing of obstacles.slice(outlines.length)) {
       if (Math.hypot(foot.x-thing.center.x,foot.z-thing.center.z) > (thing.radius ?? 9)+.5) continue
       const short = .24-hull-thing.gap(foot.x,foot.z,normal)
       if (short > 0) foot.addScaledVector(normal,Math.min(short,.5))
     }
   }
+  // On its way from one side of a trunk to the other a foot goes round it.
+  footing.aside = aside
   return {move, obstacles, footing, lumps}
 }

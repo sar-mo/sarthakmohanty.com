@@ -169,7 +169,7 @@ export function gait(scene, model, footing) {
       // Measured from where the foot should be right after landing, which has to be a spot it can have.
       const error = leg => {
         if (leg === paw) return 0
-        footing?.(slip.copy(leg.target).addScaledVector(velocity, lead), position)
+        footing?.(slip.copy(leg.target).addScaledVector(velocity, lead), position, pose.long)
         return Math.hypot(slip.x - leg.ankle.position.x, slip.z - leg.ankle.position.z)
       }
       const a = Math.max(error(legs[0]), error(legs[1]))
@@ -210,6 +210,7 @@ export function gait(scene, model, footing) {
         leg.end.y = height(leg.end.x, leg.end.z) + .185
       }
       foot.lerpVectors(leg.start, leg.end, t * t * (3 - 2 * t))
+      if (pose.long) footing?.aside?.(foot)
       const from = Math.max(0, leg.start.y - height(leg.start.x, leg.start.z) - .185)
       foot.y = height(foot.x, foot.z) + .185 + from * (1 - t) ** 2
       // No higher than the leg can fold.
@@ -312,7 +313,14 @@ export function gait(scene, model, footing) {
       bend.copy(leg.pole).applyQuaternion(model.quaternion).projectOnPlane(axis).normalize()
       const reach = (distance ** 2 + upperLength ** 2 - lowerLength ** 2) / (2 * distance)
       const knee = leg.shin.position.copy(hip).addScaledVector(axis, reach)
-      knee.addScaledVector(bend, Math.sqrt(Math.max(0, upperLength ** 2 - reach ** 2)))
+      const out = Math.sqrt(Math.max(0, upperLength ** 2 - reach ** 2))
+      knee.addScaledVector(bend, out)
+      if (pose.long && footing?.aside) {
+        // Next to a trunk it bends the other way.
+        footing.aside(slip.copy(knee))
+        const turn = slip.sub(knee).projectOnPlane(axis).multiplyScalar(6)
+        if (turn.lengthSq() > .0001) knee.addScaledVector(bend, -out).addScaledVector(bend.add(turn).normalize(), out)
+      }
       for (const [segment, end] of [[leg.thigh, knee], [leg.shin, foot]]) {
         axis.subVectors(end, segment.position)
         segment.scale.y = axis.length()
