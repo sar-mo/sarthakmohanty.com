@@ -35,8 +35,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
     root.visible = false
     zoo.add(root)
     // The way it has come, as points a fixed distance apart; under the ground too.
-    const worm = {kind:'worm', at:new THREE.Vector3(0,-9,-99), hole:new THREE.Vector3(), size:.05, pace:0, state:'under', doing:'under', who:null, free:false,
-      root, nodes, way:new Float32Array(steps*3), made:0, head:0, heading:0, wait:between(1,14), age:0, wave:between(0,6), long, shrink:1, tip:new THREE.Vector3(), side:new THREE.Vector3(1,0,0), swing:0,
+    const worm = {kind:'worm', at:new THREE.Vector3(0,-9,-99), hole:new THREE.Vector3(), size:.05, state:'under', doing:'under', who:null, free:false,
+      root, nodes, way:new Float32Array(steps*3), made:0, head:0, heading:0, wait:between(1,14), age:0, wave:between(0,6), long, tip:new THREE.Vector3(), side:new THREE.Vector3(1,0,0), swing:0,
       // Under the ground it is parked a long way off, and at first only its nose is out.
       get shown() { return worm.state === 'out' && worm.age > 1.5 },
       startled(from, force) { if (force > .3 && worm.state === 'out') { worm.state = 'hide'; worm.free = false } }}
@@ -84,7 +84,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
     return target.set(w[i*3]+(w[i*3+3]-w[i*3])*t,w[i*3+1]+(w[i*3+4]-w[i*3+1])*t,w[i*3+2]+(w[i*3+5]-w[i*3+2])*t)
   }
   function surface(worm, x, z) {
-    Object.assign(worm,{state:'out',doing:'crawling',age:0,made:0,heading:between(0,6.3),who:null,shrink:1,stay:between(14,45),long:long*between(.88,1.12),pause:0,dug:0,near:1})
+    Object.assign(worm,{state:'out',doing:'crawling',age:0,made:0,heading:between(0,6.3),who:null,stay:between(14,45),long:long*between(.88,1.12),pause:0,dug:0})
     worm.hole.set(x,height(x,z),z)
     // Up through the soil, bending over as it comes out.
     const c = Math.sin(worm.heading)*gap, s = Math.cos(worm.heading)*gap
@@ -132,7 +132,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
   }
   let drum = 0, beat = 0, look = 0, wanted = 0
 
-  const api = {
+  return {
     list,
     /* The closest one that is up and nobody is after. */
     nearest(at, reach) {
@@ -202,7 +202,7 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
           // It goes forward as the wave passes, and rests now and then.
           if (!hide) { worm.pause -= dt; if (worm.pause < -between(3,9)) worm.pause = between(.4,1.3) }
           const push = Math.max(0,Math.sin(worm.wave))
-          if (back) worm.head -= dt*(worm.near > .5 ? .55 : .1)
+          if (back) worm.head -= dt*.55
           else if (hide) worm.head += dt*.17
           else if (worm.pause < 0 || out < worm.long*.5) worm.head += dt*(out < worm.long*.9 ? .2 : .075)*push
           while (!back && worm.head > (worm.made-2)*gap) lengthen(worm)
@@ -265,5 +265,4 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
       }
     }
   }
-  return api
 }
