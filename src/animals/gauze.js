@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { picture } from '../drawing/picture.js'
-import { grown } from './zoo.js'
+import { corners, grown } from './zoo.js'
 
 /*
- * The clear part of small wings, all of them in one draw. A pane is hung on somebody's
- * wing joint after the rest of them is in the zoo, which moves it along with them.
+ * The clear part of small wings, all of them in one draw. A pane goes wherever
+ * the zoo puts the joint it belongs to.
  */
 export function gauze(scene, most = 40, vertices = 600) {
   const mesh = new THREE.BatchedMesh(most,vertices,0,new THREE.MeshStandardMaterial({
@@ -17,34 +17,27 @@ export function gauze(scene, most = 40, vertices = 600) {
   mesh.sortObjects = mesh.perObjectFrustumCulled = mesh.frustumCulled = false
   mesh.receiveShadow = true
   scene.add(mesh)
-  const known = new Map(), panes = [], tone = new THREE.Color(), corner = new THREE.Vector3(), placed = new THREE.Matrix4()
+  const known = new Map(), panes = [], tone = new THREE.Color()
   return {
     hang(root, joint, shape, color) {
       if (!known.has(shape)) known.set(shape,mesh.addGeometry(shape))
-      const pane = new THREE.Object3D(), id = mesh.addInstance(known.get(shape))
+      const id = mesh.addInstance(known.get(shape))
       mesh.setColorAt(id,tone.set(color))
       mesh.setVisibleAt(id,false)
-      joint.add(pane)
-      panes.push({root,joint,pane,id})
+      panes.push({root,joint,id})
     },
     /* The corners of its wings, as `measure` in the zoo has those of the rest of it. */
     measure({at}, tell) {
-      const {position} = mesh.geometry.attributes
-      for (const {root,id} of panes) {
-        if (root.position !== at || !mesh.getVisibleAt(id)) continue
-        const {vertexStart,vertexCount} = mesh.getGeometryRangeAt(mesh.getGeometryIdAt(id))
-        mesh.getMatrixAt(id,placed)
-        for (let i = 0; i < vertexCount; i++) tell(corner.fromBufferAttribute(position,vertexStart+i).applyMatrix4(placed))
-      }
+      for (const {root,id} of panes) if (root.position === at) corners(mesh,id,tell)
     },
     /* After the zoo, which works out where they all are. */
     update() {
       mesh.visible = false
-      for (const {root,joint,pane,id} of panes) {
+      for (const {root,joint,id} of panes) {
         const on = root.visible && joint.visible && picture.sees(root.position)
         if (mesh.getVisibleAt(id) !== on) mesh.setVisibleAt(id,on)
         if (!on) continue
-        mesh.setMatrixAt(id,grown.of(pane,root.position))
+        mesh.setMatrixAt(id,grown.of(joint,root.position))
         mesh.visible = true
       }
     }
