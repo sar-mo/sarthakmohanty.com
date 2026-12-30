@@ -56,10 +56,10 @@ body.computeVertexNormals()
  * along, sometimes leave for another patch, and spiral around each other when
  * they meet. The robot is only a large thing that might be coming this way.
  */
-export function butterflies(scene, flowers, obstacles, start, life, random = Math.random) {
+export function butterflies(scene, flowers, obstacles, start, life) {
   seated(scene,flowers)
-  const between = (a,b) => a + random()*(b-a)
-  const pick = list => list[Math.floor(random()*list.length)]
+  const between = (a,b) => a + Math.random()*(b-a)
+  const pick = list => list[Math.floor(Math.random()*list.length)]
   const target = new THREE.Vector3()
   const drift = new THREE.Vector3()
   const out = new THREE.Vector3()
@@ -89,7 +89,7 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
       group, wings, position:group.position, velocity:new THREE.Vector3(),
       state:'perch', timer:between(1,12), flower:null, seat:null, partner:null,
       yaw:between(-3,3), pace:between(1.25,1.75), cruise:between(.7,1.5), swerve:0, swerveTimer:0,
-      flapping:true, stroke:0, beat:random()*9, fold:0, fear:0, from:new THREE.Vector3(), delay:0, hidden:0, sociable:between(4,20), seed:random()*50
+      flapping:true, stroke:0, beat:Math.random()*9, fold:0, fear:0, from:new THREE.Vector3(), delay:0, hidden:0, sociable:between(4,20), seed:Math.random()*50
     }
   })
 
@@ -112,11 +112,11 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
       fly.cruise = .6
       if (fly.flower) return
     }
-    if (robot?.seat && flat(fly.position,robot.position) < 4.5 && random() < .85) {
+    if (robot?.seat && flat(fly.position,robot.position) < 4.5 && Math.random() < .85) {
       fly.seat = robot.seat
       return
     }
-    const roll = random()
+    const roll = Math.random()
     const [near,far] = roll < .58 ? [.4,3] : roll < .9 ? [3,8] : [8,30]
     const taken = new Set(flock.map(other => other.flower))
     const choices = blooms.filter(flower => {
@@ -151,7 +151,7 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
 
   function update(dt, time, robot) {
     // After dark these are the fireflies: no wings to see, and in no hurry.
-    const day = 1-(robot.night ?? 0)
+    const day = 1-robot.night
     const wings = THREE.MathUtils.smoothstep(day,.35,.8)
     const hurry = .45+.55*day
     for (const fly of flock) {
@@ -263,7 +263,7 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
         velocity.lerp(drift,1-Math.exp(-(scared ? 9 : 5)*dt))
       }
       if (!fly.seat) nearing.round(position,velocity,dt)
-      const blown = robot.wind?.at(position) ?? 0
+      const blown = robot.wind.at(position)
       if (blown > .1) velocity.addScaledVector(robot.wind.direction,blown*16*dt)
       position.addScaledVector(velocity,dt)
       position.y = Math.max(position.y,height(position.x,position.z)+.3)
@@ -290,9 +290,9 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
   const distant = blooms.filter(flower => flat(flower,start) > 2.6)
   for (const fly of flock) {
     const close = distant.filter(flower => flat(flower,start) < 10)
-    fly.flower = pick(random() < .55 ? close : distant)
+    fly.flower = pick(Math.random() < .55 ? close : distant)
     fly.position.copy(settle(fly.flower))
-    if (random() < .5) {
+    if (Math.random() < .5) {
       depart(fly)
       fly.position.y += .8
     }
@@ -309,7 +309,6 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
     }})
 
   return {
-    zoo,
     flock, update,
     /* More flowers have come up. */
     welcome(more) { blooms.push(...more) },
@@ -339,7 +338,7 @@ export function butterflies(scene, flowers, obstacles, start, life, random = Mat
       fly.seat = seat
     },
     /* Something jumped at this one. */
-    shoo(fly, from) { frighten(fly,from,between(1.5,2.2),0) }
+    shoo(fly, from) { frighten(fly,from,between(1.5,2.2)) }
   }
 }
 
