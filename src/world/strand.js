@@ -109,9 +109,6 @@ function remembering(slots, {strip, cell, wide, tall}, {hearty, kept}) {
     // How far the water here has come. It is forgotten where nobody would see: where there is no foam,
     // or nothing but foam. At the front it is asked of the water just behind, never of the dry sand.
     const travelled = (...to) => see(marks,to.reduce((sum, one) => sum.add(one))).y
-    // How far the water here has come. It is forgotten where nobody would see: where there
-    // is no foam, or nothing but foam.
-    // At the front it is asked of the water just behind, never of the dry sand.
     const behind = vec2(max(from.x,at.x.add(1.5/wide).sub(s.add(before).div(span))),at.y)
     const come = select(covered,travelled(select(s.add(before).lessThan(cell*1.5),behind,from)).add(drag.mul(dt)),travelled(at)).toVar()
     // Two places side by side go nearly as far as each other, or what lies there is pulled askew.

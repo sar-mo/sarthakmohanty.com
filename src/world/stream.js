@@ -1,12 +1,9 @@
 import * as THREE from 'three'
-import { bank, breadth, falls, heading, level, run, steps, waterline } from './terrain.js'
+import { breadth, falls, heading, level, run, steps, waterline } from './terrain.js'
 import { off, wakes } from './streambed.js'
 import { foam } from './foam.js'
 import { lying } from '../drawing/stencil.js'
 import { brookMaterial } from './brook.js'
-
-// The surface is laid on in short strokes that lie along the current and go with it, and
-// each is one colour, the way the sea is painted. Small folds run through them.
 
 /* The surface of the stream: clear enough to see the pebbles, murkier in the pond, white
    where it drops, and spread thin where it runs out over the sand. */
@@ -71,16 +68,4 @@ export function stream(scene, sky, clock, stones, sparks) {
       sparks.droplet(at.x,level(way)+.05,at.z,(Math.random()-.7)*.7,(.6+1.1*Math.random())*(.6+drop),(Math.random()-.2)*.7,pale.clone(),.6,.022+.02*Math.random())
     }
   }}
-}
-
-/* Where along the stream things like to stand: just out of the water, and by
-   the pond, just in it. */
-export function banksides(random, count, from = -14, to = 27) {
-  const spots = []
-  for (let tries = 0; spots.length < count && tries < count*20; tries++) {
-    const x = from+random()*(to-from), side = random() < .5 ? -1 : 1
-    const z = run(x)+side*(breadth(x)+random()*.6-.1)*1.06
-    spots.push({x,z,side,out:bank(x,z)})
-  }
-  return spots
 }
