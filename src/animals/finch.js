@@ -127,8 +127,8 @@ const X = new THREE.Vector3(1,0,0)
 const level = new THREE.Quaternion(), glance = new THREE.Quaternion(), way = new THREE.Euler(0,0,0,'YXZ')
 
 /* What can be asked of a bird. All of it eases toward whatever was last asked. */
-export const relaxed = {pitch:.52, crouch:.1, turn:0, nod:0, tilt:0, tail:-.12, fan:0, beak:0, fluff:0, roll:0}
-const quick = {pitch:15, crouch:16, turn:26, nod:24, tilt:20, tail:18, fan:14, beak:30, fluff:4, roll:12}
+export const relaxed = {pitch:.52, crouch:.1, turn:0, nod:0, tilt:0, tail:-.12, fan:0, beak:0, fluff:0, roll:0, open:0, reach:0, rate:0, tuck:0}
+const quick = {pitch:15, crouch:16, turn:26, nod:24, tilt:20, tail:18, fan:14, beak:30, fluff:4, roll:12, open:20, reach:20, rate:30, tuck:14}
 const joints = Object.keys(relaxed)
 
 export function finch(zoo, sex) {
@@ -169,15 +169,19 @@ export function finch(zoo, sex) {
   const now = {...relaxed}, goal = {...relaxed}
   const bird = {
     root, neck, now, goal,
-    // Wings: how far open, and where in the beat. Legs: how far drawn up.
-    open:0, beat:0, reach:1, tuck:0, sit:0,
+    // Where in the beat its wings are, and how far down it sits.
+    beat:0, sit:0,
+    // Whatever is not asked for goes back to how it is at rest, the wings and legs too.
     ask(changes) { Object.assign(goal,relaxed,changes) },
+    // How far open, and if they are beating how wide and how fast.
+    wings(open, reach = 0, rate = 0) { goal.open = open; goal.reach = reach; goal.rate = rate },
     hold(what) { for (const name in held) held[name].visible = name === what },
     get holding() { return held.twig.visible ? 'twig' : held.grass.visible ? 'grass' : null },
     // Where the end of its beak is in the world.
     tip(target) { neck.updateWorldMatrix(true,false); return target.set(0,.002,.094).applyMatrix4(neck.matrixWorld) },
     pose(dt) {
       for (const joint of joints) now[joint] += (goal[joint]-now[joint])*(1-Math.exp(-quick[joint]*dt))
+      bird.beat += now.rate*dt
       const tall = hip*(1-.62*now.crouch)*(1-.55*bird.sit)
       body.position.y = tall
       body.rotation.set(-now.pitch,0,now.roll)
@@ -189,24 +193,24 @@ export function finch(zoo, sex) {
       jaw.rotation.x = -.11+.62*now.beak
       tail.rotation.x = now.tail
       tail.scale.x = 1+now.fan*2.2
-      const spread = bird.open > .06
-      shut.visible = bird.open < .55
+      const spread = now.open > .06
+      shut.visible = now.open < .55
       for (const {side,shoulder,wrist,arm,hand} of wings) {
         arm.visible = hand.visible = spread
         if (!spread) continue
         // Down hard and flat, up again with the wrist folded in.
         const down = Math.sin(bird.beat), lag = Math.sin(bird.beat-1.1)
-        shoulder.rotation.set(-.12*lag,side*(1-bird.open)*1.35,side*(.16+.95*down*bird.reach))
-        shoulder.scale.set(side*(.45+.55*bird.open),1,.6+.4*bird.open)
-        const fold = Math.max(0,Math.cos(bird.beat))*bird.reach
-        wrist.rotation.set(0,fold*.5+(1-bird.open)*1.1,.5*lag*bird.reach-.1)
+        shoulder.rotation.set(-.12*lag,side*(1-now.open)*1.35,side*(.16+.95*down*now.reach))
+        shoulder.scale.set(side*(.45+.55*now.open),1,.6+.4*now.open)
+        const fold = Math.max(0,Math.cos(bird.beat))*now.reach
+        wrist.rotation.set(0,fold*.5+(1-now.open)*1.1,.5*lag*now.reach-.1)
       }
-      const show = bird.tuck < .75 && bird.sit < .5
+      const show = now.tuck < .75 && bird.sit < .5
       for (const part of legs) {
         part.visible = show
         part.position.y = tall
-        part.rotation.x = bird.tuck*1.15
-        part.scale.y = tall/hip*(1-.3*bird.tuck)
+        part.rotation.x = now.tuck*1.15
+        part.scale.y = tall/hip*(1-.3*now.tuck)
       }
     }
   }

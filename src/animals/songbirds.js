@@ -230,7 +230,7 @@ export function songbirds(world) {
     const b = {
       sex, body, at:body.root.position, from:new THREE.Vector3(), to:new THREE.Vector3(), speed:new THREE.Vector3(),
       yaw:0, face:0, steps:[], step:null, age:0, plan:'', last:'', place:null, doing:'', phase:0, t:0, n:0,
-      open:0, tuck:0, sit:0, beatRate:0, reach:1, bounce:0, spring:0, flick:0, flying:false,
+      sit:0, bounce:0, spring:0, flick:0, flying:false,
       look:0, turn:0, nod:0, tilt:0, alert:0, nerve:0, flee:0, hop:-1, rest:0, u:0, gone:0, long:1, lift:0, side:0, fold:0, bob:0, rise:0, worm:null, bow:0, ride:0, think:Math.random()*.2,
       need:{food:between(.3,.7), drink:between(.1,.5), wash:between(.2,.6), young:.5, nest:sex === 'she' ? .8 : .5, rest:.2, sun:.2},
       // She is the builder and the careful one; he is bold and likes to be heard.
@@ -325,7 +325,7 @@ export function songbirds(world) {
           body.ask(spring)
           if (b.age < (s.hurry ? .05 : .13)) return false
           b.flying = true
-          b.open = .5
+          body.now.open = .5
           if (b.on?.kind === 'swing') plank.nudge(-.22)
           if (b.on?.spur) b.on.spur.fall -= .5
           b.on?.sit?.(0)
@@ -357,10 +357,9 @@ export function songbirds(world) {
         body.ask(flare ? flared : flat)
         if (!flare) body.goal.pitch = .08+Math.atan(climb)*.55+(done < .5 ? .5 : 0)
         body.goal.roll = clamp(-wrap(b.face-b.yaw)*2.2,-.7,.7)
-        b.wide = b.fold ? .04 : 1
-        b.up = flare && left < .45 ? .1 : 1
-        b.reach = flare || done < .8 ? 1.15 : .92
-        b.beatRate = flare || done < .8 ? 66 : 56
+        const hard = flare || done < .8
+        body.wings(b.fold ? .04 : 1,hard ? 1.15 : .92,hard ? 66 : 56)
+        body.goal.tuck = flare && left < .45 ? .1 : 1
         if (b.u < .999 && (s.air || left > .03)) return false
         if (s.air) return true
         land(b,s.to)
@@ -462,12 +461,12 @@ export function songbirds(world) {
         } else {
           // One or the other gives, and it sits back on its tail.
           body.ask(b.wins ? upright : flared); body.goal.crouch = .3; body.goal.fan = .8
-          b.wide = b.t > .25 ? .5 : 0
-          if (b.t < 0) { b.wide = 0; if (!b.wins) { b.steps.unshift({act:'peck',n:2,dry:true},{act:'wait',time:.8,pose:low}); b.need.food += .05 } return true }
+          if (b.t > .25) body.wings(.5,1,66)
+          if (b.t < 0) { if (!b.wins) { b.steps.unshift({act:'peck',n:2,dry:true},{act:'wait',time:.8,pose:low}); b.need.food += .05 } return true }
         }
         return false
       },
-      end(b, s) { b.wide = 0; if (s.worm.state === 'held') bugs.slip(s.worm); if (s.worm.who === b) s.worm.who = null }
+      end(b, s) { if (s.worm.state === 'held') bugs.slip(s.worm); if (s.worm.who === b) s.worm.who = null }
     },
     gulp:{
       start(b) { b.t = between(.5,.9); b.phase = 0 },
@@ -500,15 +499,14 @@ export function songbirds(world) {
       }
     },
     beg:{
-      start(b) { b.wide = .3 },
       tick(b, dt, s) {
         const {mate} = b
         b.face = Math.atan2(mate.at.x-b.at.x,mate.at.z-b.at.z)
         b.body.ask(b.worm && b.age > 1.5 ? swallow : beg)
-        b.wide = b.sit > .4 ? .16 : .3; b.reach = .16; b.beatRate = 82
+        b.body.wings(b.sit > .4 ? .16 : .3,.16,82)
         return b.age > s.time
       },
-      end(b) { b.wide = 0; b.worm = null }
+      end(b) { b.worm = null }
     },
     /* Down that enormous mouth. */
     feed:{
@@ -552,7 +550,7 @@ export function songbirds(world) {
           b.body.goal.nod = .5*Math.sin(b.age*13+1)
           b.body.goal.roll = .28*Math.sin(b.age*21)
           b.body.goal.fluff = .16; b.body.goal.fan = .7
-          b.wide = .52; b.reach = .45; b.beatRate = 74
+          b.body.wings(.52,.45,74)
           if ((b.due -= dt) < 0) {
             // A pair of short fans from the wings, strongest on the low side.
             b.due += .115
@@ -564,11 +562,11 @@ export function songbirds(world) {
             }
             if (chance(.6)) puddles.push(b.at.x,b.at.z,.16,.72)
           }
-          if (b.t < 0) { b.phase = 0; b.wide = 0; b.t = between(.25,1.1); if (--b.n <= 0) return true }
+          if (b.t < 0) { b.phase = 0; b.t = between(.25,1.1); if (--b.n <= 0) return true }
         } else { idle(b,dt,low); b.body.goal.fluff = .06; if (b.t < 0) { b.phase = 1; b.due = 0; b.t = between(.5,1.2) } }
         return false
       },
-      end(b) { b.wide = 0; b.need.wash = 0; b.damp = 1; b.mate.need.wash += .22 }
+      end(b) { b.need.wash = 0; b.damp = 1; b.mate.need.wash += .22 }
     },
     /* Fluffed right up, and shaken from the head back. */
     shake:{tick(b, dt) {
@@ -578,11 +576,11 @@ export function songbirds(world) {
         b.body.goal.roll = .5*Math.sin(b.age*58)
         b.body.goal.tilt = .6*Math.sin(b.age*58+1)
         b.body.goal.tail = .3*Math.sin(b.age*50)
-        b.wide = .22; b.reach = .5; b.beatRate = 80
+        b.body.wings(.22,.5,80)
         if (b.damp && chance(dt*36)) { const a = between(0,6.3); sparks.droplet(b.at.x,b.at.y+.14,b.at.z,Math.sin(a),between(.4,1.1),Math.cos(a),water,.6,.04) }
-      } else b.wide = 0
+      }
       return b.age > 1.5
-    }, end(b) { b.wide = 0; b.damp = 0 }},
+    }, end(b) { b.damp = 0 }},
     /* Beak through the breast, then a wing, then along the tail. */
     preen:{
       start(b) { b.t = 0; b.phase = 0; b.n = 2+Math.floor(between(0,3)) },
@@ -593,24 +591,22 @@ export function songbirds(world) {
         body.ask(stand)
         body.goal.fluff = .07
         if (b.phase === 1) { body.goal.nod = 1.05+.09*nibble; body.goal.turn = .25; body.goal.pitch = .75 }
-        else if (b.phase === 2) { body.goal.turn = 2.1; body.goal.nod = .62+.08*nibble; b.wide = .14 }
+        else if (b.phase === 2) { body.goal.turn = 2.1; body.goal.nod = .62+.08*nibble; body.wings(.14) }
         else if (b.phase === 3) { body.goal.turn = -2.2; body.goal.nod = .5+.08*nibble; body.goal.fan = .8; body.goal.tail = .3 }
         else idle(b,dt,stand)
-        if (b.phase !== 2) b.wide = 0
         return false
-      },
-      end(b) { b.wide = 0 }
+      }
     },
     /* One wing and one leg out behind it, slowly. */
-    stretch:{tick(b) { b.body.ask(flat); b.body.goal.pitch = .15; b.body.goal.fan = .9; b.body.goal.nod = -.1; b.wide = smoothstep(b.age,.1,.7)*(1-smoothstep(b.age,1.3,1.9))*.75; b.reach = 0; return b.age > 2 }, end(b) { b.wide = 0; b.reach = 1 }},
+    stretch:{tick(b) { b.body.ask(flat); b.body.goal.pitch = .15; b.body.goal.fan = .9; b.body.goal.nod = -.1; b.body.wings(smoothstep(b.age,.1,.7)*(1-smoothstep(b.age,1.3,1.9))*.75); return b.age > 2 }},
     wipe:{tick(b) { b.body.ask(down); b.body.goal.pitch = -.1; b.body.goal.turn = .7*Math.sin(b.age*15); b.body.goal.roll = .2*Math.sin(b.age*15); return b.age > .85 }},
     /* Flat out in the sun with everything open, too warm to care. */
     sun:{tick(b, dt, s) {
       b.body.ask(sunny)
       b.body.goal.tilt = .5*Math.sin(b.age*.35+1)
-      b.wide = .72*smoothstep(b.age,.3,1.6); b.reach = .06; b.beatRate = 1.3
+      b.body.wings(.72*smoothstep(b.age,.3,1.6),.06,1.3)
       return b.age > s.time || b.alert > 0
-    }, end(b) { b.wide = 0; b.reach = 1; b.need.sun = 0 }},
+    }, end(b) { b.need.sun = 0 }},
     sing:{
       start(b, s) { b.n = s.n; b.phase = 0; b.t = s.soon ? .15 : .6 },
       tick(b, dt) {
@@ -626,9 +622,8 @@ export function songbirds(world) {
           // The whole of it goes into the song: rocking from side to side, with
           // its wings shivering open for the last of it. That is what shows from afar.
           b.body.goal.roll = .2*Math.sin(b.age*7)
-          b.wide = run > .62 && run < .93 ? .42 : 0
-          b.reach = .3; b.beatRate = 46
-          if (b.t < 0) { b.phase = 0; b.wide = 0; b.flick = 1; b.t = between(.9,2); if (--b.n <= 0) return true }
+          if (run > .62 && run < .93) b.body.wings(.42,.3,46)
+          if (b.t < 0) { b.phase = 0; b.flick = 1; b.t = between(.9,2); if (--b.n <= 0) return true }
         } else {
           idle(b,dt,upright)
           if (b.t < 0) {
@@ -639,8 +634,7 @@ export function songbirds(world) {
           }
         }
         return false
-      },
-      end(b) { b.wide = 0; b.reach = 1 }
+      }
     },
     /* A sharp note and a flick of the tail; everyone small keeps still. */
     alarm:{
@@ -700,16 +694,16 @@ export function songbirds(world) {
     }},
     /* Turning round and round on her breast until it fits her. */
     mould:{
-      start(b, s) { b.n = s.n ?? 7; b.t = 0; b.way = chance(.5) ? 1 : -1; b.wide = .1 },
+      start(b, s) { b.n = s.n ?? 7; b.t = 0; b.way = chance(.5) ? 1 : -1 },
       tick(b, dt) {
         b.t -= dt
         if (b.t < 0) { if (--b.n < 0) return true; b.t = between(.35,.7); b.face += b.way*between(.4,.9); home.press(.5); b.spring = .8; if (chance(.15)) b.way *= -1 }
         b.body.ask(sat)
         b.body.goal.pitch = -.08+.08*Math.sin(b.age*19)
         b.body.goal.tail = .5
+        b.body.wings(.1)
         return false
-      },
-      end(b) { b.wide = 0 }
+      }
     },
     brood:{
       start(b, s) { b.t = between(3,6) },
@@ -743,8 +737,6 @@ export function songbirds(world) {
     b.spring = 1.5
     b.flick = 1.2
     b.fold = 0
-    b.wide = 0
-    b.up = 0
     b.on = to
     b.flying = false
     if (to.spur) to.spur.fall += 1.1
@@ -973,7 +965,6 @@ export function songbirds(world) {
     if (b.step) acts[b.step.act].end?.(b,b.step)
     b.step = null
     b.steps.length = 0
-    b.wide = 0
     b.hop = -1
     if (b.worm && b.worm.state === 'carried') bugs.eat(b.worm)
     b.worm = null
@@ -1084,8 +1075,6 @@ export function songbirds(world) {
     const inCup = !b.flying && on?.key === 'nest'
     b.sit += ((inCup ? .8 : 0)-b.sit)*(1-Math.exp(-9*dt))
     b.yaw += wrap(b.face-b.yaw)*(1-Math.exp(-(b.flying ? 12 : 19)*dt))
-    b.open += ((b.wide ?? 0)-b.open)*(1-Math.exp(-(b.flying ? 24 : 15)*dt))
-    b.tuck += ((b.flying ? b.up ?? 1 : 0)-b.tuck)*(1-Math.exp(-14*dt))
     b.bounce = Math.max(0,b.bounce-dt*7)
     b.spring *= Math.exp(-11*dt)
     b.flick *= Math.exp(-9*dt)
@@ -1097,11 +1086,7 @@ export function songbirds(world) {
     body.goal.crouch += b.spring*.55
     body.goal.tail += b.flick*.55*Math.sin(b.age*30)
     if (!b.flying && !inCup) { const gust = wind?.at?.(b.at) ?? 0; if (gust > .15) { body.goal.crouch += gust*.4; body.goal.pitch -= gust*.3 } }
-    body.open = b.open
-    body.tuck = b.tuck
     body.sit = b.sit
-    body.reach = b.reach
-    body.beat += b.beatRate*dt
     body.pose(dt)
     if (b.bounce > 0) b.lifted = Math.sin(Math.min(1,b.bounce)*Math.PI)*.045
     else b.lifted = 0
