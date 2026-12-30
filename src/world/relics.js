@@ -4,6 +4,8 @@ import { height, sand, shoreline, tide } from './terrain.js'
 import { post } from '../plants/meadow.js'
 import { skyShader } from './sky.js'
 import { solid, field } from '../drawing/stencil.js'
+import { either } from '../nodes/trial.js'
+import { driftNodes, duneNodes, paneNodes } from '../nodes/relics.js'
 
 const {lerp, clamp, smoothstep} = THREE.MathUtils
 const vec = (x, y, z) => new THREE.Vector3(x,y,z)
@@ -390,7 +392,7 @@ export function relics(scene, sky, coarse) {
     pane.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\ndiffuseColor.a = .2+.75*pow(1.-abs(normal.z),1.6);')
     }
-    settle(glass,pane,{shadow:false}).renderOrder = 2
+    settle(glass,either('glass',pane,paneNodes),{shadow:false}).renderOrder = 2
   }
 
   /* ---- Shells, sea glass, small stones. ---- */
@@ -474,7 +476,7 @@ export function relics(scene, sky, coarse) {
       // Lit as a stand of grass, not blade by blade.
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
     }
-    const mesh = new THREE.InstancedMesh(shape,material,spots.length), transform = new THREE.Object3D()
+    const mesh = new THREE.InstancedMesh(shape,either('dunes',material,old => duneNodes(old,sky,clock)),spots.length), transform = new THREE.Object3D()
     spots.forEach(([x,y,z,size],i) => {
       transform.position.set(x,y-.03,z)
       transform.rotation.y = random()*6.3
@@ -517,7 +519,7 @@ export function relics(scene, sky, coarse) {
       shader.vertexShader = 'varying vec3 vAt;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAt = position;')
       shader.fragmentShader = `varying vec3 vAt;\n${skyShader}\n`+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= mix(.68,1.06,cloudLight(vAt));')
     }
-    const mesh = new THREE.Mesh(shape,material)
+    const mesh = new THREE.Mesh(shape,either('drifts',material,old => driftNodes(old,sky)))
     mesh.receiveShadow = true
     mesh.renderOrder = 1
     group.add(mesh)

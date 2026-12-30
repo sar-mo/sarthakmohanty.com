@@ -1,6 +1,7 @@
-import { Material } from 'three'
-import { NodeMaterial } from 'three/webgpu'
+import { Material, MeshStandardMaterial } from 'three'
+import { MeshStandardNodeMaterial, NodeMaterial } from 'three/webgpu'
 import { cameraProjectionMatrix } from 'three/tsl'
+import { upright } from '../shading/read.js'
 
 /*
  * Trial: the same shaders made of nodes, with `?tsl`. `?tsl=ab` only makes them, to compare.
@@ -20,6 +21,13 @@ export function bare(old) {
   Material.prototype.copy.call(material,old)
   // Unlike a ShaderMaterial it would take the fog of the scene by itself.
   material.fog = false
+  return material
+}
+/* One lit by three, with all that `old` says about itself. */
+export function lit(old) {
+  const material = new MeshStandardNodeMaterial()
+  MeshStandardMaterial.prototype.copy.call(material,old)
+  material.receivedShadowPositionNode = upright()
   return material
 }
 /* isOrthographic: seen from above, without perspective. */

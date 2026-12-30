@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { solid } from '../drawing/stencil.js'
 import { drench, waded } from './wet.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { either } from '../nodes/trial.js'
+import { enamelNodes } from '../nodes/finish.js'
 
 /*
  * Surface finish, worked out from each part's own box: brighter bevels, worn
@@ -86,10 +88,9 @@ function measure(mesh, values, tall = 1, dirt = () => 0) {
   shape.setAttribute('dust',new THREE.BufferAttribute(dust,1))
 }
 
-const treated = new WeakSet()
+const treated = new WeakMap(), made = new Map()
 function treat(material) {
-  if (treated.has(material)) return
-  treated.add(material)
+  if (treated.has(material)) return treated.get(material)
   const before = material.onBeforeCompile
   material.onBeforeCompile = (program, renderer) => {
     before?.call(material,program,renderer)
@@ -120,6 +121,14 @@ function treat(material) {
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor,.24,run);')
   }
   material.customProgramCacheKey = () => 'finish'
+  // Made of nodes, those that say the same of themselves are one.
+  const worn = either('enamel '+material.uuid,material,old => {
+    const key = [old.vertexColors,old.flatShading,old.side,old.roughness,old.metalness,old.color.getHex(),old.emissive.getHex()].join()
+    if (!made.has(key)) made.set(key,enamelNodes(old,{drench,waded}))
+    return made.get(key)
+  })
+  for (const one of [material,worn]) treated.set(one,worn)
+  return worn
 }
 
 /* The body and head, straight from the model file. */
@@ -128,14 +137,14 @@ export function finishBody(robot) {
     if (!part.isMesh || smooth.includes(part.material.name)) return
     const name = part.name.replace(/[._]?\d+$/,'').replaceAll('_',' ')
     measure(part,marks[name] ?? plain)
-    treat(part.material)
+    part.material = treat(part.material)
   })
 }
 
 /* One plate of a leg, whose length is only known once it is placed. */
 export function finishPlate(mesh, tall, dirt) {
   measure(mesh,plain,tall,dirt)
-  treat(mesh.material)
+  mesh.material = treat(mesh.material)
 }
 
 /*
@@ -165,8 +174,7 @@ export function weld(group, loose = []) {
   }
   if (pieces.length < 2) return
   const material = new THREE.MeshStandardMaterial({vertexColors:true,roughness:kind.roughness,metalness:kind.metalness,flatShading:kind.flatShading,...solid})
-  treat(material)
-  const whole = new THREE.Mesh(mergeGeometries(pieces),material)
+  const whole = new THREE.Mesh(mergeGeometries(pieces),treat(material))
   whole.castShadow = true
   whole.receiveShadow = gone[0].receiveShadow
   for (const part of gone) group.remove(part)

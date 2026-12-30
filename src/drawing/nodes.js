@@ -1,11 +1,13 @@
 import { WebGLNodesHandler } from 'three/addons/tsl/WebGLNodesHandler.js'
+import { ShaderChunk } from 'three'
 import { GLSLNodeBuilder, Node } from 'three/webgpu'
 import { instanceColor, mat3, normalLocal, positionLocal, transformNormal } from 'three/tsl'
 
 /*
- * What lets the WebGL renderer draw materials made of nodes, by three, with three things put right:
- * instanced meshes may share their geometry and their material, points have a size, and what is the
- * same for a whole picture is sent once for it instead of once for every thing in it.
+ * What lets the WebGL renderer draw materials made of nodes, by three, with four things put right:
+ * batches can be drawn, instanced meshes may share their geometry and their material, points have
+ * a size, and what is the same for a whole picture is sent once for it instead of once for every
+ * thing in it.
  */
 // An attribute the mesh has, and not its geometry. The renderer looks for these two by name.
 class Held extends Node {
@@ -15,6 +17,12 @@ class Held extends Node {
 const placing = new Held('instanceMatrix','mat4'), dyeing = new Held('instanceColor','vec3')
 /* Where this one of many is put. Only in the vertex shader. */
 export const instanceMatrix = placing
+// For a batch the renderer has the places and colors in textures, and three's own GLSL to read them.
+class Said extends Node {
+  constructor(code, type) { super(type); this.code = code }
+  generate() { return this.code }
+}
+const batched = new Said('getBatchingMatrix( getIndirectIndex( gl_DrawID ) )','mat4'), batchDye = new Said('getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb','vec3')
 /* gl_PointSize, for a vertex shader to assign. */
 class PointSize extends Node {
   constructor() { super('float') }
@@ -57,23 +65,30 @@ export class Nodes extends WebGLNodesHandler {
     for (const node of nodes) this.nodeFrame.updateNode(node)
   }
   build(material, object, parameters) {
-    const {nodeFrame, renderer} = this, {camera, sceneContext} = this.renderStack.at(-1), many = object.isInstancedMesh
+    const {nodeFrame, renderer} = this, {camera, sceneContext} = this.renderStack.at(-1), many = object.isInstancedMesh, batch = object.isBatchedMesh, colors = !!(object.instanceColor || object._colorsTexture)
     Object.assign(nodeFrame,{material,object})
     // Three would tie it to the matrices of this one mesh, so it is not to know.
-    const builder = new Builder(many ? Object.create(object,{isInstancedMesh:{value:false}}) : object,renderer)
+    const builder = new Builder(many || batch ? Object.create(object,{isInstancedMesh:{value:false},isBatchedMesh:{value:false},instanceColor:{value:colors}}) : object,renderer)
     const {scene, fogNode, environmentNode, lightsNode} = sceneContext
-    Object.assign(builder,{scene,camera,material,fogNode,environmentNode,lightsNode})
+    // Three would settle now, by this camera, which way one looks at it. But the same shader is for
+    // looking from above and out of his eyes. So it is told of the second kind, and asks in the end.
+    const either = Object.create(camera,{isOrthographicCamera:{value:false}})
+    Object.assign(builder,{scene,camera:either,material,fogNode,environmentNode,lightsNode})
     builder.context.getOutput = node => this.getOutputCallback(node,parameters)
-    if (many) material.setupPosition = function (builder) {
-      positionLocal.assign(placing.mul(positionLocal).xyz)
-      if (builder.hasGeometryAttribute('normal')) normalLocal.assign(transformNormal(normalLocal,mat3(placing)))
-      if (object.instanceColor) instanceColor.assign(dyeing)
+    if (many || batch) material.setupPosition = function (builder) {
+      const place = many ? placing : batched.toVar()
+      positionLocal.assign(place.mul(positionLocal).xyz)
+      if (builder.hasGeometryAttribute('normal')) normalLocal.assign(transformNormal(normalLocal,mat3(place)))
+      if (colors) instanceColor.assign(many ? dyeing : batchDye)
       return Object.getPrototypeOf(this).setupPosition.call(this,builder)
     }
     builder.build()
-    if (many) delete material.setupPosition
+    if (many || batch) delete material.setupPosition
+    if (batch) builder.vertexShader = builder.vertexShader.replace('#version 300 es',`#extension GL_ANGLE_multi_draw : enable\n#define USE_BATCHING\n${colors ? '#define USE_BATCHING_COLOR' : ''}`)
+      .replace('void main() {',() => ShaderChunk.batching_pars_vertex+'\nvoid main() {')
     // Three makes every point one pixel wide at the end, after whatever was said before.
     if (builder.vertexShader.split('gl_PointSize').length > 2) builder.vertexShader = builder.vertexShader.replace('gl_PointSize = 1.0;','')
+    builder.vertexShader = builder.vertexShader.replace(/(\tv_positionViewDirection = )([^;]+);/,'$1cameraProjectionMatrix[2][3] == 0. ? vec3(0.,0.,1.) : $2;')
     this.updateShaderParameters(builder,parameters)
     if (builder.bufferAttributes.length) this.updateGeometryAttributes(builder,object.geometry)
     Object.assign(nodeFrame,{material,object})

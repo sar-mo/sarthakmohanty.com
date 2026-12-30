@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { height } from '../world/terrain.js'
 import { joined, rod } from './tinyshapes.js'
 import { glowing, solid } from '../drawing/stencil.js'
+import { either } from '../nodes/trial.js'
+import { flyNodes, haloNodes } from '../nodes/fireflies.js'
 
 const lights = 8 // Matches the array in sky.js.
 const trail = 84
@@ -82,7 +84,7 @@ export function fireflies(scene, sky, flock, coarse) {
     scene.add(mesh)
     return mesh
   }
-  const bodies = swarm(body,dark), lamps = swarm(lamp,new THREE.MeshBasicMaterial({vertexColors:true}))
+  const bodies = swarm(body,either('flies',dark,old => flyNodes(old,beating))), lamps = swarm(lamp,new THREE.MeshBasicMaterial({vertexColors:true}))
   const stand = new THREE.Matrix4(), large = new THREE.Vector3(), paint = new THREE.Color(), corner = new THREE.Vector3(), upright = new THREE.Euler(0,0,0,'YXZ')
   function show(i, turn, size, color, glow) {
     stand.compose(all[i].position,turn,large.setScalar(size))
@@ -100,7 +102,7 @@ export function fireflies(scene, sky, flock, coarse) {
   geometry.setAttribute('position',place)
   geometry.setAttribute('look',look)
   const scale = {value:36}
-  const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
+  const points = new THREE.Points(geometry,either('halos',new THREE.ShaderMaterial({
     uniforms:{scale}, ...glowing,
     vertexShader:`attribute vec4 look; uniform float scale; varying vec4 kind; varying float tight;
       void main(){ kind=look; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); float metre=scale/(isOrthographic ? 1. : gl_Position.w); gl_PointSize=max(1.5,look.y*metre);
@@ -118,7 +120,7 @@ export function fireflies(scene, sky, flock, coarse) {
         gl_FragColor=vec4(lit*kind.x,1.);
         #include <colorspace_fragment>
       }`
-  }))
+  }),haloNodes))
   points.frustumCulled = false
   points.renderOrder = 3
   scene.add(points)

@@ -13,6 +13,8 @@ import { near, nearing } from './near.js'
 import { inside } from '../drawing/inside.js'
 import { parted } from '../drawing/plots.js'
 import { skyward as openly } from '../shading/skyward.js'
+import { either } from '../nodes/trial.js'
+import { dampNodes } from '../nodes/damp.js'
 
 export function meadow(scene, sky) {
   let seed = 35
@@ -100,7 +102,7 @@ export function meadow(scene, sky) {
       changed(mesh.instanceColor,0,mesh.count)
     }
   }
-  if (sky) damp(stones.material,sky,{dark:.64,gloss:.42})
+  if (sky) stones.material = either('pebbles',damp(stones.material,sky,{dark:.64,gloss:.42}),old => dampNodes(old,sky,{dark:.64,gloss:.42}))
   stones.castShadow = true
   function place(mesh,index,x,y,z,w,h,d,color,spin) {
     transform.position.set(x,y,z)
@@ -358,8 +360,11 @@ export function meadow(scene, sky) {
     homes[i] = places
     scene.add(...parts)
   })
-  const rocky = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid})
-  if (sky) { damp(rocky,sky,{dark:.62,gloss:.4}); grained(rocky) }
+  let rocky = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,...solid})
+  if (sky) {
+    damp(rocky,sky,{dark:.62,gloss:.4}); grained(rocky)
+    rocky = either('rocks',rocky,old => inside.wears(dampNodes(old,{...sky,...near},{dark:.62,gloss:.4,grained:true})))
+  }
   const rockery = new THREE.Group(), squares = new Map()
   rockery.name = 'rocks'
   for (const piece of pieces) {

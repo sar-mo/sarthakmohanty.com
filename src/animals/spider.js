@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { height } from '../world/terrain.js'
 import { skyShader } from '../world/sky.js'
+import { either } from '../nodes/trial.js'
+import { silkNodes } from '../nodes/spider.js'
 import { webSpan } from '../plants/plot.js'
 
 const {clamp, smoothstep, lerp} = THREE.MathUtils
@@ -268,14 +270,14 @@ export function spider(world) {
   // The line it hangs by has to be seen.
   trait.array[drawn*4+3] = 1.9
   const clock = {value:0}, grain = {value:.03}
-  const net = new THREE.Mesh(mesh,new THREE.ShaderMaterial({
+  const net = new THREE.Mesh(mesh,either('silk',new THREE.ShaderMaterial({
     uniforms:{...sky,clock,grain,eye:{value:world.view.clone()}}, vertexShader:silk,
     transparent:true, depthWrite:false, side:THREE.DoubleSide,
     // Leaves alpha alone: puddles are marked there.
     blending:THREE.CustomBlending, blendSrc:THREE.SrcAlphaFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.ZeroFactor, blendDstAlpha:THREE.OneFactor,
     fragmentShader:`varying vec4 tint; varying vec3 spot;
       void main() { gl_FragColor = vec4(tint.rgb,tint.a*(1.-spot.z*smoothstep(.55,1.,length(spot.xy)))); }`
-  }))
+  }),silkNodes))
   net.frustumCulled = false
   net.renderOrder = 2
   scene.add(net)
