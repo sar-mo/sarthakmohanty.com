@@ -5,7 +5,7 @@ import { height } from '../../world/terrain.js'
 /*
  * His pile of stones.
  */
-export function stones({around, between, blink, either, flock, free, front, intent, jaw, look, now, pebbles, perk,
+export function stones({around, between, blink, during, either, flock, free, front, intent, jaw, look, now, pebbles, perk,
   player, random, reach, rest, say, towards, travel, viewYaw}) {
   return {
     // Carry stones home in its jaw, one at a time, and balance them. It has no
@@ -53,8 +53,8 @@ export function stones({around, between, blink, either, flock, free, front, inte
           intent.eye = 1.3
           yield* beat(.8)
           intent.roll = 0
-          let drops = 0
-          for (let carried = 0; carried < 1 && stone; carried++) {
+          let dropped = false
+          while (true) {
             if (!beside(stone.position)) return
             intent.eye = 1.15
             if (!(yield* travel(stand,3.4,.05))) return
@@ -97,22 +97,17 @@ export function stones({around, between, blink, either, flock, free, front, inte
             if (!beside(pile)) return
             intent.gaze = null
             intent.nod = .02
-            const slip = !drops && random() < .22 ? between(.6,1.6) : Infinity
+            const slip = !dropped && random() < .22 ? between(.6,1.6) : Infinity
             let gone = 0
-            const trip = travel(stand,3,.04)
-            let step = trip.next()
-            while (!step.done && gone < slip) {
-              const dt = yield
+            const there = yield* during(travel(stand,3,.04,() => gone >= slip),dt => {
               gone += dt
               // Head up and a bit proud, swaying with the weight.
               intent.roll = .05*Math.sin(now.clock*7)
-              step = trip.next(dt)
-            }
+            })
             intent.roll = 0
-            if (!step.done) {
+            if (gone >= slip) {
               // Something went past. It turned to look, and opened its mouth.
               const fly = flock.flock.filter(fly => flat(fly.position,player) < 6)[0]
-              intent.goal = null
               intent.nod = null
               intent.gaze = fly?.position ?? null
               if (!fly) intent.yaw = look.yaw.value+either(1)
@@ -131,11 +126,10 @@ export function stones({around, between, blink, either, flock, free, front, inte
               yield* beat(1)
               blink(true)
               intent.height = 0
-              drops++
-              carried--
+              dropped = true
               continue
             }
-            if (!step.value) return
+            if (!there) return
 
             // Over the top of the tower, stop, then down by its own weight.
             const slot = pebbles.placed()
@@ -200,7 +194,7 @@ export function stones({around, between, blink, either, flock, free, front, inte
               yield* beat(.6)
               return
             }
-            stone = pebbles.next(player)
+            break
           }
           // Look it over from one side, then the other, then at you.
           const top = pebbles.seat(Math.max(0,pebbles.placed()-1),new THREE.Vector3())
