@@ -2,6 +2,7 @@ import { NodeMaterial } from 'three/webgpu'
 import { Discard, Fn, If, abs, asin, atan, attribute, cameraProjectionMatrix, cameraViewMatrix, cos, dot, exp, float, floor, fract, length, max, min, mix, pointUV, positionGeometry, select, sin, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { pointSize } from '../drawing/nodes.js'
 import { burning } from '../shading/burn.js'
+import { flat } from '../shading/fog.js'
 import { nearness } from '../shading/near.js'
 import { live, many } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
@@ -154,7 +155,7 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
       at.assign(drawn(p))
       wide.assign(scale.mul(fract(own.mul(7.7)).mul(.07).add(.17)).mul(mix(.55,1,smoothstep(0,.5,age))).div(at.w))
       // From among them they are small things, and none of them is a fog in front of his eye.
-      If(cameraProjectionMatrix.element(2).w.notEqual(0),() => { wide.mulAssign(.75); shown.mulAssign(smoothstep(.4,1,at.w)) })
+      If(flat.not(),() => { wide.mulAssign(.75); shown.mulAssign(smoothstep(.4,1,at.w)) })
       glow.assign(vec4(vec3(1,.985,.94).mul(light),shown))
     })
     pointSize.assign(wide)

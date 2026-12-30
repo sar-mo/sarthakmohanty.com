@@ -1,6 +1,7 @@
 import { Discard, Fn, If, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cross, float, length, max, mix, positionGeometry, pow, select, sin, smoothstep, varyingProperty, vec3, vec4 } from 'three/tsl'
+import { flat } from '../shading/fog.js'
 import { live } from '../shading/read.js'
-import { bare, level } from './kit.js'
+import { bare } from './kit.js'
 
 export function streakNodes(how) {
   const {uniforms} = how, clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float'), view = live(uniforms.view,'vec3')
@@ -13,7 +14,7 @@ export function streakNodes(how) {
     there.mulAssign(smoothstep(0,.1,stroke.x).mul(smoothstep(.86,1,stroke.x).oneMinus()))
     body.assign(there)
     across.assign(stroke.y)
-    const side = cross(attribute('way','vec3'),select(level,view,cameraPosition.sub(positionGeometry))).toVar()
+    const side = cross(attribute('way','vec3'),select(flat,view,cameraPosition.sub(positionGeometry))).toVar()
     side.divAssign(max(length(side),.001))
     return cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(positionGeometry.add(side.mul(stroke.y).mul(stroke.z).mul(there.mul(.75).add(.25))),1))
   })()

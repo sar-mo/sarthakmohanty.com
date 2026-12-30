@@ -1,7 +1,8 @@
 import { Fn, atan, attribute, cameraProjectionMatrix, cameraViewMatrix, fract, length, max, min, mix, modelViewMatrix, pointUV, positionGeometry, select, sin, smoothstep, sqrt, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { pointSize } from '../drawing/nodes.js'
+import { flat } from '../shading/fog.js'
 import { live } from '../shading/read.js'
-import { bare, level } from './kit.js'
+import { bare } from './kit.js'
 
 /* Smoke, steam and petals. */
 export function puffNodes(how) {
@@ -13,7 +14,7 @@ export function puffNodes(how) {
     tint.assign(attribute('shade','vec4'))
     const at = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionGeometry,1)).toVar()
     // From above w is 1. Right at somebody's eye it would only be a blot.
-    const size = width.mul(scale).div(at.w).mul(select(level,1,smoothstep(.15,.7,at.w))).toVar()
+    const size = width.mul(scale).div(at.w).mul(select(flat,1,smoothstep(.15,.7,at.w))).toVar()
     pointSize.assign(size)
     soft.assign(step(5,size))
     return at
@@ -57,7 +58,7 @@ export function beadNodes(how) {
     way.assign(select(pace.greaterThan(.01),way.div(pace),vec2(0,1)))
     at.xy.addAssign(vec2(way.y,way.x.negate()).mul(position.x).div(sqrt(stretch)).add(way.mul(position.y).mul(.55).mul(stretch)).mul(bead.w).mul(1.25))
     // Right in front of an eye one of them would be the whole picture.
-    at.xy.assign(select(level,at.xy,mix(middle,at.xy,smoothstep(.4,1.6,at.z.negate()))))
+    at.xy.assign(select(flat,at.xy,mix(middle,at.xy,smoothstep(.4,1.6,at.z.negate()))))
     // The leading end catches the light.
     tint.assign(vec4(dye.rgb.mul(select(position.y.greaterThan(.5),1.2,select(position.y.lessThan(-.5),.72,.95))),dye.a))
     return cameraProjectionMatrix.mul(at)

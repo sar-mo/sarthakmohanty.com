@@ -1,6 +1,6 @@
 import { DoubleSide, MeshStandardMaterial } from 'three'
 import { MeshStandardNodeMaterial, NodeMaterial } from 'three/webgpu'
-import { cameraProjectionMatrix, vec4 } from 'three/tsl'
+import { vec4 } from 'three/tsl'
 import { upright } from '../shading/read.js'
 
 /* An empty one that is blended, sided and marked like this. The numbers it draws by, its `uniforms`,
@@ -21,7 +21,5 @@ export function lit(plain) {
   material.receivedShadowPositionNode = upright()
   return material
 }
-/* isOrthographic: seen from above, without perspective. */
-export const level = cameraProjectionMatrix.element(2).w.greaterThan(-.5)
 /* What a thing throws its shadow with that is not where it stands still, for the WebGL renderer. */
 export const shade = place => Object.assign(bare({side:DoubleSide}),{positionNode:place,fragmentNode:vec4(1)})

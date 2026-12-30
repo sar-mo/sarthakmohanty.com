@@ -1,9 +1,10 @@
 import { Discard, Fn, If, Loop, abs, array, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, float, floor, fract, length, mat3, max, min, mix, mod, normalize, positionGeometry, pow, select, smoothstep, step, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { flat } from '../shading/fog.js'
 import { landAt, poolAt } from '../shading/land.js'
 import { live } from '../shading/read.js'
 import { skyLight } from '../shading/sky.js'
 import { risen } from '../world/terrain.js'
-import { bare, level } from './kit.js'
+import { bare } from './kit.js'
 
 /* `pads` are the crown of the oak, `grove` where it stands, and the rest the numbers rain.js starts with. */
 export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, spray, tide}) {
@@ -20,7 +21,7 @@ export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, 
     If(luck.w.lessThanEqual(pow(rain,.85)),() => {
       // From his height there is time to follow one all the way down.
       // Keep its speed for the whole flight, even as the shower gathers.
-      const speed = select(level,pace,mix(5.6,9.2,fract(luck.x.mul(13).add(luck.z.mul(5))))).toVar(), duration = select(level,fall,float(15).div(speed)).toVar()
+      const speed = select(flat,pace,mix(5.6,9.2,fract(luck.x.mul(13).add(luck.z.mul(5))))).toVar(), duration = select(flat,fall,float(15).div(speed)).toVar()
       const period = duration.add(spray).add(luck.y.mul(.2)).toVar(), t = clock.div(period).add(luck.z.mul(7)).toVar(), turn = floor(t).toVar(), gone = fract(t).mul(period).toVar()
       // It is either on its way or it has landed, and the other mesh draws the other one.
       If(landed ? gone.greaterThan(duration).and(gone.lessThanEqual(duration.add(spray))) : gone.lessThanEqual(duration),() => {
@@ -59,21 +60,21 @@ export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, 
         falling(false,({land, gone, duration, speed}) => {
           // A few are nearer and heavier, most are only a glint going by.
           const near = fract(luck.x.mul(13).add(luck.z.mul(5))).toVar(), heavy = smoothstep(.78,1,near).toVar()
-          const long = select(level,mix(.42,.8,near).mul(rain.mul(.8).add(.6)).add(heavy.mul(.4)),speed.mul(mix(.027,.055,near)).mul(mix(.72,1,rain))).toVar()
+          const long = select(flat,mix(.42,.8,near).mul(rain.mul(.8).add(.6)).add(heavy.mul(.4)),speed.mul(mix(.027,.055,near)).mul(mix(.72,1,rain))).toVar()
           const up = duration.sub(gone).mul(speed).toVar(), way = vec3(lean.x.negate(),1,lean.y.negate()).toVar()
-          If(level,() => { way.assign(normalize(way)) })
-          const p = land.add(way.mul(up.add(position.y.mul(min(long,select(level,high,15).sub(up)))))).toVar(), put = seen(p).toVar()
+          If(flat,() => { way.assign(normalize(way)) })
+          const p = land.add(way.mul(up.add(position.y.mul(min(long,select(flat,high,15).sub(up)))))).toVar(), put = seen(p).toVar()
           // Looking up, parallel drops converge. Set the width across each
           // projected path, even at the edges of a wide view.
           const v = mat3(cameraViewMatrix).mul(way).toVar()
-          const run = select(level,v.xy,v.xy.mul(put.z.negate()).add(put.xy.mul(v.z))).toVar(), on = run.div(max(length(run),.0001)).toVar()
+          const run = select(flat,v.xy,v.xy.mul(put.z.negate()).add(put.xy.mul(v.z))).toVar(), on = run.div(max(length(run),.0001)).toVar()
           const width = mix(.014,.025,heavy).toVar(), depth = max(0,put.z.negate()).toVar()
-          If(level.not(),() => { width.assign(clamp(width,depth.mul(.002),depth.mul(.003)).mul(position.y.mul(.42).oneMinus())) })
+          If(flat.not(),() => { width.assign(clamp(width,depth.mul(.002),depth.mul(.003)).mul(position.y.mul(.42).oneMinus())) })
           put.xy.addAssign(vec2(on.y,on.x.negate()).mul(position.x).mul(width))
           at.assign(cameraProjectionMatrix.mul(put))
           along.assign(position.y)
           const color = vec4(glow(p).mul(mix(.86,1.12,near)),mix(.28,.56,near).add(heavy.mul(.16))).toVar()
-          If(level.not(),() => {
+          If(flat.not(),() => {
             // Sun catches the rain head-on. Farther drops disappear into the haze.
             const glint = max(0,dot(normalize(p.sub(cameraPosition)),toSun)), away = put.z.negate()
             color.rgb.addAssign(direct.mul(pow(glint,12)).mul(cover.oneMinus()).mul(1.4))
