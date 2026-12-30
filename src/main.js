@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { butterflies, pollen } from './animals/butterflies.js'
 import { fireflies } from './animals/fireflies.js'
 import { living } from './animals/life.js'
+import { menagerie } from './animals/zoo.js'
 import { pace } from './drawing/pace.js'
 import { portraits } from './drawing/portrait.js'
 import { onGPU, renderers } from './drawing/renderer.js'
@@ -10,6 +11,7 @@ import { finish } from './drawing/post.js'
 import { readying, within } from './drawing/ready.js'
 import { inside } from './drawing/inside.js'
 import { shadowType } from './drawing/shadows.js'
+import { solid } from './drawing/stencil.js'
 import { watcher as watching } from './interface/camera.js'
 import { poking } from './interface/poke.js'
 import { eyes as looking } from './interface/eyes.js'
@@ -109,7 +111,9 @@ const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light
 const {move, obstacles, footing, lumps} = rockCollision(rocks)
 const oak = tree(scene,light.uniforms,view,coarse)
 obstacles.push(oak.obstacle)
-const plank = ropeSwing(scene,oak)
+// Dead things that move are drawn the way animals are, all in one go.
+const loose = menagerie(scene,{parts:11,vertices:1100,material:new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,...solid})})
+const plank = ropeSwing(loose,oak)
 const strokes = streaks(scene,light.uniforms,view)
 const edge = barrier(scene,light.uniforms)
 const rain = rainfall(scene,light.uniforms,burn.uniforms.clock,gusts,pads,coarse)
@@ -119,7 +123,7 @@ door.loaded('place',0.6)
 await breath()
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
 renderer.shine?.(scene,light.sun)
-const stones = pebbles(scene,obstacles)
+const stones = pebbles(loose,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
 obstacles.push(plank.core,...buried.obstacles,...large)
 for (const {center,radius} of buried.obstacles) lumps.push({x:center.x,z:center.z,r:radius-.8})
@@ -369,7 +373,9 @@ function frame(now) {
   burn.uniforms.blastAge.value += dt
   sparks.update(dt)
   bendFlowers(dt)
-  wild?.update(dt,time,focus,eyes.on ? 60 : camera.right/Math.min(1,glance.zoom)*1.1+3,eyes.on ? 45 : 0)
+  const wide = eyes.on ? 60 : camera.right/Math.min(1,glance.zoom)*1.1+3
+  loose.update(focus,wide)
+  wild?.update(dt,time,focus,wide,eyes.on ? 45 : 0)
   dust.update(dt)
 
   // Where it is all seen from.

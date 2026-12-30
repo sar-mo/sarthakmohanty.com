@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { height } from './terrain.js'
 import { post } from '../plants/meadow.js'
-import { solid } from '../drawing/stencil.js'
 
 const half = .33        // from the middle of the plank to each rope
 const seatHeight = .72
@@ -12,7 +11,7 @@ const clamp = THREE.MathUtils.clamp
  * own rope and has its own weight, so it swings any way it is pushed and twists
  * when it is caught off center. Only things that really touch it move it.
  */
-export function swing(scene, tree) {
+export function swing(zoo, tree) {
   const hooks = [new THREE.Vector3(.82,2.78,1.12),new THREE.Vector3(1.1,2.98,1.6)].map(hook => hook.add(tree.base))
   const middle = hooks[0].clone().add(hooks[1]).multiplyScalar(.5)
   const along = new THREE.Vector3().subVectors(hooks[1],hooks[0]).setY(0).normalize()
@@ -20,15 +19,10 @@ export function swing(scene, tree) {
   const way = new THREE.Vector3(along.z,0,-along.x)
   const rest = new THREE.Vector3(middle.x,height(middle.x,middle.z)+seatHeight,middle.z)
 
-  const rope = new THREE.MeshStandardMaterial({color:'#e0c795',roughness:1,...solid})
-  const plank = new THREE.Mesh(new THREE.BoxGeometry(.38,.09,.86),new THREE.MeshStandardMaterial({color:'#bd6a40',roughness:1,flatShading:true,...solid}))
-  plank.castShadow = plank.receiveShadow = true
-  scene.add(plank)
+  const cord = new THREE.CylinderGeometry(.027,.027,1,5).translate(0,-.5,0), tied = new THREE.SphereGeometry(.048,6,4)
+  const plank = zoo.add(zoo.part(new THREE.BoxGeometry(.38,.09,.86),'#bd6a40'))
   const ends = hooks.map((hook,i) => {
-    const line = new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,1,5).translate(0,-.5,0),rope)
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(.048,6,4),rope)
-    line.castShadow = true
-    scene.add(line,knot)
+    const [line,knot] = [cord,tied].map(shape => zoo.add(zoo.part(shape,'#e0c795')))
     const at = rest.clone().addScaledVector(along,i ? half : -half)
     return {hook, home:hook.clone(), line, knot, at, next:at.clone(), velocity:new THREE.Vector3(), length:at.distanceTo(hook)}
   })
