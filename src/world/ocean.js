@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { heaving } from './swell.js'
 
 const size = 64
 const bits = 6
@@ -70,7 +71,7 @@ export function ocean(random) {
     return map
   }
   // How it lies, and how steep it is there.
-  const maps = [texture(),texture()], slopes = [texture(),texture()]
+  let maps = [texture(),texture()], slopes = [texture(),texture()]
   const uniforms = {swellA:{value:maps[0]}, swellB:{value:maps[1]}, swellMix:{value:0}, steepA:{value:slopes[0]}, steepB:{value:slopes[1]}}
   // Three's own, but for the sizes that nearly all of these are it takes no looking up.
   const float = new Float32Array(1), whole = new Uint32Array(float.buffer)
@@ -86,7 +87,7 @@ export function ocean(random) {
   const ways = new Float64Array(count*2)
   for (let k = 0; k < count; k++) { const l = Math.hypot(kx[k],kz[k]) || 1; ways[k*2] = kx[k]/l; ways[k*2+1] = kz[k]/l }
 
-  function draw(time, into) {
+  let draw = (time, into) => {
     const [a,b,c,d] = field
     for (let i = 0; i < paces.length; i++) { turned[i*2] = Math.cos(paces[i]*time); turned[i*2+1] = Math.sin(paces[i]*time) }
     for (let k = 0; k < count; k++) {
@@ -127,6 +128,14 @@ export function ocean(random) {
   draw(beat,1)
   return {
     uniforms,
+    /* Leaves it to the graphics card from now on, if that can. It starts afresh. */
+    hand(renderer) {
+      if (!renderer.backend?.isWebGPUBackend) return
+      ;({maps,slopes,draw} = heaving(renderer,{size,bits,patch,scale,seed,speed,kx,kz}))
+      now = next = 0
+      draw(0,0)
+      draw(beat,1)
+    },
     update(time) {
       const at = time/beat, whole = Math.floor(at)
       if (whole !== now) {
