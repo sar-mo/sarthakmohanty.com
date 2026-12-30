@@ -15,7 +15,7 @@ const flash = 1.35
 export function portraits({renderer, scene, post, scales, night}) {
   const {shared, gather, soften, compose, run} = post.parts
   const target = (part, options = {}) => new THREE.WebGLRenderTarget(across/part,down/part,{type:THREE.HalfFloatType,depthBuffer:false,...options})
-  const frame = target(1,{depthBuffer:true,stencilBuffer:true,samples:post.frame.samples,storeMultisampledDepthBuffer:post.frame.storeMultisampledDepthBuffer}), finished = target(1), glows = [target(2),target(2)]
+  const frame = target(1,{depthBuffer:true,stencilBuffer:true,samples:post.frame.samples,storeMultisampledDepthBuffer:post.frame.storeMultisampledDepthBuffer,storeMultisampledColorBuffer:false,storeMultisampledStencilBuffer:false}), finished = target(1), glows = [target(2),target(2)]
   frame.depthTexture = new THREE.DepthTexture(across,down,THREE.UnsignedInt248Type)
   frame.depthTexture.format = THREE.DepthStencilFormat
   const paper = target(1,{type:THREE.UnsignedByteType}), dots = new Uint8Array(across*down*4)
