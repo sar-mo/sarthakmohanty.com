@@ -4,6 +4,7 @@ import { burnShader, charred, regrow } from '../world/burn.js'
 import { skyShader } from '../world/sky.js'
 import { givesWay, near, nearing, nearShader } from './near.js'
 import { inside } from '../drawing/inside.js'
+import { rows } from '../drawing/rows.js'
 import { trailShader } from '../world/trail.js'
 import { solid } from '../drawing/stencil.js'
 import { either, made } from '../nodes/trial.js'
@@ -210,8 +211,7 @@ export function flora(scene, burn, sky, trail) {
     add(geometry, {x, z, y = height(x,z), size = 1, tall = 1, spin = 0, tilt = 0, color, tip}) {
       const key = Math.floor(x/side)+','+Math.floor(z/side)
       let square = squares.get(key)
-      if (!square) squares.set(key,square = {position:[],normal:[],color:[],root:[],shut:[],trait:[],index:[],mesh:null})
-      square.stale = true
+      if (!square) squares.set(key,square = {position:[],normal:[],color:[],root:[],shut:[],trait:[],index:[]})
       spot.compose(point.set(x,y,z),quarter.setFromEuler(angles.set(tilt,spin,0)),scale.set(size,size*tall,size))
       turn.getNormalMatrix(spot)
       if (color) tint.set(color); else tint.setRGB(1,1,1)
@@ -243,25 +243,17 @@ export function flora(scene, burn, sky, trail) {
       else for (let i = 0; i < position.count; i++) square.index.push(first+i)
       return made
     },
-    /* Bake whatever has been added since last time. */
-    settle(shadows = true) {
-      for (const square of squares.values()) {
-        if (!square.stale) continue
-        square.stale = false
+    /* Bake whatever has been added. Once, when all of it is there. */
+    settle() {
+      for (const [key,square] of squares) {
         const geometry = new THREE.BufferGeometry()
         for (const [name,wide] of [['position',3],['normal',3],['color',3],['root',4],['shut',3],['trait',2]]) geometry.setAttribute(name,new THREE.Float32BufferAttribute(square[name],wide))
         geometry.setIndex(square.index)
-        geometry.computeBoundingSphere()
-        geometry.boundingSphere.radius += .5
-        if (square.mesh) { square.mesh.geometry.dispose(); square.mesh.geometry = geometry; continue }
-        square.mesh = new THREE.Mesh(geometry,material)
-        square.mesh.castShadow = shadows
-        square.mesh.receiveShadow = true
-        square.mesh.matrixAutoUpdate = false
-        scene.add(square.mesh)
+        squares.set(key,geometry)
       }
+      rows(scene,squares,material,.5)
+      squares.clear()
     },
-    get meshes() { return [...squares.values()].flatMap(({mesh}) => mesh ?? []) },
     update(now, dt = 0, world) {
       time.value = now
       if (!world) return
@@ -292,7 +284,6 @@ export function flora(scene, burn, sky, trail) {
     },
     /* How far the flowers have closed: 0 by day, 1 at night. */
     get rest() { return rest.value },
-    get squares() { return squares.size },
     get vertices() { return counted }
   }
   return api

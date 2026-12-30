@@ -10,6 +10,7 @@ import { cropped, within } from './plot.js'
 import { boulderSpots, cobble, hewn } from './boulders.js'
 import { fineStalk, poppy, skyward, stalk, susan, tulip } from './blooms.js'
 import { near, nearing } from './near.js'
+import { rows } from '../drawing/rows.js'
 import { inside } from '../drawing/inside.js'
 import { skyward as openly } from '../shading/skyward.js'
 import { either } from '../nodes/trial.js'
@@ -358,20 +359,15 @@ export function meadow(scene, sky) {
     damp(rocky,sky,{dark:.62,gloss:.4}); grained(rocky)
     rocky = either('rocks',rocky,old => inside.wears(made.dampNodes(old,{...sky,...near},{dark:.62,gloss:.4,grained:true})))
   }
-  const rockery = new THREE.Group(), squares = new Map()
-  rockery.name = 'rocks'
+  const squares = new Map()
   for (const piece of pieces) {
     piece.computeBoundingBox()
     const {min,max} = piece.boundingBox, key = Math.floor((min.x+max.x)/36)+','+Math.floor((min.z+max.z)/36)
     if (!squares.has(key)) squares.set(key,[])
     squares.get(key).push(piece)
   }
-  for (const some of squares.values()) {
-    const mesh = new THREE.Mesh(mergeGeometries(some),rocky)
-    mesh.castShadow = mesh.receiveShadow = true
-    rockery.add(mesh)
-  }
-  scene.add(rockery)
+  for (const [key,some] of squares) squares.set(key,mergeGeometries(some))
+  rows(scene,squares,rocky).name = 'rocks'
   const gravel = new THREE.Mesh(mergeGeometries(bed),rocky)
   gravel.receiveShadow = true
   scene.add(gravel)

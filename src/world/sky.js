@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { shadowLookup } from '../drawing/shadows.js'
+import { shading } from '../drawing/rows.js'
 import { hours } from './hours.js'
 
 const mix = THREE.MathUtils.lerp
@@ -74,6 +75,7 @@ export function daylight(scene, coarse) {
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048)
   sun.shadow.camera.near = 1
+  shading(sun)
   const fill = new THREE.HemisphereLight()
   // The robot's eye, once it is dark enough to need it.
   const beam = new THREE.SpotLight(0xffa866,0,13,.52,.9,1.1)
