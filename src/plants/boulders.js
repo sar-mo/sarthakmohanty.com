@@ -48,6 +48,13 @@ const kinds = [
 const front = .32
 
 const v = (x, y, z) => new THREE.Vector3(x,y,z)
+const middleOf = ring => ring.reduce((sum,p) => sum.add(p),v(0,0,0)).divideScalar(ring.length)
+// Square to a flat ring, and twice as long as the ring is large.
+const facing = ring => {
+  const sum = v(0,0,0)
+  for (let i = 2; i < ring.length; i++) sum.add(ring[i-1].clone().sub(ring[0]).cross(ring[i].clone().sub(ring[0])))
+  return sum
+}
 const thrower = seed => { let roll = seed*7919; return (a = 0, b = 1) => a+(b-a)*(roll = roll*16807%2147483647)/2147483647 }
 
 /* ---- Cutting ---- */
@@ -73,7 +80,7 @@ function cut(stone, way, far, thin = 0) {
   if (!left.length || left.length === stone.length && rim.length < 3) return left.length ? stone : []
   const points = rim.filter((p, i) => rim.findIndex(q => q.distanceToSquared(p) < 1e-7) === i)
   if (points.length < 3) return left
-  const middle = points.reduce((sum,p) => sum.add(p),v(0,0,0)).divideScalar(points.length)
+  const middle = middleOf(points)
   const u = points[0].clone().sub(middle).normalize(), w = way.clone().cross(u)
   const turn = p => { const d = p.clone().sub(middle); return Math.atan2(d.dot(w),d.dot(u)) }
   points.sort((a,b) => turn(a)-turn(b))
@@ -89,12 +96,11 @@ function block(size) {
 const carve = planes => planes.reduce((stone,[way,far]) => cut(stone,way,far),block(9))
 function moved(stone, move) {
   return stone.map(({ring,thin}) => {
-    const points = ring.map(p => move(p.clone())), way = v(0,0,0)
-    for (let i = 2; i < points.length; i++) way.add(points[i-1].clone().sub(points[0]).cross(points[i].clone().sub(points[0])))
-    return {way:way.normalize(),ring:points,thin}
+    const points = ring.map(p => move(p.clone()))
+    return {way:facing(points).normalize(),ring:points,thin}
   })
 }
-const expanse = ring => { const sum = v(0,0,0); for (let i = 2; i < ring.length; i++) sum.add(ring[i-1].clone().sub(ring[0]).cross(ring[i].clone().sub(ring[0]))); return sum.length()/2 }
+const expanse = ring => facing(ring).length()/2
 
 /* Takes the sharpness off every edge, more here than there, which is what catches the light. */
 function wear(stone, depth, dice) {
@@ -118,7 +124,7 @@ function chip(stone, count, deep, dice) {
 }
 
 /* The planes round a rock of radius about 1, standing on 0. */
-function quarry({wide = 1, deep = 1, tall, sides, batter = 0, crown = 0, tip = [0,1,0]}, dice) {
+function quarry({wide = 1, deep = 1, tall, sides, batter, crown, tip}, dice) {
   const reach = a => Math.hypot(wide*Math.cos(a),deep*Math.sin(a)), round = [], start = dice(0,6.28)
   for (let i = 0; i < sides; i++) {
     const a = start+(i+dice(-.28,.28))/sides*6.283, b = batter+dice(-.1,.14), far = reach(a)*dice(.82,1)
@@ -204,7 +210,7 @@ function dress(stones, at, turn, {color, seams = [], tall}, size, dice) {
     if (!patch || expanse(patch) < wide*wide*.3) return
     if (high < .02) return lay(patch.map(p => p.addScaledVector(way,high)),tint)
     // Moss is a low cushion, no two sides of it equally light.
-    const heart = patch.reduce((sum,p) => sum.add(p),v(0,0,0)).divideScalar(patch.length), top = patch.map(p => p.clone().lerp(heart,.4).addScaledVector(way,high*dice(.8,1.15)))
+    const heart = middleOf(patch), top = patch.map(p => p.clone().lerp(heart,.4).addScaledVector(way,high*dice(.8,1.15)))
     patch.forEach((p, i) => { const k = (i+1)%patch.length; if (p.distanceTo(patch[k]) > .03) lay([p,patch[k],top[k],top[i]],tone.copy(tint).multiplyScalar(dice(.8,.98))) })
     lay(top,tint)
   }
@@ -227,7 +233,7 @@ function dress(stones, at, turn, {color, seams = [], tall}, size, dice) {
       lay(part,tone,1)
     }
     if (thin) continue
-    const middle = ring.reduce((sum,p) => sum.add(p),v(0,0,0)).divideScalar(ring.length)
+    const middle = middleOf(ring)
     const area = expanse(ring)
     if (area < .05 || middle.y < foot) continue
     const somewhere = out => { const a = ring[Math.floor(dice(0,ring.length))], b = ring[Math.floor(dice(0,ring.length))]; return middle.clone().lerp(a.clone().lerp(b,dice()),out) }
@@ -259,7 +265,7 @@ function embed(stones, at, turn, dice, {position,colors}) {
   for (const stone of stones) {
     const ring = cut(moved(stone,p => p.applyAxisAngle(up,turn).add(at)),up,at.y).at(-1)?.ring
     if (!ring || ring.some(p => Math.abs(p.y-at.y) > .01)) continue
-    const middle = ring.reduce((sum,p) => sum.add(p),v(0,0,0)).divideScalar(ring.length), steps = []
+    const middle = middleOf(ring), steps = []
     ring.forEach((p, i) => { const q = ring[(i+1)%ring.length], n = Math.max(1,Math.round(p.distanceTo(q)/.3)); for (let k = 0; k < n; k++) steps.push(p.clone().lerp(q,k/n)) })
     const rows = steps.map(p => {
       const out = p.clone().sub(middle).setY(0).normalize(), r = dice(.08,.24), x = p.x+out.x*r, z = p.z+out.z*r
