@@ -1,4 +1,4 @@
-import { Continue, Fn, If, Loop, abs, add, clamp, exp, float, floor, fract, max, min, mul, pow, select, sin, smoothstep, sub, vec2, vec3 } from 'three/tsl'
+import { Continue, Fn, If, Loop, abs, add, clamp, exp, float, floor, fract, max, min, mul, pow, select, sin, smoothstep, sub, vec2, vec3, vec4 } from 'three/tsl'
 import { shoreline, offshore } from './land.js'
 import { kept, live, map, see } from './read.js'
 import { long, many } from '../world/combers.js'
@@ -14,21 +14,30 @@ export const waves = kept(['flood','combers','surgeMap','surging'],slots => {
   const disturbed = p => see(surgeMap,clamp(p.sub(vec2(west,north)).div(vec2(...box)),0,1))
   // Of one wave, at one place along the beach. x: how big it is, y: how much sooner it comes.
   const comber = (n, z) => see(combers,vec2(z.div(long).add(.5),fract(n.add(.5).div(many)))).xy
+  // x: how far up the sand the water has got, y: how fast that changes. A wave may still run up under what the
+  // last one left, so z and w say the same of the one that is coming, from a little way out on.
   const washAt = Fn(([z,t]) => {
     const first = floor(t.div(period)).sub(1).toVar()
-    const edge = float(0).toVar()
+    const run = vec4(0).toVar()
     Loop(3,({ i }) => {
       const n = first.add(float(i)).toVar()
       const one = comber(n,z).toVar(), a = one.x
-      const p = t.add(one.y).sub(n.mul(period)).div(add(3.9,mul(1.7,a))).toVar()
-      If(p.lessThanEqual(0).or(p.greaterThanEqual(1)),() => {
+      const since = t.add(one.y).sub(n.mul(period)).add(.3).toVar(), coming = add(1.6,mul(1.7,a)).toVar(), going = add(2.2,mul(1.1,a)).toVar()
+      const up = since.div(coming).toVar(), down = since.sub(coming).div(going).toVar()
+      If(since.lessThanEqual(-.9).or(down.greaterThanEqual(1)),() => {
         Continue()
       })
       const far = mul(2.7,sub(1,mul(1.4,max(0,flood)))).mul(a).mul(add(1,mul(.2,sin(z.mul(.9).add(n.mul(2.1))))).add(mul(.12,sin(z.mul(2.3).add(n.mul(4.7))))).add(mul(.045,sin(z.mul(6.1).add(n.mul(1.3)))))).toVar()
-      edge.assign(max(edge,far.mul(select(p.lessThan(.34),sub(1,sub(1,p.div(.34)).mul(sub(1,p.div(.34)))),sub(1,pow(p.sub(.34).div(.66),1.7))))))
+      const now = vec2(0).toVar()
+      If(up.lessThan(1),() => {
+        const yet = max(0,up).toVar()
+        now.assign(far.mul(vec2(yet.mul(sub(2,yet)).add(min(0,up).mul(2)),mul(2,sub(1,yet)).div(coming).mul(smoothstep(-.9,-.1,since)))))
+        If(now.y.greaterThan(run.w),() => { run.zw.assign(now) })
+      }).Else(() => { now.assign(far.mul(vec2(sub(1,pow(down,1.7)),pow(down,.7).mul(-1.7).div(going)))) })
+      If(now.x.greaterThan(run.x),() => { run.xy.assign(now) })
     })
-    return edge
-  },{z: 'float',t: 'float',return: 'float'})
+    return run
+  },{z: 'float',t: 'float',return: 'vec4'})
   // x: height, y: seconds since the last crest went by, z: how big it was.
   const breakerAt = Fn(([s,z,t]) => {
     const o = max(0,s).toVar()

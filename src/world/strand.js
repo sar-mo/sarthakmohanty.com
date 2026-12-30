@@ -22,8 +22,10 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const b = mix(strip.from,strip.to,at.x).toVar(), s = b.add(flood.mul(11)).toVar(), z = at.y.mul(2).sub(1).mul(strip.along).toVar()
     const x = shoreline(z).sub(b).toVar(), place = vec2(x,z).toVar()
     const surge = surgeAt(place).toVar()
-    const edge = washAt(z,seaTime).add(surge.y).toVar(), before = washAt(z,seaTime.sub(dt)).add(surge.y).sub(surge.z.mul(dt)).toVar()
-    const over = s.add(edge).toVar(), move = edge.sub(before).div(max(dt,.001)).toVar()
+    const run = washAt(z,seaTime).toVar(), edge = run.x.add(surge.y).toVar(), before = edge.sub(run.y.add(surge.z).mul(dt)).toVar()
+    // The next wave comes up over what is still running back, and goes its own way there.
+    const fresh = s.add(run.z).add(surge.y).toVar(), rides = run.w.greaterThan(0).and(fresh.greaterThan(0)).toVar()
+    const over = s.add(edge).toVar(), move = select(rides,run.w,run.y).add(surge.z).toVar()
     const covered = over.greaterThan(0).toVar()
     // What goes over tumbles ahead of the wave in round lobes, further the nearer the beach.
     const lobes = tongues(z.mul(1.15).add(mul(.35,sin(seaTime.mul(.8).add(z.mul(.8)))))).oneMinus(), fallen = sub(1,smoothstep(1.4,4.6,s))
@@ -49,7 +51,7 @@ function remembering(slots, {strip, cell, wide, tall}) {
       const a = z.mul(3.1).add(sin(x.mul(1.7).add(seaTime.mul(.3))).mul(.9)).toVar(), c = x.mul(3.4).add(sin(z.mul(1.3).sub(seaTime.mul(.23))).mul(1.1)).toVar()
       drag.subAssign(sin(a).mul(cos(c)).mul(stirred).mul(.45))
       aside.assign(cos(a).mul(sin(c)).mul(stirred).mul(.45).sub(clamp(surgeSlope(place).y,-.6,.6)))
-      aside.addAssign(edge.sub(washAt(z.add(.3),seaTime).add(surgeAt(place.add(vec2(0,.3))).y)).mul(1.6).mul(sub(1,smoothstep(.4,1.8,s))))
+      aside.addAssign(edge.sub(washAt(z.add(.3),seaTime).x.add(surgeAt(place.add(vec2(0,.3))).y)).mul(1.6).mul(sub(1,smoothstep(.4,1.8,s))))
     })
     const from = at.add(vec2(drag.mul(dt).div(span),aside.mul(dt).div(-2*strip.along))).toVar()
     const foam = see(was,from).z.toVar()
@@ -91,7 +93,9 @@ function remembering(slots, {strip, cell, wide, tall}) {
     air.assign(min(1,air.add(max(0,closing).mul(foam).mul(dt).mul(1.4))))
     foam.addAssign(air.mul(dt).mul(.5).mul(sub(1,foam)))
     const patchy = mul(.5,sin(z.mul(1.3).add(wave.z.mul(9)).add(mul(.8,sin(z.mul(.53)))))).mul(sin(z.mul(.71).sub(wave.z.mul(5)))).add(.5).toVar()
-    const broken = sub(1,smoothstep(1.7,3.3,s)).mul(smoothstep(.05,.4,wave.z)).mul(smoothstep(0,.12,wave.y)).mul(exp(wave.y.negate().mul(1.5))).toVar()
+    // On the sand only as far as it has come: the thin water ahead of it is still the last one's.
+    const reached = max(smoothstep(-.1,.2,s),select(rides,smoothstep(0,.3,fresh),0))
+    const broken = reached.mul(sub(1,smoothstep(1.7,3.3,s))).mul(smoothstep(.05,.4,wave.z)).mul(smoothstep(0,.12,wave.y)).mul(exp(wave.y.negate().mul(1.5))).toVar()
     foam.assign(max(foam,broken.mul(mix(.5,1,patchy)).mul(select(covered,1,0))))
     // The tallest part of a crest goes over first, and from there it spreads along it both ways, and it
     // comes further and further down the front.
@@ -99,7 +103,7 @@ function remembering(slots, {strip, cell, wide, tall}) {
     foam.assign(max(foam,falling))
     air.assign(max(air,falling))
     foam.assign(max(foam,smoothstep(.8,1.5,steep).mul(smoothstep(.1,.25,surge.x)).mul(smoothstep(0,.6,s)).mul(mix(.25,.6,patchy))))
-    const front = select(covered,exp(over.negate().mul(2.6)),0).toVar()
+    const front = select(covered,exp(select(rides,fresh,over).negate().mul(2.6)),0).toVar()
     foam.assign(max(foam,front.mul(select(move.greaterThan(0),mix(.62,1,patchy).mul(smoothstep(.1,.7,move)),0))))
     // A little froth clings to anything standing in it, more as it goes by.
     If(covered,() => {

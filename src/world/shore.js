@@ -30,19 +30,23 @@ export const early = (n, z) => slant(n,z)-(due(n)-n*period)
 const travel = s => { s = Math.max(0,s); return .7*s+2.5*(1-Math.exp(-s/5)) }
 // Out at sea the crests run nearly straight, and bend to the beach coming in.
 const bend = (s, z) => { s = Math.max(0,s); return s/(s+2.5)*(.4*Math.sin(z*.13+s*.09+.5)+.2*Math.sin(z*.33-s*.13+2)-.7*(shoreline(z)+20.6)) }
-// How long the water a wave throws up the sand takes to come and go.
-const stay = a => 3.9+1.7*a
+// How long the water a wave sends up the sand takes to come, and to go. A big one goes further and takes
+// longer over it. It starts out no faster than the wave came in and from there on only slows, or it would
+// look as if somebody gave it one last push at the waterline.
+const coming = a => 1.6+1.7*a, going = a => 2.2+1.1*a
+// The front of a wave is there a little before its top.
+const ahead = .3
 
 /* How far up the sand the water has got, at one place along the beach. */
 export function wash(z, time) {
   const first = Math.floor(time/period)-1
   let edge = 0
   for (let n = first; n < first+3; n++) {
-    const a = strength(n,z), p = (time+slant(n,z)-due(n))/stay(a)
-    if (p <= 0 || p >= 1) continue
+    const a = strength(n,z), t = time+slant(n,z)-due(n)+ahead, up = t/coming(a), down = (t-coming(a))/going(a)
+    if (up <= 0 || down >= 1) continue
     // A high tide meets the steeper sand, and the waves run less far up it.
     const far = 2.7*(1-1.4*Math.max(0,flood.value))*a*(1+.2*Math.sin(z*.9+n*2.1)+.12*Math.sin(z*2.3+n*4.7)+.045*Math.sin(z*6.1+n*1.3))
-    edge = Math.max(edge,far*(p < .34 ? 1-(1-p/.34)**2 : 1-((p-.34)/.66)**1.7))
+    edge = Math.max(edge,far*(up < 1 ? 1-(1-up)**2 : 1-down**1.7))
   }
   return edge
 }

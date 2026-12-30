@@ -27,7 +27,7 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
     const p = positionGeometry.xz.toVar(), s = seaward(p).toVar(), open = chopAt(s).toVar()
     stray.assign(strayAt(p,s,seaTime))
     const swell = swellAt(p.add(stray.xy.mul(3.5))).mul(open).toVar(), wave = wavesAt(s,p,seaTime).toVar(), surge = surgeAt(p).toVar()
-    const film = smoothstep(0,1.2,washAt(p.y,seaTime).add(surge.y).add(s)).mul(.055).add(.025)
+    const film = smoothstep(0,1.2,washAt(p.y,seaTime).x.add(surge.y).add(s)).mul(.055).add(.025)
     // Over the stream it runs on top of what is there already.
     const y = max(flood.add(tide).add(wave.x).add(swell.x.mul(.62)).add(surge.x.mul(smoothstep(0,.8,s))),max(bed,fresh).add(film)).toVar()
     spot.assign(p)
@@ -58,7 +58,7 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
   material.fragmentNode = Fn(() => {
     const s = seaward(spot).toVar(), view = vec3(.2723,.5083,.8170).toVar()
     If(flat.not(),() => { view.assign(normalize(cameraPosition.sub(at))) })
-    const edge = washAt(spot.y,seaTime).add(surgeAt(spot).y).toVar()
+    const edge = washAt(spot.y,seaTime).x.add(surgeAt(spot).y).toVar()
     Discard(s.add(edge).lessThan(0))
     const open = chopAt(s).toVar()
     // Painted in short strokes that lie along the waves. Each is one colour,
