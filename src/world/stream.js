@@ -35,7 +35,6 @@ export function stream(scene, sky, clock, stones, sparks) {
 
   // Drops jump from the foot of the big ones while somebody is near enough to see them.
   const big = falls.filter(({x}) => x > 0), middle = big[1]
-  const pale = new THREE.Color()
   let due = 0, before = 0, risen = false, next = 0
   const mouth = -17.6, runs = bores.map(() => ({age:99,force:0}))
   // Each wave that gets far enough up the sand sends one in.
@@ -64,8 +63,7 @@ export function stream(scene, sky, clock, stones, sparks) {
     for (due += dt*46; due > 1; due--) {
       const {x,drop} = big[Math.floor(Math.random()*big.length)], way = x-.05-.18*Math.random(), at = off(way,(Math.random()*2-1)*breadth(x)*.85)
       if (Math.random() > drop*1.3) continue
-      pale.copy(sky.direct.value).multiplyScalar(.3).add(sky.ambient.value)
-      sparks.droplet(at.x,level(way)+.05,at.z,(Math.random()-.7)*.7,(.6+1.1*Math.random())*(.6+drop),(Math.random()-.2)*.7,pale.clone(),.6,.022+.02*Math.random())
+      sparks.droplet(at.x,level(way)+.05,at.z,(Math.random()-.7)*.7,(.6+1.1*Math.random())*(.6+drop),(Math.random()-.2)*.7,sky.direct.value.clone().multiplyScalar(.3).add(sky.ambient.value),.6,.022+.02*Math.random())
     }
   }}
 }

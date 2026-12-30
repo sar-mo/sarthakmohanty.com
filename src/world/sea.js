@@ -135,8 +135,7 @@ export function sea(scene, sky, shore, sparks, coarse) {
     return group
   })
 
-  const pale = new THREE.Color()
-  const shade = (light = 1) => pale.copy(sky.direct.value).multiplyScalar(.34).add(sky.ambient.value).multiplyScalar(light).clone()
+  const shade = light => sky.direct.value.clone().multiplyScalar(.34).add(sky.ambient.value).multiplyScalar(light)
   const between = (a,b) => a+Math.random()*(b-a)
   // Never the same waves to begin with.
   let time = 40+Math.random()*600

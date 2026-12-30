@@ -47,7 +47,6 @@ export function water(sky, sparks, stones) {
     return {pool,index,box,keep,pull,first,last,level:new Float32Array(count),rise:new Float32Array(count),active:0,seen:true}
   })
   const rolling = new Map(stones.map(stone => [stone,{wet:null,at:stone.position.clone()}]))
-  const pale = new THREE.Color()
   const falls = []
   const boils = []
   // How deep each leg is in it, and how long it goes on dripping.
@@ -90,7 +89,7 @@ export function water(sky, sparks, stones) {
     }
   }
 
-  const shade = (light = 1) => pale.copy(sky.direct.value).multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(light).clone()
+  const shade = light => sky.direct.value.clone().multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(light)
   function drops(x, z, amount, out, up) {
     const y = surface(x,z)+.03
     for (let i = 0; i < amount; i++) {
