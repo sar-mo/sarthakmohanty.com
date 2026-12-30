@@ -7,8 +7,8 @@ export const drench = {value:0}
 /* And his legs by themselves, from wading: how far up, and it dries from the top down. */
 export const waded = {value:0}
 
-export function soaking({weather, sparks, tree, sky, random = Math.random}) {
-  const between = (a, b) => a+random()*(b-a), spot = new THREE.Vector3(), tone = new THREE.Color()
+export function soaking({weather, sparks, tree, sky}) {
+  const between = (a, b) => a+Math.random()*(b-a), spot = new THREE.Vector3(), tone = new THREE.Color()
   const pale = () => tone.copy(sky.direct.value).multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(between(.95,1.35)).clone()
   let due = 0, spray = 0, throwing = 0, shaking = false
   return {
@@ -39,7 +39,7 @@ export function soaking({weather, sparks, tree, sky, random = Math.random}) {
       // It runs down him and off the corners for as long as there is any.
       due += dt*drench.value**1.5*(rain > .1 ? 9 : 5)
       for (; due > 1; due--) {
-        const side = random() < .5 ? -1 : 1
+        const side = Math.random() < .5 ? -1 : 1
         head.localToWorld(spot.set(side*between(.3,.46),between(.05,.3),between(-.7,.6)))
         if (spot.y > height(spot.x,spot.z)+.3) sparks.droplet(spot.x,spot.y,spot.z,0,-.4,0,pale(),1.4,between(.03,.05))
       }
