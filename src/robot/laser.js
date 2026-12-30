@@ -42,7 +42,8 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
     scene.add(mesh)
     return {mesh,distance,delay:i*.035}
   })
-  let ringAge = 9
+  // Seconds since the last shot.
+  let since = 9
 
   const uniforms = {width:{value:0},clock:{value:0},span:{value:1},sight:{value:0}}
   const strip = new THREE.PlaneGeometry(1,1)
@@ -87,7 +88,6 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
   flare.renderOrder = 4
   flare.visible = false
   scene.add(flare)
-  let flareAge = 9
   let elapsed = 0
   let remaining = 0
   let length = 32
@@ -109,9 +109,7 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
 
   function scorch(hit) {
     const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
-    const rotation = new THREE.Euler().setFromQuaternion(
-      new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),normal)
-    )
+    const rotation = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(outward,normal))
     const geometry = new DecalGeometry(hit.object,hit.point,rotation,
       // Round things need a smaller mark that wraps further.
       hit.object.userData.round ? new THREE.Vector3(.62,.8,.7) : new THREE.Vector3(1.35,1.35,.55))
@@ -142,9 +140,8 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
     ray.far = s
     const hit = ray.intersectObjects(targets,false)[0]
     length = hit ? hit.distance : s
-    if (hit) barred = false
-    else open = !down && !barred
-    if (hit) return hit
+    if (hit) { barred = false; return hit }
+    open = !down && !barred
     // Water has no scorch to show for it, and throws itself up without any help.
     return down && ground(x,z) > y-.03 ? {point:new THREE.Vector3(x,y,z)} : null
   }
@@ -160,17 +157,13 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
     }
     return Math.min(.32,rise)
   }
-  function climb() {
-    direction.y = 0
-    direction.normalize()
-    direction.y = rising(direction.x,direction.z)
-    direction.normalize()
-  }
 
   function sweep(eye) {
     open = false
     if (eye) return straight(eye)
-    climb()
+    // He holds it level, so this only tips it up over whatever hill is ahead.
+    direction.y = rising(direction.x,direction.z)
+    direction.normalize()
     ray.set(origin,direction)
     // Nothing leaves the meadow: it ends on the barrier if nothing is in the way.
     let edge = 0, past = 64
@@ -197,8 +190,7 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
       if (hit.face) scorch(hit)
     }
     flare.position.copy(end).addScaledVector(direction,-.2)
-    flareAge = open ? 9 : 0
-    ringAge = 0
+    since = 0
     for (const {mesh,distance} of rings) {
       mesh.position.copy(origin).addScaledVector(direction,distance)
       mesh.quaternion.setFromUnitVectors(outward,direction)
@@ -237,11 +229,6 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
     impacts.push({burst,shock,debris,age:0})
   }
 
-  function remove(group) {
-    scene.remove(group)
-    for (const child of group.children) child.material.dispose()
-  }
-
   let smoking = 0, within = false
   // Where he is looking, and which way is up and to the right in the picture.
   const sight = new THREE.Vector3(), over = new THREE.Vector3(), beside = new THREE.Vector3()
@@ -264,7 +251,7 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
       elapsed = holding ? elapsed+dt : 0
       if (elapsed >= chargeTime) fire(eye)
     }
-    const power = Math.min(1,elapsed/chargeTime)
+    const power = elapsed/chargeTime
     charge.visible = holding && !remaining
     light.intensity = 0
     if (!halo.material.map) halo.material.map = flare.material.map = head.children.find(child => child.isSprite)?.material.map
@@ -346,18 +333,18 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
       if (Math.random() < dt*16) dust.smoke(origin.x,origin.y,origin.z,.08+Math.random()*.08,.8)
     }
 
-    ringAge += dt
+    since += dt
     for (const {mesh,distance,delay} of rings) {
-      const t = (ringAge-delay)/.34
+      const t = (since-delay)/.34
       // The first one is too close to his own eye to be a ring.
       mesh.visible = Boolean(mesh.userData.reached) && t > 0 && t < 1 && !(within && distance < 1)
       if (!mesh.visible) continue
       mesh.scale.setScalar(.18+1.25*(1-(1-t)**3))
       mesh.material.opacity = (1-t)**2*(within ? .4 : 1)
     }
-    flareAge += dt
-    flare.visible = flareAge < .16
-    flare.scale.setScalar(6.5*(1-flareAge/.16)+.5)
+    // Nothing to light up where it goes out into the open sky.
+    flare.visible = !open && since < .16
+    flare.scale.setScalar(6.5*(1-since/.16)+.5)
     for (let i=marks.length-1;i>=0;i--) {
       const mark = marks[i]
       mark.userData.age.value += dt
@@ -391,7 +378,8 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
         }
       }
       if (age >= .72) {
-        remove(impact.burst)
+        scene.remove(impact.burst)
+        for (const child of impact.burst.children) child.material.dispose()
         impacts.splice(i,1)
       }
     }
@@ -429,7 +417,7 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
     /* How much a beam from here would tip up, if he turned that way. */
     rising:yaw => rising(-Math.sin(yaw),-Math.cos(yaw)),
     /* How far along the current charge is, from 0 to 1. */
-    get charge() { return remaining ? 0 : Math.min(1,elapsed/chargeTime) },
-    get light() { return remaining ? uniforms.width.value : 0 }
+    get charge() { return elapsed/chargeTime },
+    get light() { return uniforms.width.value }
   }
 }
