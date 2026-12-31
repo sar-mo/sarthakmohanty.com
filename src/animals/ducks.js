@@ -221,11 +221,8 @@ const calm = {pitch:0,roll:0,neck:.3,turn:0,crane:1,nod:.04,look:0,cock:0,open:0
 const fields = Object.keys(calm).filter(name => name !== 'beat' && name !== 'quick')
 const want = {...calm}
 
-// The gaps between the slabs across the ford, and which way leads through.
-const gaps = steps.slice(1).map((to,i) => {
-  const from = steps[i], dx = to.x-from.x, dz = to.z-from.z, l = Math.hypot(dx,dz), s = (from.r+(l-from.r-to.r)/2)/l
-  return {x:from.x+dx*s,z:from.z+dz*s,nx:dz/l,nz:-dx/l}
-})
+// The slabs of the ford lie in two lines across the stream. She swims through the middle of both.
+const gates = [[2,4],[1,3]].map(([a,b]) => ({x:(steps[a].x+steps[b].x)/2, z:(steps[a].z+steps[b].z)/2}))
 const ford = path(run(-.2))
 const lane = (x, side) => run(x)+side*breadth(x)
 
@@ -247,7 +244,7 @@ export function ducks(world) {
     seed:Math.random()*9, afloat:0, drop:0, odo:0, paddle:Math.random()*6, tilt:0, on:null, slope:0, lean:0, mode:'near', wait:0, rush:0, gust:0, coming:0
   })
   const mother = bird(false)
-  Object.assign(mother,{hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,lured:-99,pause:0,gap:gaps[1],passed:-99,drunk:-999,drifted:-65,waitIn:0})
+  Object.assign(mother,{hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,lured:-99,pause:0,passed:-99,drunk:-999,drifted:-65,waitIn:0})
   const brood = natures.map((nature,i) => Object.assign(bird(true),nature,{i,s:0,space:.27,hush:0,tired:Math.random()*.5,rides:between(120,400)}))
   const late = brood.at(-1), family = [mother,...brood]
 
@@ -557,14 +554,13 @@ export function ducks(world) {
   const safe = list => { const ok = list.filter(s => !uneasy(s.x,s.z) && flat(s,robot.at) > 1.4+2*(1-tame)); return ok.length ? pick(ok) : null }
   const open = (from = -12.7, to = -9.2) => { let x, z, n = 0; do { x = between(from,to); z = lane(x,between(-.65,.25)) } while (n++ < 12 && (uneasy(x,z) || flat({x,z},robot.at) < 1.6 || round.some(s => Math.hypot(s.x-x,s.z-z) < s.r+.3))); return {x,z} }
 
-  // Along the water if it is any distance, and through a gap at the ford.
+  // Along the water if it is any distance, and through the gates at the ford.
   const aim = {x:0,z:0}
   function route(b, x, z, side = 0) {
-    const {at} = b, dir = Math.sign(x-at.x) || 1, gap = mother.gap, to = (gap.x-at.x)*dir
-    if (Math.abs(x-gap.x) > .25 && (x-gap.x)*dir > 0 && to > -.35 && to < 1.6) {
-      const k = to > .4 ? -.42 : .5
-      aim.x = gap.x+gap.nx*dir*k; aim.z = gap.z+gap.nz*dir*k
-    } else if (Math.abs(x-at.x) < .9) { aim.x = x; aim.z = z }
+    const {at} = b, dir = Math.sign(x-at.x) || 1, ahead = thing => (thing.x-at.x)*dir
+    const gate = (dir > 0 ? gates : gates.toReversed()).find(gate => ahead(gate) > .1 && ahead(gate) < 1.6 && (x-gate.x)*dir > .25)
+    if (gate) { aim.x = gate.x; aim.z = gate.z }
+    else if (Math.abs(x-at.x) < .9) { aim.x = x; aim.z = z }
     else { const e = bank(at.x,at.z); aim.x = at.x+dir*(e > .1 ? .35 : .7); aim.z = lane(aim.x,side*.45) }
     return aim
   }
@@ -619,7 +615,6 @@ export function ducks(world) {
     preen() { plan(doIt('preen',2,3.5),doIt('flap',1.5),doIt('wag',.8),doIt('preen',1.5,2.5)) },
     roam() {
       const to = Math.abs(mother.at.x+11) > 3 ? open() : pick([open(.9,2.4),open(.9,2.4),open(-16.6,-15.2)])
-      mother.gap = pick(gaps)
       plan(goTo(to,.5),...forage(1))
     },
     past() {
@@ -706,7 +701,11 @@ export function ducks(world) {
     const to = route(mother,s.x,s.z,-.8)
     // The narrow part lies behind tall grass, where there is nothing to stop for.
     go(mother,to.x,to.z,s.speed*(land() ? .8 : mother.at.x > -8 && mother.at.x < -2.2 ? 1.6 : 1))
-    if (d < .14 || s.age > 60) { over(); stop(mother) }
+    // Something is in the way, and there are other places to be.
+    s.last ??= mother.at.clone()
+    s.stuck = flat(mother.at,s.last) > .15 ? 0 : (s.stuck ?? 0)+dt
+    if (!s.stuck) s.last.copy(mother.at)
+    if (d < .14 || s.stuck > 5) { over(); stop(mother) }
   }
   // Whatever she does, some of them have to try too.
   function copy(name, left, chance) { for (const b of brood) if (b.mode === 'near' && Math.random() < chance) { b.mimic = name; b.mimicFor = left; b.wait = between(.2,1.6) } }
