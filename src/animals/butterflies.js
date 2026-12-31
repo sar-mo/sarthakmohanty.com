@@ -85,7 +85,7 @@ export function butterflies(scene, flowers, obstacles, start, life) {
       group, wings, position:group.position, velocity:new THREE.Vector3(),
       state:'perch', timer:between(1,12), flower:null, seat:null, partner:null,
       yaw:between(-3,3), pace:between(1.25,1.75), cruise:between(.7,1.5), swerve:0, swerveTimer:0,
-      flapping:true, stroke:0, beat:Math.random()*9, fold:0, fear:0, from:new THREE.Vector3(), delay:0, hidden:0, sociable:between(4,20), seed:Math.random()*50
+      flapping:true, stroke:0, beat:Math.random()*9, fold:0, fear:0, from:new THREE.Vector3(), delay:0, hidden:0, closest:Infinity, lost:0, sociable:between(4,20), seed:Math.random()*50
     }
   })
 
@@ -97,6 +97,7 @@ export function butterflies(scene, flowers, obstacles, start, life) {
   function depart(fly, robot) {
     fly.state = 'fly'
     fly.seat = fly.flower = null
+    fly.closest = Infinity; fly.lost = 0
     fly.cruise = between(.65,1.6)
     // A drop is as heavy as they are. The nearest bloom will do for a roof.
     if (robot?.rain > .08) {
@@ -219,6 +220,10 @@ export function butterflies(scene, flowers, obstacles, start, life) {
       // There. From here it goes about its own business.
       if (fly.guide && away < .7) fly.guide = null
 
+      // No nearer for a while: there are other flowers.
+      if (scared || fly.seat || fly.guide || away < fly.closest-.2) { fly.closest = away; fly.lost = 0 }
+      else if ((fly.lost += dt) > 5) { depart(fly,robot); continue }
+
       // A few strokes up, a short glide down, and a new idea about direction.
       fly.stroke -= dt
       if (fly.stroke < 0) {
@@ -254,6 +259,12 @@ export function butterflies(scene, flowers, obstacles, start, life) {
           const gap = rock.gap(position.x,position.z,out)
           // Unless its flower grows right up against one.
           if (gap > .8 || !scared && away < 2.2 && rock.gap(target.x,target.z) < .8) continue
+          // Round it by the shorter way. Straight at it they would hang there for minutes.
+          const into = drift.x*out.x+drift.z*out.z
+          if (into < 0) {
+            const hand = Math.sign(out.x*(target.z-position.z)-out.z*(target.x-position.x)) || 1
+            drift.x += -out.z*hand*-into; drift.z += out.x*hand*-into
+          }
           drift.addScaledVector(out,(.8-gap)*4.5)
         }
         velocity.lerp(drift,1-Math.exp(-(scared ? 9 : 5)*dt))
