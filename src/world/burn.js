@@ -87,6 +87,8 @@ export function burnField() {
         const heat = Math.min(1,1.3-.2*over)*Math.max(0,Math.min(1,(3.4-over)/1.2))
         if (heat < .1) continue
         const reach = .74*heat + .07*Math.sin(s*1.9) + .06*Math.sin(s*5.3)
+        // It frays to nothing where the beam climbs away, and less than nothing would burn white hot.
+        if (reach <= 0) continue
         for (let w = -1; w <= 1; w += cell*.7) {
           const edge = Math.abs(w)/reach
           if (edge > 1) continue
