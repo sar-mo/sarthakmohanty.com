@@ -1,4 +1,3 @@
-import * as THREE from 'three'
 import { bank, height, offshore, path } from './terrain.js'
 
 /*
@@ -8,7 +7,7 @@ import { bank, height, offshore, path } from './terrain.js'
  */
 export const west = -24, north = -40, wide = 60, long = 80
 const cell = .3
-const columns = Math.round(wide/cell), rows = Math.round(long/cell)
+export const columns = Math.round(wide/cell), rows = Math.round(long/cell)
 
 const dice = (x, z) => { const s = Math.sin(x*127.1+z*311.7)*43758.545; return s-Math.floor(s) }
 function dents(x, z) {
@@ -16,7 +15,7 @@ function dents(x, z) {
   return (dice(i,j)*(1-u)+dice(i+1,j)*u)*(1-v)+(dice(i,j+1)*(1-u)+dice(i+1,j+1)*u)*v
 }
 
-export function runoff() {
+export function flowing() {
   const count = columns*rows, land = new Float32Array(count), full = new Float32Array(count).fill(Infinity)
   for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
     const x = west+(i+.5)*cell, z = north+(j+.5)*cell, off = (x-path(z))/.75
@@ -89,9 +88,5 @@ export function runoff() {
     data[k*4+2] = 127.5+127.5*dx/l
     data[k*4+3] = 127.5+127.5*dz/l
   }
-  const map = new THREE.DataTexture(data,columns,rows)
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.needsUpdate = true
-  return map
+  return data
 }
-

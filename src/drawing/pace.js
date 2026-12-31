@@ -4,36 +4,45 @@
  * battery saver, say), so the detail goes back and stays.
  */
 export function pace(apply, slowest) {
-  const spell = 100
+  // By the clock, and not by the picture: whoever has the fewest of them needs help the soonest.
+  const spell = 1.7
   let level = 0
-  let before = 0
+  let before = null
   let done = false
-  let skip = 60
-  let count = 0
+  let skip = 1
   let total = 0
+  let times = []
+  // While things are still coming in, single pictures are held up, and that says nothing about the machine.
+  // The one in the middle does: if that is slow, most of them are.
+  const typical = () => {
+    const mean = total/times.length, middle = times.sort((a,b) => a-b)[times.length >> 1]
+    total = 0
+    times = []
+    return {mean,middle}
+  }
   return {
     get level() { return level },
-    frame(seconds) {
+    /* `coming` says whether something is still on its way. */
+    frame(seconds, coming) {
       // Ignore loading, and the gap after a hidden tab comes back.
-      if (done || skip-- > 0) return
-      if (seconds > .25) { skip = 30; count = total = 0; return }
-      total += seconds
-      if (++count < spell) return
-      const mean = total/count
-      count = total = 0
+      if (done || (skip -= Math.min(seconds,.25)) > 0) return
+      if (seconds > .25) { skip = .5; total = 0; times = []; return }
+      times.push(seconds)
+      if ((total += seconds) < spell) return
+      const now = typical(), by = coming ? 'middle' : 'mean'
       if (before) {
-        if (mean > before*.9) {
+        if (now[by] > before[by]*.9) {
           done = true
           apply(level = level-1)
           return
         }
-        before = 0
+        before = null
       }
-      if (mean > 1/slowest) {
+      if (now[by] > 1/slowest) {
         if (level === 2) { done = true; return }
-        before = mean
+        before = now
         // Let the change finish fading in before judging it.
-        skip = Math.ceil(5/mean)
+        skip = 5
         apply(++level)
       }
     }

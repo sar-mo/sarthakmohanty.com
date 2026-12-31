@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { drawing, kindOf } from './alone.js'
 import { within } from './ready.js'
 
 /*
@@ -9,8 +10,8 @@ import { within } from './ready.js'
  */
 // By the plain material, how to make his and what came of it. And back again.
 const looks = new Map(), plains = new Map(), waiting = [], unmade = [], brought = new Set()
-// A layer for drawing one thing by itself, and the one he is on, see twin.js.
-const alone = 9, his = 1
+// The layer he is on, see twin.js.
+const his = 1
 let world = null, on = false, joined = false, built = null, hurried = false, ready = 0
 const more = []
 const toHim = material => {
@@ -82,14 +83,12 @@ export const inside = {
       scene.traverse(thing => {
         const {material, geometry} = thing
         if (!material || !geometry || Array.isArray(material)) return
-        const key = [material.uuid,thing.type,!!thing.instanceColor,thing.receiveShadow,...Object.entries(geometry.attributes).map(([name,{itemSize,array,normalized,data}]) => [name,itemSize,array?.constructor.name,normalized,data?.stride])].join()
+        const key = kindOf(thing)
         if (looks.has(material) || plains.has(material) || late.has(thing)) views.set(key,thing)
         if (thing.isMesh && (!material.transparent || thing.layers.isEnabled(his)) && thing.renderOrder >= -9 && !brought.has(thing)) waters.set(key,thing)
       })
       const passes = post.materials.filter(material => looks.has(material))
       const small = new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:false})
-      const lit = []
-      scene.traverse(thing => { if (thing.isLight) lit.push(thing) })
       // Nothing may wait while a thing looks the way it does to him: the page goes on drawing.
       const dressed = (thing, act) => {
         const {material} = thing
@@ -98,27 +97,7 @@ export const inside = {
         thing.material = material
       }
       // One thing by itself, the way it looks to him.
-      const draw = (thing, into = post.frame) => dressed(thing,() => {
-        const {visible, frustumCulled, count, geometry} = thing, {instanceCount} = geometry, {autoUpdate} = renderer.shadowMap, layers = camera.layers.mask, parents = []
-        for (let up = thing.parent; up; up = up.parent) { parents.push([up,up.visible]); up.visible = true }
-        for (const one of [thing,...lit]) one.layers.enable(alone)
-        camera.layers.set(alone)
-        thing.visible = true
-        // There may be none of them near him just now.
-        if (count === 0) thing.count = 1
-        if (instanceCount === 0) geometry.instanceCount = 1
-        thing.frustumCulled = renderer.shadowMap.autoUpdate = false
-        renderer.setRenderTarget(into)
-        renderer.render(scene,camera)
-        renderer.setRenderTarget(null)
-        renderer.shadowMap.autoUpdate = autoUpdate
-        for (const one of [thing,...lit]) one.layers.disable(alone)
-        camera.layers.mask = layers
-        for (const [up,was] of parents) up.visible = was
-        Object.assign(thing,{visible,frustumCulled})
-        if (count === 0) thing.count = 0
-        if (instanceCount === 0) geometry.instanceCount = 0
-      })
+      const alone = drawing({renderer,scene,camera,post}), draw = (thing, into) => dressed(thing,() => alone(thing,into))
       const pass = material => { post.parts.run(toHim(material),small); renderer.setRenderTarget(null) }
       // Those for the water are quick, for WebGL mostly knows them by then.
       const pieces = [...views.values()].map(thing => () => draw(thing)), rest = [...waters.values()].map(thing => () => draw(thing,post.own.around))

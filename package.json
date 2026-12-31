@@ -12,7 +12,8 @@
 		"preview": "vite preview",
 		"check": "node tests/types.js",
 		"test": "node --test --test-force-exit --test-timeout=600000 tests/*.test.js",
-		"replay": "node tests/compare.js"
+		"replay": "node tests/compare.js",
+		"sight": "node tests/sight.js && node tests/sketch.js"
 	},
 	"dependencies": {
 		"three": "^0.188.0",

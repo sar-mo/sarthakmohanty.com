@@ -1,4 +1,3 @@
-import * as THREE from 'three'
 import { diceOf } from '../random.js'
 
 /*
@@ -74,16 +73,6 @@ function edges(inside, w, h, wraps) {
   return away.map((d,i) => inside[i] > 0 ? d : -d)
 }
 
-function sheet(data, w, h) {
-  const map = new THREE.DataTexture(data,w,h)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.magFilter = THREE.LinearFilter
-  map.minFilter = THREE.LinearMipmapLinearFilter
-  map.generateMipmaps = true
-  map.needsUpdate = true
-  return map
-}
-
 // Where the flat bases are, up from the bottom of the sheet.
 export const base = .1
 // How high each bank has its base, how many squares of the sheet go round it, how small they
@@ -95,10 +84,7 @@ function heaps() {
   const between = (a, b) => a+random()*(b-a)
   // [width, height, where it is highest, a second top], in squares. Towers, loaves and scraps.
   const shapes = [[.94,.42,-.3,.4],[.92,.62,.16,-.5],[.96,.27,.35,-.4],[.76,.5,-.15,.6],[.96,.34,-.5,.35],[.7,.22,.1,-.6],[.94,.5,.4,-.3],[.5,.2,-.2,.5]]
-  const map = sheet(data,w,h)
-  // One at a time, so that nobody has to wait for all eight.
-  const paint = n => {
-    const [wide,tall,lean,second] = shapes[n]
+  shapes.forEach(([wide,tall,lean,second], n) => {
     const lumps = []
     const crown = s => Math.max(.12,(1-Math.abs(s)**4)*(.5+.5*Math.max(Math.exp(-(((s-lean)/.42)**2)),.8*Math.exp(-(((s-second)/.3)**2)))))
     const body = Math.round(12+26*wide), under = Math.round(4+8*wide)
@@ -121,11 +107,8 @@ function heaps() {
     })
     const from = Math.floor(n/4)*size*w+n%4*size
     for (let j = 0; j < size; j++) data.set(one.subarray(j*size*4,(j+1)*size*4),(from+j*w)*4)
-    if (n+1 < shapes.length) setTimeout(paint,0,n+1)
-    else map.needsUpdate = true
-  }
-  paint(0)
-  return map
+  })
+  return data
 }
 
 function bellies() {
@@ -158,7 +141,7 @@ function bellies() {
   }
   const data = stamp(w,h,lumps)
   for (let i = 0; i < w*h; i++) data[i*4+3] = high[i]*255
-  return sheet(data,w,h)
+  return data
 }
 
 /*
@@ -187,10 +170,14 @@ function billows() {
       data[at] += (40+(dark-40)*belly*belly*(3-2*belly)-data[at])*in_
     }
   }
-  return sheet(data,w,h)
+  return data
 }
 
-export const painted = () => ({heaps:heaps(),bellies:bellies(),billows:billows()})
+export function* painted() {
+  yield ['heaps',heaps()]
+  yield ['bellies',bellies()]
+  yield ['billows',billows()]
+}
 
 /* What the graphics card would find there, for whoever has to know it as well. */
 export function lookUp({data,width,height}, u, v) {

@@ -117,6 +117,19 @@ const laps = {seconds:13.7, plan() {
   })
 }}
 
+const kinds = {deep, laps, rolls, drains}
+/* All that is needed, in the order it is. */
+export const waves = ['deep','laps',...Array(4).fill(['rolls','drains']).flat(),'rolls']
+/* One of them, for both ears. */
+export function wave(name) {
+  const kind = kinds[name], form = kind.plan()
+  return [0,1].map(side => {
+    const data = new Float32Array(Math.ceil(kind.seconds*coarse))
+    kind.fill(data,coarse,form,side)
+    return data
+  })
+}
+
 export function surf(ctx, out) {
   function gain(value, into) {
     const node = ctx.createGain()
@@ -146,20 +159,7 @@ export function surf(ctx, out) {
     param.setTargetAtTime(value,ctx.currentTime,time)
   }
 
-  // One side of one drawing at a time: any more would hold up a frame.
-  const jobs = [], done = {deep:[], laps:[], rolls:[], drains:[]}
-  function plan(name, kind) {
-    const form = kind.plan()
-    let sound
-    for (const side of [0,1]) jobs.push(() => {
-      sound ??= ctx.createBuffer(2,Math.ceil(kind.seconds*coarse),coarse)
-      kind.fill(sound.getChannelData(side),coarse,form,side)
-      if (side) done[name].push(sound)
-    })
-  }
-  plan('deep',deep)
-  plan('laps',laps)
-  for (let i=0;i<5;i++) { plan('rolls',rolls); if (i < 4) plan('drains',drains) }
+  const done = {deep:[], laps:[], rolls:[], drains:[]}
 
   // Everything goes through one place, so walking away takes all of it along.
   const bus = gain(0), air = filter('lowpass',900,bus)
@@ -194,9 +194,10 @@ export function surf(ctx, out) {
   }
 
   return {
-    ready() {
-      jobs.shift()?.()
-      return jobs.length > 0
+    keep(name, sides) {
+      const sound = ctx.createBuffer(2,sides[0].length,coarse)
+      sides.forEach((data,side) => sound.copyToChannel(data,side))
+      done[name].push(sound)
     },
 
     // dt goes unused: the audio clock is the only one the ear can hear.

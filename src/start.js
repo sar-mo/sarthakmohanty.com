@@ -1,7 +1,18 @@
 /*
  * The first thing to run, and small, so that it does so at once: it settles who draws, and sends for
- * that one while all the rest is still on its way. Nobody has to download the other.
+ * that one while all the rest is still on its way. Nobody has to download the other. And it has the land
+ * worked out meanwhile.
  */
 import './drawing/renderer.js'
-if (new URLSearchParams(location.search).has('cold')) await import('./drawing/cold.js')
+import './world/surveyed.js'
+const asked = new URLSearchParams(location.search)
+if (asked.has('cold')) await import('./drawing/cold.js')
+// Making the world keeps the page from showing anything for a while. The picture of it goes first, if it is as good as here.
+// The same life every time waits for nobody: its clock stands still until it is there.
+const [scene] = document.querySelectorAll('#sight img'), frame = () => new Promise(requestAnimationFrame), shown = () => frame().then(() => new Promise(done => setTimeout(done)))
+if (!asked.has('seed')) await Promise.race([Promise.resolve(scene?.decode()).catch(() => {}).then(shown),new Promise(done => setTimeout(done,120))])
+// Safari finds out only after the first picture how much of the screen its bars take, and moves what is
+// fixed to it even later. Once the world is being made that would have to wait, and all of it hang too low.
+const intro = document.querySelector('#intro'), fits = () => innerHeight < screen.height && Math.abs(intro.getBoundingClientRect().height-innerHeight) < 1
+if (/iPhone/.test(navigator.userAgent) && !asked.has('seed')) for (const from = performance.now(); !fits() && performance.now()-from < 300;) await shown()
 import('./main.js')

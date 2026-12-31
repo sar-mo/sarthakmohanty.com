@@ -31,13 +31,26 @@ export default defineConfig(({command}) => ({
       return {map:null,code:code.replace(/\/\* glsl \*\/`(.*?)`/gs,(_, text) => JSON.stringify(text.trim().replace(/[ \t]*\/\/.*\n/g,'').replace(/[ \t]*\/\*[\s\S]*?\*\//g,'').replace(/\n{2,}/g,'\n')))}
     }
   },{
-    // The page says from the start what start.js is going to ask for.
-    name:'main-ahead',
+    // The page says from the start what is going to be asked for, or one thing would only be sent for once
+    // another is there. Nobody gets both of those who draw, see renderer.js. What is needed later waits
+    // for what is needed first to arrive: on a slow connection it would only take up its room.
+    name:'all-ahead',
     apply:'build',
     transformIndexHtml:{order:'post',handler(_, {bundle}) {
-      const files = new Set(), add = file => { if (files.has(file) || !bundle[file]) return; files.add(file); bundle[file].imports.forEach(add) }
-      add(Object.values(bundle).find(({name}) => name === 'main').fileName)
-      return [...files].map(file => ({tag:'link',attrs:{rel:'modulepreload',crossorigin:true,href:`/${file}`},injectTo:'head'}))
+      const pieces = Object.values(bundle), fileOf = name => pieces.find(piece => piece.name === name).fileName
+      const all = (known, ...names) => {
+        const files = new Set(), add = file => { if (known.includes(file) || files.has(file) || !bundle[file]) return; files.add(file); bundle[file].imports.forEach(add) }
+        for (const name of names) add(fileOf(name))
+        return [...files]
+      }
+      const start = all([],'index'), main = all(start,'main'), known = [...start,...main], own = ['webgl','webgpu'].map(name => all(known,name))
+      const second = all(known,'second'), wild = all([...known,...second],'wildlife'), list = files => JSON.stringify(files.map(file => '/'+file))
+      return [
+        ...main.map(file => ({tag:'link',attrs:{rel:'modulepreload',crossorigin:true,href:`/${file}`},injectTo:'head'})),
+        {tag:'script',children:`{const ahead=files=>files.map(href=>{const link=Object.assign(document.createElement('link'),{rel:'modulepreload',crossOrigin:'',href});document.head.append(link);return link})
+ahead(navigator.gpu&&!/^Apple/.test(navigator.vendor)?${list(own[1])}:${list(own[0])})
+document.querySelector('[href="/${main[0]}"]').onload=()=>ahead(${list(second)})[0].onload=()=>ahead(${list(wild)})}`,injectTo:'head'}
+      ]
     }}
   }]
 }))

@@ -10,7 +10,16 @@ const up = new THREE.Vector3(0,1,0)
 const outward = new THREE.Vector3(0,0,1)
 const smooth = THREE.MathUtils.smoothstep
 
-export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) {
+/* What lights up the ground while it charges, and when it hits. They stay on, at nothing. Surfaces are
+   built for a set number of lights, so one that comes and goes means building all of them again. That
+   is also why they have to be there before anything is built. */
+export function lamps(scene) {
+  const both = [new THREE.PointLight(0xff5a24,0,6),new THREE.PointLight(0xff6b20,0,9)]
+  scene.add(...both)
+  return both
+}
+
+export function laser(scene, targets, {lamps:[light,flash], onFire, dust, reach, ground, top, calm}) {
   const origin = new THREE.Vector3()
   const direction = new THREE.Vector3()
   const ray = new THREE.Raycaster()
@@ -21,14 +30,10 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
 
   // Charging: motes fall into the eye while a thin iris closes around it.
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({color:0xff5a2a,...additive}))
-  const light = new THREE.PointLight(0xff5a24,0,6)
   const iris = new THREE.Mesh(new THREE.RingGeometry(.955,1,40),new THREE.MeshBasicMaterial({color:0xffb070,side:THREE.DoubleSide,...additive}))
   const charge = new THREE.Group()
   charge.add(halo,iris)
-  // The light stays on, at nothing. Surfaces are built for a set number of
-  // lights, so one that comes and goes means building all of them again.
-  light.intensity = 0
-  scene.add(charge,light)
+  scene.add(charge)
   const motes = Array.from({length:22}, (_,i) => {
     const mote = new THREE.Mesh(spark,new THREE.MeshBasicMaterial({color:i%3 ? 0xffb35c : 0xfff0c8}))
     charge.add(mote)
@@ -82,8 +87,6 @@ export function laser(scene, targets, {onFire, dust, reach, ground, top, calm}) 
   scene.add(through)
   // What the lens itself does to the view: how far it is wound up, and how hot it is still.
   const glare = new THREE.Vector3()
-  const flash = new THREE.PointLight(0xff6b20,0,9)
-  scene.add(flash)
   const flare = new THREE.Sprite(new THREE.SpriteMaterial({color:0xffb27a,depthTest:false,...additive}))
   flare.renderOrder = 4
   flare.visible = false

@@ -1,18 +1,9 @@
 import * as THREE from 'three'
-import { depthAt, pools, pond, run, stepped, surface, wet as wetness } from './terrain.js'
+import { depthAt, surface } from './terrain.js'
+import { beat, columns, inside, rows, waters } from './basins.js'
+import { surveyed } from './surveyed.js'
 import { pressed, splashing } from './splash.js'
 import { picture } from '../drawing/picture.js'
-
-export const columns = 104
-export const rows = 68
-// Half of what the world has. Waves this small would be gone before anyone saw them.
-const gravity = 4.6
-// Steps a second. The finest cells under the deepest water would bear half as many.
-const beat = 60
-const inside = (x,z,reach = 1.06) => wetness(x,z) < reach && !stepped(x,z)
-// The puddles, then stretches of the stream: the pond, the ford, and between.
-const sheet = (x,rx,rz) => ({x,z:run(x),rx,rz,stream:true,cell:.07})
-export const waters = [...pools.map(pool => ({...pool,cell:.045})),sheet(pond.x,pond.rx,pond.rz),sheet(-.2,3.3,2.1),sheet(-6.2,2.9,2.1),sheet(6.6,3.4,2.1),sheet(-17.4,3.64,2.4)]
 
 /*
  * Each puddle, and each stretch of the stream, is a small sheet of simulated water. Things push it, and the
@@ -28,24 +19,11 @@ export function water(sky, sparks, stones) {
   map.needsUpdate = true
   const sheets = waters.map((pool,index) => {
     const {cell} = pool
-    // Deep in the middle; the edges soak waves up instead of bouncing them.
-    const keep = new Float32Array(count), pull = new Float32Array(count)
-    for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
-      const x = (i+.5-columns/2)*cell, z = (j+.5-rows/2)*cell
-      const q = pool.stream ? Math.max(stepped(x+pool.x,z+pool.z) ? 2 : 0,.96+(wetness(x+pool.x,z+pool.z)-1)*.7,Math.abs(x)/3.64*1.12) : Math.hypot(x/pool.rx,z/pool.rz)
-      const edge = i && j && i < columns-1 && j < rows-1
-      const deep = q < 1.3 ? depthAt(x+pool.x,z+pool.z) : 0
-      pull[j*columns+i] = gravity*Math.max(.012,Math.min(.5,deep))/(cell*cell)/beat
-      // A film of water holds on to its bed, and nothing travels far in it.
-      keep[j*columns+i] = edge ? Math.exp(-(1+7*Math.exp(-deep/.035)+38*THREE.MathUtils.smoothstep(q,.9,1.22))/beat) : 0
-    }
-    // Most of the sheet is dry land. Only what lies between these, row by row, is worth a look.
-    const first = new Uint8Array(rows).fill(columns), last = new Uint8Array(rows)
-    for (let j = 1; j < rows-1; j++) for (let i = 1; i < columns-1; i++) if (keep[j*columns+i] > .8) { first[j] = Math.min(first[j],i); last[j] = i }
     // A little larger than it is, so that it moves by the time it comes in.
     const box = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(pool.x,0,pool.z),new THREE.Vector3(columns*cell+2,6,rows*cell+2))
-    return {pool,index,box,keep,pull,first,last,level:new Float32Array(count),rise:new Float32Array(count),active:0,seen:true}
+    return {pool,index,box,level:new Float32Array(count),rise:new Float32Array(count),active:0,seen:true}
   })
+  surveyed('basins').then(all => sheets.forEach((sheet, i) => Object.assign(sheet,all[i])))
   const rolling = new Map(stones.map(stone => [stone,{wet:null,at:stone.position.clone()}]))
   const falls = []
   const boils = []

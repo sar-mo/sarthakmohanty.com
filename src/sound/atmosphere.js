@@ -2,7 +2,8 @@ import { between } from '../sums.js'
 
 /* The sound of the meadow. Nothing is loaded: noise, birds, crickets, sparks
    and piano notes are all worked out here and kept as short buffers, because one
-   buffer per sound costs far fewer live nodes than a stack of oscillators. */
+   buffer per sound costs far fewer live nodes than a stack of oscillators.
+   Working them out takes longer than a frame, so it stops now and then to let one by. */
 
 const horizon = .5
 // Half the usual rate is plenty for anything here but sparks and crickets, at half the work.
@@ -13,7 +14,7 @@ const pick = list => list[Math.floor(Math.random()*list.length)]
 const clamp = v => Math.min(1,Math.max(0,v || 0))
 const ease = (a,b,v) => { const t = clamp((v-a)/(b-a)); return t*t*(3-2*t) }
 
-export function atmosphere(ctx, out) {
+export function* atmosphere(ctx, out) {
   const rate = ctx.sampleRate
 
   function gain(value, ...into) {
@@ -60,17 +61,20 @@ export function atmosphere(ctx, out) {
     source.start(when)
   }
 
-  const space = room(ctx,buffer)
+  const space = yield* room(ctx,buffer)
   space.connect(out)
+  // The wind and the rain are the same noise, at another speed and through other filters.
+  const noise = yield* pink(buffer(2,6.5,coarse))
+  const crackle = yield* pink(buffer(1,4.3,coarse))
 
   const parts = [
     breeze(), flames(), birds(), crickets(), owl(), shower()
   ]
+  yield
   const piano = music()
 
   /* Air moving through grass. Two loops of different length, so they never line up. */
   function breeze() {
-    const noise = pink(buffer(2,6.5,coarse))
     const low = gain(0,out), high = gain(0,out)
     // No deep end: it is only mud in headphones and nothing at all on a phone.
     const body = filter('bandpass',380,.6,low)
@@ -105,10 +109,9 @@ export function atmosphere(ctx, out) {
 
   /* Fire: a low unsteady body, and wood snapping when it feels like it. */
   function flames() {
-    const noise = pink(buffer(1,4.3,coarse))
     const low = gain(0,out), mid = gain(0,out)
     const source = ctx.createBufferSource()
-    source.buffer = noise
+    source.buffer = crackle
     source.loop = true
     source.connect(filter('lowpass',150,.5,low))
     source.connect(filter('bandpass',430,.6,mid))
@@ -229,7 +232,6 @@ export function atmosphere(ctx, out) {
         return
       }
       if (!sources) {
-        const noise = pink(buffer(2,5.3,coarse))
         sources = [[high,1.18],[low,.9]].map(([into,speed]) => {
           const source = ctx.createBufferSource()
           source.buffer = noise
@@ -478,7 +480,7 @@ function plip(sound) {
 }
 
 /* Noise with the brightness taken off, joined end to start without a seam. */
-function pink(sound) {
+function* pink(sound) {
   const fade = Math.floor(sound.sampleRate*.5), length = sound.length
   for (let channel = 0; channel < sound.numberOfChannels; channel++) {
     const data = sound.getChannelData(channel)
@@ -495,12 +497,13 @@ function pink(sound) {
       const t = i/fade
       data[i] = t < 1 ? raw[i]*Math.sqrt(t)+raw[length+i]*Math.sqrt(1-t) : raw[i]
     }
+    yield
   }
   return sound
 }
 
 /* The one echo: soft, darkening as it goes. Fed in mono, heard in stereo. */
-function room(ctx, buffer) {
+function* room(ctx, buffer) {
   const sound = buffer(2,2.1)
   for (let channel = 0; channel < 2; channel++) {
     const data = sound.getChannelData(channel)
@@ -511,6 +514,7 @@ function room(ctx, buffer) {
       held += (Math.random()*2-1-held)*(.62*(1-t)**1.5+.06)
       data[i] = held*Math.exp(-5.2*t)*(1-t)*Math.min(1,t*60)
     }
+    yield
   }
   const node = ctx.createConvolver()
   node.channelCount = 1

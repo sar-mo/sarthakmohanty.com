@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { banks, base, lookUp, painted } from './clouds.js'
+import { banks, base, lookUp } from './clouds.js'
+import { chart } from './chart.js'
 import { vaultMaterial } from './vault.js'
 
 /*
@@ -58,11 +59,20 @@ function cloudAt({x,y,z}, sky, sheets, time) {
   return 1-left*(1-on*lerp(1,smoothstep(y,.015,.07),gloomy))
 }
 
+/* One of the sheets of painted cloud. */
+function sheet(name, w, h) {
+  const map = chart(name,w,h)
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  return map
+}
+
 export function heavens(scene, sky, sun) {
   const uniforms = {...sky, sunlight:{value:sun.color}, low:{value:scene.background}, clock:{value:0}, toFar:{value:new THREE.Matrix4()}}
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2,2),vaultMaterial(uniforms))
   const turned = new THREE.Matrix4()
-  const sheets = painted()
+  const sheets = {heaps:sheet('heaps',1024,512), bellies:sheet('bellies',256,256), billows:sheet('billows',256,256)}
   let hidden = 0
   sky.heapMap.value = sheets.heaps
   sky.bellyMap.value = sheets.bellies

@@ -154,6 +154,8 @@ export function twin(renderer, scene, coarse, samples) {
 
   return {
     shown, around,
+    /* Not yet: his likeness in the water may come a moment after him. */
+    resting:false,
     /* The one it is all about. Lights have to be on the same layer, or he would be dark. */
     of(robot, limbs, head) {
       him = robot
@@ -165,7 +167,7 @@ export function twin(renderer, scene, coarse, samples) {
     /* For whoever looks down at him from over there. */
     from(eye, time) {
       shown.ownMap.value = small.texture
-      if (!him) return
+      if (!him || this.resting) return
       eye.getWorldDirection(ahead)
       const {x,y,z} = him.position, l = Math.hypot(ahead.x,ahead.z)
       // What is reflected of him lies between him and them. It is looked for a little further out

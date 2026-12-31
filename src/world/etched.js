@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { NodeMaterial } from 'three/webgpu'
 import { Fn, floor, min, positionGeometry, step, vec4 } from 'three/tsl'
 import { dice } from '../shading/dice.js'
-import { bankAt, edge, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt } from '../shading/land.js'
+import { bankAt, poolAt, reclaimedAt, sandAt, shadeOf, tilledAt, vergeAt } from '../shading/land.js'
+import { edge } from './lie.js'
 import { pixel } from '../shading/read.js'
 
 /*

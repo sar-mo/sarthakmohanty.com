@@ -173,9 +173,11 @@ export async function webgpu() {
   pipelines._releasePipeline = pipelines._releaseProgram = () => {}
   let coming = null
   pipelines.getForRender = function (thing, promises = coming) { return get.call(this,thing,promises) }
-  renderer.ahead = draw => {
+  renderer.ahead = (draw, told) => {
     const waiting = coming = []
     try { draw() } finally { coming = null }
+    let done = 0
+    if (told) for (const one of waiting) one.then(() => told(++done/waiting.length))
     return Promise.all(waiting).then(() => { for (const one of pipelines.caches.values()) if (renderer.backend.get(one).error) leave() })
   }
   return renderer

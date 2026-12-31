@@ -1,12 +1,13 @@
 import { atmosphere } from './atmosphere.js'
+import { beforehand } from './beforehand.js'
 import { effects } from './effects.js'
 import { surf } from './surf.js'
 import { flood, stepped, tread as height, reclaimed, sand, seaward, shade, tide, verge, waterline, wet } from '../world/terrain.js'
 
 /*
  * Listens to the world and gives it a voice. Browsers stay silent until the
- * visitor does something. Everything is made while the page loads, since that
- * takes long enough to be seen, and the first click or key only wakes it.
+ * visitor does something. Everything is made beforehand, since that takes long
+ * enough to be seen, and the first click or key only wakes it.
  */
 // How loud everything is together.
 const volume = 1
@@ -18,6 +19,9 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
   let ctx = null, master, air, play, swell, broken = false, woken = false, hello = Infinity, loosed = 0, worn = 0, heavy = false, where = null
   let spoke = -9, clock = 0, standing = 0, swung = -9, way = 1, still = null
   let roofed = 0
+  // Whether all of it is made, whether anybody has asked to hear it, and what to do once both are so.
+  let made = false, called = false, preparing = 0
+  const waiting = []
   const pan = point => Math.max(-1,Math.min(1,side(point)))*.7
 
   function name() {
@@ -47,11 +51,11 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
     if (broken) return
     try { return act(...given) } catch (problem) { silence(problem) }
   }
-  // Made one at a time, each in a turn of its own. The first asks the system for
+  // Made a little at a time, so that nobody sees it. The first bit asks the system for
   // its sound card, which can take longer than everything after it.
-  const parts = [() => {
+  const making = (function* () {
     const Context = window.AudioContext ?? window.webkitAudioContext
-    if (!Context) return void (parts.length = 0)
+    if (!Context) return
     ctx = new Context({latencyHint:'interactive'})
     master = ctx.createGain()
     master.gain.value = 0
@@ -62,28 +66,37 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
     guard.attack.value = .004
     guard.release.value = .2
     master.connect(guard).connect(ctx.destination)
-  },
-  () => { air = atmosphere(ctx,master) },
-  () => { play = effects(ctx,master) },
-  () => {
+    yield
+    air = yield* atmosphere(ctx,master)
+    play = yield* effects(ctx,master)
     swell = surf(ctx,master)
-    if (ctx.state === 'running') ctx.suspend()
-    const ready = safely(() => { if (ctx && (play.ready() || swell.ready())) setTimeout(ready,160) })
-    setTimeout(ready,600)
-  }]
-  const open = safely(() => { if (wanted && parts.length === 4) parts.shift()() })
+    if (!called && ctx.state === 'running') ctx.suspend()
+    beforehand(ctx.sampleRate,safely((name,sides) => (sides.length > 1 ? swell : play).keep(name,sides)))
+  })()
+  const open = safely(() => { if (wanted && !ctx) made = making.next().done })
   const prepare = safely(() => {
-    if (!wanted || !parts.length) return
-    parts.shift()()
-    setTimeout(prepare,100)
+    if (!wanted || made || preparing) return
+    made = making.next().done
+    if (made) for (const act of waiting.splice(0)) act()
+    else preparing = setTimeout(() => { preparing = 0; prepare() },called ? 0 : 40)
   })
-  const begin = safely(() => {
-    // Whatever is not there yet is made on the spot.
-    if (wanted) while (parts.length) parts.shift()()
-    if (!ctx || woken) return
-    woken = true
-    settle()
-    air.music(true)
+  // Browsers want to be asked in the very moment of the click. What is still to be made follows as soon as it can.
+  const begin = safely((then = () => {}) => {
+    if (!wanted) return
+    called = true
+    open()
+    ctx?.resume()
+    waiting.push(() => {
+      if (!ctx) return
+      if (!woken) {
+        woken = true
+        settle()
+        air.music(true)
+      }
+      then()
+    })
+    if (made) for (const act of waiting.splice(0)) act()
+    else prepare()
   })
   button.addEventListener('click', () => {
     wanted = !wanted
@@ -140,12 +153,12 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
     open, prepare, begin,
     /* The curtain goes up. */
     enter() {
-      begin()
-      if (!woken) return
-      play.begin()
-      // Once the chord has settled, it says hello.
-      spoke = clock
-      hello = clock+2
+      begin(() => {
+        play.begin()
+        // Once the chord has settled, it says hello.
+        spoke = clock
+        hello = clock+2
+      })
     },
     press() { if (heard()) play.press() },
     dusk(night) { if (heard()) play.dusk(night) },

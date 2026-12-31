@@ -1,61 +1,34 @@
-import { deal } from './random.js'
+import { deal, fixed } from './random.js'
 import * as THREE from 'three'
-import { butterflies, pollen } from './animals/butterflies.js'
-import { fireflies } from './animals/fireflies.js'
 import { living } from './animals/life.js'
 import { grown, menagerie } from './animals/zoo.js'
 import { pace } from './drawing/pace.js'
-import { portraits } from './drawing/portrait.js'
 import { renderers } from './drawing/renderer.js'
 import { soften } from './shading/read.js'
 import { finish } from './drawing/post.js'
+import { drawing } from './drawing/alone.js'
 import { arriving, persist } from './drawing/arriving.js'
 import { readying, finished, within } from './drawing/ready.js'
+import { turns } from './drawing/turns.js'
 import { inside } from './drawing/inside.js'
 import { shadowType } from './drawing/shadows.js'
 import { solid } from './drawing/stencil.js'
 import { watcher as watching } from './interface/camera.js'
-import { poking } from './interface/poke.js'
-import { eyes as looking } from './interface/eyes.js'
-import { lids } from './interface/lids.js'
-import { spotting } from './interface/spotting.js'
-import { controls as controlling } from './interface/controls.js'
 import { intro } from './interface/intro.js'
-import { panels } from './interface/panel.js'
 import { afar } from './plants/afar.js'
-import { dandelions } from './plants/dandelions.js'
 import { grass } from './plants/grass.js'
 import { meadow } from './plants/meadow.js'
 import { rockCollision } from './world/solids.js'
 import { nearing } from './plants/near.js'
 import { picture } from './drawing/picture.js'
 import { pads, tree } from './plants/tree.js'
-import { alive } from './robot/alive.js'
-import { cable } from './robot/cable.js'
-import { driving } from './robot/drive.js'
-import { finishBody, weld } from './robot/finish.js'
-import { gait } from './robot/gait.js'
-import { jaw as chin } from './robot/jaw.js'
-import { laser } from './robot/laser.js'
-import { loadRobot } from './robot/load.js'
-import { marks as marking } from './robot/marks.js'
-import { solids } from './robot/shape.js'
-import { soaking } from './robot/wet.js'
-import { shot } from './robot/shot.js'
-import { snore } from './robot/snore.js'
-import { sound } from './sound/sound.js'
+import { lamps, laser } from './robot/laser.js'
 import { barrier, wallAt } from './world/barrier.js'
 import { horizon } from './world/beyond.js'
 import { burnField } from './world/burn.js'
 import { dew } from './world/dew.js'
-import { prints } from './world/prints.js'
-import { drips } from './world/drips.js'
-import { embers } from './world/embers.js'
-import { flames } from './world/flames.js'
-import { flotsam } from './world/flotsam.js'
 import { etch } from './world/etched.js'
 import { ground } from './world/ground.js'
-import { gusty } from './world/gusty.js'
 import { tides } from './world/moon.js'
 import { pebbles } from './world/pebbles.js'
 import { relics } from './world/relics.js'
@@ -64,14 +37,12 @@ import { daylight } from './world/sky.js'
 import { streaks } from './world/streaks.js'
 import { puddleTops } from './world/puddles.js'
 import { rainfall } from './world/rain.js'
-import { rainbow } from './world/rainbow.js'
-import { heavens } from './world/heavens.js'
-import { runoff } from './world/runoff.js'
-import { stream } from './world/stream.js'
+import { columns, rows } from './world/runoff.js'
+import { chart } from './world/chart.js'
+import { surveyed } from './world/surveyed.js'
 import { swing as ropeSwing } from './world/swing.js'
 import { flood, height, surface } from './world/terrain.js'
 import { trails } from './world/trail.js'
-import { water } from './world/water.js'
 import { showers } from './world/weather.js'
 import { wind } from './world/wind.js'
 
@@ -97,19 +68,31 @@ const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
 const breath = () => new Promise(done => setTimeout(done))
 const light = daylight(scene,coarse)
 soften(light.sun.shadow)
-const moon = tides(flood,light)
+const moon = tides(flood,light), glares = lamps(scene)
 const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)
 const burn = burnField()
 const shore = coast(coarse)
+// Somebody waits for what the picture begins with, so the graphics card gets to know that as soon as it
+// is there. All the rest comes in behind it, one thing after the other.
+const alone = drawing({renderer,scene,camera,post})
+const ready = readying({renderer,scene,camera,post,draw:alone,aside:shore}), queue = turns({renderer,scene,camera,post,draw:alone,busy:() => driven})
+// What is drawn wherever it is may well be gone again by the time he is here. And the same life every
+// time has to be made in the same order, with nothing in between: even a name for a shader is a roll.
+const begin = () => { if (!fixed) ready.begin(...queue.here.filter(({frustumCulled}) => frustumCulled)) }
+watcher.resize(post,false)
+if (!fixed) ready.begin()
 const buried = relics(scene,light.uniforms,coarse)
 const trail = trails()
 const weather = showers(light.uniforms,gusts)
 const life = living(weather)
-const drains = runoff()
+const drains = chart('runoff',columns,rows)
 const etched = etch(renderer)
-const {laid, soil, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains,etched)
+// The same life every time has all of the land there from the start, however long that takes.
+if (fixed) await surveyed('all')
+const {laid, soil, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains,etched,await surveyed('strip0'))
 door.loaded('place',0.3)
+begin()
 await breath()
 const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms,burn)
 const {move, obstacles, footing} = rockCollision(rocks)
@@ -124,6 +107,7 @@ const rain = rainfall(scene,light.uniforms,burn.uniforms.clock,gusts,pads,coarse
 puddleTops(scene,light.uniforms,burn,etched)
 const drops = dew(scene,light.uniforms,trail,coarse)
 door.loaded('place',0.6)
+begin()
 await breath()
 const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
 const distance = horizon(scene,soil,(land,lie) => afar(land,lie,lawn,coarse))
@@ -132,6 +116,12 @@ const stones = pebbles(loose,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
 obstacles.push(plank.core,...buried.obstacles,...large)
 door.loaded('place',0.8)
+begin()
+// By now the second half of it is here as well.
+const {
+  butterflies, pollen, fireflies, portraits, poking, looking, lids, spotting, controlling, panels, dandelions, alive, cable, driving, finishBody, weld,
+  gait, chin, loadRobot, marking, solids, soaking, shot, snore, sound, prints, drips, embers, flames, flotsam, gusty, rainbow, heavens, stream, water
+} = await persist(() => import('./second.js'))
 await breath()
 const player = new THREE.Vector3(0,0,4)
 watcher.settle(player,height(player.x,player.z))
@@ -163,7 +153,7 @@ let him, head, mind, walk, body, wire, wild
 const feet = () => walk?.feet ?? []
 const listen = sound({weather, feet, side:watcher.side, oak, plank, edge, blaze, stones, clocks, puddles, sea})
 if (!door.open) for (const act of ['pointerup','keydown']) window.addEventListener(act,() => listen.begin(),{once:true})
-const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{dust:sparks, reach:wallAt, ground:height, top:surface, calm,
+const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{lamps:glares, dust:sparks, reach:wallAt, ground:height, top:surface, calm,
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, puddles, life, sea, adrift, clocks, oak, plank, buried, stones, blaze, obstacles, listen, mind:() => mind})})
 post.glare = fire.glare
 const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer.domElement,post,calm),calm)
@@ -199,6 +189,7 @@ const arrival = loadRobot().then(made => {
   wire = cable(him,head)
   weld(him,['Yaw_bearing'])
   weld(head,['Light','Aerial'])
+  begin()
   post.own.of(him,walk.limbs,head)
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
@@ -207,7 +198,7 @@ const arrival = loadRobot().then(made => {
     blaze, flock, flowers, pollen:dust, pebbles:stones, tree:oak, swing:plank, clocks, puddles, sea, weather, soak:wetness, drips:dripping, bow, finds:buried.things, wind:gusts, sky:light.uniforms,
     say:(mood, gap = 1) => listen.say(mood,player,gap), dab:(at,ground) => listen.dab(at,ground), burst:marks.burst
   })
-  if (import.meta.env.DEV) window.robot = {spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, head, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
+  if (import.meta.env.DEV) window.robot = {spots, eyes, wetness, dripping, weather, bow, drains, rain, life, get wild() { return wild }, get him() { return him }, moon, blaze, oak, plank, edge, trail, walk, jaw, move, obstacles, clocks, puddles, sea, adrift, buried, shore, scene, mind, flock, player, head, focus, fire, burn, flowers, camera, stones, gusts, light, lawn, renderer, post, portrait}
 }, () => {
   document.querySelector('#error').textContent = 'Could not load the robot.'
   door.failed()
@@ -242,10 +233,10 @@ function nameToggle() {
 }
 toggle.addEventListener('click', () => { light.toggle(); nameToggle(); toggle.blur(); listen.dusk(light.dark) })
 nameToggle()
-const panel = panels({eyes, prepare:() => { if (shown > 3) eyes.prepare().catch(() => {}) }, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, gusts, edge, resize, mind:() => mind,
+const panel = panels({eyes, prepare:() => { if (settled) eyes.prepare().catch(() => {}) }, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, gusts, edge, resize, mind:() => mind,
   // Nothing else goes on meanwhile, or it would be measured too, and the detail would go down.
   async measure(told) {
-    if (shown < 4) throw new Error('still loading')
+    if (!settled) throw new Error('still loading')
     const {prices} = await import('./interface/prices.js')
     renderer.setAnimationLoop(null)
     try { return await prices({renderer,scene,post,told,draw}) } finally { renderer.setAnimationLoop(frame) }
@@ -254,13 +245,10 @@ const panel = panels({eyes, prepare:() => { if (shown > 3) eyes.prepare().catch(
 
 // The animals and the taller plants. Fetched while the ground is being laid.
 const fetched = persist(() => import('./wildlife.js'))
-// Whether the world has gone ahead without them, or they are being made.
-let alone = false, making = false
 async function populate() {
   const {wildlife} = await fetched
   // Whoever is here before them sees them come out of the ground, once all of it is ready.
-  if (alone) coming = arriving(scene,renderer,ready.more)
-  making = true
+  if (late) coming = arriving(scene,queue)
   const made = await wildlife({
     loaded:much => door.loaded('animals',much), scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock, rocks,
     wind:gusts, detail:() => keepUp.level, say:listen, view, obstacles,
@@ -287,21 +275,11 @@ function stir(dt) {
 }
 
 let time = 0, last = performance.now()
-let driven = false, dark = null, hummed = false, shown = 0, drawn = null, coming = null
+let driven = false, dark = null, hummed = false, shown = 0, drawn = null, coming = null, late = false, settled = false
 const lens = new THREE.Vector3(), ahead = new THREE.Vector3()
-// Where in the window his eye is, and how wide.
-function eyeAt() {
-  // From the middle of his eye to the side and to the bottom of its frame.
-  const at = (x, y) => {
-    ahead.set(x,.39+y,-.82)
-    ;(head ?? player).localToWorld(ahead).project(camera)
-    return {x:(ahead.x+1)/2*innerWidth, y:(1-ahead.y)/2*innerHeight}
-  }
-  const eye = at(0,0), side = at(-.2465,0), low = at(0,-.2465)
-  return {...eye, across:{x:side.x-eye.x, y:side.y-eye.y}, down:{x:low.x-eye.x, y:low.y-eye.y}}
-}
 const paint = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, dim:eyes.drowsy})
-const draw = () => coming ? coming.draw(paint) : paint()
+// While things are still coming in, whatever is not there yet is left out. WebGL does that by itself.
+const draw = () => queue.over || !renderer.ahead ? paint() : void renderer.ahead(paint)
 // How long the shore has been waiting for its turn.
 let ebb = 0
 // As much of the coast as can still be made out through his eye.
@@ -315,9 +293,14 @@ function frame(now) {
   // Some phones ask for 120 pictures a second, and get hot in the hand making them.
   if (coarse && now-last < 11) return
   panel.begin(now)
+  show(think(now))
+  panel.end()
+}
+/* All that happens in one of them, and how many seconds that was. */
+function think(now) {
   const passed = (now-last)/1000
   last = now
-  keepUp.frame(passed)
+  keepUp.frame(passed,!settled)
   settleDetail(Math.min(.04,passed))
   const dt = Math.max(.001,Math.min(.04,passed)*panel.rate)
   time += dt
@@ -414,19 +397,17 @@ function frame(now) {
   zzz.update(dt,head,mind.asleep,camera,light.night)
   glowing.update(dt,time,focus,gusts)
   listen.update(dt,{pace:robot.pacing, night:light.night, wind:gusts.at(player), fires:light.uniforms.fires.value, charge:fire.locked ? 0 : fire.charge, mind, player})
-
-  if (!shown) {
-    ready.rehearse(time,focus)
-    // Making the sounds takes long enough to have a turn of its own.
-    setTimeout(listen.prepare,100)
-  }
+  return dt
+}
+function show(dt) {
+  if (fixed && !shown) ready.rehearse(time,focus,portrait)
   // With his back to all of it nobody sees what the open water does.
   if (sea.seen) sea.roll()
   // How much of the coast the camera takes in, looking down it at a slant. What the water does to
   // the sand is too fine to see from the far side of the meadow, and a phone works it out some
   // 30 times a second. With his back to it, a few times a second keeps it going until he turns
   // round, as long as he is not leaving footprints in it.
-  if (eyes.on ? player.x < 6 : sea.seen) {
+  if (lapping && (eyes.on ? player.x < 6 : sea.seen)) {
     ebb += dt
     if (ebb > (eyes.on && player.x > -8 && !coastNear() ? .12 : coarse ? .03 : 0)) {
       const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1
@@ -440,15 +421,12 @@ function frame(now) {
   eyes.over(dt,{time, asleep:!!mind.asleep, light:1-.6*light.night})
   drawn?.()
   // The first few pictures are still for the graphics card to catch its breath.
-  if (++shown === 4) door.ready(eyeAt)
-  if (shown === 90 && panel.open) eyes.prepare().catch(() => {})
-  panel.end()
+  if (++shown === 4) {
+    door.ready()
+    follow().catch(error => console.error(error))
+  }
 }
 
-// Nothing is seen until all of it is there: the robot, the ground, the plants and
-// the animals. If the animals cannot be fetched, or take too long, the rest still
-// goes on without them, and they turn up when they can.
-const ready = readying({renderer,scene,camera,post,portrait,aside:shore})
 eyes.prepare = now => inside.build({renderer,scene,camera:eyes.camera,post,now,quiet:() => !driven && !eyes.closing, paint:draw, last() {
   // Once all of it, painted over before anybody sees it.
   if (eyes.on && !eyes.drowsy || !head) return
@@ -468,20 +446,48 @@ eyes.drawn = async count => {
   while (count--) await new Promise(done => { drawn = done })
   await within(finished(renderer),4)
 }
-const built = ready.first(focus)
+// Whether the sand can remember anything yet.
+let lapping = false
 // While the graphics card is busy is also the time to ask for the sound card.
 laid.then(listen.open)
 laid.then(() => door.loaded('place'))
-// The graphics card is the slowest of all on a phone, and says which of the shaders it has done.
-const painting = setInterval(() => {
-  const all = renderer.info.programs
-  if (all?.length) door.loaded('paint',.7*all.filter(program => program.isReady()).length/all.length)
-},100)
-const peopled = Promise.all([arrival,laid]).then(populate).catch(error => console.error(error))
-// Those who are all but there are waited for.
-const wait = async () => {
-  await within(peopled,12)
-  if (making) await within(peopled,8)
-  else alone = true
+const washed = async () => { await ready.shore(); lapping = true }
+async function open() {
+  begin()
+  const begun = ready.begun(focus,much => door.loaded('paint',.6*much)).catch(error => console.error(error))
+  await Promise.all([arrival,laid,surveyed('all')])
+  // On a slow connection nobody waits for the animals.
+  late = !await Promise.race([fetched.then(() => true),new Promise(done => setTimeout(done,Math.max(0,12000-performance.now())))])
+  if (!late) await populate()
+  await begun
+  // The same life every time has to begin with everything there.
+  if (!fixed) {
+    // A few times round without a picture, and it is known what there is to be seen. And he has looked up by
+    // then, as he has in the picture that is there until now, so that one can turn into the other.
+    for (let i = 0; i < 6; i++) think(last+40)
+    post.own.resting = true
+    queue.rest()
+  }
+  await ready.build(focus,queue.here,much => door.loaded('paint',.6+.3*much))
+  await washed()
+  // The first turn is the longest: it is also the first shadow of something that is not in the picture.
+  await queue.first()
+  door.loaded('paint')
+  deal(2)
+  last = performance.now()
+  renderer.setAnimationLoop(frame)
 }
-Promise.all([built,arrival.then(wait)]).then(() => ready.build(focus)).then(() => { clearInterval(painting); door.loaded('paint'); deal(2); renderer.setAnimationLoop(frame) })
+/* As soon as there is something to look at. */
+async function follow() {
+  // Making the sounds takes long enough to have a turn of its own.
+  if (!fixed) queue.job(async () => listen.prepare())
+  queue.job(async () => { post.own.resting = false })
+  queue.go()
+  if (late) await populate()
+  // He has had his picture taken already when all of it was drawn once.
+  if (!fixed) queue.job(() => ready.photograph(portrait))
+  await queue.go()
+  settled = true
+  if (panel.open) eyes.prepare().catch(() => {})
+}
+open().catch(error => console.error(error))

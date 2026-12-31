@@ -36,7 +36,7 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
   // when it has something to be sorry for; the rest of the time it is busy.
   const elsewhere = () => viewYaw+either(between(.9,2))
 
-  // He looks up at whoever arrives from the start: the head on the loading screen turns into his.
+  // He looks up at whoever arrives from the start, as he does in the picture that is shown before (tests/sight.js).
   const look = {yaw:spring(motion.heading,3,.72), pitch:spring(.5,3,.7), roll:spring(0,2.1,.55)}
   const body = {
     height:spring(0,2,.5), lean:spring(0,2,.7), neck:spring(0,2.4,.55), shift:spring(0,2,.75), eye:spring(1,3,.7)

@@ -1,5 +1,5 @@
 import { Fn, If, Loop, all, array, float, greaterThan, length, lessThan, mul, vec2, vec3 } from 'three/tsl'
-import { columns, rows, waters } from '../world/water.js'
+import { columns, rows, waters } from '../world/basins.js'
 import { kept, map, see } from './read.js'
 
 /* The ripples that water.js keeps, for whoever draws a puddle or the stream. */

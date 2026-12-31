@@ -1,23 +1,22 @@
 import * as THREE from 'three'
-import { fresh, height, offshore } from './terrain.js'
-import { apart, cells as side, edge, landMap } from '../shading/land.js'
+import { cells, skips, step, tiles } from './lie.js'
+import { chart } from './chart.js'
+import { surveyed } from './surveyed.js'
+import { landMap } from '../shading/land.js'
 import { near } from '../plants/near.js'
 import { inside } from '../drawing/inside.js'
 import { joined } from '../drawing/joined.js'
 import { field as open } from '../drawing/stencil.js'
 import { soilMaterial } from './soil.js'
 
-// How many tiles there are in a strip.
-const tiles = 14
-
-/* The soil, the trail, scorch marks, and puddles. */
-export function ground(scene, burn, sky, shore, trail, drains, etched) {
+/* The soil, the trail, scorch marks, and puddles. `first` is the first strip of it. */
+export function ground(scene, burn, sky, shore, trail, drains, etched, first) {
   const slots = {...burn.uniforms,...sky,...shore,...near,...etched,wearMap:{value:trail.wear},runoffMap:{value:drains}}
   const laidWith = inside.wears(eyes => soilMaterial(open,slots,eyes))
-  const laying = lie(), all = []
-  const lay = () => {
-    const {value, done} = laying.next(), strip = []
-    for (const tile of value ?? []) {
+  const cut = cutting(), all = []
+  const lay = found => {
+    const strip = []
+    for (const tile of cut(found)) {
       const mesh = new THREE.Mesh(tile,laidWith)
       mesh.rotation.x = -Math.PI / 2
       mesh.updateMatrixWorld()
@@ -33,20 +32,20 @@ export function ground(scene, burn, sky, shore, trail, drains, etched) {
     }
     // Those beside each other, and as fine as each other, are drawn in one go.
     joined(scene,strip)
-    return done
   }
-  // The first strip gives the graphics card its shader to build. The rest are
-  // laid while it does, one at a time, so the page never stops for them.
-  lay()
-  const laid = new Promise(done => {
-    const next = () => {
-      let over = lay()
-      // Behind another tab each wait would be a whole second.
-      while (!over && document.hidden) over = lay()
-      over ? done() : setTimeout(next)
+  // The first strip gives the graphics card its shader to build. The rest are laid while it does, one at
+  // a time, so the page never stops for them. Behind another tab each wait would be a whole second.
+  lay(first)
+  const breath = () => document.hidden || new Promise(done => setTimeout(done))
+  const laid = (async () => {
+    for (let v = 1; v < tiles; v++) {
+      await breath()
+      lay(await surveyed('strip'+v))
     }
-    setTimeout(next)
-  })
+    await breath()
+    landMap.value = chart('land',cells,cells,THREE.RGFormat,THREE.HalfFloatType)
+    await surveyed('land')
+  })()
   let simple = false
   return {laid, soil:laidWith, fit(eye) {
     if (!eye && !simple) return
@@ -82,103 +81,35 @@ function rough(step, skip) {
   }
   return index
 }
-/* The most that such a tile is too high or too low anywhere. */
-function amiss(place, wide, skip) {
-  let most = 0
-  for (let j = 0; j < wide-1; j += skip) for (let i = 0; i < wide-1; i += skip) {
-    const tall = (u, v) => place[((j+v)*wide+i+u)*3+2], a = tall(0,0), b = tall(0,skip), c = tall(skip,0), d = tall(skip,skip)
-    for (let v = 0; v <= skip; v++) for (let u = 0; u <= skip; u++) {
-      const s = u/skip, t = v/skip
-      most = Math.max(most,Math.abs(tall(u,v)-(s+t < 1 ? a+(c-a)*s+(b-a)*t : d+(b-d)*(1-s)+(c-d)*(1-t))))
-    }
-  }
-  return most
-}
-
-/* One surface, cut into tiles so that only the ones in view are drawn. Yields
-   them a strip at a time, from north to south. */
-function* lie() {
-  const cells = side-1, step = cells/tiles, wide = step+1
-  // In the plane's own terms: x east, y north, and z up.
-  const spots = Float32Array.from({length:side},(_,i) => i*apart-edge)
-  // Whatever is drawn that has to know how high it is somewhere looks here: the ground, and the top of any water.
-  const {toHalfFloat} = THREE.DataUtils, land = new Uint16Array(side*side*2)
-  const tall = new Float32Array(side*side), normal = new Float32Array(side*side*3)
-  const index = []
+/* Makes the tiles of a strip out of what lie.js has found. All of them share the order of their corners. */
+function cutting() {
+  const wide = step+1, index = []
   for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) {
     const a = j*wide+i, b = a+wide
     index.push(a,b,a+1,b,b+1,a+1)
   }
   // For as many of them in a row as there can be. Each starts with its own.
   const inRow = index => new THREE.BufferAttribute(Uint16Array.from({length:index.length*tiles},(_,i) => index[i%index.length]+Math.floor(i/index.length)*wide*wide),1)
-  const shared = inRow(index), rougher = [2,4,8].map(skip => ({skip,index:inRow(rough(step,skip))}))
-  // What three's computeVertexNormals does, without a call for every number.
-  function face(a, b, c, x, y, z) {
-    normal[a] += x; normal[a+1] += y; normal[a+2] += z
-    normal[b] += x; normal[b+1] += y; normal[b+2] += z
-    normal[c] += x; normal[c+1] += y; normal[c+2] += z
-  }
-  let known = 0, sloped = 0
-  for (let v = 0; v < tiles; v++) {
-    const from = v*step, to = from+step
-    // Slopes along the strip's last row need one more row beyond it.
-    for (const last = Math.min(cells,to+1); known <= last; known++) {
-      const z = spots[known]
-      for (let i = 0; i < side; i++) {
-        const at = known*side+i, y = tall[at] = height(spots[i],z)
-        land[at*2] = toHalfFloat(y)
-        land[at*2+1] = toHalfFloat(Math.max(y,fresh(spots[i],z)))
-      }
-    }
-    for (const last = Math.min(cells,to+1); sloped < last; sloped++) {
-      const deep = spots[sloped+1]-spots[sloped]
-      for (let i = 0; i < cells; i++) {
-        const a = sloped*side+i, b = a+side, over = spots[i+1]-spots[i]
-        const ha = tall[a], hb = tall[b], hc = tall[b+1], hd = tall[a+1]
-        face(a*3,b*3,a*3+3,deep*(ha-hd),over*(hb-ha),over*deep)
-        face(b*3,b*3+3,a*3+3,deep*(hb-hc),over*(hc-hd),over*deep)
-      }
-    }
-    const strip = [], own = wide*wide*6, row = new THREE.InterleavedBuffer(new Float32Array(own*tiles),6)
-    for (let u = 0; u < tiles; u++) {
-      // Far enough out the sea hides the bottom completely. The easternmost
-      // vertex is closest to shore on each row.
-      let near = Infinity
-      for (let j = from; j <= to; j++) near = Math.min(near,offshore(spots[(u+1)*step],spots[j]))
-      if (near > 17) continue
-      const place = new Float32Array(wide*wide*3), start = strip.length*own
-      for (let j = 0, k = 0, put = start; j < wide; j++) for (let i = 0; i < wide; i++, k += 3, put += 6) {
-        const at = (from+j)*side+u*step+i
-        row.array[put] = place[k] = spots[u*step+i]
-        row.array[put+1] = place[k+1] = -spots[from+j]
-        row.array[put+2] = place[k+2] = tall[at]
-        const x = normal[at*3], y = normal[at*3+1], z = normal[at*3+2]
-        const size = 1/Math.sqrt(x*x+y*y+z*z)
-        row.array[put+3] = x*size
-        row.array[put+4] = y*size
-        row.array[put+5] = z*size
-      }
+  const shared = inRow(index), rougher = skips.map(skip => inRow(rough(step,skip)))
+  return ({row,tiles}) => {
+    const list = new THREE.InterleavedBuffer(row,6)
+    return tiles.map(({start,ball:[x,y,z,r],off}) => {
       const tile = new THREE.BufferGeometry()
-      tile.setAttribute('position',new THREE.BufferAttribute(place,3))
-      tile.computeBoundingSphere()
-      tile.setAttribute('position',new THREE.InterleavedBufferAttribute(row,3,start))
-      tile.setAttribute('normal',new THREE.InterleavedBufferAttribute(row,3,start+3))
+      tile.boundingSphere = new THREE.Sphere(new THREE.Vector3(x,y,z),r)
+      tile.setAttribute('position',new THREE.InterleavedBufferAttribute(list,3,start))
+      tile.setAttribute('normal',new THREE.InterleavedBufferAttribute(list,3,start+3))
       tile.setIndex(shared)
       tile.setDrawRange(0,index.length)
       // The same corners, fewer of them, and how far that is from the real thing.
-      tile.userData.rougher = rougher.map(({skip,index}) => {
+      tile.userData.rougher = rougher.map((index, i) => {
         const simple = new THREE.BufferGeometry()
         simple.setAttribute('position',tile.attributes.position)
         simple.setAttribute('normal',tile.attributes.normal)
         simple.setIndex(index)
         simple.boundingSphere = tile.boundingSphere
-        return {simple,off:amiss(place,wide,skip)}
+        return {simple,off:off[i]}
       })
-      strip.push(tile)
-    }
-    yield strip
+      return tile
+    })
   }
-  const map = landMap.value = new THREE.DataTexture(land,side,side,THREE.RGFormat,THREE.HalfFloatType)
-  map.minFilter = map.magFilter = THREE.LinearFilter
-  map.needsUpdate = true
 }

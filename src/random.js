@@ -14,7 +14,8 @@ export const finerDice = seed => () => {
  * before anything else, because the world starts rolling as soon as it loads.
  */
 const asked = new URLSearchParams(location.search).get('seed')
-const fixed = asked !== null && Number.isFinite(Number(asked))
+/* Whether that is so. */
+export const fixed = asked !== null && Number.isFinite(Number(asked))
 let roll
 /* Starts the dice afresh. Things load in whatever order they arrive, and each takes a few
    rolls, so without this whoever rolled next would get what the others happened to leave. */

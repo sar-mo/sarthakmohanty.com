@@ -166,7 +166,7 @@ const drawings = {
   // A crown shaken once. Each branch swishes in its own time and at its own
   // pitch, and its leaves flutter against each other rather than hiss. Then the
   // loose ones tick their way down.
-  crown: [2.6,function* (data,rate) {
+  crown: [2.6,(data,rate) => {
     const dark = .85, flutter = .7, dry = .3, taps = 9
     for (let n=0;n<11;n++) {
       // Over it goes, and back again with less in it.
@@ -186,8 +186,6 @@ const drawings = {
         const shiver = 1-flutter+flutter*Math.min(2.2,Math.abs(still)*2.4)
         data[from+i] += (two-low)*loud*shiver*ease(t/rise)*(t < rise ? 1 : Math.exp(-(t-rise)/fade))
       }
-      // Long enough to hold up a frame, so it can be drawn in parts.
-      if (n%3 === 2) yield
     }
     scatter(data,rate,{count:420,from:.07,over:1.3,lean:1.7,pitch:[1700,5600*dark],decay:[.0008,.0032],level:dry})
     for (let i=0;i<taps;i++) {
@@ -222,6 +220,17 @@ const drawings = {
   }]
 }
 const takes = {litter:5, trunk:3, rock:4, board:4, grass:14, path:9, water:6, plish:9, sand:12, damp:9, wade:8, stone:6, crown:3, creak:4, glass:2, tick:2}
+// These take long enough to hold up a frame, so they are worked out beforehand.
+export const long = ['crown','plish','wade'].flatMap(name => Array(takes[name]).fill(name))
+/* One version of a sound, as loud as it can be and with a soft end. */
+export function drawn(name, rate) {
+  const [seconds, fill] = drawings[name], data = new Float32Array(Math.ceil(seconds*rate)), tail = Math.floor(rate*.012)
+  fill(data,rate)
+  let peak = 1e-6
+  for (const value of data) peak = Math.max(peak,Math.abs(value))
+  for (let i=0;i<data.length;i++) data[i] *= Math.min(1,(data.length-1-i)/tail)/peak
+  return data
+}
 
 // Notes of the robot's voice: when, how long, the pitches passed through, how
 // open the mouth is, how loud. Hertz and seconds.
@@ -235,14 +244,12 @@ const moods = {
   relief:[[0,.16,[330,370],.4,.6],[.17,.95,[392,330,262,208],.16,.9]]
 }
 
-export function effects(ctx, out) {
+export function* effects(ctx, out) {
   const rate = ctx.sampleRate
   const live = new Set()
   const last = {}
   const kept = {}
   let woken = -Infinity
-  // The one that ready() is in the middle of.
-  let half = null
 
   // Everything leaves through one of two doors: close by, or with more of the
   // open air behind it.
@@ -257,7 +264,11 @@ export function effects(ctx, out) {
   far.connect(much).connect(air)
   air.connect(out)
 
-  const white = noise(false), pink = noise(true)
+  yield
+  const white = noise(false)
+  yield
+  const pink = noise(true)
+  yield
 
   /* Two seconds of noise, blended at the seam so that it can go round. */
   function noise(soft) {
@@ -305,20 +316,11 @@ export function effects(ctx, out) {
     let i = Math.floor(Math.random()*takes[name])
     if (i === set.last) i = (i+1)%takes[name]
     set.last = i
-    return set.buffers[i] ??= draw(...drawings[name])
+    return set.buffers[i] ??= hold(drawn(name,rate))
   }
-  function draw(seconds, fill) {
-    const steps = drawing(seconds,fill)
-    for (;;) { const {done, value} = steps.next(); if (done) return value }
-  }
-  function* drawing(seconds, fill) {
-    const buffer = ctx.createBuffer(1,Math.ceil(seconds*rate),rate)
-    const data = buffer.getChannelData(0)
-    yield* fill(data,rate) ?? []
-    let peak = 1e-6
-    for (const value of data) peak = Math.max(peak,Math.abs(value))
-    const tail = Math.floor(rate*.012)
-    for (let i=0;i<data.length;i++) data[i] *= Math.min(1,(data.length-1-i)/tail)/peak
+  function hold(data) {
+    const buffer = ctx.createBuffer(1,data.length,rate)
+    buffer.copyToChannel(data,0)
     return buffer
   }
 
@@ -501,17 +503,10 @@ export function effects(ctx, out) {
   }
 
   return {
-    /* Work out the big one before it is needed. Returns whether more is left. */
-    ready() {
-      for (const name of ['crown','plish','wade']) {
-        const {buffers} = kept[name] ??= {buffers:[], last:-1}
-        if (buffers.length === takes[name]) continue
-        if (half?.name !== name) half = {name, steps:drawing(...drawings[name])}
-        const {done, value} = half.steps.next()
-        if (done) { buffers.push(value); half = null }
-        return true
-      }
-      return false
+    /* One that was worked out before it is needed. */
+    keep(name, [data]) {
+      const {buffers} = kept[name] ??= {buffers:[], last:-1}
+      for (let i=0;i<takes[name];i++) if (!buffers[i]) return void (buffers[i] = hold(data))
     },
 
     /* Soft, but there, once for every time feet come down. */

@@ -7,12 +7,13 @@ const smooth = t => t*t*t*(t*(6*t-15)+10)
 const seconds = 1.900
 
 // Roughly how much of the wait each of these is, in percent.
-const shares = {code:25, place:20, robot:10, animals:20, paint:25}
+const shares = {code:20, place:20, robot:5, animals:10, paint:45}
 
 export function intro({calm, enter}) {
-  const loader = document.querySelector('#loader'), lens = loader.firstElementChild, there = {}
+  // What index.html shows until there is something to see.
+  const sight = document.querySelector('#sight'), status = document.querySelector('#intro small'), there = {}
   const page = document.querySelector('#intro')
-  const button = page.querySelector('button')
+  const button = page.querySelector('button'), label = button.querySelector('span')
   const name = page.querySelector('b')
   const corner = document.querySelector('header b')
   const {body} = document
@@ -21,25 +22,23 @@ export function intro({calm, enter}) {
   let open = !away
   let ready = false
   let left = away
+  // The number runs after what there is by now, so that it never leaps.
+  let all = 0, told = parseInt(status.textContent.split(' ').pop())
+  status.dataset.counted = true
+  function count() {
+    if (ready) return
+    const was = Math.round(told)
+    told += Math.max(0,all-told)*.35
+    if (Math.round(told) !== was) sight.told(told)
+    setTimeout(count,40)
+  }
+  count()
 
   // From the middle of a sentence to the top of the page, landing on itself.
   function fly() {
     const from = name.getBoundingClientRect(), to = corner.getBoundingClientRect()
     return name.animate([{transform:'none'},{transform:`translate(${to.x-from.x}px,${to.y-from.y}px) scale(${to.width/from.width},${to.height/from.height})`}],
       {duration:1150,easing:'cubic-bezier(.6,0,.16,1)',fill:'forwards'}).finished.catch(() => {})
-  }
-  // The head that has been waking goes to where his is, turned and tilted as his is, and is his from there on.
-  // He may be on the move already, so it asks every time.
-  let landing = null
-  function land(dt) {
-    const {from, eye} = landing, t = landing.t = Math.min(1,landing.t+dt/1.2), k = smooth(Math.min(1,t/.65)), {x,y,across,down} = eye(), half = from.wide/2
-    // With his back to us there is no face to land on, so it only fades.
-    const seen = across.x*down.y-across.y*down.x > 0, to = (now, then) => now+((seen ? then/half : now)-now)*k
-    lens.style.transform = `matrix(${to(1,across.x)},${to(0,across.y)},${to(0,down.x)},${to(1,down.y)},${(x-from.x)*k},${(y-from.y)*k})`
-    lens.style.opacity = 1-smooth(Math.max(0,t-(seen ? .6 : 0))/(seen ? .4 : .3))
-    if (t < 1) return
-    landing = null
-    loader.remove()
   }
   function go() {
     if (!ready || !open) return
@@ -57,40 +56,36 @@ export function intro({calm, enter}) {
     go,
     /* Still on the doorstep. */
     get open() { return open },
-    /* How much of something there is by now, from 0 to 1. His eye opens by that and nothing else. */
+    /* How much of something there is by now, from 0 to 1. The drawing goes by that and nothing else. */
     loaded(what, much = 1) {
       there[what] = Math.max(there[what] ?? 0,much)
-      let all = 0
-      for (const name in there) all += shares[name]*there[name]
-      loader.style.setProperty('--done',(all/100).toFixed(3))
-      lens.setAttribute('aria-valuenow',Math.round(all))
+      all = Object.entries(there).reduce((sum,[name,part]) => sum+shares[name]*part,0)
     },
-    /* There is something to look at now. `eye` says where in the window his eye is, and which way his face goes across and down. */
-    ready(eye) {
+    /* There is something to look at now, and it is what the picture shows: he stands as he does there. */
+    ready() {
       if (ready) return
       ready = true
-      const box = lens.getBoundingClientRect()
-      // Done before anybody saw it, or somebody would rather it did not fly about.
-      if (calm.matches || getComputedStyle(loader).opacity < .1) loader.remove()
-      else {
-        loader.classList.add('leaving')
-        setTimeout(() => { loader.lastElementChild.textContent = 'Ready' },300)
-        landing = {eye, t:0, from:{x:box.x+box.width/2, y:box.y+box.height/2, wide:box.width}}
-      }
+      sight.told(100)
+      sight.settle()
+      sight.classList.add('gone')
+      setTimeout(() => sight.remove(),900)
       body.classList.remove('loading')
-      button.disabled = false
-      button.textContent = 'Explore'
+      label.textContent = 'Explore'
+      // Somebody has been waiting to go in. First the drawing is done.
+      if (body.classList.contains('asked')) {
+        body.classList.remove('asked')
+        sight.drawn.then(go)
+      }
     },
     /* It is not coming, so the button stops saying that it is. */
     failed() {
       body.classList.add('failed')
-      button.disabled = false
-      button.textContent = 'Try again'
+      body.classList.remove('asked')
+      label.textContent = 'Try again'
       button.addEventListener('click',() => location.reload())
     },
     /* How far in, and where that puts the robot on the screen. */
     update(dt) {
-      if (landing) land(dt)
       if (!open) left = Math.min(1,left+dt/seconds)
       away = 1-smooth(left)
       const wide = innerWidth > innerHeight*1.05

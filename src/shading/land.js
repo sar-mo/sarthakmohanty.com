@@ -1,6 +1,7 @@
 import { Fn, If, Loop, abs, add, array, atan, clamp, cos, dot, exp, float, length, max, min, mul, select, sin, smoothstep, sqrt, sub, vec2, vec4 } from 'three/tsl'
 import { dugTo, plot } from '../plants/plot.js'
 import { pools } from '../world/terrain.js'
+import { apart, cells, edge } from '../world/lie.js'
 import { map, see } from './read.js'
 
 /* Where the land is what. terrain.js and plot.js have the same sums for the page: change both. */
@@ -74,10 +75,9 @@ export const tilledAt = Fn(([p]) => {
   d.w.addAssign(max(0,u.sub(dugTo)))
   return sub(1,smoothstep(.26,.5,min(min(d.x,d.y),min(d.z,d.w)))).mul(sub(1,smoothstep(2.9,3.4,abs(u))))
 },{p: 'vec2',return: 'float'})
-// How high it is: ground.js works that out for every spot, once, and writes it down here.
+// How high it is: lie.js works that out for every spot, once, and ground.js puts it here.
 export const landMap = {value:null}
 const lie = map(landMap)
-export const cells = 561, apart = .2, edge = 56
 /* The ground here, and the top of the fresh water on it, or the ground again. */
 export const landAt = Fn(([p]) => {
   return see(lie,p.add(edge).div(apart).add(.5).div(cells)).xy

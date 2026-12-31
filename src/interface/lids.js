@@ -5,9 +5,8 @@
  */
 // How far down the page they meet, how much their edges bow, and how tall the upper and the lower one are.
 const seam = .6, bow = .08, tall = [.8,.62]
-// The head from the loading screen would lie over them, if it is still on its way.
 const sheet = `
-#loader{display:none}#lids,#lids *{position:absolute;pointer-events:none}#lids{position:fixed;inset:0;overflow:hidden}
+#lids,#lids *{position:absolute;pointer-events:none}#lids{position:fixed;inset:0;overflow:hidden}
 #lids canvas{left:0;width:100%;will-change:transform}#lids canvas:first-of-type{bottom:0;height:${tall[1]*100}%}#lids canvas:last-of-type{top:0;height:${tall[0]*100}%}
 #lids b,#lids i{inset:0}#lids [hidden]{display:none}#lids i{background:#1a1322;opacity:0;will-change:opacity}`
 const smooth = 'cubic-bezier(.4,0,.6,1)'
