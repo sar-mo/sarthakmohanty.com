@@ -41,9 +41,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
         // Side-on to the sea, so that both it and his face can be seen.
         intent.yaw = intent.face = viewYaw+.3*Math.sign(Math.sin(Math.PI/2-viewYaw))
         perk(3)
-        intent.eye = 1.7
-        intent.height = .14
-        yield* rest(.4)
+        yield* rest(.4,{eye:1.7, height:.14})
         // The next one worth running from is that many seconds off.
         const comes = () => {
           for (let s = 0; s < 6; s += .2) if (sea.wash(z,s+.3) > sea.wash(z,s)+.1 && sea.wash(z,s+1) > .75) return s
@@ -55,17 +53,12 @@ export function water({above, before, before_, between, blink, dab, during, ease
         for (let i = 0; i < 8 && (i < 4 || comes() < 6); i++) {
           if (i > 1 && comes() < .35) break
           if (i === 4) {
-            intent.pitch = .14
             say('happy')
             now.wiggle = .6
             perk(1.8)
-            yield* rest(.5)
+            yield* rest(.5,{pitch:.14})
           }
-          intent.paw = before_(toe,side)
-          intent.roll = .2*side
-          intent.pitch = -.14
-          intent.height = -.04
-          yield* rest(i ? .15 : .32)
+          yield* rest(i ? .15 : .32,{paw:before_(toe,side), roll:.2*side, pitch:-.14, height:-.04})
           const from = toe.y
           yield* ease(.13,t => { toe.y = from-.2*t })
           sea.push(toe.x,toe.z,.2,2.2)
@@ -80,13 +73,9 @@ export function water({above, before, before_, between, blink, dab, during, ease
         intent.roll = 0
         if (comes() < 2) {
           // Here it comes. A look at it, a look at us, and out of there.
-          intent.gaze = edge.set(waterline(z)-3,height(waterline(z)-3,z)+.6,z)
-          intent.eye = 1.7
-          intent.height = .12
-          intent.shift = -.2
           say('startled')
           perk(2.6)
-          yield* rest(.35)
+          yield* rest(.35,{gaze:edge.set(waterline(z)-3,height(waterline(z)-3,z)+.6,z), eye:1.7, height:.12, shift:-.2})
           intent.gaze = null
           intent.shift = 0
           intent.yaw = viewYaw
@@ -97,11 +86,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
           intent.pitch = 0
           yield* travel(place(3),3.2,.3)
         }
-        intent.height = 0
-        intent.eye = 1.1
-        intent.yaw = intent.face = viewYaw
-        intent.pitch = .08
-        yield* rest(.3)
+        yield* rest(.3,{height:0, eye:1.1, yaw:viewYaw, face:viewYaw, pitch:.08})
         yield* shake()
       }
     },
@@ -121,10 +106,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
         if (found.length > finds.length-2) found.shift()
         const {look, name} = find
         const big = look.y-height(look.x,look.z) >= 1 || name === 'boat' || name === 'rocks'
-        intent.gaze = look
-        intent.eye = 1.35
-        intent.roll = either(.2)
-        yield* rest(.25)
+        yield* rest(.25,{gaze:look, eye:1.35, roll:either(.2)})
         intent.roll = 0
         // The far side of it, so that it lies between him and the visitor, or as
         // near to that as there is room for.
@@ -139,13 +121,8 @@ export function water({above, before, before_, between, blink, dab, during, ease
         intent.face = towards(look)
         const side = either(1)
         // What have we here? Right down to it, one way and then the other.
-        intent.lean = .12
-        intent.height = big ? -.1 : -.3
-        intent.neck = .1
-        intent.roll = .4*side
-        yield* rest(.5)
-        intent.roll = -.35*side
-        yield* rest(.4)
+        yield* rest(.5,{lean:.12, height:big ? -.1 : -.3, neck:.1, roll:.4*side})
+        yield* rest(.4,{roll:-.35*side})
         blink()
         intent.roll = 0
         // Is it alive? Two taps, and wait.
@@ -153,8 +130,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
         const reach = Math.min(1.3,flat(look,player)-.1)
         for (let i = 0; i < 2; i++) {
           toe.set(player.x+way.x*reach,look.y+.4,player.z+way.z*reach)
-          intent.paw = toe
-          yield* rest(i ? .16 : .4)
+          yield* rest(i ? .16 : .4,{paw:toe})
           yield* ease(.12,t => { toe.y = look.y+.4-.38*t })
           dab(toe,'sand')
           find.tap?.(way.x,way.z,i ? 4.5 : 1.6)
@@ -171,14 +147,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
         yield* during(rest(.5),() => { intent.goal = spot.set(stand.x-way.x*.4,0,stand.z-way.z*.4); intent.speed = 2.4; intent.reach = .05 })
         intent.goal = null
         // Look what he found!
-        intent.shift = intent.lean = 0
-        intent.gaze = null
-        intent.yaw = intent.face = viewYaw
-        intent.pitch = .16
-        intent.eye = 1.35
-        intent.neck = 0
-        intent.height = -.04
-        yield* rest(.35)
+        yield* rest(.35,{shift:0, lean:0, gaze:null, yaw:viewYaw, face:viewYaw, pitch:.16, eye:1.35, neck:0, height:-.04})
         say('happy')
         now.wiggle = .7
         perk(1.8)
@@ -197,11 +166,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
         if (!(yield* travel(bank(-way),2.8,.2))) return
         const ahead = north ? steps : [...steps].reverse()
         const eyes = new THREE.Vector3(ahead[0].x,ahead[0].top,ahead[0].z)
-        intent.gaze = eyes
-        intent.face = north ? Math.PI : 0
-        intent.lean = .1
-        intent.height = -.12
-        yield* rest(.35)
+        yield* rest(.35,{gaze:eyes, face:north ? Math.PI : 0, lean:.1, height:-.12})
         const toward = new THREE.Vector3(), toe = new THREE.Vector3(), spot = new THREE.Vector3()
         for (const [i,stone] of ahead.entries()) {
           const next = ahead[i+1]
@@ -218,9 +183,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
             if (score > best) { best = score; side = turn; spot.copy(toe) }
           }
           toe.copy(spot).y += .75
-          intent.paw = toe
-          intent.gaze = toe
-          yield* rest(.3)
+          yield* rest(.3,{paw:toe, gaze:toe})
           const from = toe.y
           yield* ease(.16,k => { toe.y = from-.74*k; intent.roll = -.42*side*k; intent.height = -.12-.2*k })
           puddles.push(toe.x,toe.z,.24,2.6)
@@ -232,7 +195,7 @@ export function water({above, before, before_, between, blink, dab, during, ease
           intent.paw = null
           perk(3)
           // All the way over to the other side, and back.
-          for (const lean of [.42,-.3,.12]) { intent.roll = lean*side; intent.height = -.1; yield* rest(.2) }
+          for (const lean of [.42,-.3,.12]) yield* rest(.2,{roll:lean*side, height:-.1})
           intent.roll = 0
           intent.eye = 1.2
           intent.gaze = eyes
@@ -242,20 +205,16 @@ export function water({above, before, before_, between, blink, dab, during, ease
         intent.gaze = null
         yield* travel(bank(way),3.2,.25)
         // Made it. One wet foot, held up to the visitor and shaken out.
-        intent.yaw = intent.face = viewYaw
-        intent.pitch = .14
-        yield* rest(.4)
+        yield* rest(.4,{yaw:viewYaw, face:viewYaw, pitch:.14})
         const side = either(1)
         for (let t = 0; t < .8;) {
           intent.paw = before(1.05,.62*side+.13*Math.sin(t*26),1.05,toe)
           intent.roll = -.14*side
           t += yield
         }
-        intent.paw = null
-        intent.roll = 0
         now.wiggle = .5
         perk(1.4)
-        yield* rest(.45)
+        yield* rest(.45,{paw:null, roll:0})
       }
     }
   }

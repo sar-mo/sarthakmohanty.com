@@ -50,8 +50,7 @@ export function idling({around, before, between, blink, body, bow, either, elsew
           if (free(point,.15)) break
         }
         if (!free(point)) return
-        intent.yaw = towards(point)
-        yield* rest(.35)
+        yield* rest(.35,{yaw:towards(point)})
         intent.yaw = null
         yield* travel(point,between(2.2,3))
         yield* rest(between(.1,.3))
@@ -63,9 +62,7 @@ export function idling({around, before, between, blink, body, bow, either, elsew
       calm:true,
       *act() {
         intent.yaw = intent.face = elsewhere()
-        intent.pitch = .1
-        intent.slow = true
-        yield* rest(.7)
+        yield* rest(.7,{pitch:.1, slow:true})
         const side = either(.07)
         const lasts = between(1.2,2.2)
         for (let t = 0; t < lasts;) {
@@ -74,21 +71,17 @@ export function idling({around, before, between, blink, body, bow, either, elsew
           intent.lid = .72
           t += yield
         }
-        intent.lid = 1
         blink()
-        yield* rest(.3)
+        yield* rest(.3,{lid:1})
       }
     },
 
     settle:{
       calm:true,
       *act() {
-        intent.height = -.13
-        intent.fuss = true
-        yield* rest(.4)
+        yield* rest(.4,{height:-.13, fuss:true})
         blink()
-        intent.height = 0
-        yield* rest(.4)
+        yield* rest(.4,{height:0})
       }
     },
 
@@ -96,16 +89,9 @@ export function idling({around, before, between, blink, body, bow, either, elsew
     greet:{
       calm:true, when:() => last.greet === undefined && last.manual === undefined,
       *act() {
-        intent.yaw = viewYaw
-        intent.pitch = .5
-        intent.face = viewYaw
-        intent.fuss = true
-        intent.neck = .1
-        yield* rest(.55)
+        yield* rest(.55,{yaw:viewYaw, pitch:.5, face:viewYaw, fuss:true, neck:.1})
         const side = either(.24)
-        intent.roll = side
-        intent.eye = 1.3
-        yield* rest(.5)
+        yield* rest(.5,{roll:side, eye:1.3})
         blink(true)
         yield* rest(.3)
         intent.roll = -side*.8
@@ -117,15 +103,12 @@ export function idling({around, before, between, blink, body, bow, either, elsew
           intent.paw = before(.55,which+.2*Math.sin(t*11),1.3+.12*Math.cos(t*11),hand)
           t += yield
         }
-        intent.paw = null
-        yield* rest(.35)
+        yield* rest(.35,{paw:null})
         intent.roll = 0
         // A nod.
-        intent.pitch = .16
-        yield* rest(.17)
-        intent.pitch = .5
+        yield* rest(.17,{pitch:.16})
         perk(1)
-        yield* rest(.7)
+        yield* rest(.7,{pitch:.5})
       }
     },
 

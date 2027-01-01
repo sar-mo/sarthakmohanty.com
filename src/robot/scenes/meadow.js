@@ -59,12 +59,8 @@ export function meadow({above, around, before, between, blink, body, both, clock
         }
         yield* bound(spot.clone(),3.4,.3)
         if (flat(player,middle) > radius+1.6) return
-        intent.face = towards(clearing)
-        intent.height = -.28
-        intent.lean = .1
-        intent.fuss = true
         now.wiggle = .6
-        yield* rest(.5)
+        yield* rest(.5,{face:towards(clearing), height:-.28, lean:.1, fuss:true})
         intent.gaze = null
         intent.height = intent.lean = 0
         intent.fuss = false
@@ -82,13 +78,8 @@ export function meadow({above, around, before, between, blink, body, both, clock
           yield* rest(.12)
         }
         // The ones still standing are between it and us. A great big breath...
-        intent.yaw = intent.face = viewYaw
-        yield* rest(.3)
-        intent.shift = -.2
-        intent.height = .1
-        intent.pitch = .34
-        intent.eye = 1.3
-        yield* rest(.5)
+        yield* rest(.3,{yaw:viewYaw, face:viewYaw})
+        yield* rest(.5,{shift:-.2, height:.1, pitch:.34, eye:1.3})
         // ...and out, from one side to the other.
         intent.squint = true
         intent.shift = .36
@@ -110,12 +101,9 @@ export function meadow({above, around, before, between, blink, body, both, clock
         say('happy')
         // Up they go, and its head goes up after them.
         yield* ease(.9,k => { intent.pitch = -.2+.6*k; intent.yaw = viewYaw+.45*k; intent.roll = .16*Math.sin(k*5) })
-        intent.roll = 0
-        intent.yaw = viewYaw
-        intent.pitch = .1
         now.wiggle = .6
         perk(1.6)
-        yield* rest(.5)
+        yield* rest(.5,{roll:0, yaw:viewYaw, pitch:.1})
       }
     },
 
@@ -131,77 +119,45 @@ export function meadow({above, around, before, between, blink, body, both, clock
         const {stand,water} = pool
         // Something moved down there, as it was going by.
         say('curious',14)
-        intent.gaze = water
-        intent.eye = 1.4
-        intent.roll = either(.16)
-        yield* rest(.25)
+        yield* rest(.25,{gaze:water, eye:1.4, roll:either(.16)})
         intent.roll = 0
         if (!(yield* travel(stand,2.5,.08))) return
         const facing = Math.atan2(-toUs.x,-toUs.z)
-        intent.face = facing
-        intent.lean = .12
-        intent.height = -.12
-        intent.neck = .1
-        yield* rest(.5)
+        yield* rest(.5,{face:facing, lean:.12, height:-.12, neck:.1})
         // It tilts its head. So does the other one.
         const side = either(1)
-        intent.eye = 1.5
-        intent.roll = .52*side
-        yield* rest(.5)
-        intent.roll = -.52*side
-        yield* rest(.5)
+        yield* rest(.5,{eye:1.5, roll:.52*side})
+        yield* rest(.5,{roll:-.52*side})
         intent.roll = 0
         // A quick bob, to see if it can keep up.
-        intent.height = -.48
-        yield* rest(.3)
-        intent.height = .16
-        yield* rest(.35)
-        intent.eye = 1.65
-        yield* rest(.24)
+        yield* rest(.3,{height:-.48})
+        yield* rest(.35,{height:.16})
+        yield* rest(.24,{eye:1.65})
         say('startled')
         perk(3.6)
         body.shift.velocity -= 5
         jolt.x.velocity -= toUs.x*4.5
         jolt.z.velocity -= toUs.z*4.5
-        intent.shift = -.45
-        intent.height = .12
-        intent.neck = .16
         blink(true)
-        yield* rest(.5)
+        yield* rest(.5,{shift:-.45, height:.12, neck:.16})
         // Well. One foot, slowly.
-        intent.shift = .3
-        intent.height = -.3
-        intent.lean = .14
-        intent.neck = .06
-        intent.roll = .2*side
-        yield* rest(.4)
+        yield* rest(.4,{shift:.3, height:-.3, lean:.14, neck:.06, roll:.2*side})
         const toe = new THREE.Vector3()
         const near = before(1.3,.3*side,.42,toe).clone()
-        intent.paw = toe.copy(near)
-        yield* rest(.35)
+        yield* rest(.35,{paw:toe.copy(near)})
         yield* ease(.22,t => { toe.y = near.y-.36*t })
         puddles.push(toe.x,toe.z,.24,2.6)
         puddles.splash(toe.x,toe.z,12)
         dab(toe)
         // It broke.
         yield* rest(.12)
-        intent.paw = null
-        intent.roll = 0
-        intent.eye = 1.6
-        intent.shift = -.36
-        intent.height = .05
         perk(2.4)
-        yield* rest(.6)
+        yield* rest(.6,{paw:null, roll:0, eye:1.6, shift:-.36, height:.05})
         // Did you see that?
         say('happy')
-        intent.gaze = null
-        intent.yaw = facing
-        intent.pitch = .16
-        intent.shift = 0
-        intent.height = .02
         now.wiggle = .7
         perk(1.6)
-        yield* rest(.7)
+        yield* rest(.7,{gaze:null, yaw:facing, pitch:.16, shift:0, height:.02})
       }
     },
 
@@ -220,9 +176,7 @@ export function meadow({above, around, before, between, blink, body, both, clock
         if (!side) return
         if (!(yield* travel(spot,2.9,.1))) return
         const facing = viewYaw-side*.45
-        intent.face = intent.yaw = facing
-        intent.pitch = .1
-        yield* rest(.3)
+        yield* rest(.3,{face:facing, yaw:facing, pitch:.1})
         // Turns on the spot first. Nobody knows why.
         intent.fuss = true
         intent.nod = -.35
@@ -231,19 +185,11 @@ export function meadow({above, around, before, between, blink, body, both, clock
           intent.face = intent.yaw = facing+way*k*2*Math.PI
           intent.height = -.16*k
         })
-        intent.nod = null
-        intent.face = intent.yaw = facing
-        yield* rest(.2)
+        yield* rest(.2,{nod:null, face:facing, yaw:facing})
         // Down in two goes.
-        intent.low = true
-        intent.height = -.3
-        intent.eye = .8
-        yield* rest(.4)
+        yield* rest(.4,{low:true, height:-.3, eye:.8})
         blink()
-        intent.height = -.76
-        intent.pitch = -.2
-        intent.lid = .45
-        yield* rest(.6)
+        yield* rest(.6,{height:-.76, pitch:-.2, lid:.45})
         intent.lid = .07
         intent.eye = .5
         intent.roll = side*.13
@@ -265,28 +211,18 @@ export function meadow({above, around, before, between, blink, body, both, clock
         intent.roll = 0
         if (fly?.seat && fly.state === 'perch') {
           // One eye, then up, as gently as it can.
-          intent.lid = .5
-          yield* rest(.45)
+          yield* rest(.45,{lid:.5})
           intent.lid = 1
           intent.low = false
           yield* ease(.7,k => { intent.height = -.75+.7*k; intent.pitch = -.2+.4*k })
           return {name:'guest', found:{fly}}
         }
         // Awake at once, and what was that?
-        intent.lid = 1
-        intent.eye = 1.6
-        intent.height = 0
-        intent.pitch = .3
         perk(1.9)
-        yield* rest(.45)
-        intent.yaw = facing+.8
-        yield* rest(.4)
-        intent.yaw = facing-.5
-        yield* rest(.45)
-        intent.yaw = facing
-        intent.pitch = 0
-        intent.eye = 1
-        yield* rest(.15)
+        yield* rest(.45,{lid:1, eye:1.6, height:0, pitch:.3})
+        yield* rest(.4,{yaw:facing+.8})
+        yield* rest(.45,{yaw:facing-.5})
+        yield* rest(.15,{yaw:facing, pitch:0, eye:1})
         yield* shake()
       }
     },
@@ -303,17 +239,10 @@ export function meadow({above, around, before, between, blink, body, both, clock
         if (!stand) return
         if (!(yield* travel(stand,2.6,.15))) return
         const low = at.y-height(at.x,at.z) < .5
-        intent.gaze = at
-        intent.face = towards(at)
-        intent.lean = low ? .16 : .08
-        intent.height = low ? -.34 : .02
-        intent.neck = .12
-        yield* rest(.4)
+        yield* rest(.4,{gaze:at, face:towards(at), lean:low ? .16 : .08, height:low ? -.34 : .02, neck:.12})
         for (let i = 0; i < 2; i++) {
-          intent.shift = .2
-          yield* rest(.16)
-          intent.shift = .06
-          yield* rest(.14)
+          yield* rest(.16,{shift:.2})
+          yield* rest(.14,{shift:.06})
         }
         yield* inhale(new THREE.Vector3(at.x-player.x,0,at.z-player.z).normalize(),() => now.wild.hibiscus.tremble(player,1))
       }
@@ -331,36 +260,20 @@ export function meadow({above, around, before, between, blink, body, both, clock
         const gate = inPlot(2.45,-3.5), stand = inPlot(2.5,-.7), {at} = him, face = new THREE.Vector3(at.x,at.y+1.7,at.z)
         if (within(player.x,player.z) < 0 && !(yield* travel(new THREE.Vector3(gate.x,0,gate.z),2.9,.5))) return
         if (!(yield* travel(new THREE.Vector3(stand.x,0,stand.z),2.4,.15))) return
-        intent.gaze = face
-        intent.face = towards(at)
-        intent.eye = 1.3
-        intent.roll = .24
-        yield* rest(.45)
-        intent.roll = -.24
-        yield* rest(.4)
+        yield* rest(.45,{gaze:face, face:towards(at), eye:1.3, roll:.24})
+        yield* rest(.4,{roll:-.24})
         // The same way round, the same height, and an arm out. Is that how it is done?
-        intent.gaze = null
-        intent.roll = 0
-        intent.yaw = intent.face = viewYaw
-        intent.height = .12
-        yield* rest(.4)
+        yield* rest(.4,{gaze:null, roll:0, yaw:viewYaw, face:viewYaw, height:.12})
         const arm = new THREE.Vector3(), off = Math.sign((player.x-at.x)*Math.cos(viewYaw)-(player.z-at.z)*Math.sin(viewYaw)) || 1
         yield* ease(1.1,() => { intent.paw = before(.25,1.5*off,1.05,arm); intent.still = true; intent.roll = -.06*off })
         // A look along at him, without moving anything else.
-        intent.still = false
-        intent.gaze = face
-        yield* rest(.6)
+        yield* rest(.6,{still:false, gaze:face})
         intent.paw = null
         intent.roll = 0
         blink()
         // Still nothing. A nudge, then.
-        intent.face = towards(at)
-        intent.height = -.12
-        intent.shift = -.12
-        yield* rest(.35)
-        intent.shift = .34
-        intent.lean = .16
-        yield* rest(.16)
+        yield* rest(.35,{face:towards(at), height:-.12, shift:-.12})
+        yield* rest(.16,{shift:.34, lean:.16})
         him.knock(15)
         intent.shift = -.05
         intent.lean = 0
@@ -370,20 +283,10 @@ export function meadow({above, around, before, between, blink, body, both, clock
         now.daze = .9
         jolt.x.velocity += hit.x*4.5
         jolt.z.velocity += hit.z*4.5
-        intent.squint = true
-        intent.height = -.36
-        intent.roll = .24
         say('startled')
-        yield* rest(.45)
+        yield* rest(.45,{squint:true, height:-.36, roll:.24})
         // Turns to see whether anybody saw that.
-        intent.squint = false
-        intent.gaze = null
-        intent.yaw = intent.face = viewYaw
-        intent.pitch = .1
-        intent.eye = 1.7
-        intent.roll = 0
-        intent.height = -.16
-        yield* rest(.7)
+        yield* rest(.7,{squint:false, gaze:null, yaw:viewYaw, face:viewYaw, pitch:.1, eye:1.7, roll:0, height:-.16})
         intent.eye = 1
         yield* shake()
       }

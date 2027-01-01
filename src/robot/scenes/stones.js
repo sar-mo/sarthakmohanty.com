@@ -18,7 +18,7 @@ export function stones({between, blink, during, either, flock, free, intent, jaw
       *act({stone}) {
         const {pile} = pebbles
         // Every pause in here, well under half as long as it was first written.
-        const beat = seconds => rest(seconds*.42)
+        const beat = (seconds, pose) => rest(seconds*.42,pose)
         let stand = null
         const goal = new THREE.Vector3()
         const close = .76
@@ -41,21 +41,14 @@ export function stones({between, blink, during, either, flock, free, intent, jaw
         }
         const up = new THREE.Vector3()
         try {
-          intent.gaze = stone.position
-          intent.roll = either(.22)
-          intent.eye = 1.3
-          yield* beat(.8)
+          yield* beat(.8,{gaze:stone.position, roll:either(.22), eye:1.3})
           intent.roll = 0
           let dropped = false
           while (true) {
             if (!beside(stone.position)) return
             intent.eye = 1.15
             if (!(yield* travel(stand,3.4,.05))) return
-            intent.face = towards(stone.position)
-            intent.fuss = true
-            intent.neck = .08
-            intent.roll = either(.14)
-            yield* beat(.6)
+            yield* beat(.6,{face:towards(stone.position), fuss:true, neck:.08, roll:either(.14)})
             yield* creep(stone.position)
             intent.face = towards(stone.position)
             // Down on its elbows, fingers out.
@@ -71,12 +64,9 @@ export function stones({between, blink, during, either, flock, free, intent, jaw
             intent.grip = stone.position
             if (!(yield* reach(.06))) return
             jaw.hold(stone)
-            intent.grip = null
-            yield* beat(.3)
+            yield* beat(.3,{grip:null})
             // It is heavier than it looks.
-            intent.shift = -.1
-            intent.height = -.34
-            yield* beat(.22)
+            yield* beat(.22,{shift:-.1, height:-.34})
             intent.squint = false
             intent.shift = 0
             intent.nod = .1
@@ -104,9 +94,7 @@ export function stones({between, blink, during, either, flock, free, intent, jaw
               intent.nod = null
               intent.gaze = fly?.position ?? null
               if (!fly) intent.yaw = look.yaw.value+either(1)
-              intent.eye = 1.5
-              intent.neck = .1
-              yield* beat(.55)
+              yield* beat(.55,{eye:1.5, neck:.1})
               jaw.gap = .38
               jaw.drop()
               pebbles.release(stone)
@@ -141,11 +129,9 @@ export function stones({between, blink, during, either, flock, free, intent, jaw
             jaw.out = THREE.MathUtils.lerp(.85,.36,rise)
             up.copy(seat)
             up.y += .2
-            intent.grip = up
-            yield* beat(.2)
+            yield* beat(.2,{grip:up})
             if (!(yield* reach(.07,3))) return
-            intent.squint = intent.still = true
-            yield* beat(.2)
+            yield* beat(.2,{squint:true, still:true})
             for (let t = 0; t < .55;) {
               const dt = yield
               t += dt
@@ -167,21 +153,13 @@ export function stones({between, blink, during, either, flock, free, intent, jaw
             jaw.rest()
             intent.eye = 1.15
             yield* retreat()
-            intent.face = towards(pile)
-            yield* beat(.3)
+            yield* beat(.3,{face:towards(pile)})
             if (slot > 2 && random() < .16) {
               // So close.
               pebbles.topple()
-              intent.eye = 1.6
-              intent.shift = -.25
               perk(1.8)
-              yield* beat(.9)
-              intent.shift = 0
-              intent.height = -.36
-              intent.eye = .55
-              intent.gaze = null
-              intent.pitch = -.42
-              yield* beat(1.7)
+              yield* beat(.9,{eye:1.6, shift:-.25})
+              yield* beat(1.7,{shift:0, height:-.36, eye:.55, gaze:null, pitch:-.42})
               blink(true)
               yield* beat(.6)
               return
@@ -190,20 +168,9 @@ export function stones({between, blink, during, either, flock, free, intent, jaw
           }
           // Look it over from one side, then the other, then at you.
           const top = pebbles.seat(Math.max(0,pebbles.placed()-1),new THREE.Vector3())
-          intent.gaze = top
-          intent.neck = .12
-          intent.roll = .24
-          intent.height = -.08
-          yield* beat(.9)
-          intent.roll = -.22
-          intent.height = .03
-          yield* beat(.8)
-          intent.roll = intent.height = 0
-          intent.gaze = null
-          intent.yaw = intent.face = viewYaw
-          intent.pitch = .2
-          intent.eye = 1.4
-          yield* beat(.7)
+          yield* beat(.9,{gaze:top, neck:.12, roll:.24, height:-.08})
+          yield* beat(.8,{roll:-.22, height:.03})
+          yield* beat(.7,{roll:0, height:0, gaze:null, yaw:viewYaw, face:viewYaw, pitch:.2, eye:1.4})
           say('happy')
           now.wiggle = .6
           perk(1.8)

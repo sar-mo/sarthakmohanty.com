@@ -24,9 +24,8 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
           for (let t = 0; t < seconds && bow.there;) { act?.(t/seconds); t += yield }
         }
         follow(.4)
-        intent.eye = 1.6
         perk(1.6)
-        yield* rest(1.1)
+        yield* rest(1.1,{eye:1.6})
         say('curious')
         // Over there, to just short of it, on the far side if he can: then he looks out through it.
         before.copy(foot).addScaledVector(toUs,-1.7)
@@ -35,11 +34,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
         if (!bow.there) return
         intent.face = towards(foot)
         yield* spend(1.4,part => face(.75*part,.5*part))
-        intent.yaw = intent.pitch = null
-        intent.gaze = foot
-        intent.neck = .14
-        intent.lean = .1
-        yield* rest(.9)
+        yield* rest(.9,{yaw:null, pitch:null, gaze:foot, neck:.14, lean:.1})
         blink(true)
         // In he goes.
         intent.neck = intent.lean = 0
@@ -52,9 +47,7 @@ export function rainbowEnd({before_, between, blink, bow, either, flock, free, i
         const way = either(1)
         for (const side of [way,-way]) {
           leg.set(player.x-toUs.z*side*.6,player.y-.5,player.z+toUs.x*side*.6).add(before.set(toUs.x*.6,0,toUs.z*.6))
-          intent.gaze = leg
-          intent.roll = .1*side
-          yield* rest(.95)
+          yield* rest(.95,{gaze:leg, roll:.1*side})
         }
         intent.roll = 0
         face(0)

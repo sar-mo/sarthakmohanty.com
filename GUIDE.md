@@ -39,7 +39,7 @@ So a new plant that asks these needs nobody to know about it.
 ## Adding something for him to do
 
 1. It is one object in a file in `robot/scenes/`, and everything about it is in there. Nothing else has to know its name.
-2. `act` is the scene itself, a generator. Each `yield` is a frame and hands back `dt`. It can be stopped at any of them. It says what he means to do in `intent` (where to go, where to look, how to stand), and that is wiped before each scene, so there is seldom anything to clean up. What outlasts a scene goes in `now`. Do not name anything else `now`. If it returns `{name}`, that is what he goes straight on to.
+2. `act` is the scene itself, a generator. Each `yield` is a frame and hands back `dt`. It can be stopped at any of them. It says what he means to do in `intent` (where to go, where to look, how to stand), and that is wiped before each scene, so there is seldom anything to clean up. How he stands and for how long is one line: `yield* rest(.5,{height:-.2, roll:.1})`. What somebody else may end is said once for all of it: `during(run,act)` drops `run` as soon as `act` gives back something. What outlasts a scene goes in `now`. Do not name anything else `now`. If it returns `{name}`, that is what he goes straight on to.
 3. `find` looks whether it is there to be done, and gives back `at` (where) and whatever `act` needs. `want` in it is how good a moment this is. How often: `first` (seconds after somebody arrives), `every`, and `keen`. How far he would go for it: `far`. What puts him in the mood for it: `after`. Not in the rain: `dry`. If a butterfly may lead him there: `lure`.
 4. Or, if it comes over him instead, `when` says when.
 5. `hold` is how firmly it has him. Whatever has the firmer hold gets him: 1 is anything, 2 a nap, 3 the first drop, 4 a gust, 5 the egg, the chick, the ducklings and the rainbow, 6 a fire, and 9 the visitor. If he had only just begun, he will want to again.
@@ -69,7 +69,7 @@ Touching him does, and so does the eye at the top or the key E: he looks up, and
 - `water.js` moves the puddles and the stream, as long as they are in the picture, and `sea.js` the shore. Waves are quick over deep water and slow over shallow. `splash.js` is what a foot throws up, for both, and `spatter.js` is where the drops come down.
 - Glints are the sun or the moon in small ripples: most lie in a broken path towards it, only where the breeze ruffles the water, and few with it behind one. The water, the shade and the breeze each repeat after some 23 units, so `strayAt` in `ocean.js` shifts where they are read.
 - Ducks go down the step above the pond. Going up, their mother flutters over it and the small ones walk round, so the far bank there has to stay clear.
-- The ducklings only follow him when their mother has left them behind and he is right beside them. She comes back for them.
+- The ducklings only follow him when their mother has left them behind and he is right beside them. She comes back for them. He plays with them until she stands there, however long it takes her, and is sorry only then.
 
 ## Weather
 

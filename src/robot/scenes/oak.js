@@ -20,14 +20,10 @@ export function oak({above, around, beneath, blink, body, both, either, free, fr
         const stand = place(base,both([1.35,1.55,1.75]),[-reach],(spot,turn) => flat(spot,player)+(turn < 0 ? 20 : 0),spot => free(spot,.05))
         if (!stand) return
         const facing = new THREE.Vector3(base.x-stand.x,0,base.z-stand.z).normalize()
-        intent.gaze = crown
-        intent.roll = either(.16)
-        yield* rest(.25)
+        yield* rest(.25,{gaze:crown, roll:either(.16)})
         intent.roll = 0
         if (!(yield* travel(stand,2.9,.06))) return
-        intent.face = Math.atan2(-facing.x,-facing.z)
-        intent.neck = .1
-        yield* rest(.35)
+        yield* rest(.35,{face:Math.atan2(-facing.x,-facing.z), neck:.1})
         intent.gaze = null
         intent.neck = 0
         intent.yaw = intent.face
@@ -35,19 +31,13 @@ export function oak({above, around, beneath, blink, body, both, either, free, fr
         // After rain it is not only leaves that come down.
         const full = weather.crown > .12, under = new THREE.Vector3()
         for (let i = 0; i < 2; i++) {
-          intent.pitch = -.22
-          intent.height = -.16
-          intent.shift = -.3
-          yield* rest(.42)
-          intent.shift = .72
+          yield* rest(.42,{pitch:-.22, height:-.16, shift:-.3})
           body.shift.velocity += 4.4
-          yield* rest(.15)
+          yield* rest(.15,{shift:.72})
           tree.bump(facing.x,facing.z,i ? 1.5 : 1)
           // Bounce off.
           body.shift.velocity = -3.4
-          intent.shift = 0
-          intent.squint = true
-          yield* rest(.3)
+          yield* rest(.3,{shift:0, squint:true})
           intent.squint = false
         }
         // Uh oh. It steps out in front, and looks up as the whole lot comes down.
@@ -68,10 +58,7 @@ export function oak({above, around, beneath, blink, body, both, either, free, fr
           if (i%2) yield* rest(.05)
         }
         // Buried.
-        intent.pitch = -.12
-        intent.eye = .7
-        intent.height = -.22
-        yield* rest(.55)
+        yield* rest(.55,{pitch:-.12, eye:.7, height:-.22})
         blink(true)
         yield* rest(.2)
         yield* shake()
@@ -114,14 +101,10 @@ export function oak({above, around, beneath, blink, body, both, either, free, fr
           intent.paw = null
           intent.shift = -.12
         }
-        intent.gaze = seat
-        intent.roll = either(.16)
-        yield* rest(.2)
+        yield* rest(.2,{gaze:seat, roll:either(.16)})
         intent.roll = 0
         if (!(yield* travel(stand,2.9,.05))) return
-        intent.face = Math.atan2(way.x*side,way.z*side)
-        intent.fuss = true
-        yield* rest(.3)
+        yield* rest(.3,{face:Math.atan2(way.x*side,way.z*side), fuss:true})
         intent.fuss = false
         intent.shift = -.12
         intent.eye = 1.45
@@ -167,20 +150,11 @@ export function oak({above, around, beneath, blink, body, both, either, free, fr
             perk(1.4)
           }
           yield* rest(.4)
-          intent.squint = false
-          intent.gaze = seat
-          intent.eye = 1.6
-          intent.height = .06
-          intent.neck = .1
-          yield* rest(.45)
+          yield* rest(.45,{squint:false, gaze:seat, eye:1.6, height:.06, neck:.1})
           // Backs off to a respectful distance, and hopes nobody was looking.
           intent.face = null
           yield* travel(at(side,2.3),2.6,.1)
-          intent.gaze = null
-          intent.yaw = intent.face = viewYaw
-          intent.neck = 0
-          intent.height = -.1
-          yield* rest(.35)
+          yield* rest(.35,{gaze:null, yaw:viewYaw, face:viewYaw, neck:0, height:-.1})
           blink(true)
           intent.height = 0
         }

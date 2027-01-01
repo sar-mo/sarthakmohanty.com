@@ -35,16 +35,11 @@ export function rain({above, around, before_, beneath, blink, body, dab, drips, 
     spot => tree.roof(spot.x,spot.z,.3) && free(spot,.04))
   // Both front feet down at once, as hard as he can, or as hard as he dares.
   function* stamp(at, force) {
-    intent.height = -.24-.2*force
-    intent.squint = force > .6
-    yield* rest(.2+.14*force)
-    intent.height = .22
+    yield* rest(.2+.14*force,{height:-.24-.2*force, squint:force > .6})
     body.height.velocity += 2+3.2*force
-    intent.neck = .08
-    yield* rest(.17+.05*force)
-    intent.height = -.2
+    yield* rest(.17+.05*force,{height:.22, neck:.08})
     body.height.velocity -= 3
-    yield* rest(.07)
+    yield* rest(.07,{height:-.2})
     puddles.push(at.x,at.z,.24+.12*force,2+3.4*force)
     puddles.heave(at.x,at.z,force)
     dab(at)
@@ -71,42 +66,24 @@ export function rain({above, around, before_, beneath, blink, body, dab, drips, 
       *act() {
         felt = weather.count
         const side = either(1)
-        intent.yaw = intent.face = viewYaw+.3*side
-        intent.pitch = .02
-        yield* rest(.45)
+        yield* rest(.45,{yaw:viewYaw+.3*side, face:viewYaw+.3*side, pitch:.02})
         yield* plop(.08*side,3)
         jolt.x.velocity += .5*side
-        intent.height = -.16
-        intent.squint = true
         blink(true)
         perk(-1)
-        yield* rest(.28)
-        intent.squint = false
-        intent.eye = 1.5
-        intent.height = .02
-        intent.roll = .2*side
-        yield* rest(.5)
+        yield* rest(.28,{height:-.16, squint:true})
+        yield* rest(.5,{squint:false, eye:1.5, height:.02, roll:.2*side})
         // Up there?
         intent.roll = -.06*side
         intent.neck = .12
         yield* ease(.45,k => { intent.pitch = .02+.52*k })
         yield* rest(.55)
         yield* plop(0,3.2)
-        intent.squint = true
-        intent.pitch = -.2
-        intent.height = -.2
-        intent.neck = 0
         jolt.z.velocity -= .9
         say('startled')
-        yield* rest(.32)
-        for (const roll of [.24,-.24,.16]) { intent.roll = roll; yield* rest(.09) }
-        intent.roll = 0
-        intent.squint = false
-        intent.height = 0
-        intent.pitch = .1
-        intent.yaw = viewYaw
-        intent.eye = 1.45
-        yield* rest(.45)
+        yield* rest(.32,{squint:true, pitch:-.2, height:-.2, neck:0})
+        for (const roll of [.24,-.24,.16]) yield* rest(.09,{roll})
+        yield* rest(.45,{roll:0, squint:false, height:0, pitch:.1, yaw:viewYaw, eye:1.45})
         // Oh. It is that.
         const hard = weather.kind === 'downpour'
         const next = hard && flat(tree.base,player) < 17 && roof() ? 'shelter' : wade() && 'stomp'
@@ -134,24 +111,18 @@ export function rain({above, around, before_, beneath, blink, body, dab, drips, 
         const goal = free(rim(angle,.45),0) ? edge.clone() : rim(from,.45).clone()
         if (!(yield* travel(goal,3.2,.18))) return
         const face = towards(pool)
-        intent.face = face
-        intent.height = -.12
-        intent.roll = either(.2)
-        yield* rest(.4)
+        yield* rest(.4,{face, height:-.12, roll:either(.2)})
         intent.roll = 0
         const side = either(1)
         // Tap. Rings go out over it. He watches them go.
-        intent.paw = before_(toe,side)
-        yield* rest(.32)
+        yield* rest(.32,{paw:before_(toe,side)})
         const high = toe.y
         yield* ease(.16,k => { toe.y = high-.17*k })
         puddles.push(toe.x,toe.z,.14,1.4)
         puddles.splash(toe.x,toe.z,5)
         dab(toe)
         yield* rest(.12)
-        intent.paw = null
-        intent.eye = 1.6
-        yield* rest(.5)
+        yield* rest(.5,{paw:null, eye:1.6})
         // In he gets.
         intent.gaze = null
         intent.face = intent.yaw = viewYaw+.3*Math.sign(wrap(face-viewYaw) || 1)
@@ -160,11 +131,9 @@ export function rain({above, around, before_, beneath, blink, body, dab, drips, 
         yield* rest(.15)
         for (const force of [.3,.6]) {
           yield* stamp(before_(toe,either(.5)),force)
-          intent.eye = 1.3+.4*force
           perk(1.2)
-          intent.pitch = .1
           say('happy')
-          yield* rest(.4)
+          yield* rest(.4,{eye:1.3+.4*force, pitch:.1})
           intent.pitch = -.18
         }
         // A look at us. Are you watching? Watch this.
@@ -174,38 +143,24 @@ export function rain({above, around, before_, beneath, blink, body, dab, drips, 
         now.wiggle = .9
         intent.frame = {at:above(player,1.6), close:1.5, share:1}
         yield* rest(.65)
-        intent.roll = 0
-        intent.fuss = true
-        yield* rest(.4)
+        yield* rest(.4,{roll:0, fuss:true})
         intent.fuss = false
         yield* stamp(at,1)
         // It all went up. It is all coming down.
-        intent.pitch = .4
-        intent.eye = 1.8
-        intent.height = .1
-        yield* rest(.42)
+        yield* rest(.42,{pitch:.4, eye:1.8, height:.1})
         soak.douse(.75)
         drips.burst(top(),26)
-        intent.squint = true
-        intent.pitch = -.24
-        intent.height = -.34
         say('startled')
-        yield* rest(.7)
+        yield* rest(.7,{squint:true, pitch:-.24, height:-.34})
         // One eye open.
-        intent.squint = false
-        intent.lid = .5
-        intent.pitch = 0
-        yield* rest(.75)
+        yield* rest(.75,{squint:false, lid:.5, pitch:0})
         blink()
-        intent.lid = 1
-        intent.height = -.1
-        yield* rest(.25)
+        yield* rest(.25,{lid:1, height:-.1})
         yield* shake()
-        intent.pitch = .1
         say('happy')
         now.wiggle = .7
         perk(2.2)
-        yield* rest(.5)
+        yield* rest(.5,{pitch:.1})
       }
     },
 
@@ -222,26 +177,16 @@ export function rain({above, around, before_, beneath, blink, body, dab, drips, 
         if (!(yield* travel(stand,4.6,.1))) return
         intent.squint = false
         const side = Math.sign(wrap(towards(tree.base)-viewYaw)) || 1
-        intent.face = intent.yaw = viewYaw+.22*side
-        intent.pitch = 0
-        intent.height = -.05
-        yield* rest(.3)
+        yield* rest(.3,{face:viewYaw+.22*side, yaw:viewYaw+.22*side, pitch:0, height:-.05})
         yield* shake()
         // It is coming down out there. In here it is not.
         intent.eye = 1.2
         for (const turn of [.75,-.6]) {
-          intent.yaw = viewYaw+turn*side
-          intent.pitch = .16
-          yield* rest(.7)
+          yield* rest(.7,{yaw:viewYaw+turn*side, pitch:.16})
         }
-        intent.yaw = viewYaw
-        intent.pitch = .14
-        intent.neck = .1
-        intent.lid = .55
-        intent.roll = .12*side
         say('happy')
         now.wiggle = .5
-        yield* rest(.6)
+        yield* rest(.6,{yaw:viewYaw, pitch:.14, neck:.1, lid:.55, roll:.12*side})
         for (let t = 0; t < 1.5;) { intent.roll = .13*side*Math.cos(t*4.2); intent.height = .03*Math.sin(t*8.4); t += yield }
         intent.lid = .3
         intent.roll = 0
@@ -252,23 +197,12 @@ export function rain({above, around, before_, beneath, blink, body, dab, drips, 
         drips.burst(top(),12)
         soak.douse(.2)
         body.height.velocity -= 2.4
-        intent.lid = 1
-        intent.neck = 0
-        intent.height = -.34
-        intent.eye = 1.9
-        intent.pitch = 0
         say('startled')
-        yield* rest(.6)
+        yield* rest(.6,{lid:1, neck:0, height:-.34, eye:1.9, pitch:0})
         yield* ease(.5,k => { intent.pitch = .54*k; intent.height = -.34+.2*k })
         yield* rest(.5)
-        intent.pitch = .04
-        intent.lid = .6
-        yield* rest(.65)
-        intent.lid = 1
-        intent.face = viewYaw+.2*side
-        intent.pitch = .12
-        intent.height = .02
-        yield* rest(.4)
+        yield* rest(.65,{pitch:.04, lid:.6})
+        yield* rest(.4,{lid:1, face:viewYaw+.2*side, pitch:.12, height:.02})
         // Has it stopped? A foot goes out to see.
         const paw = new THREE.Vector3()
         intent.gaze = intent.paw = before_(paw,-side)
@@ -279,28 +213,17 @@ export function rain({above, around, before_, beneath, blink, body, dab, drips, 
         dab(paw)
         intent.gaze = null
         for (let i = 0; i < 4; i++) { paw.y += i%2 ? -.09 : .09; yield* rest(.07) }
-        intent.paw = null
-        intent.pitch = .02
-        intent.lid = .75
-        yield* rest(.35)
+        yield* rest(.35,{paw:null, pitch:.02, lid:.75})
         yield* plop(.1*side,2.2)
         drips.burst(top(),10)
         soak.douse(.2)
         // Three in all. He does not even look up.
-        intent.lid = .35
-        intent.height = -.22
-        intent.pitch = -.12
-        yield* rest(.55)
+        yield* rest(.55,{lid:.35, height:-.22, pitch:-.12})
         yield* plop(-.1*side,2.2)
-        intent.height = -.3
-        yield* rest(.75)
+        yield* rest(.75,{height:-.3})
         blink(true)
-        intent.lid = 1
-        intent.eye = 1.5
-        intent.height = 0
-        intent.pitch = .1
         perk(1.8)
-        yield* rest(.35)
+        yield* rest(.35,{lid:1, eye:1.5, height:0, pitch:.1})
         // He is wet through as it is. He may as well enjoy it.
         if (wade()) return {name:'stomp'}
         yield* shake()

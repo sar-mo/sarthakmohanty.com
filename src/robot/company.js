@@ -14,68 +14,38 @@ const creep = 1.2
 const fits = ({kind}, {x,z}) => kind !== 'crab' || sand(x,z) > .85
 const berth = friend => Math.max(2,friend.bears(creep)+.5)
 
-export function company({blink, body, both, dab, during, ease, either, free, intent, jolt, last, now, perk, place, player, random,
-  rest, say, toUs, towards, travel, tree, viewYaw, visible}) {
-  // Whom he went to see last.
-  let watched = null
+export function company({blink, body, both, dab, during, either, free, intent, jolt, last, now, perk, place, player, random,
+  rest, say, toUs, towards, travel, tree, viewYaw, visible, wilt}) {
+  // Whom he went to see last, and whether anything came back.
+  let watched = null, answered = false
   // Its idea of how each of them moves.
   function* mimic(kind, round) {
     if (kind === 'rabbit') {
       // Down, down, and up, with a kick in it. Higher every time.
-      intent.height = -.42
-      yield* rest(.3)
-      intent.height = .16
+      yield* rest(.3,{height:-.42})
       body.height.velocity += 3.4+round*.7
       body.lean.velocity -= 1.4
       jolt.x.velocity += either(1.2)
-      yield* rest(.42)
+      yield* rest(.42,{height:.16})
       dab(player,'path')
-      intent.height = -.2
-      yield* rest(.18)
+      yield* rest(.18,{height:-.2})
     } else if (kind === 'crab') {
-      for (const side of [.36,-.36,.36,-.36,0]) { intent.height = -.34; intent.shift = side*.4; intent.roll = -side; yield* rest(.22) }
+      for (const side of [.36,-.36,.36,-.36,0]) yield* rest(.22,{height:-.34, shift:side*.4, roll:-side})
     } else if (kind === 'duck' || kind === 'duckling') {
       // The waddle.
-      for (const side of [1,-1,1,-1]) { intent.roll = .36*side; intent.height = -.22; yield* rest(.16); intent.height = -.04; yield* rest(.12) }
+      for (const side of [1,-1,1,-1]) { yield* rest(.16,{roll:.36*side, height:-.22}); yield* rest(.12,{height:-.04}) }
     } else if (kind === 'gull') {
       // Head down, then thrown right back to shout about it.
-      intent.lean = .2; intent.height = -.3; intent.nod = -.3
-      yield* rest(.35)
-      intent.lean = -.12; intent.height = .1; intent.nod = .5
+      yield* rest(.35,{lean:.2, height:-.3, nod:-.3})
       say('happy')
-      for (let i = 0; i < 3; i++) { perk(.9); yield* rest(.17) }
+      for (let i = 0; i < 3; i++) { perk(.9); yield* rest(.17,{lean:-.12, height:.1, nod:.5}) }
       intent.nod = null
     } else if (kind === 'bird') {
       // Three notes, or something like them.
-      for (const tilt of [.2,-.2,.12]) { intent.roll = tilt; perk(1.1); say('happy'); yield* rest(.26) }
+      for (const tilt of [.2,-.2,.12]) { perk(1.1); say('happy'); yield* rest(.26,{roll:tilt}) }
     } else {
-      for (const nod of [.2,-.04,.2,-.04]) { intent.lean = nod; intent.height = -nod*1.6; yield* rest(.24) }
+      for (const nod of [.2,-.04,.2,-.04]) yield* rest(.24,{lean:nod, height:-nod*1.6})
     }
-  }
-  // They left before it could say hello. It watches them go, and wilts.
-  function* missed({at,shown = true}) {
-    // Somebody else will do, and sooner than usual.
-    last.company = now.clock-20
-    intent.gaze = shown ? at : null
-    intent.roll = 0
-    intent.height = .1
-    intent.neck = .16
-    intent.eye = 1.6
-    perk(1.6)
-    for (let t = 0; t < .8;) {
-      if (shown) intent.face = towards(at)
-      t += yield
-    }
-    intent.gaze = null
-    intent.yaw = intent.face = viewYaw+either(.5)
-    intent.neck = 0
-    yield* ease(.45,k => { intent.height = .1-.4*k; intent.pitch = -.35*k; intent.lid = 1-.4*k })
-    yield* rest(.45)
-    intent.lid = 1
-    intent.pitch = intent.height = 0
-    now.wiggle = .5
-    blink()
-    yield* rest(.3)
   }
   // Where to stand to talk to somebody: to one side of them, from which both
   // faces can be seen. Nothing if there is no getting there.
@@ -100,11 +70,7 @@ export function company({blink, body, both, dab, during, ease, either, free, int
   }
   function* visit(friend) {
     const {at} = friend, keep = berth(friend)
-    intent.gaze = at
-    intent.eye = 1.4
-    intent.roll = either(.16)
-    yield* rest(.35)
-    if (!inSight(friend)) return yield* missed(friend)
+    yield* rest(.35,{gaze:at, eye:1.4, roll:either(.16)})
     intent.roll = 0
     intent.height = -.16
     const stand = stance(friend)
@@ -112,7 +78,7 @@ export function company({blink, body, both, dab, during, ease, either, free, int
     // will do, but not with his back to the viewer: then he goes the rest of the way round.
     const seen = () => (at.x-player.x)*toUs.x+(at.z-player.z)*toUs.z > .5*flat(at,player)
     let crept = 0
-    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < friend.bears(creep)+.15 || fits(friend,player) && crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8,1.4),dt => {
+    if (stand) yield* during(travel(stand,2.4,.15,() => flat(at,player) < friend.bears(creep)+.15 || fits(friend,player) && crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8,1.4),dt => {
       const near = flat(at,player) < keep+2
       if (near) crept += dt
       intent.speed = near ? creep : 2.4
@@ -121,46 +87,38 @@ export function company({blink, body, both, dab, during, ease, either, free, int
     else if (flat(at,player) > keep+.6) {
       const away = flat(at,player), go = away-keep
       const spot = new THREE.Vector3(player.x+(at.x-player.x)/away*go,0,player.z+(at.z-player.z)/away*go)
-      if (free(spot)) yield* travel(spot,1.6,.12,() => !inSight(friend) || flat(at,player) < keep,1.2)
+      if (free(spot)) yield* travel(spot,1.6,.12,() => flat(at,player) < keep,1.2)
     }
-    if (!inSight(friend)) return yield* missed(friend)
     // Another time, then, and sooner than usual.
-    if (!fits(friend,player)) { last.company = now.clock-20; return }
+    if (!fits(friend,player)) { last.company = now.clock-20; return true }
     intent.height = -.4
     intent.neck = .06
     for (let t = 0; t < .8; ) {
-      if (!inSight(friend) || flat(at,player) >= 8) return yield* missed(friend)
+      if (flat(at,player) >= 8) return
       intent.face = towards(at)
       intent.eye = flat(at,player) < 2 ? 1.6 : 1.2
       intent.roll = t < .4 ? .24 : -.22
       t += yield
     }
-    if (!inSight(friend)) return yield* missed(friend)
     // It cannot help itself.
-    intent.roll = 0
-    intent.height = .05
     say('happy')
     now.wiggle = .9
     perk(2.6)
-    yield* rest(.45)
+    yield* rest(.45,{roll:0, height:.05})
     // It was heard. Up comes a head, and now somebody is looking back.
     now.wild.life.greet(player,8)
-    intent.height = -.3
-    intent.eye = 1.7
-    yield* rest(.5)
-    if (!inSight(friend)) return yield* missed(friend)
+    yield* rest(.5,{height:-.3, eye:1.7})
     // Its turn, then theirs: it does what they do, as well as something that
     // shape can, and they show it how that really goes.
     const {kind} = friend
     const rounds = random() < .5 ? 2 : 3
-    let answered = false
     for (let round = 0; round < rounds; round++) {
       yield* mimic(kind,round)
       intent.roll = intent.shift = intent.lean = 0
       intent.height = -.14
       const long = inSight(friend) ? friend.reply?.() ?? 0 : 0
       if (!long) {
-        if (round === 1 && !answered) return yield* missed(friend)
+        if (round === 1 && !answered) return
         if (round) break
         yield* rest(.3)
         continue
@@ -171,6 +129,7 @@ export function company({blink, body, both, dab, during, ease, either, free, int
         intent.face = towards(at)
         t += yield
       }
+      // A bird answers from up on something, and may well be out of reach there.
       if (!inSight(friend)) break
       // Delighted, every time.
       say('happy')
@@ -184,17 +143,11 @@ export function company({blink, body, both, dab, during, ease, either, free, int
       }
       yield* rest(.35)
       // Did you see that?
-      intent.gaze = null
-      intent.yaw = viewYaw
-      intent.pitch = .25
-      intent.roll = either(.2)
-      yield* rest(.8)
+      yield* rest(.8,{gaze:null, yaw:viewYaw, pitch:.25, roll:either(.2)})
     }
-    intent.roll = intent.shift = intent.lean = 0
-    intent.height = 0
-    intent.eye = 1.3
     blink()
-    yield* rest(.35)
+    yield* rest(.35,{roll:0, shift:0, lean:0, height:0, eye:1.3})
+    return true
   }
   // Someone to watch, who is on the ground.
   function inSight({at,shown = true}) {
@@ -221,16 +174,23 @@ export function company({blink, body, both, dab, during, ease, either, free, int
       find() { const friend = nearby(); return friend && {at:friend.at, with:friend} },
       *act({with:friend}) {
         watched = friend
+        answered = false
         // Both of them ought to be in the picture.
         intent.beside = friend.at
-        // Everybody can see him coming. They stay for it, if they were only pottering.
+        // Everybody can see him coming. They stay for it, if they were only pottering. Whoever
+        // leaves all the same, before there was an answer, has ended it, whatever he was at just then.
         let tell = 0
-        yield* during(visit(friend),dt => {
-          if (!inSight(friend)) intent.beside = null
-          if ((tell -= dt) > 0 || !inSight(friend)) return
+        const well = yield* during(visit(friend),dt => {
+          tell -= dt
+          if (!inSight(friend)) { intent.beside = null; return !answered }
+          if (tell > 0) return
           tell = .25
           friend.visited?.(flat(friend.at,player) < berth(friend)+2.5)
         })
+        if (well) return
+        // Somebody else will do, and sooner than usual.
+        last.company = now.clock-20
+        yield* wilt(friend)
       }
     }
   }

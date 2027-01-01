@@ -22,16 +22,12 @@ export function fire({ablaze, around, between, beyond, blink, body, dab, during,
       // two quite alike.
       aim(i ? between(.52,.68) : .82,0)
       sole.quick = i ? 34 : 24
-      intent.height = i ? .03 : .1
-      intent.shift = -.08
-      yield* rest(i ? between(.085,.13) : .2)
+      yield* rest(i ? between(.085,.13) : .2,{height:i ? .03 : .1, shift:-.08})
       aim(.19,between(-.05,.05))
       sole.quick = 60
-      intent.height = -.17
-      intent.shift = .2
       body.height.velocity -= 2.6
       body.shift.velocity += .8
-      yield* rest(.075)
+      yield* rest(.075,{height:-.17, shift:.2})
       dab(sole,'path')
       yield* rest(between(.05,.1))
     }
@@ -55,19 +51,11 @@ export function fire({ablaze, around, between, beyond, blink, body, dab, during,
         stare(middle)
         if (caught) {
           // Sees it, and jumps.
-          intent.eye = 1.7
-          intent.shift = -.36
-          intent.height = .1
           perk(3.4)
-          yield* rest(.42)
+          yield* rest(.42,{eye:1.7, shift:-.36, height:.1})
           // You. The fire. You!
-          intent.gaze = null
-          intent.yaw = viewYaw
-          intent.pitch = .4
-          intent.shift = -.1
-          intent.height = 0
           now.wiggle = .4
-          yield* rest(.36)
+          yield* rest(.36,{gaze:null, yaw:viewYaw, pitch:.4, shift:-.1, height:0})
         }
         intent.eye = 1.6
         const all = ablaze()
@@ -149,8 +137,7 @@ export function fire({ablaze, around, between, beyond, blink, body, dab, during,
           // Silence. Nobody move.
           intent.gaze = sight.copy(sole)
           sight.y += .1
-          intent.eye = 1.7
-          yield* rest(.5)
+          yield* rest(.5,{eye:1.7})
           // It picks the foot up slowly, and looks underneath.
           const low = sole.y
           sole.quick = 9
@@ -160,8 +147,7 @@ export function fire({ablaze, around, between, beyond, blink, body, dab, during,
           yield* rest(.18)
         } else {
           sight.copy(middle).y += .15
-          intent.gaze = sight
-          yield* rest(.5)
+          yield* rest(.5,{gaze:sight})
         }
         // It is out. Up on its toes with one long breath in, and then everything
         // it was holding goes at once: head, shoulders, eyelids. All of it to us.

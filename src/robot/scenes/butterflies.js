@@ -33,12 +33,8 @@ export function butterflies({above, around, before, between, blink, body, ease, 
       *act({fly, place, then}) {
         if (!flock.lead(fly,place.over,13)) return
         say('curious',14)
-        intent.gaze = fly.position
-        intent.neck = .12
-        intent.eye = 1.35
-        intent.roll = either(.18)
         perk(1.1)
-        yield* rest(.45)
+        yield* rest(.45,{gaze:fly.position, neck:.12, eye:1.35, roll:either(.18)})
         intent.roll = 0
         intent.neck = .06
         let hop = between(.8,1.6)
@@ -60,9 +56,7 @@ export function butterflies({above, around, before, between, blink, body, ease, 
         yield* rest(there ? .5 : .8)
         if (!there) return
         // And what is this?
-        intent.gaze = place.look
-        intent.neck = 0
-        yield* rest(.3)
+        yield* rest(.3,{gaze:place.look, neck:0})
         return then
       }
     },
@@ -99,20 +93,11 @@ export function butterflies({above, around, before, between, blink, body, ease, 
         }
         if (!legs.length) return
         say('happy',14)
-        intent.gaze = fly.position
-        intent.neck = .12
-        intent.roll = either(.2)
-        intent.eye = 1.45
         perk(1.3)
-        yield* rest(.3)
+        yield* rest(.3,{gaze:fly.position, neck:.12, roll:either(.2), eye:1.45})
         // Wind up like a cat, then go.
-        intent.roll = 0
-        intent.neck = 0
-        intent.height = -.24
-        intent.lean = .08
-        intent.fuss = true
         now.wiggle = .5
-        yield* rest(.35)
+        yield* rest(.35,{roll:0, neck:0, height:-.24, lean:.08, fuss:true})
         intent.height = intent.lean = 0
         intent.fuss = false
         intent.neck = .08
@@ -137,10 +122,7 @@ export function butterflies({above, around, before, between, blink, body, ease, 
         fly.guide = null
         // Now. Down, and up at it with a foot out, and it is not there any more.
         const near = flat(fly.position,player) < 3.4
-        intent.neck = 0
-        intent.height = -.36
-        intent.lean = .1
-        yield* rest(.24)
+        yield* rest(.24,{neck:0, height:-.36, lean:.1})
         intent.lean = 0
         intent.height = .16
         perk(3.4)
@@ -153,18 +135,9 @@ export function butterflies({above, around, before, between, blink, body, ease, 
         }
         intent.paw = null
         // Up there it goes. Oh well.
-        intent.height = 0
-        intent.neck = .12
-        yield* rest(.5)
-        intent.gaze = null
-        intent.yaw = viewYaw+clamp(wrap(look.yaw.value-viewYaw),-.5,.5)
-        intent.pitch = -.12
-        intent.neck = 0
-        intent.height = -.16
-        intent.roll = either(.14)
-        intent.eye = 1
+        yield* rest(.5,{height:0, neck:.12})
         blink()
-        yield* rest(.65)
+        yield* rest(.65,{gaze:null, yaw:viewYaw+clamp(wrap(look.yaw.value-viewYaw),-.5,.5), pitch:-.12, neck:0, height:-.16, roll:either(.14), eye:1})
       }
     },
 
@@ -183,12 +156,7 @@ export function butterflies({above, around, before, between, blink, body, ease, 
         }
         if (fly.state !== 'perch' || !fly.seat) return
         // Nobody move. Round to us, very slowly, to show what it has there.
-        intent.gaze = null
-        intent.still = intent.slow = true
-        intent.yaw = look.yaw.value+clamp(wrap(viewYaw-look.yaw.value),-1.2,1.2)
-        intent.pitch = .26
-        intent.eye = 1.6
-        yield* rest(.9)
+        yield* rest(.9,{gaze:null, still:true, slow:true, yaw:look.yaw.value+clamp(wrap(viewYaw-look.yaw.value),-1.2,1.2), pitch:.26, eye:1.6})
         say('happy')
         // One way and then the other: it stays on.
         for (const tip of [.15,-.15]) {
@@ -204,14 +172,10 @@ export function butterflies({above, around, before, between, blink, body, ease, 
           flock.lead(fly,new THREE.Vector3(player.x-Math.sin(way)*4,height(player.x,player.z)+2.2,player.z-Math.cos(way)*4),4)
           fly.timer = 0
         }
-        intent.slow = intent.still = false
-        intent.gaze = fly.position
-        intent.neck = .14
         perk(1.4)
-        yield* rest(1)
-        intent.neck = 0
+        yield* rest(1,{slow:false, still:false, gaze:fly.position, neck:.14})
         now.wiggle = .5
-        yield* rest(.45)
+        yield* rest(.45,{neck:0})
       }
     },
 
@@ -240,24 +204,18 @@ export function butterflies({above, around, before, between, blink, body, ease, 
         if (!flower) return
         smelled.push(flower)
         if (smelled.length > 4) smelled.shift()
-        intent.gaze = flower.top(new THREE.Vector3())
-        intent.roll = either(.12)
-        yield* rest(.2)
+        yield* rest(.2,{gaze:flower.top(new THREE.Vector3()), roll:either(.12)})
         intent.roll = 0
         if (!(yield* travel(stand,2.9,.08))) return
-        intent.face = Math.atan2(-facing.x,-facing.z)
-        intent.fuss = true
-        yield* rest(.25)
+        yield* rest(.25,{face:Math.atan2(-facing.x,-facing.z), fuss:true})
         // In with its nose.
         intent.low = true
         yield* ease(.35,k => { intent.height = -.42*k; intent.shift = .38*k })
         for (let i = 0; i < 2; i++) {
           flower.nudge(-facing.x*1.5,-facing.z*1.5)
           if (i) pollen.puff(intent.gaze)
-          intent.shift = .46
-          yield* rest(.16)
-          intent.shift = .36
-          yield* rest(.14)
+          yield* rest(.16,{shift:.46})
+          yield* rest(.14,{shift:.36})
         }
         intent.low = false
         yield* inhale(facing)

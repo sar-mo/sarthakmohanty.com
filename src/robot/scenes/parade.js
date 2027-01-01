@@ -5,7 +5,7 @@ import { bank, path, wet } from '../../world/terrain.js'
 /*
  * Five ducklings take him for their mother. He would only like to go for a walk.
  */
-export function parade({around, blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, since, towards, travel, until, viewYaw, visible}) {
+export function parade({around, blink, body, during, either, free, intent, jolt, now, perk, player, random, rest, say, since, towards, travel, until, viewYaw, visible, wilt}) {
   const ducks = () => now.wild?.ducks
   // A walk that starts beside them and takes the shortest way through the grass, which is
   // taller than they are, to the bare path. All that matters happens there, where they can
@@ -58,156 +58,118 @@ export function parade({around, blink, body, during, either, free, intent, jolt,
         const late = troop.tail
         intent.height = -.2
         yield* travel(list[0],1.3,.1)
-        const frame = intent.frame = {at:new THREE.Vector3(), close:1.9, share:.5}
+        const frame = intent.frame = {at:troop.middle.clone(), close:1.9, share:.5}
         // A little over their heads, or all that would show of him is his roof.
         const them = troop.middle.clone()
         // Both him and all of them, however long the line gets.
         const watch = dt => { frame.at.lerp(troop.middle,1-Math.exp(-3*dt)).setY(troop.middle.y+.3); them.copy(troop.middle).y += 1.75 }
-        frame.at.copy(troop.middle)
-        const act = run => during(run,watch)
-        intent.gaze = late.at
-        intent.face = towards(late.at)
-        intent.height = -.36
-        intent.roll = either(.2)
-        yield* act(rest(.6))
-        intent.roll = 0
-        say('happy')
-        now.wiggle = .7
-        yield* act(rest(1.1))
-        // That was nice. On with the day.
-        intent.gaze = null
-        intent.face = null
-        intent.height = 0
-        intent.eye = 1.1
-        yield* act(travel(list[1],1.6,.4))
-        yield* act(travel(list[2],2,.3))
-        // Out of the grass, onto the path.
-        frame.close = 1.6
-        yield* act(travel(list[3],1.2,.1))
-        // Something is pattering.
-        intent.neck = .1
-        intent.eye = 1.5
-        yield* act(rest(.35))
-        now.wild.say.tiny('beg',troop.middle,1)
-        intent.gaze = them
-        intent.height = .04
-        blink()
-        yield* act(rest(.95))
-        // It is probably nothing. He goes on a little way, and stops dead.
-        intent.gaze = null
-        intent.neck = 0
-        // By now somebody has counted, and is on her way.
-        troop.call()
-        yield* act(travel(list[4],1.7,.1))
-        intent.shift = -.12
-        intent.eye = 1.7
-        intent.gaze = them
-        perk(1.2)
-        yield* act(rest(.6))
-        // It is not nothing.
-        intent.gaze = null
-        intent.yaw = viewYaw
-        intent.pitch = .08
-        intent.shift = 0
-        yield* act(rest(.6))
-        // Perhaps if he hurries.
-        intent.yaw = null
-        intent.pitch = null
-        intent.height = -.06
-        yield* act(travel(list[5],2.3,.3))
-        intent.height = 0
-        yield* act(travel(list[6],2.7,.15))
-        // Round he turns. Round they stand.
-        intent.face = towards(troop.middle)
-        intent.gaze = them
-        intent.eye = 1.6
-        perk(1.8)
-        yield* act(rest(.4))
-        troop.gather()
-        yield* act(rest(.9))
-        intent.height = -.34
-        intent.roll = .24
-        yield* act(rest(.55))
-        // Up he hops. Up they all hop. Higher?
-        for (const [low,force] of [[-.3,3],[-.4,5.2]]) {
-          if (!troop.on || troop.mood === 'scold') break
-          intent.height = low
-          intent.roll = 0
-          yield* act(rest(.35))
-          intent.height = .14
-          body.height.velocity += force
-          yield* act(rest(.16))
-          troop.copy('flap',.75)
+        // How it goes is up to the ducks. If something scatters them, that is the end of it. Otherwise
+        // it goes on until their mother stands beside him or beside them, or has called them from afar.
+        const scattered = () => troop.mood === 'rush' || troop.mood === 'gather'
+        const there = () => troop.mood === 'scold' && [player,troop.middle].some(at => flat(mother.at,at) < 2)
+        function* outing() {
+          yield* rest(.6,{gaze:late.at, face:towards(late.at), height:-.36, roll:either(.2)})
           say('happy')
-          yield* act(until(() => troop.mood === 'scold',1.1))
-        }
-        // Is anybody seeing this?
-        if (troop.on && troop.mood !== 'scold') {
+          now.wiggle = .7
+          yield* rest(1.1,{roll:0})
+          // That was nice. On with the day.
+          Object.assign(intent,{gaze:null, face:null, height:0, eye:1.1})
+          yield* travel(list[1],1.6,.4)
+          yield* travel(list[2],2,.3)
+          // Out of the grass, onto the path.
+          frame.close = 1.6
+          yield* travel(list[3],1.2,.1)
+          // Something is pattering.
+          yield* rest(.35,{neck:.1, eye:1.5})
+          now.wild.say.tiny('beg',troop.middle,1)
+          blink()
+          yield* rest(.95,{gaze:them, height:.04})
+          // It is probably nothing. He goes on a little way, and stops dead.
           intent.gaze = null
-          intent.yaw = viewYaw
-          intent.pitch = .1
-          now.wiggle = .9
-          yield* act(rest(.9))
-          intent.yaw = intent.pitch = null
-          intent.gaze = them
+          intent.neck = 0
+          // By now somebody has counted, and is on her way.
+          troop.call()
+          yield* travel(list[4],1.7,.1)
+          perk(1.2)
+          yield* rest(.6,{shift:-.12, eye:1.7, gaze:them})
+          // It is not nothing.
+          yield* rest(.6,{gaze:null, yaw:viewYaw, pitch:.08, shift:0})
+          // Perhaps if he hurries.
+          Object.assign(intent,{yaw:null, pitch:null, height:-.06})
+          yield* travel(list[5],2.3,.3)
+          intent.height = 0
+          yield* travel(list[6],2.7,.15)
+          // Round he turns. Round they stand.
+          perk(1.8)
+          yield* rest(.4,{face:towards(troop.middle), gaze:them, eye:1.6})
+          troop.gather()
+          yield* rest(.9)
+          yield* rest(.55,{height:-.34, roll:.24})
+          // And then they play, until she is there. She is seldom long.
+          for (let round = 0; round < 5; round++) {
+            // Up he hops. Up they all hop. Higher?
+            for (const [low,force] of [[-.3,3],[-.4,5.2]]) {
+              yield* rest(.35,{height:low, roll:0})
+              body.height.velocity += force
+              yield* rest(.16,{height:.14})
+              troop.copy('flap',.75)
+              say('happy')
+              yield* rest(1.1)
+            }
+            // Is anybody seeing this?
+            now.wiggle = .9
+            yield* rest(.9,{gaze:null, yaw:viewYaw, pitch:.1})
+            // Now the way they walk. That makes them wag.
+            yield* rest(.5,{gaze:them, yaw:null, pitch:null})
+            yield* waddle(4)
+            troop.copy('wag',.9)
+            yield* rest(.9,{roll:0})
+          }
         }
-        yield* act(until(() => !troop.on || troop.mood === 'scold',4))
-        if (!troop.on) return
         // Their mother. She has a few things to say, and he gets smaller.
-        intent.gaze = mother.at
-        // Half towards her, so that his face shows.
-        const hers = towards(mother.at)
-        intent.face = viewYaw+.45*wrap(hers-viewYaw)
-        intent.nod = -.04
-        intent.height = -.44
-        intent.shift = -.26
-        intent.eye = 1.5
-        jolt.x.velocity += either(.8)
-        blink(true)
-        yield* act(rest(.9))
-        // He did not start it. You saw.
-        intent.gaze = null
-        intent.yaw = viewYaw
-        intent.lid = .7
-        yield* act(rest(.8))
-        intent.gaze = mother.at
-        intent.lid = .6
-        yield* act(rest(.4))
-        say('sorry')
-        yield* act(until(() => troop.mood !== 'scold',3))
-        // Off they go. All but one.
-        intent.lid = 1
-        intent.nod = null
-        intent.shift = 0
-        intent.eye = 1.3
-        intent.gaze = late.at
-        intent.height = -.3
-        yield* act(rest(.8))
-        intent.roll = .28
-        yield* act(rest(.7))
-        intent.roll = 0
-        say('happy')
-        yield* act(rest(.9))
-        // He watches it catch up, and finds he has picked something up from them.
-        intent.height = .02
-        intent.gaze = them
-        yield* act(rest(.9))
-        intent.gaze = null
-        const side = Math.sign(wrap(towards(troop.middle)-viewYaw)) || 1
-        intent.yaw = intent.face = viewYaw-.3*side
-        intent.pitch = .06
-        for (const roll of [1,-1,1,-1,1,-1]) {
-          intent.roll = .32*roll
-          intent.height = -.2
-          yield* act(rest(.15))
-          intent.height = -.04
-          yield* act(rest(.11))
+        function* sorry() {
+          // Half towards her, so that his face shows.
+          const face = viewYaw+.45*wrap(towards(mother.at)-viewYaw)
+          jolt.x.velocity += either(.8)
+          blink(true)
+          yield* rest(.9,{gaze:mother.at, face, pitch:null, roll:0, neck:0, nod:-.04, height:-.44, shift:-.26, eye:1.5})
+          // He did not start it. You saw.
+          yield* rest(.8,{gaze:null, yaw:viewYaw, lid:.7})
+          yield* rest(.4,{gaze:mother.at, lid:.6})
+          say('sorry')
+          yield* until(() => troop.mood !== 'scold',9)
         }
-        intent.roll = 0
-        now.wiggle = .8
-        say('happy')
-        perk(2)
-        yield* rest(.8)
+        // Off they go. All but one.
+        function* farewell() {
+          yield* rest(.8,{lid:1, nod:null, shift:0, eye:1.3, gaze:late.at, height:-.3})
+          yield* rest(.7,{roll:.28})
+          say('happy')
+          yield* rest(.9,{roll:0})
+          // He watches it catch up, and finds he has picked something up from them.
+          yield* rest(.9,{height:.02, gaze:them})
+          const side = Math.sign(wrap(towards(troop.middle)-viewYaw)) || 1
+          Object.assign(intent,{gaze:null, yaw:viewYaw-.3*side, face:viewYaw-.3*side, pitch:.06})
+          yield* waddle(6)
+          now.wiggle = .8
+          say('happy')
+          perk(2)
+          yield* rest(.8,{roll:0})
+        }
+        function* waddle(steps) {
+          for (let i = 0; i < steps; i++) {
+            yield* rest(.15,{roll:i%2 ? -.32 : .32, height:-.2})
+            yield* rest(.11,{height:-.04})
+          }
+        }
+        function* together() {
+          yield* during(outing(),() => there() || troop.mood === 'home')
+          if (there()) yield* sorry()
+          if (troop.mood === 'home') yield* farewell()
+        }
+        yield* during(together(),dt => { watch(dt); return scattered() })
+        if (!scattered()) return
+        intent.frame = null
+        yield* wilt({at:them})
       }
     }
   }

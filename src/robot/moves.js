@@ -87,7 +87,9 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
       act(THREE.MathUtils.smoothstep(t/seconds,0,1))
     }
   }
-  function* rest(seconds) {
+  // Hold still for so long, like this. Whatever is not said stays as it was.
+  function* rest(seconds, pose) {
+    Object.assign(intent,pose)
     while (seconds > 0) seconds -= yield
   }
   // Until it has got that far by itself, or it clearly will not.
@@ -100,13 +102,14 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
     intent.reach = reach
     let closest = Infinity
     let stalled = 0
-    while (stalled < patience && !enough()) {
-      const distance = flat(player,point)
-      if (distance <= reach + .05) break
-      if (distance < closest - .05) { closest = distance; stalled = 0 }
-      stalled += yield
-    }
-    intent.goal = null
+    try {
+      while (stalled < patience && !enough()) {
+        const distance = flat(player,point)
+        if (distance <= reach + .05) break
+        if (distance < closest - .05) { closest = distance; stalled = 0 }
+        stalled += yield
+      }
+    } finally { intent.goal = null }
     return flat(player,point) <= reach + .3
   }
   // A spot out in front, off to one side, and this far up.
@@ -120,15 +123,18 @@ export function moves({intent, jaw, look, now, obstacles, player, tree, view}) {
   const towards = at => Math.atan2(player.x-at.x,player.z-at.z)
   // A front foot held up, on one side.
   const before_ = (toe,side) => before(1.25,.3*side,.42,toe)
-  // Run one action while doing something else every frame.
+  // Run one action while doing something else every frame, which can also call it off. Then it gives
+  // back nothing.
   function* during(run, act) {
-    let step = run.next()
-    while (!step.done) {
-      const dt = yield
-      act(dt)
-      step = run.next(dt)
-    }
-    return step.value
+    try {
+      let step = run.next()
+      while (!step.done) {
+        const dt = yield
+        if (act(dt)) return
+        step = run.next(dt)
+      }
+      return step.value
+    } finally { run.return() }
   }
   // Bring the chin to where intent.grip says, and hold it there.
   function* reach(close, patience = 3.4) {

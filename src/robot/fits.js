@@ -4,7 +4,7 @@ import { flat, wrap } from '../sums.js'
  * Things that come over him: a shake, a sneeze, a good long sniff.
  */
 export function fits({above, between, blink, body, burst, ease, either, flock, flowers, intent, jolt, last, look, now,
-  perch, perk, player, pollen, random, rest, say, soak, tree, viewYaw}) {
+  perch, perk, player, pollen, random, rest, say, soak, towards, tree, viewYaw}) {
   // Like a wet dog.
   function* shake() {
     const yaw = look.yaw.value
@@ -22,12 +22,8 @@ export function fits({above, between, blink, body, burst, ease, either, flock, f
       t += yield
       if (before < .3 && t >= .3) tree.shed()
     }
-    intent.yaw = yaw
-    intent.roll = 0
-    intent.height = 0
-    intent.eye = 1.3
     perk(1.3)
-    yield* rest(.35)
+    yield* rest(.35,{yaw, roll:0, height:0, eye:1.3})
   }
   // Up, up, and out: whatever is in front of it goes flying.
   function* sneeze(way, then) {
@@ -35,16 +31,10 @@ export function fits({above, between, blink, body, burst, ease, either, flock, f
     intent.yaw = Math.atan2(-way.x,-way.z)
     intent.squint = true
     for (const [pitch,shift,wait] of [[.28,-.1,.26],[.55,-.26,.36]]) {
-      intent.pitch = pitch
-      intent.shift = shift
-      intent.height = .06
-      yield* rest(wait)
+      yield* rest(wait,{pitch, shift, height:.06})
     }
-    intent.pitch = -.5
-    intent.shift = .5
-    intent.height = -.26
     body.lean.velocity += 3.4
-    yield* rest(.09)
+    yield* rest(.09,{pitch:-.5, shift:.5, height:-.26})
     const spot = above({x:player.x+way.x*1.55,z:player.z+way.z*1.55},.55)
     burst(spot,way)
     then?.()
@@ -52,13 +42,8 @@ export function fits({above, between, blink, body, burst, ease, either, flock, f
     jolt.x.velocity -= way.x*4
     jolt.z.velocity -= way.z*4
     yield* rest(.28)
-    intent.squint = false
-    intent.shift = -.08
-    intent.height = .04
-    intent.pitch = .12
-    intent.eye = 1.6
     blink(true)
-    yield* rest(.45)
+    yield* rest(.45,{squint:false, shift:-.08, height:.04, pitch:.12, eye:1.6})
     yield* shake()
   }
   // What a noseful of flower does to it. Mostly it is simply lovely; sometimes it
@@ -80,10 +65,7 @@ export function fits({above, between, blink, body, burst, ease, either, flock, f
     intent.gaze = null
     intent.yaw = yaw
     if (whiff++%2) {
-      intent.shift = -.14
-      intent.height = .04
-      intent.eye = 1.25
-      yield* rest(.42)
+      yield* rest(.42,{shift:-.14, height:.04, eye:1.25})
       intent.height = -.2
       intent.pitch = -.12
       const spot = above({x:player.x+way.x*1.7,z:player.z+way.z*1.7},.75)
@@ -100,18 +82,12 @@ export function fits({above, between, blink, body, burst, ease, either, flock, f
       intent.squint = false
       then?.()
       for (const fly of flock.flock) if (flat(fly.position,spot) < 2.4) flock.shoo(fly,player)
-      intent.shift = .1
-      intent.pitch = .1
-      intent.eye = 1.45
-      intent.roll = either(.2)
-      yield* rest(.45)
+      yield* rest(.45,{shift:.1, pitch:.1, eye:1.45, roll:either(.2)})
       // Look at that.
-      intent.roll = 0
-      intent.yaw = yaw+wrap(viewYaw-yaw)*.6
       say('happy')
       perk(1.6)
       now.wiggle = .5
-      yield* rest(.5)
+      yield* rest(.5,{roll:0, yaw:yaw+wrap(viewYaw-yaw)*.6})
     } else {
       // Up, eyes shut, face to the sun, and then it sways a little to nobody's
       // tune. That close to the flowers, still and smelling of them, it may well
@@ -128,14 +104,27 @@ export function fits({above, between, blink, body, burst, ease, either, flock, f
         intent.height = .05-.07*k*Math.abs(Math.sin(t*5.2))
         t += yield
       }
-      intent.squint = false
-      intent.pitch = .1
-      intent.roll = 0
-      intent.height = -.06
       blink(true)
-      yield* rest(.3)
+      yield* rest(.3,{squint:false, pitch:.1, roll:0, height:-.06})
     }
   }
+  // Somebody has gone who was nice to have about. He watches them go, if they can be seen, and wilts.
+  function* wilt({at, shown = true}) {
+    perk(1.6)
+    Object.assign(intent,{gaze:shown ? at : null, roll:0, shift:0, lean:0, nod:null, height:.1, neck:.16, eye:1.6})
+    for (let t = 0; t < .8;) {
+      if (shown) intent.face = towards(at)
+      t += yield
+    }
+    intent.gaze = null
+    intent.yaw = intent.face = viewYaw+either(.5)
+    intent.neck = 0
+    yield* ease(.45,k => { intent.height = .1-.4*k; intent.pitch = -.35*k; intent.lid = 1-.4*k })
+    yield* rest(.45)
+    now.wiggle = .5
+    blink()
+    yield* rest(.3,{lid:1, pitch:0, height:0})
+  }
 
-  return {shake, invite, inhale}
+  return {shake, invite, inhale, wilt}
 }
