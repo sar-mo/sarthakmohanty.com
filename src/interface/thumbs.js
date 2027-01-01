@@ -11,7 +11,7 @@ const patience = 260
 const reach = 31
 const full = 17
 
-export function thumbs(surface, {push, pinch, tap, look, looks, his}) {
+export function thumbs(surface, {push, pinch, touch, look, looks}) {
   const stick = document.querySelector('#stick'), knob = stick.firstElementChild, ring = document.querySelector('#aim')
   // Every finger that is down, where it is, and what it is up to: 'walk', 'aim',
   // 'look', 'pinch', or nothing yet.
@@ -44,9 +44,10 @@ export function thumbs(surface, {push, pinch, tap, look, looks, his}) {
       apart = gap()
       return
     }
+    // What it came down on is what it means, wherever that has got to when it lifts.
+    finger.means = touch(finger.x,finger.y)
     // A finger on him means him, however long it stays, and not a shot at his own feet.
-    finger.his = his(finger.x,finger.y)
-    if (!finger.his) finger.wait = setTimeout(() => { if (!finger.doing && !doing('aim').length) mean(finger,'aim') },patience)
+    if (!finger.means.his) finger.wait = setTimeout(() => { if (!finger.doing && !doing('aim').length) mean(finger,'aim') },patience)
   })
   surface.addEventListener('pointermove', event => {
     const finger = fingers.get(event.pointerId)
@@ -88,7 +89,9 @@ export function thumbs(surface, {push, pinch, tap, look, looks, his}) {
   const lift = event => {
     const finger = fingers.get(event.pointerId)
     if (!finger) return
-    if (event.type === 'pointerup' && !finger.doing && event.timeStamp-finger.landed < (finger.his ? 1200 : patience+40)) tap(finger.x,finger.y)
+    // A busy page may take it for one that rests before it hears that it has long gone. The times are right.
+    const still = !finger.doing || finger.doing === 'aim' && Math.hypot(finger.x-finger.from.x,finger.y-finger.from.y) < slack
+    if (event.type === 'pointerup' && still && event.timeStamp-finger.landed < (finger.means.his ? 1200 : patience+40)) finger.means.tap()
     // The finger that is left over from a pinch does not start walking.
     mean(finger,finger.doing === 'pinch' ? 'pinch' : 'nothing')
     fingers.delete(event.pointerId)

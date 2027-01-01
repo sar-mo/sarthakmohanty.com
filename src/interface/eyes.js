@@ -151,13 +151,12 @@ export function eyes(scene, above, shutters, calm) {
       look.yaw = wrap(look.yaw+x)
       look.pitch = clamp(look.pitch+y,-1.22,1)
     },
-    /* A click on this spot of the page, with something there this `far` off: his look goes there by
-       itself, unless something else turns it. If it is nothing near he screws up his eye. */
-    toward(x, y, far) {
-      to.set(x/innerWidth*2-1,1-y/innerHeight*2,.5).unproject(camera).sub(camera.position)
-      sent = {at:to.setLength(Math.min(far,60)).add(camera.position).clone(), age:0}
+    /* A click on something there: his look goes to it by itself, unless something else turns it.
+       If it is nothing near he screws up his eye. */
+    toward(at) {
+      sent = {at, age:0}
       if (calm.matches) return
-      if (far > 60) peering = 1.5
+      if (at.distanceTo(camera.position) > 60) peering = 1.5
       else nod.velocity -= .22
     },
     /* Whether it is still on its way there. */

@@ -161,18 +161,15 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
   let turn = 0
   return {
     book, everybody, sight, outline, framed, photograph,
-    /* A finger comes down. Whether there was somebody to take a picture of. */
+    /* A finger comes down. Gives back how to take a picture of whoever is there, if somebody is. */
     async touch(x, y, ground) {
-      const animal = away() ? null : await who(x,y,true)
-      if (animal) shoot(animal,ground)
-      return !!animal
+      const animal = away() ? null : await who(x,y,true).catch(() => null)
+      return animal && (() => shoot(animal,ground))
     },
     /* The mouse means what its cursor says, unless it has just come from somewhere else. */
     point(x, y, ground) {
       const {animal, at} = over
-      if (away() || !animal || Math.hypot(at.x-x,at.y-y) > 24) return false
-      shoot(animal,ground)
-      return true
+      return away() || !animal || Math.hypot(at.x-x,at.y-y) > 24 ? null : () => shoot(animal,ground)
     },
     update(dt) {
       if (away()) { finder.classList.remove('on'); hint.animal = null; return }

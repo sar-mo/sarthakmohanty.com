@@ -16,19 +16,26 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
   let tip = 0
   let clicking = false, aiming = false, aimed = 0
   // Looking out of his eyes: how fast the keys or the stick turn him, what is left of a swipe,
-  // and where the button went down and how long ago. Short is a touch, and long is the laser.
+  // and what the button went down on and how long ago. Short is a touch, and long is the laser.
   let turning = 0, looked = 9, press = null, taken = 9
   const swipe = {x:0, y:0}, short = .2
   const gripped = () => document.pointerLockElement === canvas
   const dot = document.querySelector('#dot')
-  // Whoever is there has his picture taken. Anything else is touched, and from inside he looks at it.
-  async function tap(x, y, finger) {
-    if (door.open || (finger ? await spotted(x,y) : pointed(x,y))) return
-    if (him.on(x,y,finger)) return him.enter()
-    const far = touched(x,y)
-    if (!eyes.on) return
-    eyes.toward(x,y,far)
-    looked = 0
+  /* What a touch on that spot means is settled as it comes down. Whether it was one only shows when it lifts, and
+     by then whoever was there has moved on, and so has the picture. Whoever is there has his picture taken.
+     Anything else is touched, and from inside he looks at it. */
+  function meant(x, y, finger) {
+    if (door.open) return {his:false, tap() {}}
+    const there = finger ? spotted(x,y) : pointed(x,y), his = him.on(x,y,finger), touch = touched(x,y)
+    return {his, async tap() {
+      const photograph = await there
+      if (photograph) return photograph()
+      if (his) return him.enter()
+      const spot = touch()
+      if (!eyes.on) return
+      eyes.toward(spot)
+      looked = 0
+    }}
   }
   // The mouse, or the finger that rests on somewhere, is here on the page.
   function track({x, y}) {
@@ -40,14 +47,13 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
   const thumb = thumbs(canvas,{
     push(x,y) { touch.set(x,y) },
     looks:() => eyes.on,
-    his:(x,y) => him.on(x,y,true),
     look(x,y) {
       looked = 0
       eyes.turn(-x*.0055,-y*.0045)
       swipe.x = x
       swipe.y = y
     },
-    tap(x,y) { tap(x,y,true) },
+    touch:(x,y) => meant(x,y,true),
     pinch(times) { if (!door.open) glance.by(times) }
   })
   canvas.addEventListener('pointermove', event => {
@@ -66,11 +72,12 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
     if (event.pointerType === 'mouse' && event.button === 0) {
       // Nobody means to shoot the one they are pointing at.
       if (!door.open && !eyes.on) {
-        if (pointed(event.clientX,event.clientY)) return
+        const photograph = pointed(event.clientX,event.clientY)
+        if (photograph) return photograph()
         if (him.on(event.clientX,event.clientY)) return him.enter(!coarse)
-        if (!document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
+        if (!document.body.classList.contains('driven')) touched(event.clientX,event.clientY)()
       }
-      if (eyes.on) press = gripped() ? {x:innerWidth/2, y:innerHeight/2, age:0} : {x:event.clientX, y:event.clientY, age:0}
+      if (eyes.on) press = {...gripped() ? meant(innerWidth/2,innerHeight/2) : meant(event.clientX,event.clientY), age:0}
       // The first click through his eyes takes the mouse, and Escape gives it back.
       if (eyes.on && !gripped()) canvas.requestPointerLock()?.catch?.(() => {})
       clicking = true
@@ -80,7 +87,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
   document.addEventListener('pointerlockchange',() => { clicking = aiming = false; taken = 0 })
   window.addEventListener('pointerup',event => {
     if (!eyes.on || event.pointerType === 'touch') return
-    if (press?.age < short) tap(press.x,press.y)
+    if (press?.age < short) press.tap()
     press = null
     clicking = false
   })
@@ -100,7 +107,10 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
     keys.add(key)
   })
   window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()))
-  window.addEventListener('blur', () => { keys.clear(); clicking = false; press = null; thumb.release() })
+  // Whatever was under way is over once the page is left, or the book lies on top of it.
+  const letGo = () => { keys.clear(); clicking = false; press = null; thumb.release() }
+  window.addEventListener('blur',letGo)
+  document.addEventListener('focusin',event => { if (event.target.closest('dialog')) letGo() })
   const held = (...names) => Number(names.some(key => keys.has(key)))
 
   // Everything but the mouse itself that turns his head while somebody looks out of it.
@@ -111,6 +121,8 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
     if (press) press.age += dt
     const finger = thumb.aim, ease = 1-Math.exp(-9*dt)
     if (finger) track(finger)
+    // He does not go on turning to where a finger was.
+    else if (document.body.classList.contains('thumbs')) aiming = false
     // The arrows turn, and so does the stick, a little, for whoever has only one thumb free.
     let goal = 2.1*(held('arrowleft')-held('arrowright'))-(thumb.looking ? 0 : 1.15*touch.x*Math.abs(touch.x)), up = 0
     // Before the mouse has been taken he turns towards it, faster the further out it is.
