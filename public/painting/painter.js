@@ -1,9 +1,9 @@
 /*
  * Paints the first picture: on the outlines that pencil.js draws otherwise too, wet watercolor that runs into
- * damp paper, and when that is dry what lies in the shade, as a thin coat. Then smaller and smaller strokes of the brush, and for what is finest
- * a colored pencil. Every color is looked up in the real picture, and every stroke is there because it brought the
- * painting nearer to that. So the more of it there is, the less is left to do for the page, which takes over before the
- * last ones and lets it live, see drawing/crossing.js. Like the outlines it goes by how far things have got.
+ * damp paper, and when that is dry what lies in the shade, as a thin coat. Then a stroke of its own for each petal,
+ * each side of a stone and each blade of grass, the large ones first. Every color is looked up in the real picture and
+ * every stroke stays within what it is part of, so in the end it is that picture, and the outlines are gone. Only then
+ * does the page take over, see drawing/crossing.js. Like the outlines it goes by how far things have got.
  */
 // How large the picture is. All there is was painted once, and each shape of screen has its piece of it.
 const [W,H] = self.name.split('x').map(Number)
