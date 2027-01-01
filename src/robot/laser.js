@@ -76,7 +76,9 @@ export function laser(scene, targets, {lamps:[light,flash], onFire, dust, reach,
   const strips = 26, round = 32, around = [], faces = []
   for (let i = 0; i <= strips; i++) for (let j = 0; j <= round; j++) {
     around.push(Math.cos(j/round*2*Math.PI),Math.sin(j/round*2*Math.PI),(i/strips)**3)
-    if (i < strips && j < round) { const a = i*(round+1)+j, b = a+round+1; faces.push(a,a+1,b,a+1,b+1,b) }
+    if (i === strips || j === round) continue
+    const a = i*(round+1)+j, b = a+round+1
+    faces.push(a,a+1,b,a+1,b+1,b)
   }
   const tube = new THREE.BufferGeometry()
   tube.setAttribute('position',new THREE.Float32BufferAttribute(around,3))
@@ -133,14 +135,29 @@ export function laser(scene, targets, {lamps:[light,flash], onFire, dust, reach,
     direction.z *= flat
     ray.set(origin,direction)
     let s = 0, x, y, z
-    const go = far => { s = far; x = origin.x+direction.x*s; y = origin.y+direction.y*s; z = origin.z+direction.z*s; return y < top(x,z) }
+    // Goes that far along it, and says whether that is under something.
+    const go = far => {
+      s = far
+      x = origin.x+direction.x*s
+      y = origin.y+direction.y*s
+      z = origin.z+direction.z*s
+      return y < top(x,z)
+    }
     barred = false
     let down = false
     for (let far = .3; far < 64 && !down; far += .3) {
       down = go(far)
-      if (!down && Math.hypot(x,z) > reach(x,z)) { barred = y < top(x,z)+6.5; if (barred) break }
+      if (down || Math.hypot(x,z) <= reach(x,z)) continue
+      barred = y < top(x,z)+6.5
+      if (barred) break
     }
-    if (down) for (let i = 0, from = s-.3, to = s; i < 8; i++) { if (go((from+to)/2)) to = s; else from = s }
+    if (down) {
+      let from = s-.3, to = s
+      for (let i = 0; i < 8; i++) {
+        if (go((from+to)/2)) to = s
+        else from = s
+      }
+    }
     ray.far = s
     const hit = ray.intersectObjects(targets,false)[0]
     length = hit ? hit.distance : s
@@ -205,8 +222,9 @@ export function laser(scene, targets, {lamps:[light,flash], onFire, dust, reach,
 
   // What goes up into the sky does nothing to the field beyond where it has left it.
   function low() {
-    let s = length
-    if (open) for (s = 0; s < length && origin.y+direction.y*s < ground(origin.x+direction.x*s,origin.z+direction.z*s)+4;) s += .5
+    if (!open) return length
+    let s = 0
+    while (s < length && origin.y+direction.y*s < ground(origin.x+direction.x*s,origin.z+direction.z*s)+4) s += .5
     return s
   }
 
@@ -289,7 +307,8 @@ export function laser(scene, targets, {lamps:[light,flash], onFire, dust, reach,
     }
     // The glass heats up while he holds it, glows when it has gone, and cools.
     glare.x = eye && charge.visible ? power : 0
-    glare.y = eye ? remaining ? 1 : glare.y*Math.exp(-dt*3.2) : 0
+    const heat = remaining ? 1 : glare.y*Math.exp(-dt*3.2)
+    glare.y = eye ? heat : 0
     glare.z = eye && remaining ? Math.exp(-(duration-remaining)*13) : 0
 
     // A faint sight line while charging; the beam itself on release.

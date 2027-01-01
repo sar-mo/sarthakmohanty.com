@@ -25,7 +25,8 @@ function measure(mesh, values, tall = 1, dirt = () => 0) {
   const size = shape.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.5)
   const middle = shape.boundingBox.getCenter(new THREE.Vector3())
   const {position} = shape.attributes
-  const spot = new Float32Array(position.count*3), half = new Float32Array(position.count*3), mark = new Float32Array(position.count*4), dust = new Float32Array(position.count)
+  const spot = new Float32Array(position.count*3), half = new Float32Array(position.count*3)
+  const mark = new Float32Array(position.count*4), dust = new Float32Array(position.count)
   for (let i = 0; i < position.count; i++) {
     spot.set([position.getX(i)-middle.x,(position.getY(i)-middle.y)*tall,position.getZ(i)-middle.z],i*3)
     half.set([size.x,size.y*tall,size.z],i*3)
@@ -99,9 +100,16 @@ export function weld(group, loose = []) {
   group.add(whole)
   // What is left and looks alike, such as the rings around his lamps, goes together as well.
   const alike = new Map()
-  for (const part of group.children) if (part.isMesh && part !== whole && !part.children.length && !loose.includes(part.name) && part.visible) alike.set(part.material,[...alike.get(part.material) ?? [],part])
+  for (const part of group.children) {
+    if (!part.isMesh || part === whole || part.children.length || loose.includes(part.name) || !part.visible) continue
+    alike.set(part.material,[...alike.get(part.material) ?? [],part])
+  }
   for (const [material,parts] of alike) if (parts.length > 1) {
-    const one = new THREE.Mesh(mergeGeometries(parts.map(part => { part.updateMatrix(); return part.geometry.clone().applyMatrix4(part.matrix) })),material)
+    const shapes = parts.map(part => {
+      part.updateMatrix()
+      return part.geometry.clone().applyMatrix4(part.matrix)
+    })
+    const one = new THREE.Mesh(mergeGeometries(shapes),material)
     one.castShadow = true
     group.remove(...parts)
     group.add(one)
@@ -110,11 +118,15 @@ export function weld(group, loose = []) {
 
 /* Welded things that do move against each other, but have the same finish: one draw for them all. */
 export function linked(groups) {
-  const all = groups.map(group => group.children[0]), sum = list => list.reduce((a,b) => a+b.count,0)
-  const mesh = new THREE.BatchedMesh(all.length,sum(all.map(({geometry}) => geometry.attributes.position)),sum(all.map(({geometry}) => geometry.index)),all[0].material)
+  const all = groups.map(group => group.children[0])
+  const sum = list => list.reduce((a,b) => a+b.count,0)
+  const corners = sum(all.map(({geometry}) => geometry.attributes.position)), indices = sum(all.map(({geometry}) => geometry.index))
+  const mesh = new THREE.BatchedMesh(all.length,corners,indices,all[0].material)
   mesh.sortObjects = mesh.perObjectFrustumCulled = mesh.frustumCulled = false
   mesh.castShadow = true
-  const were = all.map(({geometry},i) => { mesh.addInstance(mesh.addGeometry(geometry)); groups[i].clear(); return new THREE.Matrix4() })
+  for (const {geometry} of all) mesh.addInstance(mesh.addGeometry(geometry))
+  for (const group of groups) group.clear()
+  const were = groups.map(() => new THREE.Matrix4())
   // Each stays where its group is, looked up as late as can be: in the water he is drawn in a pose of his own.
   for (const when of ['onBeforeRender','onBeforeShadow']) mesh[when] = function (...how) {
     groups.forEach(({matrixWorld},i) => { if (!were[i].equals(matrixWorld)) mesh.setMatrixAt(i,were[i].copy(matrixWorld)) })

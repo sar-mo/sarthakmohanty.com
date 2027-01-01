@@ -57,12 +57,21 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
     for (const [name,made] of buttons) made.setAttribute('aria-pressed',name === now)
   }
   // In each of these rows the button that is lit is how things are now.
-  const rows = [[() => api.rate,speeds],[whereabouts,places.map(name => [name,button('.places',name,() => visit(name))])]]
+  const spots = places.map(name => [name,button('.places',name,() => visit(name))])
+  const rows = [[() => api.rate,speeds],[whereabouts,spots]]
   Object.entries(choices).forEach(([title,[options,now]],i) => {
     find('.choices').insertAdjacentHTML('beforeend',`<h2>${title}</h2><div class="row" id="choice${i}"></div>`)
     rows.push([now,Object.entries(options).map(([name,run]) => [name,button(`#choice${i}`,name,run)])])
   })
-  const lit = () => { for (const [now,made] of rows) { const on = now(); for (const [name,one] of made) { const so = String(name === on); if (one.getAttribute('aria-pressed') !== so) one.setAttribute('aria-pressed',so) } } }
+  const lit = () => {
+    for (const [now,made] of rows) {
+      const on = now()
+      for (const [name,one] of made) {
+        const so = String(name === on)
+        if (one.getAttribute('aria-pressed') !== so) one.setAttribute('aria-pressed',so)
+      }
+    }
+  }
 
   // Drag through the day.
   const slider = find('.hour input'), told = find('.time')
@@ -77,7 +86,8 @@ export function debug({eyes, renderer, state, doing, acts, act, choices, places,
   const float = find('.tide input'), depth = find('.level')
   const sound = () => {
     const level = moon.level
-    depth.textContent = `${level < 0 ? '−' : '+'}${Math.abs(level).toFixed(2)} ${moon.held ? 'held' : moon.rising ? 'rising' : 'falling'}`
+    const way = moon.rising ? 'rising' : 'falling'
+    depth.textContent = `${level < 0 ? '−' : '+'}${Math.abs(level).toFixed(2)} ${moon.held ? 'held' : way}`
   }
   float.addEventListener('input',() => { moon.level = Number(float.value) })
   float.addEventListener('change',() => float.blur())

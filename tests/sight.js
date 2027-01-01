@@ -35,12 +35,17 @@ const before = `addEventListener('DOMContentLoaded',() => new MutationObserver((
 // What is built on a machine without a graphics card has the pictures that came with it.
 if (process.env.CI) process.exit()
 // Whoever names some lights, or `all`, has them taken whether they are right or not.
-const asked = process.argv.slice(2), all = asked.includes('all'), telling = ['day','night','dawn3','dusk3']
-const site = await source(), page = await browser({size:'phone',before})
+const asked = process.argv.slice(2), all = asked.includes('all')
+const telling = ['day','night','dawn3','dusk3']
+const site = await source()
+const page = await browser({size:'phone',before})
 mkdirSync(folder,{recursive:true})
-const now = new Date(), season = Math.cos((now.getMonth()+now.getDate()/31+.35)/6*Math.PI), sun = {rise:6.4+.9*season, set:18.2-1.2*season}
+const now = new Date(), season = Math.cos((now.getMonth()+now.getDate()/31+.35)/6*Math.PI)
+const sun = {rise:6.4+.9*season, set:18.2-1.2*season}
 await page.goto(site.origin+'/robots.txt')
-const changed = new Set(), order = [...telling,...Object.keys(lights).filter(light => !telling.includes(light))]
+const changed = new Set()
+const order = [...telling,...Object.keys(lights).filter(light => !telling.includes(light))]
+const wanted = order.filter(light => !asked.length || all || asked.includes(light))
 /* Whether the page looks like the picture that there is of it. No part of it may be of another colour; the same meadow is off by 5 at most. */
 const fits = (name, {width, height}) => existsSync(new URL(`${name}.webp`,folder)) && page.run(`
   const canvas = new OffscreenCanvas(${width},${height}).getContext('2d'), part = 24
@@ -48,11 +53,14 @@ const fits = (name, {width, height}) => existsSync(new URL(`${name}.webp`,folder
   const [a,b] = [canvas,window.first].map(one => one.getImageData(0,0,${width},${height}).data)
   for (let y = 0; y+part <= ${height}; y += part) for (let x = 0; x+part <= ${width}; x += part) {
     const off = [0,0,0]
-    for (let i = 0; i < part*part; i++) for (let k = 0; k < 3; k++) { const at = ((y+(i/part|0))*${width}+x+i%part)*4+k; off[k] += (a[at]-b[at])/part/part }
+    for (let i = 0; i < part*part; i++) for (let k = 0; k < 3; k++) {
+      const at = ((y+(i/part|0))*${width}+x+i%part)*4+k
+      off[k] += (a[at]-b[at])/part/part
+    }
     if (Math.hypot(...off) > 12) return false
   }
   return true`)
-for (const light of order) if (!asked.length || all || asked.includes(light)) for (const [shape,size] of Object.entries(shapes)) {
+for (const light of wanted) for (const [shape,size] of Object.entries(shapes)) {
   const [from,later] = lights[light], shots = []
   // These few would show it if anything was different.
   if (!asked.length && !changed.size && !telling.includes(light)) break
@@ -64,7 +72,12 @@ for (const light of order) if (!asked.length || all || asked.includes(light)) fo
     changed.add(light)
     shots.push(await page.run(`
       const {robot:him,first} = window, {head,renderer,post,focus} = him, {canvas} = first, urls = []
-      const url = async canvas => { const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()); let text = ''; for (const byte of bytes) text += String.fromCharCode(byte); return btoa(text) }
+      const url = async canvas => {
+        const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())
+        let text = ''
+        for (const byte of bytes) text += String.fromCharCode(byte)
+        return btoa(text)
+      }
       urls.push(await url(canvas))
       if (${shape === 'wide'}) return urls
       const strip = new OffscreenCanvas(${112*poses.length},100).getContext('2d')
@@ -93,10 +106,12 @@ for (const light of order) if (!asked.length || all || asked.includes(light)) fo
         const canvas = new OffscreenCanvas(image.width,image.height).getContext('2d')
         canvas.drawImage(image,0,0)
         return canvas.getImageData(0,0,image.width,image.height)
-      })), [{data:a,width,height},{data:b},{data:c}] = all, tone = (d,i) => d[i]+d[i+1]+d[i+2]
+      }))
+      const [{data:a,width,height},{data:b},{data:c}] = all
+      const tone = (d,i) => d[i]+d[i+1]+d[i+2]
       const out = new ImageData(width,height)
       for (let i = 0; i < a.length; i += 4) {
-        const [middle] = [a,b,c].sort((p,q) => tone(p,i)-tone(q,i)).slice(1)
+        const middle = [a,b,c].sort((p,q) => tone(p,i)-tone(q,i))[1]
         for (let k = 0; k < 4; k++) out.data[i+k] = middle[i+k]
       }
       const canvas = new OffscreenCanvas(width,height)
@@ -110,6 +125,8 @@ for (const light of order) if (!asked.length || all || asked.includes(light)) fo
 }
 await page.close()
 await site.close()
-if (changed.has('day')) for (const next of ['sketch.js','painting/index.js']) execFileSync(process.execPath,[fileURLToPath(new URL(next,import.meta.url))],{stdio:'inherit'})
+if (changed.has('day')) {
+  for (const next of ['sketch.js','painting/index.js']) execFileSync(process.execPath,[fileURLToPath(new URL(next,import.meta.url))],{stdio:'inherit'})
+}
 console.log(changed.size ? 'The opening is made again. Commit public/sight and public/painting.' : 'The opening still shows the meadow as it is.')
 process.exit()

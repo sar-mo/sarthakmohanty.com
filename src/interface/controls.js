@@ -26,7 +26,9 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
      Anything else is touched, and from inside he looks at it. */
   function meant(x, y, finger) {
     if (door.open) return {his:false, tap() {}}
-    const there = finger ? spotted(x,y) : pointed(x,y), his = him.on(x,y,finger), touch = touched(x,y)
+    const there = finger ? spotted(x,y) : pointed(x,y)
+    const his = him.on(x,y,finger)
+    const touch = touched(x,y)
     return {his, async tap() {
       const photograph = await there
       if (photograph) return photograph()
@@ -124,7 +126,8 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
     // He does not go on turning to where a finger was.
     else if (document.body.classList.contains('thumbs')) aiming = false
     // The arrows turn, and so does the stick, a little, for whoever has only one thumb free.
-    let goal = 2.1*(held('arrowleft')-held('arrowright'))-(thumb.looking ? 0 : 1.15*touch.x*Math.abs(touch.x)), up = 0
+    const stick = thumb.looking ? 0 : 1.15*touch.x*Math.abs(touch.x)
+    let goal = 2.1*(held('arrowleft')-held('arrowright'))-stick, up = 0
     // Before the mouse has been taken he turns towards it, faster the further out it is.
     if (aiming && !gripped() && !eyes.sent && document.body.classList.contains('driven') && (aimed < 1.6 || clicking)) {
       const far = Math.max(0,Math.abs(pointer.x)-.12)/.88
@@ -196,8 +199,10 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
       const z = (pivot.y - pointer.y) * camera.top * offset.length() / offset.y
       aimed += dt
       const watching = aiming && (aimed < 1.6 || firing || fire.charge > 0)
-      const angle = watching ? Math.hypot(x,z) > .24 ? toward(x,z,fire) : null
-        : drive.length() > .8 ? Math.atan2(-drive.x,-drive.z) : null
+      let angle = null
+      if (watching) {
+        if (Math.hypot(x,z) > .24) angle = toward(x,z,fire)
+      } else if (drive.length() > .8) angle = Math.atan2(-drive.x,-drive.z)
       mind.aim(dt,angle,watching ? 30 : 9)
     }
   }

@@ -23,11 +23,12 @@ export function poking({burn, flowers, clocks, flock, life, oak, plank, puddles,
     for (let far = 0; far < 80; far += .3) {
       at.copy(from).addScaledVector(way,far)
       if (at.y > surface(at.x,at.z)) { last = far; continue }
-      for (let i = 0, far_ = far; i < 7; i++) {
-        const middle = (last+far_)/2
+      let under = far
+      for (let i = 0; i < 7; i++) {
+        const middle = (last+under)/2
         at.copy(from).addScaledVector(way,middle)
         if (at.y > surface(at.x,at.z)) last = middle
-        else far_ = middle
+        else under = middle
       }
       return last
     }
@@ -40,7 +41,8 @@ export function poking({burn, flowers, clocks, flock, life, oak, plank, puddles,
   /* What is at that spot of the page now. Gives back how to touch it, which may be a moment later, and that
      says where in the world it was. */
   return (x, y) => {
-    const camera = picture.camera, inside = camera.isPerspectiveCamera, far = land(x,y,camera)
+    const camera = picture.camera, inside = camera.isPerspectiveCamera
+    const far = land(x,y,camera)
     if (!inside && far === Infinity) return () => {}
     const here = at.clone(), eye = from.clone(), along = way.clone()
     // Through his eyes most things are in front of something, and some of them behind him.
@@ -50,7 +52,11 @@ export function poking({burn, flowers, clocks, flock, life, oak, plank, puddles,
     const leaves = !swing && before(oak.crown) && past(oak.crown) < 2.1 && (inside || at.z < oak.base.z+1.5)
     const ground = !swing && !leaves && (!inside || far <= reach)
     // Where there is nothing it is as far off as can be.
-    const met = swing ? off(plank.seat) : leaves ? off(oak.crown) : ground ? far : flies.length ? off(flies.at(-1).position) : 80
+    let met = 80
+    if (swing) met = off(plank.seat)
+    else if (leaves) met = off(oak.crown)
+    else if (ground) met = far
+    else if (flies.length) met = off(flies.at(-1).position)
     const spot = eye.clone().addScaledVector(along,met)
     return () => {
       for (const fly of flies) flock.shoo(fly,inside ? eye : here)

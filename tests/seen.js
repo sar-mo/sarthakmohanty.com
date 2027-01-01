@@ -32,7 +32,8 @@ export function looking(w, h, fine) {
 
   /* A picture in which everything wears what `wear(kind, thing, number)` gives it. Its own colours go with it if that is `tinted`. */
   async function seen(wear) {
-    const was = all.map(thing => [thing,thing.layers.mask,thing.material,thing.instanceColor]), {background, fog} = scene, rows = new Uint8Array(N*4), out = new Uint8Array(N*4)
+    const was = all.map(thing => [thing,thing.layers.mask,thing.material,thing.instanceColor]), {background, fog} = scene
+    const rows = new Uint8Array(N*4), out = new Uint8Array(N*4)
     for (const [i,thing] of all.entries()) {
       const {material} = thing
       if (!known.get(thing)) { thing.layers.mask = 0; continue }
@@ -47,7 +48,10 @@ export function looking(w, h, fine) {
     await renderer.readRenderTargetPixelsAsync(target,0,0,W,H,rows)
     renderer.setRenderTarget(null)
     Object.assign(scene,{background,fog})
-    for (const [thing,mask,material,instanceColor] of was) { thing.layers.mask = mask; Object.assign(thing,{material,instanceColor}) }
+    for (const [thing,mask,material,instanceColor] of was) {
+      thing.layers.mask = mask
+      Object.assign(thing,{material,instanceColor})
+    }
     for (let y = 0; y < H; y++) out.set(rows.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4)
     return out
   }

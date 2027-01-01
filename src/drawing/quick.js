@@ -24,7 +24,11 @@ export function quicken(renderer, begins) {
   const frame = nodes.nodeFrame, slow = renderer._renderObjectDirect
 
   // The same words get the same number, so something that changes and changes back is known again.
-  const numbers = new Map(), number = words => { if (!numbers.has(words)) numbers.set(words,numbers.size); return numbers.get(words) }
+  const numbers = new Map()
+  const number = words => {
+    if (!numbers.has(words)) numbers.set(words,numbers.size)
+    return numbers.get(words)
+  }
 
   /* Shapes hardly ever change, so they are not asked. They tell: this goes up when one gets another list of
      numbers, or when a list is changed that never was before. Whatever changes often is asked after all. */
@@ -52,7 +56,10 @@ export function quicken(renderer, begins) {
   }
   function lookOf(material) {
     let look = materials.get(material)
-    if (!look) materials.set(material,look = {at:-1,values:[],turn:-1})
+    if (!look) {
+      look = {at:-1,values:[],turn:-1}
+      materials.set(material,look)
+    }
     return look
   }
   function ask(look, material) {
@@ -130,7 +137,11 @@ export function quicken(renderer, begins) {
   // Sent once for a picture. What is written by the card itself is three's to look after, every time.
   const together = new WeakMap()
   function sharedOf(group) {
-    if (!together.has(group)) together.set(group,{group,at:-1,often:!group.bindings.every(({groupNode}) => groupNode.shared),lists:group.bindings.every(({isUniformBuffer}) => isUniformBuffer) && group.bindings.map(listOf)})
+    if (!together.has(group)) {
+      const often = !group.bindings.every(({groupNode}) => groupNode.shared)
+      const numbers = group.bindings.every(({isUniformBuffer}) => isUniformBuffer)
+      together.set(group,{group,at:-1,often,lists:numbers && group.bindings.map(listOf)})
+    }
     return together.get(group)
   }
 
@@ -143,7 +154,10 @@ export function quicken(renderer, begins) {
     const formats = [utils.getSampleCountRenderContext(context),utils.getCurrentColorSpace(context),utils.getCurrentColorFormats(context),utils.getCurrentDepthStencilFormat(context)]
     pass.turn = number(['pass',nodes.getCacheKey(scene,lights),contextNode.id,contextNode.version,renderer.shadowMap.type,...formats].join())
     pass.shelf = shelves.get(context)
-    if (!pass.shelf) shelves.set(context,pass.shelf = {things:new WeakMap(),row:[]})
+    if (!pass.shelf) {
+      pass.shelf = {things:new WeakMap(),row:[]}
+      shelves.set(context,pass.shelf)
+    }
   }
 
   const is = (known, object, material, source, group, side) => known.object === object && known.material === material && known.source === source && known.group === group && known.passed === side
@@ -301,7 +315,7 @@ export function quicken(renderer, begins) {
     if (known && same(known,object,material,lights,clipping,hooked)) {
       const moved = move(known)
       // Turned inside out, it needs another pipeline.
-      if (!moved || !object.isMesh || object.matrixWorld.determinantAffine() < 0 === known.flipped) return issue(known,camera,hooked,moved)
+      if (!moved || !object.isMesh || (object.matrixWorld.determinantAffine() < 0) === known.flipped) return issue(known,camera,hooked,moved)
     }
     wearing = null
     if (known) forget(known)

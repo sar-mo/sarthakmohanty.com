@@ -162,7 +162,11 @@ export function driving({player, facing, move, obstacles, overhead, edge, sparks
         // Gets up first if it was lying down.
         const upright = smoothstep(mind.pose.height,-.75,-.2)
         const inside = facing !== null
-        steer(dt,steering && direction,(inside ? pace(direction,facing,running) : running ? 9 : 6.2)*(1-Math.min(1,stun*5))*(1-.6*smoothstep(Math.max(water,depthAt(player.x,player.z)),.03,.95))*upright,inside ? .72 : 1)
+        const fromOutside = running ? 9 : 6.2
+        const most = inside ? pace(direction,facing,running) : fromOutside
+        const dazed = 1-Math.min(1,stun*5)
+        const wading = 1-.6*smoothstep(Math.max(water,depthAt(player.x,player.z)),.03,.95)
+        steer(dt,steering && direction,most*dazed*wading*upright,inside ? .72 : 1)
         const speed = drive.length()
         let pressed = 0
         butted = null
