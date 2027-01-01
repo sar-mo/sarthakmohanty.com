@@ -506,7 +506,7 @@ export function* effects(ctx, out) {
     /* One that was worked out before it is needed. */
     keep(name, [data]) {
       const {buffers} = kept[name] ??= {buffers:[], last:-1}
-      for (let i=0;i<takes[name];i++) if (!buffers[i]) return void (buffers[i] = hold(data))
+      for (let i=0;i<takes[name];i++) if (!buffers[i]) { buffers[i] = hold(data); return }
     },
 
     /* Soft, but there, once for every time feet come down. */
@@ -548,7 +548,10 @@ export function* effects(ctx, out) {
         // Open, and shut again.
         for (const [from,pitch] of [[at,2600],[at+.062,1900]]) one.through(hiss(one,white,from,from+.1),filter('bandpass',pitch*between(.96,1.04),1.6),level(from,.001,.8,.009))
       } else if (what === 'flap') {
-        for (let i = 0; i < 9; i++) one.through(hiss(one,pink,at+i*.062,at+i*.062+.2),filter('bandpass',between(900,1300),.8),level(at+i*.062,.012,.7-.05*i,.014))
+        for (let i = 0; i < 9; i++) {
+          const from = at+i*.062
+          one.through(hiss(one,pink,from,from+.2),filter('bandpass',between(900,1300),.8),level(from,.012,.7-.05*i,.014))
+        }
       } else {
         const shell = what === 'crack'
         for (let i = 0; i < (shell ? 4 : 1); i++) {

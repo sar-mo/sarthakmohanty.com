@@ -69,10 +69,18 @@ export function anatomy(which = 0) {
   const neck = facets().loft([[-.05,-.01,.07,.066,.07],[.05,0,.055,.052,.058]],8,(c,n) => n.y > .3 ? fur.nape : n.y < -.3 ? fur.belly : fur.flank,.5).done()
   // Round in the cheek and short in the muzzle, with eyes set wide.
   const head = facets().loft([[-.066,.0,.026,.03,.03],[-.045,.004,.06,.06,.056],[.002,.01,.079,.073,.066],[.048,.002,.07,.058,.062],[.086,-.014,.045,.035,.04],[.108,-.02,.02,.016,.02]],8,
-    (c,n) => n.y < -.3 || c.z > .06 && c.y < -.012 ? fur.belly : which && Math.abs(c.x) < .02 && c.z > .05 ? fur.white : n.y > .5 ? fur.nape : fur.flank,.5)
+    (c,n) => {
+      if (n.y < -.3 || c.z > .06 && c.y < -.012) return fur.belly
+      if (which && Math.abs(c.x) < .02 && c.z > .05) return fur.white
+      return n.y > .5 ? fur.nape : fur.flank
+    },.5)
   head.tri(v(-.015,-.006,.108),v(.015,-.006,.108),v(0,-.024,.117),v(0,-.02,.05),fur.blush)
   for (const s of [1,-1]) {
-    const at = v(s*.069,.02,.036), ring = k => Array.from({length:8},(_,i) => { const a = i*PI/4; return v(at.x+s*(.003-.004*Math.abs(Math.sin(a))),at.y+.03*k*Math.sin(a),at.z+.026*k*Math.cos(a)) })
+    const at = v(s*.069,.02,.036)
+    const ring = k => Array.from({length:8},(_,i) => {
+      const a = i*PI/4
+      return v(at.x+s*(.003-.004*Math.abs(Math.sin(a))),at.y+.03*k*Math.sin(a),at.z+.026*k*Math.cos(a))
+    })
     // Sink the outer lid into the cheek where it falls away toward the nose.
     const rim = ring(1), lid = ring(1.22), top = v(at.x+s*.0135,at.y,at.z), inner = v(0,.01,.03)
     for (const p of lid) p.x -= s*(.006+.65*Math.max(0,p.z-at.z)+.54*Math.max(0,p.y-at.y))
@@ -141,7 +149,10 @@ export function warren(at, seed, size = 1) {
   const on = (x, z, tall) => new THREE.Vector3(x*size,height(at.x+x*size,at.z+z*size)-at.y+tall*size,z*size)
   const v = (x, y, z) => new THREE.Vector3(x*size,y*size,z*size)
   const shape = facets(), steps = 8, soil = ['#8f7350','#9a7d59','#836847','#a1855f']
-  const arch = (wide, tall, z) => Array.from({length:steps+1}, (_,i) => { const a = i/steps*PI; return v(Math.cos(a)*wide,Math.sin(a)**.8*tall-.06,z) })
+  const arch = (wide, tall, z) => Array.from({length:steps+1}, (_,i) => {
+    const a = i/steps*PI
+    return v(Math.cos(a)*wide,Math.sin(a)**.8*tall-.06,z)
+  })
   const inner = arch(.4,.68,-.2), lip = arch(.5,.8,-.08), behind = v(0,.2,-2), middle = v(0,.0,-.2)
   for (let i = 0; i < steps; i++) {
     shape.tri(inner[i],inner[i+1],middle,behind,'#140e0c')

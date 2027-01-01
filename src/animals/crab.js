@@ -13,8 +13,12 @@ let made = null
 function shapes() {
   const outline = [[.07,.122],[.155,.112],[.19,.045],[.158,-.06],[.075,-.125]]
   const loop = (y, k, back = 0) => [...outline,...outline.map(([x,z]) => [-x,z]).reverse()].map(([x,z]) => [x*k,y,z*k+back])
-  const plain = skin([loop(-.055,.55),loop(-.012,.96),loop(.012,1),loop(.062,.74,-.004),loop(.082,.34,-.012)],(i, j, m, n) =>
-    i === 0 ? '#eacdaa' : i === 1 ? '#c9785a' : i === 2 ? (n.z > .3 ? '#dd9470' : '#cf8161') : m.z < -.03 ? '#d68c69' : '#e3a27c')
+  const plain = skin([loop(-.055,.55),loop(-.012,.96),loop(.012,1),loop(.062,.74,-.004),loop(.082,.34,-.012)],(i, j, m, n) => {
+    if (i === 0) return '#eacdaa'
+    if (i === 1) return '#c9785a'
+    if (i === 2) return n.z > .3 ? '#dd9470' : '#cf8161'
+    return m.z < -.03 ? '#d68c69' : '#e3a27c'
+  })
   // Mouth plates under the front edge, that nobody sees from above.
   const shell = joined([plain,blades([-1,1].flatMap(s => [
     ['#f3d9b8',[s*.002,-.006,.129],[s*.026,-.008,.125],[s*.02,-.04,.103],[s*.002,-.044,.106]],

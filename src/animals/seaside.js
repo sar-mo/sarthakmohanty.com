@@ -24,7 +24,15 @@ function mussel({zoo, sea}) {
   return {
     on:false, by:null, meat:0,
     get x() { return at.x }, get z() { return at.z },
-    take(gull) { this.on = root.visible = true; this.by = gull; this.meat = 0; open = age = 0; breaks = false; state = 'held'; root.scale.setScalar(2.05) },
+    take(gull) {
+      this.on = root.visible = true
+      this.by = gull
+      this.meat = 0
+      open = age = 0
+      breaks = false
+      state = 'held'
+      root.scale.setScalar(2.05)
+    },
     drop(rock, wind, cracks) {
       const fall = Math.sqrt(2*Math.max(.1,at.y-rock.y-.046)/9.8)
       target = rock; land = wind; breaks = cracks; state = 'fall'; bounces = 0; vy = 0

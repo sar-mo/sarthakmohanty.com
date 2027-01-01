@@ -23,7 +23,10 @@ export function corners(mesh, slot, tell) {
  * animals are drawn in one go. A part is an ordinary Object3D: hang it on a
  * group, move it, turn it, and it is drawn wherever it ends up.
  */
-export function menagerie(scene, {late = false, parts = 900, vertices = 66000, material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85,...solid})} = {}) {
+export function menagerie(scene, {
+  late = false, parts = 900, vertices = 66000,
+  material = new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.85,...solid})
+} = {}) {
   const mesh = new THREE.BatchedMesh(parts,vertices,0,material)
   mesh.sortObjects = false
   mesh.perObjectFrustumCulled = false
@@ -41,9 +44,13 @@ export function menagerie(scene, {late = false, parts = 900, vertices = 66000, m
     if (id === undefined) {
       const flat = geometry.index ? geometry.toNonIndexed() : geometry.clone()
       if (!flat.attributes.normal) flat.computeVertexNormals()
-      if (!flat.attributes.color) flat.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(flat.attributes.position.count*3).fill(1),3))
+      if (!flat.attributes.color) {
+        const white = new Float32Array(flat.attributes.position.count*3).fill(1)
+        flat.setAttribute('color',new THREE.Float32BufferAttribute(white,3))
+      }
       for (const name of Object.keys(flat.attributes)) if (!['position','normal','color'].includes(name)) flat.deleteAttribute(name)
-      known.set(geometry,id = mesh.addGeometry(flat))
+      id = mesh.addGeometry(flat)
+      known.set(geometry,id)
     }
     return id
   }

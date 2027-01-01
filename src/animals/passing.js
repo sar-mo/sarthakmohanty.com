@@ -20,7 +20,8 @@ export function passing({flock, flowers, life}) {
       wait = between(5,12)
       const all = flock.flock, about = all.map(fly => ({fly,...aside(fly.position)}))
       if (about.filter(({far,ahead}) => far < 9 && ahead > .4).length > 1) return
-      const one = about.filter(({fly,far,ahead}) => !fly.guide && !fly.seat && fly.state !== 'dance' && !fly.fear && (far > 13 && ahead < .4 || far > 26))
+      const one = about.filter(({fly,far,ahead}) => !fly.guide && !fly.seat && fly.state !== 'dance' && !fly.fear &&
+        (far > 13 && ahead < .4 || far > 26))
         .sort((a,b) => b.far-a.far)[0]
       if (!one) return
       const {fly} = one, eye = near.lensAt.value, to = near.lensTo.value, side = Math.random() < .5 ? -1 : 1

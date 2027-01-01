@@ -46,7 +46,10 @@ export function nest({zoo, oak}) {
   straw.translate(0,0,-.19)
   // The same nest every visit, so its shape comes from its own dice.
   let seed = 77
-  const dice = (a, b) => (seed = seed*16807%2147483647, a+(b-a)*seed/2147483647)
+  const dice = (a, b) => {
+    seed = seed*16807%2147483647
+    return a+(b-a)*seed/2147483647
+  }
   const woods = ['#7d5d47','#a07a5b','#8e6b52','#b18d68'], hays = ['#f0d894','#dcbc74','#ffeab0','#cda868']
   const pieces = Array.from({length:whole}, (_, i) => {
     const hay = i > 9 && (i%3 !== 0 || i > 30)
@@ -74,7 +77,10 @@ export function nest({zoo, oak}) {
   // goes all the way down, or whoever stands under it would look right through.
   const floor = zoo.part(skin([[-.112,0,0,0],[-.105,0,.07,.07],[-.07,0,.138,.138],[-.02,0,.172,.172],[.03,0,.186,.186],[.058,0,.198,.198],[.052,0,.176,.176],[.012,0,.13,.13],[0,0,0,0]],11,(x,y,z) => {
     const r = Math.hypot(x,y)
-    return r > .178 ? '#c9a868' : z > .02 && r > .145 && r < .165 ? '#94724a' : z >= 0 && r < .16 ? '#5f4736' : ['#7d5e46','#93714f','#6d513e','#a5835c'][Math.floor((Math.atan2(x,y)+4)*3.6+z*60)&3]
+    if (r > .178) return '#c9a868'
+    if (z > .02 && r > .145 && r < .165) return '#94724a'
+    if (z >= 0 && r < .16) return '#5f4736'
+    return ['#7d5e46','#93714f','#6d513e','#a5835c'][Math.floor((Math.atan2(x,y)+4)*3.6+z*60)&3]
   }))
   floor.rotation.x = -Math.PI/2
   cup.add(floor)

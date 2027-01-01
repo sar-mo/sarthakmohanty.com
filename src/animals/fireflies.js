@@ -146,7 +146,10 @@ export function fireflies(scene, sky, flock, coarse, life) {
         const z = fly.z+Math.cos(time*.19*fly.rate+fly.seed*2)*1.4+.2*Math.cos(time*.8+fly.seed)
         const edge = Math.max(Math.abs(x-focus.x),Math.abs(z-focus.z))
         const dx = x-fly.position.x, dz = z-fly.position.z
-        if (dx*dx+dz*dz > 1e-7) fly.yaw += Math.atan2(Math.sin(Math.atan2(-dx,-dz)-fly.yaw),Math.cos(Math.atan2(-dx,-dz)-fly.yaw))*(1-Math.exp(-5*dt))
+        if (dx*dx+dz*dz > 1e-7) {
+          const off = Math.atan2(-dx,-dz)-fly.yaw
+          fly.yaw += Math.atan2(Math.sin(off),Math.cos(off))*(1-Math.exp(-5*dt))
+        }
         fly.position.set(x,height(x,z)+fly.y+.25*Math.sin(time*.6+fly.seed*5)+Math.max(0,fly.push.y)*.3,z)
         fly.glow = (.12+.88*breath(time,fly.seed,fly.rate))*shown*(1-smooth(edge,12,14.8))*.7
         show(flock.length+n,fly.turn.setFromEuler(upright.set(.25,fly.yaw,0)),fly.size*shown,fly.color,fly.glow)

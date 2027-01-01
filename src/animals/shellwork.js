@@ -110,7 +110,10 @@ export function tread(gait, feet, home, vx, vz, dt, slack, quick, lift) {
   if (far < slack*(pace > .02 ? .8 : .45)) return false
   gait.last = next
   gait.span = Math.min(quick,Math.max(.05,slack*1.5/Math.max(.01,pace)))
-  for (const foot of feet) if (foot.group === next) { foot.fx = foot.tx = foot.x; foot.fz = foot.tz = foot.z; foot.t = 0 }
+  for (const foot of feet) if (foot.group === next) {
+    foot.fx = foot.tx = foot.x; foot.fz = foot.tz = foot.z
+    foot.t = 0
+  }
   return true
 }
 
@@ -121,6 +124,10 @@ export function pick(weights, last) {
   let total = 0
   for (const name in weights) if (name !== last) total += Math.max(0,weights[name])
   let at = Math.random()*total
-  for (const name in weights) if (name !== last && weights[name] > 0 && (at -= weights[name]) <= 0) return name
+  for (const name in weights) {
+    if (name === last || weights[name] <= 0) continue
+    at -= weights[name]
+    if (at <= 0) return name
+  }
   return last
 }
