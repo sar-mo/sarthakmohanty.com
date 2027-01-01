@@ -5,6 +5,8 @@ import * as THREE from 'three'
  * after the robot, leans in and back, and is shaken when something big happens.
  */
 const {clamp} = THREE.MathUtils
+// Everything that any window sees where the site begins, in one picture. Only for who paints it, see tests/painting/.
+export const whole = import.meta.env.DEV && new URLSearchParams(location.search).has('whole')
 
 export function watcher({scene, renderer, calm}) {
   const camera = new THREE.OrthographicCamera(-5,5,5,-5,.1,120)
@@ -26,10 +28,10 @@ export function watcher({scene, renderer, calm}) {
     get grain() { return grain },
     /* Fits the window. `rough` is for a phone that cannot keep up. */
     resize(post, rough) {
-      const {wide} = this, half = wide * Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth))
+      const {wide} = this, half = wide * (whole ? 11.5 : Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth)))
       // A phone fits more of the field on a smaller screen, so its pixels are finer
       // and the robot is drawn with as many as it gets anywhere else.
-      const block = Math.min(innerWidth,innerHeight) < 600 && !rough ? 1 : 2
+      const block = whole || Math.min(innerWidth,innerHeight) < 600 && !rough ? 1 : 2
       const width = Math.ceil(innerWidth / block)
       const tall = Math.ceil(innerHeight / block)
       // Square pixels, plus one spare around the edge.

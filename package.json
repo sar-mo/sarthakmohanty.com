@@ -8,12 +8,13 @@
 	"packageManager": "pnpm@9.9.0",
 	"scripts": {
 		"dev": "vite",
-		"build": "vite build",
+		"build": "node tests/sight.js && vite build",
 		"preview": "vite preview",
+		"prepare": "git config core.hooksPath .githooks || true",
 		"check": "node tests/types.js",
 		"test": "node --test --test-force-exit --test-timeout=600000 tests/*.test.js",
 		"replay": "node tests/compare.js",
-		"sight": "node tests/sight.js && node tests/sketch.js"
+		"sight": "node tests/sight.js all"
 	},
 	"dependencies": {
 		"three": "^0.188.0",

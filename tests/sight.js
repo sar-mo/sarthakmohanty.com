@@ -1,10 +1,15 @@
 /*
- * Takes the pictures that the page shows until the world itself is there: `pnpm sight`, after anything
- * that changes how the meadow looks where it begins. They are what a visitor would see in the first
- * moment, in each kind of light, for upright screens and for wide ones, and of his head a few more, for
- * looking about. Whatever was somewhere else on each of three visits, like a butterfly, is left out.
+ * Takes the pictures that the page shows until the world itself is there. They are what a visitor would see
+ * in the first moment, in each kind of light, for upright screens and for wide ones, and of his head a few
+ * more, for looking about. Whatever was somewhere else on each of three visits, like a butterfly, is left out.
+ *
+ * Part of `pnpm build`. It looks at the meadow in a few kinds of light, and if that is still what the pictures
+ * show, it is done after ten seconds. Otherwise it takes those again that are not right any more, and if the day
+ * is among them it has everything drawn and painted again too. `pnpm sight` does it all in any case.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { browser } from './browser.js'
 import { source } from './server.js'
 
@@ -27,18 +32,36 @@ const before = `addEventListener('DOMContentLoaded',() => new MutationObserver((
   all.drawImage(robot.renderer.domElement,0,0)
 }).observe(document.body,{attributes:true}))`
 
-// Only some of them, if they are named.
-const asked = process.argv.slice(2)
+// What is built on a machine without a graphics card has the pictures that came with it.
+if (process.env.CI) process.exit()
+// Whoever names some lights, or `all`, has them taken whether they are right or not.
+const asked = process.argv.slice(2), all = asked.includes('all'), telling = ['day','night','dawn3','dusk3']
 const site = await source(), page = await browser({size:'phone',before})
 mkdirSync(folder,{recursive:true})
 const now = new Date(), season = Math.cos((now.getMonth()+now.getDate()/31+.35)/6*Math.PI), sun = {rise:6.4+.9*season, set:18.2-1.2*season}
 await page.goto(site.origin+'/robots.txt')
-for (const [light,[from,later]] of Object.entries(lights)) if (!asked.length || asked.includes(light)) for (const [shape,size] of Object.entries(shapes)) {
-  const shots = []
+const changed = new Set(), order = [...telling,...Object.keys(lights).filter(light => !telling.includes(light))]
+/* Whether the page looks like the picture that there is of it. No part of it may be of another colour; the same meadow is off by 5 at most. */
+const fits = (name, {width, height}) => existsSync(new URL(`${name}.webp`,folder)) && page.run(`
+  const canvas = new OffscreenCanvas(${width},${height}).getContext('2d'), part = 24
+  canvas.drawImage(await createImageBitmap(await (await fetch('/sight/${name}.webp')).blob()),0,0)
+  const [a,b] = [canvas,window.first].map(one => one.getImageData(0,0,${width},${height}).data)
+  for (let y = 0; y+part <= ${height}; y += part) for (let x = 0; x+part <= ${width}; x += part) {
+    const off = [0,0,0]
+    for (let i = 0; i < part*part; i++) for (let k = 0; k < 3; k++) { const at = ((y+(i/part|0))*${width}+x+i%part)*4+k; off[k] += (a[at]-b[at])/part/part }
+    if (Math.hypot(...off) > 12) return false
+  }
+  return true`)
+for (const light of order) if (!asked.length || all || asked.includes(light)) for (const [shape,size] of Object.entries(shapes)) {
+  const [from,later] = lights[light], shots = []
+  // These few would show it if anything was different.
+  if (!asked.length && !changed.size && !telling.includes(light)) break
   for (let i = 0; i < visits; i++) {
     await page.send('Emulation.setDeviceMetricsOverride',{...size,deviceScaleFactor:1,mobile:true})
     await page.goto(`${site.origin}/?webgl&hour=${(sun[from] ?? from)+later}`)
     if (!await page.until('window.first',40)) throw Error(`never opened: ${page.errors}`)
+    if (!i && !asked.length && await fits(`${shape}-${light}`,size)) break
+    changed.add(light)
     shots.push(await page.run(`
       const {robot:him,first} = window, {head,renderer,post,focus} = him, {canvas} = first, urls = []
       const url = async canvas => { const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()); let text = ''; for (const byte of bytes) text += String.fromCharCode(byte); return btoa(text) }
@@ -59,6 +82,7 @@ for (const [light,[from,later]] of Object.entries(lights)) if (!asked.length || 
       })
       return [...urls,await url(strip.canvas)]`))
   }
+  if (!shots.length) continue
   const files = [[`${shape}-${light}`,.5],[`him-${light}`,.6]]
   for (const [n,[name,quality]] of files.entries()) {
     if (!shots[0][n]) continue
@@ -86,4 +110,6 @@ for (const [light,[from,later]] of Object.entries(lights)) if (!asked.length || 
 }
 await page.close()
 await site.close()
+if (changed.has('day')) for (const next of ['sketch.js','painting/index.js']) execFileSync(process.execPath,[fileURLToPath(new URL(next,import.meta.url))],{stdio:'inherit'})
+console.log(changed.size ? 'The opening is made again. Commit public/sight and public/painting.' : 'The opening still shows the meadow as it is.')
 process.exit()

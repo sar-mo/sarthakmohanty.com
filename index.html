@@ -199,7 +199,7 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
 // Inside `place` everything goes by the pixels of the picture, from its corner, whatever it is and however large the window.
 const show=(image,name)=>{image.src=`/sight/${name}-${dataset.light}.webp`}
 let shape=null
-const lie=()=>{const wide=innerWidth*31>innerHeight*34,half=Math.min(17.8*innerHeight/innerWidth,Math.max(6.2,Math.min(11.5,6.8*innerHeight/innerWidth))),[across,down,meter,y]=wide?[1441,500,500/12.4,.48]:[547,928,928/23,.4]
+const lie=()=>{const wide=innerWidth*31>innerHeight*34,half=Math.min(17.87*innerHeight/innerWidth,Math.max(6.2,Math.min(11.5,6.8*innerHeight/innerWidth))),[across,down,meter,y]=wide?[1441,500,500/12.4,.48]:[547,928,928/23,.4]
 if(shape!==wide)show(scene,(shape=wide)?'wide':'tall')
 place.style.transform=`translateY(${y*innerHeight}px) scale(${innerHeight/2/half/meter}) translate(${-across/2}px,${-down*y}px)`
 him.style.transform=`translate(${across/2}px,${down*y}px) scale(${meter*23/928})`

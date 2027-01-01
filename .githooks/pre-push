@@ -1,0 +1,19 @@
+#!/bin/sh
+# Nothing goes to `main`, which is the site, with an opening that shows another meadow. If it does not fit
+# any more it is painted again right here, and the push has to wait until that is committed.
+opening='public/sight public/painting'
+while read -r _ commit to _; do
+  [ "$to" = refs/heads/main ] || continue
+  # Nothing to look at if main is taken away.
+  case $commit in *[!0]*) ;; *) continue ;; esac
+  # It can only look at the files that are here.
+  if ! git diff --quiet "$commit" -- src index.html public tests; then
+    echo 'Not pushed: the files here are not those of the commit. Commit them, or check that commit out.' >&2
+    exit 1
+  fi
+  node tests/sight.js </dev/null || { echo 'Not pushed: nobody could look at the opening.' >&2; exit 1; }
+  if ! git diff --quiet "$commit" -- $opening; then
+    echo 'Not pushed: the opening showed another meadow. It is painted again now: commit public/sight and public/painting, and push once more.' >&2
+    exit 1
+  fi
+done

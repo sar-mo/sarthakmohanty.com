@@ -17,53 +17,8 @@ const away = ([ax,ay], [bx,by]) => Math.hypot(ax-bx,ay-by), long = line => line.
 
 /* Runs in the page. Gives the outlines, as [kind, corners], and of what kind each spot of the picture is. */
 async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
-  const loaded = name => import(performance.getEntriesByType('resource').map(({name}) => name).find(url => url.includes(`deps/${name}.js`)))
-  const THREE = await loaded('three_webgpu'), {clamp, floor, fract, normalFlat, positionView, vec3} = await loaded('three_tsl')
-  const land = await import('/src/world/terrain.js')
-  const {scene, camera, renderer, him} = window.robot, fine = 3, W = w*fine, H = h*fine, N = W*H
-  const own = new Set(), all = []
-  for (const part of [him,window.robot.walk.limbs]) part.traverse(thing => own.add(thing))
-  scene.traverse(thing => { if (thing.isMesh || thing.isPoints || thing.isSprite) all.push(thing) })
-  // Grass, light and water are left out, which have materials of their own, and what has yet to come up out of the
-  // ground. Pebbles and animals are in it: everybody begins with the same ones, see random.js.
-  const kindOf = ({material, geometry, count, castShadow, isInstancedMesh, isBatchedMesh, customDepthMaterial}, thing) => {
-    if (isBatchedMesh) return own.has(thing) ? he : plant
-    // The bush by the beach and its flowers, which grow in a way of their own.
-    if (geometry.attributes.joint || geometry.attributes.holder) return plant
-    if (!(material.isMeshStandardMaterial || material.isMeshStandardNodeMaterial) || material.transparent || customDepthMaterial || geometry.attributes.position.count < 20) return 0
-    if (geometry.userData.rougher) return bare
-    if (own.has(thing)) return he
-    if (isInstancedMesh) return !castShadow ? plant : material.flatShading ? 0 : count > 1000 ? leaf : plant
-    return material.flatShading ? hard : plant
-  }
-  const known = new Map(all.map(thing => [thing,kindOf(thing,thing)])), target = new THREE.RenderTarget(W,H)
-  // Seen three times as sharply, once for each: what it is, which way it faces, and how far off it is.
-  async function seen(wear) {
-    const was = all.map(thing => [thing,thing.layers.mask,thing.material,thing.instanceColor]), {background, fog} = scene, rows = new Uint8Array(N*4), out = new Uint8Array(N*4)
-    for (const thing of all) {
-      const {material} = thing
-      if (!known.get(thing)) { thing.layers.mask = 0; continue }
-      thing.material = Object.assign(wear(known.get(thing)),{positionNode:material.positionNode ?? null})
-      thing.instanceColor = null
-    }
-    scene.background = scene.fog = null
-    renderer.setClearColor(0,0)
-    renderer.setRenderTarget(target)
-    renderer.clear()
-    renderer.render(scene,camera)
-    await renderer.readRenderTargetPixelsAsync(target,0,0,W,H,rows)
-    renderer.setRenderTarget(null)
-    Object.assign(scene,{background,fog})
-    for (const [thing,mask,material,instanceColor] of was) { thing.layers.mask = mask; Object.assign(thing,{material,instanceColor}) }
-    for (let y = 0; y < H; y++) out.set(rows.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4)
-    return out
-  }
-  const dress = colorNode => Object.assign(new THREE.MeshBasicNodeMaterial({side:THREE.DoubleSide}),{colorNode})
-  const deep = clamp(positionView.z.negate().sub(camera.near).div(camera.far-camera.near),0,1).mul(255)
-  const what = (await seen(kind => dress(vec3(kind/20,0,0)))).filter((_,i) => i%4 === 0).map(red => Math.round(red/255*20))
-  const facing = await seen(() => dress(normalFlat.mul(.5).add(.5)))
-  const depth = await seen(() => dress(vec3(floor(deep),floor(fract(deep).mul(255)),fract(deep.mul(255)).mul(255)).div(255)))
-  const far = i => (depth[i*4]+depth[i*4+1]/255+depth[i*4+2]/65025)/255*(camera.far-camera.near)
+  const {looking} = await import('/tests/seen.js'), fine = 3, {W, H, N, ...look} = looking(w,h,fine)
+  const what = (await look.numbered(kind => kind)).filter((_,i) => i%4 === 0), facing = await look.facing(), far = await look.depth()
   const turned = (i, j) => [0,1,2].reduce((sum,k) => sum+(facing[i*4+k]-127.5)*(facing[j*4+k]-127.5),0)/16256
 
   // An edge is where one thing ends, one stands before another, or a flat side ends.
@@ -112,14 +67,7 @@ async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
   }
 
   // Water and the trail have no edge of their own, so theirs come from the sums that make the land.
-  const step = 2, across = (w/step|0)+1, down = (h/step|0)+1, look = camera.getWorldDirection(new THREE.Vector3()), at = new THREE.Vector3(), places = []
-  for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) {
-    at.set(x*step/w*2-1,1-y*step/h*2,-1).unproject(camera)
-    let t = -at.y/look.y
-    for (let i = 0; i < 9; i++) t += (land.height(at.x+look.x*t,at.z+look.z*t)-at.y-look.y*t)/look.y*.8
-    places.push([at.x+look.x*t,at.z+look.z*t])
-  }
-  const water = places.map(([x,z]) => land.depthAt(x,z)-.015), path = places.map(([x,z]) => -land.verge(x,z)-.02*Math.sin(x*9)-.02*Math.sin(z*11))
+  const step = 2, across = (w/step|0)+1, down = (h/step|0)+1, [water,path] = [look.water,look.path].map(tell => look.ground(step,across,down,tell))
   const spot = (x, y) => Math.min(down-1,Math.round(y/step))*across+Math.min(across-1,Math.round(x/step)), under = (x, y) => what[Math.min(H-1,Math.round(y*fine))*W+Math.min(W-1,Math.round(x*fine))]
   for (const [kind,field] of [[wet,water],[trail,path]]) {
     const next = new Map(), name = at => at.map(n => n.toFixed(3)).join(), tie = (a, b) => { for (const [p,q] of [[a,b],[b,a]]) next.set(name(p),[...next.get(name(p)) ?? [],q]) }

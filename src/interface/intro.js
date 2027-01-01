@@ -3,6 +3,8 @@
  * a few words in the grass. Coming in is that step: the camera moves up, the
  * name flies to its corner, and the controls are handed over.
  */
+import { whole } from './camera.js'
+
 const smooth = t => t*t*t*(t*(6*t-15)+10)
 const seconds = 1.900
 
@@ -88,9 +90,9 @@ export function intro({calm, enter}) {
     update(dt) {
       if (!open) left = Math.min(1,left+dt/seconds)
       away = 1-smooth(left)
-      const wide = innerWidth*31 > innerHeight*34
+      const wide = innerWidth*31 > innerHeight*34 && !whole
       // So much is painted to either side of him, and a very wide window begins close enough to see no more than that.
-      const close = Math.max(1,6.2*innerWidth/innerHeight/17.8)
+      const close = whole ? 1 : Math.max(1,6.2*innerWidth/innerHeight/17.87)
       return {away, y:away*(wide ? .02 : .1), zoom:1+away*(.91*close-1)}
     }
   }
