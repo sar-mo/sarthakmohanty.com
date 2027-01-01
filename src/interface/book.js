@@ -3,12 +3,12 @@ import { across, down } from '../drawing/portrait.js'
 import { path, pond, run } from '../world/terrain.js'
 import { webSpan } from '../plants/plot.js'
 import { written } from './hand.js'
-import { cover, onMap, page as paper } from './paper.js'
+import { map, onMap, page as paper } from './paper.js'
 
 /*
- * The field book: a map of the meadow, and then a place for a photograph of each kind.
- * Until there is one its outline is pencilled in, there and on the map, where it might be.
- * One of a kind is enough. Whoever is in the book is left in peace.
+ * The field book is a single page: a map of the meadow, and all around it a place for a
+ * photograph of each kind. Until there is one its outline is pencilled in, there and on the map,
+ * where it might be. One of a kind is enough. Whoever is in the book is left in peace.
  */
 // How each is called, and its outline, for as long as there is no picture of it.
 export const pages = {
@@ -31,9 +31,8 @@ export const pages = {
   chick:['Chick','M24 6l7 6 5 11 0 9-5 7-7 3-7-3-5-7 0-9 5-11z']
 }
 
-// Two to a page, by where they live.
-const leaves = [['butterfly','bee'],['ladybird','ant'],['bird','chick'],['rabbit','spider'],['pillbug','worm'],['duck','duckling'],['dragonfly','firefly'],['gull','crab']]
-const count = leaves.length+2, pageOf = kind => leaves.findIndex(kinds => kinds.includes(kind))+2
+// Row by row, near where they live. Sixteen fill it: five above the map, five below it and three on either side.
+const around = ['gull','butterfly','ladybird','firefly','bird','crab','chick','bee','spider','ant','rabbit','duck','duckling','dragonfly','pillbug','worm']
 const homes = {
   rabbit:[21,2.8], bird:[10.2,-3.2], chick:[5.4,1], bee:[-14.4,5], butterfly:[-6.5,0], dragonfly:[4.6,run(4.6)], duck:[pond.x-1.2,pond.z], duckling:[pond.x+1.8,pond.z+.6], gull:[-24.5,0], crab:[-18.6,5.5],
   ladybird:[-8,-8], ant:[path(3),3], pillbug:[path(-1.5)+1.4,-1.8], worm:[path(10.9)+1.6,10.9], firefly:[4,-9.5], spider:[(webSpan[0].x+webSpan[1].x)/2,webSpan[0].z]
@@ -42,8 +41,7 @@ const homes = {
 const coarse = 3
 
 export function book({calm}) {
-  const button = document.querySelector('#album'), sheet = document.querySelector('#book'), bound = sheet.querySelector('.bound'), held = sheet.querySelector('.held'), told = sheet.querySelector('[aria-live]')
-  const [back,on] = ['.back','.on'].map(name => sheet.querySelector(name))
+  const button = document.querySelector('#album'), sheet = document.querySelector('#book'), page = sheet.querySelector('.page'), held = sheet.querySelector('.held')
   // Earlier books had other prints in them.
   for (const old of ['spotted','prints']) if (recall(old)) keep(old,undefined)
   // And then all of them were kept as one.
@@ -53,9 +51,9 @@ export function book({calm}) {
   // For a while some were stored before there was anything on them.
   for (const kind in pages) { const shot = recall('photo.'+kind); if (shot?.print?.length > 2000) found[kind] = shot }
   const make = (name, look = '', inside = '') => Object.assign(document.createElement(name),{className:look,innerHTML:inside})
-  let at = 0, single = false, wide = 0, tall = 0, painted = new Map()
+  let wide = 0, tall = 0, latest = null, blank = null, chart = null
 
-  /* ---- What is on a page ---- */
+  /* ---- What is on it ---- */
   function photograph(kind) {
     const made = make('canvas')
     made.width = across*coarse
@@ -79,176 +77,70 @@ export function book({calm}) {
       <path class="hatch" clip-path="url(#in-${kind})" d="${Array.from({length:19},(_,i) => `M${i*5-34+i%3*.4} 50l${32+i%2} -${52-i%4}`).join('')}"/>
       <path d="${line}"/><path d="${line}" transform="rotate(1.3 24 24) translate(.3 -.2)" opacity=".5"/></g><path class="corners" d="M.7 5V.7H6M58 .7h5.3V5M63.3 43v4.3H58M6 47.3H.7V43"/></svg>`
   }
-  function slot(kind, i, lean) {
-    const made = make('div','slot'), size = single ? .72 : .66, right = (i+lean)%2
-    const edge = single ? [.12,.05] : lean ? [.11,.08] : [.08,.11]
+  function slot(kind, i) {
+    const made = make('div','slot')
     made.dataset.kind = kind
-    made.style.cssText = `width:${size*100}%;${right ? `right:${edge[1]*100}` : `left:${edge[0]*100}`}%;top:${[.05,.525][i]*100}%;--turn:${[-1.7,1.3,-1.1,2,-.8][(pageOf(kind)*2+i)%5]}deg`
-    const name = make('span','name',written(pages[kind][0]))
+    made.style.setProperty('--turn',`${[-1.7,1.3,-1.1,2,-.8][i*2%5]}deg`)
     if (found[kind]) made.append(print(kind))
     else {
-      const gap = make('div','gap',sketch(kind))
-      gap.setAttribute('role','img')
-      gap.setAttribute('aria-label',`${pages[kind][0]}, no photograph yet`)
+      const gap = make('button','gap',sketch(kind))
+      gap.type = 'button'
+      gap.setAttribute('aria-label',`${pages[kind][0]}, no photograph yet. Where might it be?`)
+      gap.addEventListener('click',() => show(kind))
       made.append(gap)
     }
-    made.append(name)
+    made.append(make('span','name',written(pages[kind][0])))
     return made
   }
   // Who lives where, and where those in the book were met.
-  function marks(half) {
-    const spots = Object.keys(pages).map(kind => {
-      const place = found[kind] ? [found[kind].x,found[kind].z] : homes[kind], {u,v} = onMap(...place,tall/wide), room = .07
-      return {kind, half:u < 0 || u > 1 ? 0 : onMap(...place,tall/wide).half, x:Math.max(room,Math.min(1-room,u)), y:Math.max(.06,Math.min(.94,v))}
-    }).filter(spot => spot.half === half)
+  function marks(wide, tall) {
+    const spots = around.map(kind => {
+      const {u,v} = onMap(...found[kind] ? [found[kind].x,found[kind].z] : homes[kind],tall/wide)
+      return {kind, x:Math.max(.05,Math.min(.95,u)), y:Math.max(.08,Math.min(.92,v))}
+    })
     // They would sit on top of each other at the pond.
     for (let turn = 0; turn < 30; turn++) for (const a of spots) for (const b of spots) {
       const dx = b.x-a.x || .001, dy = (b.y-a.y)*tall/wide, d = Math.hypot(dx,dy)
-      if (a === b || d > .1) continue
-      const push = (.1-d)/d*.5
+      if (a === b || d > .075) continue
+      const push = (.075-d)/d*.5
       a.x -= dx*push; b.x += dx*push; a.y -= dy*push*wide/tall; b.y += dy*push*wide/tall
     }
     return spots.map(({kind, x, y}) => {
       const made = make('button',found[kind] ? 'mark' : 'mark missing',`<svg viewBox="-3 -3 54 54" aria-hidden="true"><path d="${pages[kind][1]}"/></svg>`)
       made.type = 'button'
-      made.setAttribute('aria-label',`${pages[kind][0]}, go to its page`)
+      made.dataset.kind = kind
+      made.setAttribute('aria-label',`${pages[kind][0]} on the map`)
       made.style.cssText = `left:${x*100}%;top:${y*100}%`
-      made.addEventListener('click',() => go(pageOf(kind)))
+      made.addEventListener('click',() => show(kind))
       return made
     })
   }
-  const spine = n => single || n%2 ? -1 : 1
-  function painting(n) {
-    if (!painted.has(n)) painted.set(n,paper(wide,tall,spine(n),n+1,n < 2 ? n+1 : 0))
-    return painted.get(n)
+  // Which picture belongs to which place: both of them stir.
+  function show(kind) {
+    for (const one of page.querySelectorAll(`[data-kind=${kind}]`)) one.animate([{scale:1},{scale:1.22,rotate:'-5deg',offset:.3},{scale:1.14,rotate:'4deg',offset:.6},{scale:1}],{duration:calm.matches ? 0 : 620,easing:'ease-in-out'})
   }
-  function page(n) {
-    const made = make('div','page')
-    made.setAttribute('role','group')
-    if (n < 0 || n >= count) { made.append(paper(wide,tall,1,40)); return made }
-    made.setAttribute('aria-label',n < 2 ? 'Map of the meadow' : `Page ${n+1} of ${count}`)
-    made.append(painting(n),...(n < 2 ? marks(n+1) : leaves[n-2].map((kind,i) => slot(kind,i,n%2))))
-    return made
-  }
-
-  /* ---- Turning them ---- */
-  const step = () => single ? 1 : 2
-  const can = way => way > 0 ? at+step() < count : at > 0
-  let leaf = null, boards = null
   function measure() {
-    single = innerWidth < innerHeight*1.15
-    const aspect = single ? Math.max(1.32,Math.min(1.56,(innerHeight-190)/(innerWidth-26))) : 1.32
-    const now = Math.floor(single ? Math.min(innerWidth-26,(innerHeight-150)/aspect,460) : Math.min((innerWidth-150)/2,(innerHeight-64)/aspect,540))
-    if (now === wide && Math.round(now*aspect) === tall && boards) return
-    wide = now
-    tall = Math.round(now*aspect)
-    painted = new Map()
-    boards = cover(wide*(single ? 1 : 2)+(single ? 10 : 20),tall+20,single)
-    boards.className = 'boards'
-    for (const [name,value] of [['--wide',wide],['--tall',tall]]) sheet.style.setProperty(name,`${value}px`)
-    sheet.classList.toggle('single',single)
-  }
-  const put = (side, content) => { content.classList.add(side); return content }
-  // Whatever had the keyboard may be gone with its page.
-  function fill(...all) {
-    const had = bound.contains(document.activeElement)
-    bound.replaceChildren(boards,...all)
-    if (had) sheet.focus()
+    const upright = innerWidth < innerHeight*1.15, room = upright ? [innerWidth-16,innerHeight-96] : [innerWidth-150,innerHeight-40]
+    const high = Math.round(Math.min(room[1],upright ? room[0]*1.9 : 1000)), broad = Math.round(Math.min(room[0],high*(upright ? .8 : 1.5)))
+    if (broad === wide && high === tall) return
+    wide = broad
+    tall = high
+    sheet.classList.toggle('upright',upright)
+    // The map has three rows of five with the same of the columns, or the whole width of a narrow page.
+    const edge = Math.min(wide,tall)*.02, inner = [wide-edge*2,tall-edge*2], land = upright ? [inner[0],Math.min(inner[0]*.66,inner[1]*.36)] : inner.map(side => side*.6)
+    const cell = upright ? [inner[0]/4,(inner[1]-land[1])/4] : inner.map(side => side/5), name = Math.max(14,Math.min(30,cell[1]*.17))
+    for (const [key,value] of Object.entries({wide, tall, edge, land:land[1], name, shot:Math.min(cell[0]*.88,(cell[1]*.9-name*1.15)*4/3)})) sheet.style.setProperty(`--${key}`,`${value.toFixed(1)}px`)
+    blank = paper(wide,tall)
+    chart = map(...land)
+    chart.land = land
   }
   function lay() {
-    // Two at a time, it opens at a left one.
-    if (!single) at -= at%2
-    leaf = null
-    fill(...(single ? [put('right',page(at))] : [put('left',page(at)),put('right',page(at+1))]))
-    back.disabled = !can(-1)
-    on.disabled = !can(1)
-    told.textContent = single ? `Page ${at+1} of ${count}` : `Pages ${at+1} and ${at+2} of ${count}`
-    // The next ones are painted while nobody waits for them.
-    setTimeout(() => { if (sheet.open) for (let n = at-step(); n < at+step()*2; n++) if (n >= 0 && n < count) painting(n) },60)
+    // Whatever had the keyboard is gone with what was there before.
+    const had = page.contains(document.activeElement), land = make('div','land')
+    land.append(chart,...marks(...chart.land))
+    page.replaceChildren(blank,land,...around.map(slot))
+    if (had) sheet.focus()
   }
-  // Lifts one, the way it is going. How far it has got is from 0 to 1.
-  function lift(way) {
-    const made = make('div','leaf'), first = way > 0 ? at : at-step()
-    const front = page(single ? first : first+1), behind = page(single ? -1 : first+2)
-    behind.classList.add('behind')
-    made.append(front,behind)
-    const below = single ? [put('right',page(way > 0 ? at+1 : at))] : [put('left',page(first)),put('right',page(first+3))]
-    fill(...below,made)
-    leaf = {made, front, behind, way, far:way > 0 ? 0 : 1, below}
-    bend(leaf.far)
-  }
-  function bend(far) {
-    leaf.far = far
-    const up = Math.sin(far*Math.PI)
-    leaf.made.style.transform = `rotateY(${-180*far}deg) skewY(${-3*up}deg)`
-    if (single) leaf.made.style.opacity = Math.min(1,(1-far)*2.5)
-    leaf.front.style.setProperty('--shade',up*.35)
-    leaf.behind.style.setProperty('--shade',up*.2)
-    leaf.below.at(-1).style.setProperty('--shade',(1-far)*up*.5)
-  }
-  function settle(on) {
-    const turning = leaf, from = turning.far, to = on === turning.way > 0 ? 1 : 0, began = performance.now(), lasts = 620*Math.abs(to-from)+60
-    turning.on = on
-    const next = now => {
-      if (leaf !== turning) return
-      const t = Math.min(1,(now-began)/lasts)
-      bend(from+(to-from)*(from === 0 || from === 1 ? t*t*(3-2*t) : 1-(1-t)**2))
-      if (t < 1) return requestAnimationFrame(next)
-      if (on) at += turning.way*step()
-      lay()
-    }
-    requestAnimationFrame(next)
-  }
-  function turn(way) {
-    if (held.childElementCount) return
-    // Whoever is in a hurry does not wait for the last one to come down.
-    if (leaf) { if (leaf.on) at += leaf.way*step(); lay() }
-    if (!can(way)) return
-    if (calm.matches) { at += way*step(); return lay() }
-    lift(way)
-    settle(true)
-  }
-  // Straight to a page, with one turn, however far it is.
-  function go(n) {
-    const to = single ? n : n-n%2
-    if (to === at) return
-    const way = Math.sign(to-at)
-    at = to-way*step()
-    turn(way)
-  }
-  back.addEventListener('click',() => turn(-1))
-  on.addEventListener('click',() => turn(1))
-  // By its corner, with a finger or a mouse.
-  let grip = null
-  bound.addEventListener('pointerdown',event => { if (!event.button && !leaf) grip = {x:event.clientX, y:event.clientY, id:event.pointerId, moved:false} })
-  bound.addEventListener('pointermove',event => {
-    if (!grip || event.pointerId !== grip.id) return
-    const dx = event.clientX-grip.x
-    if (!grip.moved) {
-      if (Math.abs(dx) < 9) return
-      if (Math.abs(event.clientY-grip.y) > Math.abs(dx) || !can(-Math.sign(dx))) { grip = null; return }
-      grip.moved = true
-      bound.setPointerCapture(event.pointerId)
-      if (!calm.matches) lift(-Math.sign(dx))
-    }
-    grip.speed = (event.clientX-(grip.last ?? grip.x))*.5+(grip.speed ?? 0)*.5
-    grip.last = event.clientX
-    if (leaf) { const part = Math.max(0,Math.min(1,-dx*leaf.way/(wide*(single ? .9 : 1.6)))); bend(leaf.way > 0 ? part : 1-part) }
-  })
-  const release = event => {
-    if (!grip || event.pointerId !== grip.id) return
-    const {moved, x, speed = 0} = grip, way = -Math.sign(event.clientX-x)
-    grip = null
-    if (!moved) return
-    // That was not a click on whatever is under it.
-    bound.addEventListener('click',event => { event.stopPropagation(); event.preventDefault() },{capture:true,once:true})
-    setTimeout(() => bound.dispatchEvent(new MouseEvent('click')),0)
-    if (!leaf) { if (event.type === 'pointerup' && Math.abs(event.clientX-x) > 40) turn(way); return }
-    const gone = leaf.way > 0 ? leaf.far : 1-leaf.far
-    settle(event.type === 'pointerup' && (gone > .35 || -speed*leaf.way > 5))
-  }
-  bound.addEventListener('pointerup',release)
-  bound.addEventListener('pointercancel',release)
 
   /* ---- One of them, held up ---- */
   let from = null
@@ -290,22 +182,18 @@ export function book({calm}) {
     lay()
     button.classList.remove('taking')
     if (!sheet.open) sheet.showModal()
+    // Whoever opens it after a photograph wants to see that one.
+    if (latest) show(latest)
+    latest = null
   }
   button.addEventListener('click',() => { open(); button.blur() })
   sheet.addEventListener('click',event => { if (event.target === sheet || event.target.closest('.close')) sheet.close() })
   // Escape puts back what is held up before it shuts the book.
   sheet.addEventListener('cancel',event => { if (held.childElementCount) { event.preventDefault(); putBack() } })
   sheet.addEventListener('close',letGo)
-  sheet.addEventListener('keydown',event => {
-    const way = {ArrowRight:1,PageDown:1,ArrowLeft:-1,PageUp:-1}[event.key]
-    if (!way) return
-    event.preventDefault()
-    turn(way)
-  })
   window.addEventListener('resize',() => {
     if (!sheet.open) return
     letGo()
-    grip = null
     measure()
     lay()
   })
@@ -321,8 +209,7 @@ export function book({calm}) {
     image.then(print => { page.print = print.toDataURL('image/png'); keep('photo.'+kind,page) },() => { delete found[kind] })
     arriving?.()
     if (sheet.open) return
-    // Whoever opens the book now wants to see this one.
-    at = pageOf(kind)
+    latest = kind
     const holder = make('div','arriving print'), size = Math.round(Math.min(270,innerWidth*.56,innerHeight*.5)), upright = innerWidth < innerHeight*1.15
     // Out of the way of whoever it is a picture of.
     const middle = {x:piece.x+piece.wide/2, y:piece.y+piece.tall/2}, side = !upright && middle.x > innerWidth*.55 ? -1 : 1

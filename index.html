@@ -106,43 +106,37 @@ nav{transition:opacity .25s,visibility .25s}.thumbs.driven nav{opacity:0;visibil
 #dot{position:fixed;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff9e8;box-shadow:0 0 0 1px #282d2059;opacity:0;pointer-events:none;transition:opacity .4s}#dot.on{opacity:.75}
 #finder{--c:#fffdf5;position:fixed;left:0;top:0;opacity:0;pointer-events:none;scale:1.5;transition:opacity .35s,scale .7s cubic-bezier(.2,.8,.3,1);filter:drop-shadow(0 0 2px #282d2099);background:linear-gradient(var(--c) 0 0) 0 0/16px 3px,linear-gradient(var(--c) 0 0) 0 0/3px 16px,linear-gradient(var(--c) 0 0) 100% 0/16px 3px,linear-gradient(var(--c) 0 0) 100% 0/3px 16px,linear-gradient(var(--c) 0 0) 0 100%/16px 3px,linear-gradient(var(--c) 0 0) 0 100%/3px 16px,linear-gradient(var(--c) 0 0) 100% 100%/16px 3px,linear-gradient(var(--c) 0 0) 100% 100%/3px 16px;background-repeat:no-repeat}
 #finder.on{opacity:.95;scale:1}#finder i{position:absolute;inset:3px;background:#fffdf5;opacity:0}
-/* The field book. Pages are `--wide` by `--tall`, and what is on them goes by that. */
+/* The field book: one page of `--wide` by `--tall`. Around the map whoever lives there falls into place by itself. */
 #book{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:hidden;outline:none;color:#4a3a44}
 #book[open]{display:grid;place-items:center}#book::backdrop{background:#1a241f73}
-.bound{position:relative;width:calc(var(--wide)*2);height:var(--tall);perspective:2200px;touch-action:none;filter:drop-shadow(0 12px 0 #1a201c33)}
-.single .bound{width:var(--wide);margin-bottom:64px}
-.bound canvas,.arriving canvas,.held canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
-.bound .boards{position:absolute;left:-10px;top:-10px;width:calc(100% + 20px);height:calc(100% + 20px)}.single .boards{left:0;width:calc(100% + 10px)}
-.page{position:absolute;left:0;top:0;width:var(--wide);height:var(--tall)}.page.right{left:auto;right:0}
-.page::after{content:'';position:absolute;inset:0;background:#3b2a35;opacity:var(--shade,0);pointer-events:none}
-.leaf{position:absolute;right:0;top:0;width:var(--wide);height:var(--tall);transform-origin:0 50%;transform-style:preserve-3d;will-change:transform}
-.leaf .page{backface-visibility:hidden;-webkit-backface-visibility:hidden}.leaf .behind{transform:rotateY(180deg)}
-.page>canvas{position:absolute;inset:0}
-.slot{position:absolute}.slot .print,.gap{rotate:var(--turn)}
+.page{position:relative;display:grid;grid:repeat(5,1fr)/repeat(5,1fr);box-sizing:border-box;width:var(--wide);height:var(--tall);padding:var(--edge);filter:drop-shadow(0 10px 0 #1a201c33)}
+.upright .page{grid:1fr 1fr var(--land) 1fr 1fr/repeat(4,1fr);margin-bottom:64px}
+.page canvas,.arriving canvas,.held canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.page>canvas{position:absolute;inset:0}.land{position:relative;grid-area:2/2/5/5}.upright .land{grid-area:3/1/4/5}
+.slot{position:relative;display:grid;place-content:center;justify-items:center;min-width:0;min-height:0}.slot>button{width:var(--shot)}
+.slot .print,.gap{rotate:var(--turn)}
 .print{position:relative;display:block;width:100%;aspect-ratio:4/3;padding:2.2%;border:0;background:#fbf4e2;box-shadow:2px 3px 0 #4a344433;cursor:pointer;font:inherit}
 /* Held by its corners, in paper ones. */
 .print i{position:absolute;width:10.5%;aspect-ratio:1;background:#5d4668;clip-path:polygon(0 0,100% 0,0 100%)}
 .print i:nth-of-type(1){left:-1.5%;top:-2%}.print i:nth-of-type(2){right:-1.5%;top:-2%;rotate:90deg}.print i:nth-of-type(3){right:-1.5%;bottom:-2%;rotate:180deg}.print i:nth-of-type(4){left:-1.5%;bottom:-2%;rotate:270deg}
 .slot .print{transition:translate .16s}.slot .print:hover{translate:0 -3px}
 #book :focus-visible{outline:3px solid #d9694f;outline-offset:3px}#book:focus-visible{outline:none}
-.gap svg{display:block;width:100%;fill:none;stroke:#8c7f6e;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round;opacity:.8}.gap .hatch{stroke-width:.4;opacity:.55}
-.name{display:block;height:calc(var(--wide)*.075);margin-top:3.5%;text-align:center}
+.gap{padding:0;border:0;background:none;cursor:pointer}.gap svg{display:block;width:100%;fill:none;stroke:#8c7f6e;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round;opacity:.8}.gap .hatch{stroke-width:.4;opacity:.55}
+.name{display:block;height:var(--name);margin-top:calc(var(--name)*.15);text-align:center}
 .hand{height:100%;aspect-ratio:var(--long);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
 .gap+.name{color:#8c7f6e}
-.mark{position:absolute;width:11%;aspect-ratio:1;padding:0;border:0;background:none;translate:-50% -50%;cursor:pointer}
+.mark{position:absolute;width:7.5%;aspect-ratio:1;padding:0;border:0;background:none;translate:-50% -50%;cursor:pointer}
 .mark svg{display:block;width:100%;overflow:visible;fill:#fbf4e2;stroke:#fbf4e2;stroke-width:7;stroke-linejoin:round;paint-order:stroke;transition:scale .15s}.mark path{fill:#4a3a44}.mark:hover svg{scale:1.15}
 .mark.missing svg{stroke-width:1.6;stroke:#5d5648}.mark.missing path{fill:#fbf4e266}
 #book>button{position:absolute;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--disc);color:var(--icon);cursor:pointer;transition:transform .15s,opacity .2s}
 #book>button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#book>button:hover{transform:translateY(-3px)}
-#book .back{left:calc(50vw - var(--wide) - 66px);top:calc(50% - 22px)}#book .on{right:calc(50vw - var(--wide) - 66px);top:calc(50% - 22px)}#book>button:disabled{opacity:0;pointer-events:none}
-#book .close{right:calc(50vw - var(--wide) - 66px);top:calc(50% - var(--tall)/2 - 10px)}
-#book.single>button{top:auto;bottom:calc(26px + env(safe-area-inset-bottom))}#book.single .back{left:calc(50vw - 96px)}#book.single .on{right:calc(50vw - 96px)}#book.single .close{right:calc(50vw - 22px)}
-body:has(#book[open]) :is(nav,footer){opacity:0}
-#book .told{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#book .close{right:calc(50vw - var(--wide)/2 - 58px);top:calc(50% - var(--tall)/2)}
+#book.upright .close{top:auto;bottom:calc(18px + env(safe-area-inset-bottom));right:calc(50vw - 22px)}
+body:has(#book[open]) :is(nav,footer,header,#sound,#light,#album,#eyes){opacity:0}
 .held{position:absolute;inset:0;display:none;place-content:center;justify-items:center;cursor:pointer;color:#fbf4e2}.looking .held{display:grid}
 .held .print{transform:rotate(-.8deg);box-shadow:4px 7px 0 #1a201c40}.held .name{height:40px;margin-top:22px}
-.looking .bound{filter:brightness(.45)}.looking#book>button{visibility:hidden}
-.night .bound,.night .arriving{filter:brightness(.82)}.night .looking .bound{filter:brightness(.38)}
+.looking .page{filter:brightness(.45)}.looking#book>button{visibility:hidden}
+.night .page,.night .arriving{filter:brightness(.82)}.night .looking .page{filter:brightness(.38)}
 /* A new print, with its name, on its way into the book. */
 .arriving.print{position:fixed;z-index:3;right:max(22px,env(safe-area-inset-right));width:var(--wide);aspect-ratio:auto;padding:calc(var(--wide)*.035);pointer-events:none;color:#4a3444;box-shadow:4px 7px 0 #1a201c40}
 .arriving canvas{height:auto}.arriving .name{height:calc(var(--wide)*.115);margin:calc(var(--wide)*.045) 0 calc(var(--wide)*.02)}
@@ -267,5 +261,5 @@ watch?.observe({type:'resource',buffered:true})}</script>
 <div id="aim" aria-hidden="true"><i></i><i></i></div>
 <div id="dot" aria-hidden="true"></div>
 <div id="finder" aria-hidden="true"><i></i></div>
-<dialog id="book" tabindex="-1" aria-label="Field book"><div class="bound"></div><button class="back" type="button" aria-label="Page back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button class="on" type="button" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button><button class="close" type="button" aria-label="Close the book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button><p class="told" aria-live="polite"></p><div class="held"></div></dialog>
+<dialog id="book" tabindex="-1" aria-label="Field book"><div class="page"></div><button class="close" type="button" aria-label="Close the book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button><div class="held"></div></dialog>
 <footer><span class="rest"><kbd>W A S D</kbd> / arrows to take over<em> · <kbd>E</kbd> or click him to see through his eyes</em></span><span class="drive">Mouse to aim · Hold to fire</span><span class="touch">Tap to interact<br>Drag to walk<i> · </i>Hold to fire</span><span class="within"><em><kbd>Esc</kbd> to go back · <kbd>W</kbd> to walk · Mouse to look</em><i>Left thumb walks<br>Right thumb looks</i></span></footer><div id="error" role="alert"></div><script type="module" src="/src/start.js"></script></html>

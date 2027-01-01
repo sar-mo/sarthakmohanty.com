@@ -51,12 +51,12 @@ A visitor can take over at any moment, so nobody else's story may hang on a scen
 
 ## Spotting
 
-Touching an animal takes its picture and puts it in the field book: `interface/spotting.js` finds who is there, `interface/book.js` is the book, `paper.js` paints its pages and the map, `hand.js` writes in it. It never pulls him out of what he is doing.
+Touching an animal takes its picture and puts it in the field book: `interface/spotting.js` finds who is there, `interface/book.js` is the book, `paper.js` paints its page and the map, `hand.js` writes in it. It never pulls him out of what he is doing.
 
 Touching him does, and so does the eye at the top or the key E: he looks up, and one looks out of his eyes. `interface/visit.js` is the way in and the way back, which is always that same button, or Escape. A finger on him means him, and does not fire.
 
 - What a touch means is settled as the finger comes down (`meant` in `controls.js`): whoever is under it then, the ground there, or him. It happens when the finger lifts, and by then any of them may be somewhere else, so nothing is looked up again.
-- One of a kind is enough, and a kind that is in the book is not offered again. To add another, give it an outline in `pages`, a page in `leaves` and a home on the map in `homes`, all in `book.js`. Its name may need letters that `hand.js` does not have yet.
+- One of a kind is enough, and a kind that is in the book is not offered again. To add another, give it an outline in `pages`, a place in `around` and a home on the map in `homes`, all in `book.js`. The sixteen there are just fill the page, so a seventeenth needs another row in `#book .page`. Its name may need letters that `hand.js` does not have yet.
 - The photograph is what was on the page at that moment, from the same place, around that animal: `drawing/portrait.js` only draws that piece again with more pixels. Nobody is posed and nothing is moved aside.
 - The cursor and the click ask the same question: is one of them there, and can enough of it be seen? `drawing/sight.js` answers from the depth of the last frame. For that, `measure(tell)` tells every corner of an animal as last drawn. Those in the zoo have it already.
 - Give it `shown` if it is not always there to be seen: nobody else finds it either while that is false. It answers with `reply()`, or at least looks up (`noticed()`).
