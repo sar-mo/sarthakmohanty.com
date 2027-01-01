@@ -57,6 +57,16 @@ function tabled(shader) {
   return text+[...known].map(([numbers,name]) => `\nconst ${name} = ${numbers};`).join('')
 }
 
+// Many shaders have none, so while developing this looks for any that were missed.
+const spelled = /(array<\s*(vec[234]<)?[fiu]32>?\s*,\s*\d+\s*>|\w\[\s*\d+\s*\])\(\s*([iu]?vec[234](<[fiu]32>)?\(\s*)?[-\d.]/
+const missed = shader => { if (spelled.test(shader.replace(/\nconst .*/g,''))) console.error('webgpu.js: a table of numbers is still written out where it is read') }
+// Which way one looks at a thing, in a vertex shader. Not every one asks, and those that do may not be missed.
+function turned(shader, either) {
+  if (!/v_positionViewDirection\s*=/.test(shader)) return shader
+  const matrix = shader.match(/\w+\.cameraProjectionMatrix/)?.[0] ?? 'cameraProjectionMatrix'
+  return mend(shader,/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => `${to}${either(sum,matrix)};`)
+}
+
 /* What WebGL cannot do in a vertex shader, sums that only phones get wrong, and tables that it would write out anew
    at each place that reads them. */
 const row = /(\w+)\[ (\d+) \]\( ((?:[^()a-z]|[iu]?vec[234]\( [-\d., eu]+ \))+) \)/g
@@ -68,12 +78,12 @@ function glsl(builder) {
   builder.build = function (...how) {
     const built = build.apply(this,how)
     if (!this.vertexShader) return built
-    const matrix = this.vertexShader.match(/\w+\.cameraProjectionMatrix|\bcameraProjectionMatrix/)?.[0]
-    if (matrix) this.vertexShader = this.vertexShader.replace(/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => `${to}${matrix}[2][3] == 0. ? vec3(0.,0.,1.) : ${sum};`)
+    this.vertexShader = turned(this.vertexShader,(sum, matrix) => `${matrix}[2][3] == 0. ? vec3(0.,0.,1.) : ${sum}`)
     for (const stage of ['vertexShader','fragmentShader']) {
       const known = new Map()
       const text = this[stage].replace(row,(all, type, many, numbers) => { if (!known.has(all)) known.set(all,[`table${known.size}`,`const ${type} table${known.size}[${many}] = ${type}[${many}]( ${numbers} );`]); return known.get(all)[0] })
-      this[stage] = text.replace('\n// codes',() => `\n// tables\n${[...known.values()].map(([,line]) => line).join('\n')}\n// codes`)
+      if (known.size) this[stage] = mend(text,'\n// codes',() => `\n// tables\n${[...known.values()].map(([,line]) => line).join('\n')}\n// codes`)
+      if (import.meta.env.DEV) missed(this[stage])
     }
     return built
   }
@@ -213,13 +223,8 @@ export async function webgpu(forceWebGL = false) {
       const built = build.apply(this,how)
       if (!this.vertexShader) return built
       for (const stage of ['vertexShader','fragmentShader']) this[stage] = tabled(this[stage].replace(reserved,'$&_'))
-      const matrix = this.vertexShader.match(/\w+\.cameraProjectionMatrix/)?.[0] ?? 'cameraProjectionMatrix'
-      if (this.vertexShader.includes('v_positionViewDirection = ')) this.vertexShader = mend(this.vertexShader,/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => `${to}select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. );`)
-      if (import.meta.env.DEV) for (const stage of ['vertexShader','fragmentShader']) {
-        const text = this[stage]
-        // It often has none, so this can only be asked of what comes out.
-        if (/array< (vec[234]<)?[fiu]32>?, \d+ >\( (vec[234]<[fiu]32>\( )?[-\d.]+/.test(text.replace(/\nconst table\d+ = .*/g,''))) console.error('webgpu.js: a table of numbers is still written out where it is read')
-      }
+      this.vertexShader = turned(this.vertexShader,(sum, matrix) => `select( ${sum}, vec3<f32>( 0., 0., 1. ), ${matrix}[ 2 ][ 3 ] == 0. )`)
+      if (import.meta.env.DEV) for (const shader of [this.vertexShader,this.fragmentShader]) missed(shader)
       return built
     }
     return builder

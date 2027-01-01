@@ -11,13 +11,13 @@
 		"build": "node tests/sight.js && vite build",
 		"preview": "vite preview",
 		"prepare": "git config core.hooksPath .githooks || true",
-		"check": "node tests/types.js",
+		"check": "node tests/types.js && node tests/three.js",
 		"test": "node --test --test-force-exit --test-timeout=600000 tests/*.test.js",
 		"replay": "node tests/compare.js",
 		"sight": "node tests/sight.js all"
 	},
 	"dependencies": {
-		"three": "^0.188.0",
+		"three": "0.188.0",
 		"vite": "^8.4.6"
 	},
 	"devDependencies": {
