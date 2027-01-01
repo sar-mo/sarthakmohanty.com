@@ -325,7 +325,8 @@ export function chick({zoo, home, life, robot, sparks, sky, parents, say:voice})
       grown = Math.min(1,grown+dt/240)
       if (phase === 'out' || phase === 'aboard') out += dt
       for (const joint in calm) now[joint] += (goal[joint]-now[joint])*(1-Math.exp(-quick[joint]*dt))
-      hop += fall*dt; fall -= 13*dt
+      // Only while it is in the air: on slow screens it would land again and again where it sits.
+      if (hop || fall) { hop += fall*dt; fall -= 13*dt }
       if (hop < 0) { if (fall < -.8) { now.squash = Math.max(now.squash,.45); if (!aboard) home.press(.35) } hop = 0; fall = fall < -2 ? -fall*.25 : 0 }
       if (aboard) aboard(at)
       else if (!flying) {
