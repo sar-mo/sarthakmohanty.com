@@ -17,7 +17,8 @@ const away = ([ax,ay], [bx,by]) => Math.hypot(ax-bx,ay-by), long = line => line.
 
 /* Runs in the page. Gives the outlines, as [kind, corners], and of what kind each spot of the picture is. */
 async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
-  const THREE = await import(performance.getEntriesByType('resource').map(({name}) => name).find(name => /deps\/three\.js/.test(name)))
+  const loaded = name => import(performance.getEntriesByType('resource').map(({name}) => name).find(url => url.includes(`deps/${name}.js`)))
+  const THREE = await loaded('three_webgpu'), {clamp, floor, fract, normalFlat, positionView, vec3} = await loaded('three_tsl')
   const land = await import('/src/world/terrain.js')
   const {scene, camera, renderer, him} = window.robot, fine = 3, W = w*fine, H = h*fine, N = W*H
   const own = new Set(), all = []
@@ -26,20 +27,21 @@ async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
   // Whatever lives there is left out, and so are grass, light and water, which have materials of their own,
   // pebbles, and what has yet to come up out of the ground.
   const kindOf = ({material, geometry, count, castShadow, receiveShadow, isInstancedMesh, isBatchedMesh, customDepthMaterial}, thing) => {
-    if (!material.isMeshStandardMaterial || material.transparent || customDepthMaterial || geometry.attributes.position.count < 20) return 0
+    if (!(material.isMeshStandardMaterial || material.isMeshStandardNodeMaterial) || material.transparent || customDepthMaterial || geometry.attributes.position.count < 20) return 0
     if (geometry.userData.rougher) return bare
     if (own.has(thing)) return he
     if (isBatchedMesh) return receiveShadow ? 0 : he
     if (isInstancedMesh) return !castShadow ? plant : material.flatShading ? 0 : count > 1000 ? leaf : plant
     return material.flatShading ? hard : plant
   }
-  const known = new Map(all.map(thing => [thing,kindOf(thing,thing)])), target = new THREE.WebGLRenderTarget(W,H)
+  const known = new Map(all.map(thing => [thing,kindOf(thing,thing)])), target = new THREE.RenderTarget(W,H)
   // Seen three times as sharply, once for each: what it is, which way it faces, and how far off it is.
-  function seen(wear) {
+  async function seen(wear) {
     const was = all.map(thing => [thing,thing.layers.mask,thing.material,thing.instanceColor]), {background, fog} = scene, rows = new Uint8Array(N*4), out = new Uint8Array(N*4)
     for (const thing of all) {
+      const {material} = thing
       if (!known.get(thing)) { thing.layers.mask = 0; continue }
-      thing.material = wear(known.get(thing))
+      thing.material = Object.assign(wear(known.get(thing)),{positionNode:material.positionNode ?? null})
       thing.instanceColor = null
     }
     scene.background = scene.fog = null
@@ -47,16 +49,18 @@ async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
     renderer.setRenderTarget(target)
     renderer.clear()
     renderer.render(scene,camera)
-    renderer.readRenderTargetPixels(target,0,0,W,H,rows)
+    await renderer.readRenderTargetPixelsAsync(target,0,0,W,H,rows)
     renderer.setRenderTarget(null)
     Object.assign(scene,{background,fog})
     for (const [thing,mask,material,instanceColor] of was) { thing.layers.mask = mask; Object.assign(thing,{material,instanceColor}) }
     for (let y = 0; y < H; y++) out.set(rows.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4)
     return out
   }
-  const side = THREE.DoubleSide, plain = Array.from({length:8}, (_,i) => new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(i/20,0,0,THREE.LinearSRGBColorSpace),side}))
-  const faces = new THREE.MeshNormalMaterial({flatShading:true,side}), depths = new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side})
-  const what = seen(kind => plain[kind]).filter((_,i) => i%4 === 0).map(red => Math.round(red/255*20)), facing = seen(() => faces), depth = seen(() => depths)
+  const dress = colorNode => Object.assign(new THREE.MeshBasicNodeMaterial({side:THREE.DoubleSide}),{colorNode})
+  const deep = clamp(positionView.z.negate().sub(camera.near).div(camera.far-camera.near),0,1).mul(255)
+  const what = (await seen(kind => dress(vec3(kind/20,0,0)))).filter((_,i) => i%4 === 0).map(red => Math.round(red/255*20))
+  const facing = await seen(() => dress(normalFlat.mul(.5).add(.5)))
+  const depth = await seen(() => dress(vec3(floor(deep),floor(fract(deep).mul(255)),fract(deep.mul(255)).mul(255)).div(255)))
   const far = i => (depth[i*4]+depth[i*4+1]/255+depth[i*4+2]/65025)/255*(camera.far-camera.near)
   const turned = (i, j) => [0,1,2].reduce((sum,k) => sum+(facing[i*4+k]-127.5)*(facing[j*4+k]-127.5),0)/16256
 

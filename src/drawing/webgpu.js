@@ -135,9 +135,10 @@ export async function webgpu(forceWebGL = false) {
   renderer.onDeviceLost = info => { lost.call(renderer,info); leave() }
   if (real) renderer.backend.device.onuncapturederror = ({error}) => { if (error instanceof GPUOutOfMemoryError) leave(); if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
 
-  // Like the other renderer: into `given`, from the bottom row up.
+  // Into `given`, from the bottom row up. That is how WebGL has it anyway. WebGPU begins at the top, and may leave room after each row.
   const read = renderer.readRenderTargetPixelsAsync
   Object.assign(renderer,{async readRenderTargetPixelsAsync(target, x, y, w, h, given) {
+    if (!real) { given.set(await read.call(renderer,target,x,y,w,h)); return given }
     const rows = await read.call(renderer,target,x,target.height-y-h,w,h), row = rows.length/h
     for (let i = 0; i < h; i++) given.set(rows.subarray(i*row,(i+1)*row),(h-1-i)*row)
     return given
