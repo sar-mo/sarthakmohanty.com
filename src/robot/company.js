@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { flat } from '../sums.js'
 import { within } from '../plants/plot.js'
 import { clamp } from './range.js'
-import { height } from '../world/terrain.js'
+import { height, sand } from '../world/terrain.js'
 
 /*
  * Other animals: who is worth a visit, where to stand, and how to play along.
@@ -10,6 +10,8 @@ import { height } from '../world/terrain.js'
 // On tiptoe, and how near he comes that way: they mind the hurry more than they mind him, and he
 // stays a little further off than they would let him.
 const creep = 1.2
+// He dances with a crab on the beach, and never from the grass beside it.
+const fits = ({kind}, {x,z}) => kind !== 'crab' || sand(x,z) > .85
 const berth = friend => Math.max(2,friend.bears(creep)+.5)
 
 export function company({blink, body, both, dab, during, ease, either, free, intent, jolt, last, now, perk, place, player, random,
@@ -94,7 +96,7 @@ export function company({blink, body, both, dab, during, ease, either, free, int
       const cost = flat(spot,player)*.7+4*Math.abs(Math.abs(turn)-.9)+(visible(spot) ? 0 : 2.5)+(leafy(spot.x,spot.z,at) ? 9 : 0)
       // Rather nowhere than anywhere.
       return cost < 14 ? cost : Infinity
-    },spot => within(spot.x,spot.z) <= -.6 && past(spot) && free(spot,.05))
+    },spot => within(spot.x,spot.z) <= -.6 && past(spot) && fits(friend,spot) && free(spot,.05))
   }
   function* visit(friend) {
     const {at} = friend, keep = berth(friend)
@@ -110,7 +112,7 @@ export function company({blink, body, both, dab, during, ease, either, free, int
     // will do, but not with his back to the viewer: then he goes the rest of the way round.
     const seen = () => (at.x-player.x)*toUs.x+(at.z-player.z)*toUs.z > .5*flat(at,player)
     let crept = 0
-    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < friend.bears(creep)+.15 || crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8,1.4),dt => {
+    if (stand) yield* during(travel(stand,2.4,.15,() => !inSight(friend) || flat(at,player) < friend.bears(creep)+.15 || fits(friend,player) && crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8,1.4),dt => {
       const near = flat(at,player) < keep+2
       if (near) crept += dt
       intent.speed = near ? creep : 2.4
@@ -122,6 +124,8 @@ export function company({blink, body, both, dab, during, ease, either, free, int
       if (free(spot)) yield* travel(spot,1.6,.12,() => !inSight(friend) || flat(at,player) < keep,1.2)
     }
     if (!inSight(friend)) return yield* missed(friend)
+    // Another time, then, and sooner than usual.
+    if (!fits(friend,player)) { last.company = now.clock-20; return }
     intent.height = -.4
     intent.neck = .06
     for (let t = 0; t < .8; ) {
@@ -200,7 +204,7 @@ export function company({blink, body, both, dab, during, ease, either, free, int
   // already leaving. A crab down its hole and a gull out at sea are on the list too.
   function willing(friend) {
     return friend.bears && friend.free && within(friend.at.x,friend.at.z) < -.6 && inSight(friend) &&
-      (flat(friend.at,player) < 6 && !leafy(player.x,player.z,friend.at) || !!stance(friend))
+      (flat(friend.at,player) < 6 && friend.kind !== 'crab' && !leafy(player.x,player.z,friend.at) || !!stance(friend))
   }
   function nearby() {
     const friend = now.wild?.life.near(player,11,null,watched,willing)

@@ -6,7 +6,7 @@ import { within } from './ready.js'
  * All that is only drawn for whoever looks out of his own eyes. What has more to it for him has
  * two materials, one for each way of looking at it, and wears the one that is asked for. His are
  * only made, and things that are only there for him only join the world, once somebody may ask
- * for him. Until the graphics card has built all of it he only sees a blur; see eyes.js.
+ * for him. Until the graphics card has built all of it his lids stay shut; see eyes.js.
  */
 // By the plain material, how to make his and what came of it. And back again.
 const looks = new Map(), plains = new Map(), waiting = [], unmade = [], brought = new Set()
@@ -99,7 +99,7 @@ export const inside = {
       }
       // One thing by itself, the way it looks to him.
       const alone = drawing({renderer,scene,camera,post}), draw = (thing, into) => dressed(thing,() => alone(thing,into))
-      const pass = material => { post.parts.run(toHim(material),small); renderer.setRenderTarget(null) }
+      const pass = material => { post.parts.plainly(toHim(material),small); renderer.setRenderTarget(null) }
       // Those for the water are quick, for WebGL mostly knows them by then.
       const pieces = [...views.values()].map(thing => () => draw(thing)), rest = [...waters.values()].map(thing => () => draw(thing,post.own.around))
       pieces.push(...passes.map(material => () => pass(material)),...more.map(({once}) => () => once(renderer,paint,draw)))

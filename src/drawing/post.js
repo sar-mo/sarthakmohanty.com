@@ -66,8 +66,10 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   const flat = new THREE.OrthographicCamera(-1,1,1,-1,0,1)
   // Whether the last picture had fresh shadows, and whether it was out of his eyes.
   let shaded = false, inwards = false
-  function run(material, into) {
-    quad.material = inside.now(material)
+  const run = (material, into) => plainly(inside.now(material),into)
+  /* With just this one, whoever looks. */
+  function plainly(material, into) {
+    quad.material = material
     renderer.setRenderTarget(into)
     renderer.render(quad,flat)
   }
@@ -91,7 +93,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   return {
     simplify(amount) { shared.simple.value = amount },
     // The pieces it is made of, for a picture of another size: see portrait.js.
-    parts:{shared,compose,through,bloom,run},
+    parts:{shared,compose,through,bloom,run,plainly},
     own, frame, materials:[gather,compose,lens,soften], last:enlarge,
     set waves(value) { compose.slots.waves.value = value },
     set bow({light, way, at, stands}) { Object.assign(compose.slots,{bow:light, bowWay:way, bowAt:at, bowEnds:stands}) },

@@ -7,8 +7,11 @@ import { ease, foothold, pick, skin, solid, tread, turned } from './shellwork.js
 const {clamp, smoothstep} = THREE.MathUtils
 const up = new THREE.Vector3(0,1,0), normal = new THREE.Vector3()
 const damp = '#c9a273', grain = new THREE.Color('#c59a68')
-// The meadow reaches further down the beach in some places than in others. This is as far up as there is only sand.
-const bare = (x, z) => { while (sand(x+.25,z) < .97 && x > shoreline(z)+1) x -= .1; return x }
+// Tall grass stands between the beach and whoever looks down on it, so there has to be none for a good
+// step that way either, and none right behind.
+const clear = (x, z) => sand(x+.25,z) >= .97 && [0,.4,.8,1.2].every(k => sand(x+.32*k,z+.95*k) >= .97)
+// The meadow reaches further down the beach in some places than in others. This is as far up as one can be seen.
+const bare = (x, z) => { while (!clear(x,z) && x > shoreline(z)+1) x -= .1; return x }
 const away = (a, x, z) => Math.hypot(a.x-x,a.z-z)
 
 function shapes() {
@@ -80,7 +83,7 @@ export function crabs(world, beach) {
 
   // Dry enough to dig in, damp enough to hold: above most of the waves.
   function site(z, reach) {
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 40; i++) {
       const at = clamp(z+between(-reach,reach),-13,13), x = shoreline(at)+between(3.1,4.4)
       if (bare(x+.3,at) === x+.3 && free(x,at,.7) && list.every(c => away(c.den,x,at) > 1.9)) return {x,z:at}
     }
@@ -108,7 +111,7 @@ export function crabs(world, beach) {
       /* Somebody is on the doorstep. */
       roused() { if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) } },
       // Nobody can see one dance in the grass. And only on dry sand and right out of its hole: in the wash it has to hold on.
-      get game() { return me.doing === 'out' && last !== 'home' && !me.foe && !depth && sunk < .1 && water(at.x,at.z) < .005 && sand(at.x,at.z) > .9 },
+      get game() { return me.doing === 'out' && last !== 'home' && !me.foe && !depth && sunk < .1 && water(at.x,at.z) < .005 && clear(at.x,at.z) },
       // A crab with a gull over it is about to be somewhere else.
       get free() { return me.game && !life.near(at,4.5,['gull']) },
       // On its own the robot comes more gently than when it is being driven.
