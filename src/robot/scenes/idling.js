@@ -146,6 +146,22 @@ export function idling({around, before, between, blink, body, bow, either, elsew
       }
     },
 
+    // Touched. Whatever he was at, he stops and looks right up at whoever it was, and then shows them the view.
+    called:{
+      calm:true, hold:10, when:() => now.called,
+      *act() {
+        intent.yaw = intent.face = viewYaw
+        intent.fuss = true
+        intent.neck = .12
+        intent.eye = 1.35
+        perk(.8)
+        while (now.called) {
+          intent.pitch = now.called === 'up' ? .56 : .08
+          yield
+        }
+      }
+    },
+
     // Somebody has the controls. All he does himself is keep his head up, and he cannot help
     // showing that he likes it at the end of the rainbow.
     manual:{

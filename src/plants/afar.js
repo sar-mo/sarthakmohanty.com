@@ -11,7 +11,8 @@ import { placed, sown } from './grass.js'
  * What grows on the land past the edge, where nobody can go: the meadow, getting thinner until the
  * ground is only painted like it, a few copses, stones and flowers. All of it is drawn in two or
  * three goes. It lies in slices round the world, from the sea in the north round to the sea in the
- * south, so that those in the picture always follow each other.
+ * south, so that those in the picture always follow each other. Gives back what makes the grass, which
+ * can wait for the next frame.
  */
 const slices = 16
 const sliceOf = (x, z) => Math.min(slices-1,Math.floor((Math.atan2(z,x)/Math.PI+1)/2*slices))
@@ -140,37 +141,39 @@ export function afar(land, lie, lawn, coarse) {
   rows(scene,squares,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1,side:THREE.DoubleSide,...solid}),{parent:land,shadow:false})
 
   /* ---- Grass: the blades of the meadow, fewer and broader ---- */
-  const tuft = lawn.tuft(5,[0,1],2.1,random,1.9), beds = Array.from({length:slices}, () => [])
-  const reach = 104, step = coarse ? 1 : .77
-  for (let gx = -30; gx < reach; gx += step) for (let gz = -reach; gz < reach; gz += step) {
-    const x = gx+random()*step, z = gz+random()*step, k = Math.max(Math.abs(x),Math.abs(z)), luck = random()
-    if (k < 48) continue
-    const under = shaded.some(([a,b,r]) => (a-x)**2+(b-z)**2 < r*r) ? 1 : 0
-    // Lines of taller, darker grass where it is damp, and none of it beyond what one can make out.
-    const damp = smooth(Math.sin(x*.16+z*.07)+Math.sin(z*.19-x*.05+2),1.1,1.7)
-    if (luck > (1-smooth(k,50,reach))**1.7+.25*damp*(1-smooth(k,70,reach))+.5*under) continue
-    const dry = sand(x,z), e = bank(x,z), side = verge(x,z)
-    if (dry > .02 && luck < dry*1.4 || e < .1 || side < -.1 || offshore(x,z) > -4) continue
-    const broad = .5+.28*Math.sin(x*.55+z*.31+1.2)+.22*Math.sin(z*.73-x*.4), y = lie(x,z)
-    const size = (.42+.3*broad+.2*random())*(1+.3*damp)*Math.min(1,.45+.5*Math.max(0,side))*(e < 3 ? .55+.15*e : 1)*(1-.4*under)*(1+.35*smooth(k,56,80))
-    beds[sliceOf(x,z)].push([x,y-.03,z,size,random()*6.283,Math.min(1,Math.max(0,1.05-broad*1.05+span(-.17,.17)+.6*dry-.45*Math.max(damp,under))),(lie(x+.2,z)-y)*5,(lie(x,z+.2)-y)*5,0])
-  }
-  // Every other tuft is in a list of its own, and is left out where there is less detail, as on any phone.
-  const halves = (coarse ? [0] : [0,1]).map(half => {
-    const picked = beds.map(bed => bed.filter((_,i) => i%2 === half))
-    const list = new THREE.InstancedInterleavedBuffer(new Float32Array(picked.flat(2)),9)
-    let laid = 0
-    return picked.filter(bed => bed.length).map(bed => {
-      const shape = sown(tuft), box = new THREE.Box3()
-      placed(shape,list,laid)
-      laid += bed.length*9
-      for (const [x,y,z] of bed) box.expandByPoint(p.set(x,y,z))
-      box.getBoundingSphere(shape.boundingSphere = new THREE.Sphere()).radius += 1.5
-      const mesh = new THREE.Mesh(shape,lawn.material)
-      mesh.matrixAutoUpdate = false
-      land.add(mesh)
-      return {mesh,ball:shape.boundingSphere,many:bed.length}
+  return () => {
+    const tuft = lawn.tuft(5,[0,1],2.1,random,1.9), beds = Array.from({length:slices}, () => [])
+    const reach = 104, step = coarse ? 1 : .77
+    for (let gx = -30; gx < reach; gx += step) for (let gz = -reach; gz < reach; gz += step) {
+      const x = gx+random()*step, z = gz+random()*step, k = Math.max(Math.abs(x),Math.abs(z)), luck = random()
+      if (k < 48) continue
+      const under = shaded.some(([a,b,r]) => (a-x)**2+(b-z)**2 < r*r) ? 1 : 0
+      // Lines of taller, darker grass where it is damp, and none of it beyond what one can make out.
+      const damp = smooth(Math.sin(x*.16+z*.07)+Math.sin(z*.19-x*.05+2),1.1,1.7)
+      if (luck > (1-smooth(k,50,reach))**1.7+.25*damp*(1-smooth(k,70,reach))+.5*under) continue
+      const dry = sand(x,z), e = bank(x,z), side = verge(x,z)
+      if (dry > .02 && luck < dry*1.4 || e < .1 || side < -.1 || offshore(x,z) > -4) continue
+      const broad = .5+.28*Math.sin(x*.55+z*.31+1.2)+.22*Math.sin(z*.73-x*.4), y = lie(x,z)
+      const size = (.42+.3*broad+.2*random())*(1+.3*damp)*Math.min(1,.45+.5*Math.max(0,side))*(e < 3 ? .55+.15*e : 1)*(1-.4*under)*(1+.35*smooth(k,56,80))
+      beds[sliceOf(x,z)].push([x,y-.03,z,size,random()*6.283,Math.min(1,Math.max(0,1.05-broad*1.05+span(-.17,.17)+.6*dry-.45*Math.max(damp,under))),(lie(x+.2,z)-y)*5,(lie(x,z+.2)-y)*5,0])
+    }
+    // Every other tuft is in a list of its own, and is left out where there is less detail, as on any phone.
+    const halves = (coarse ? [0] : [0,1]).map(half => {
+      const picked = beds.map(bed => bed.filter((_,i) => i%2 === half))
+      const list = new THREE.InstancedInterleavedBuffer(new Float32Array(picked.flat(2)),9)
+      let laid = 0
+      return picked.filter(bed => bed.length).map(bed => {
+        const shape = sown(tuft), box = new THREE.Box3()
+        placed(shape,list,laid)
+        laid += bed.length*9
+        for (const [x,y,z] of bed) box.expandByPoint(p.set(x,y,z))
+        box.getBoundingSphere(shape.boundingSphere = new THREE.Sphere()).radius += 1.5
+        const mesh = new THREE.Mesh(shape,lawn.material)
+        mesh.matrixAutoUpdate = false
+        land.add(mesh)
+        return {mesh,ball:shape.boundingSphere,many:bed.length}
+      })
     })
-  })
-  halves.forEach((beds, half) => joined(scene,beds,() => land.visible && (!half || lawn.density.value > .7)))
+    halves.forEach((beds, half) => joined(scene,beds,() => land.visible && (!half || lawn.density.value > .7)))
+  }
 }

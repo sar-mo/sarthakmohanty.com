@@ -15,7 +15,7 @@ const patience = {first:6, next:11, again:2, lasts:2.4}
 // How much of it has to be in sight.
 const enough = .4
 
-export function spotting({canvas, life, glowing, wild, portraits, calm, away, click}) {
+export function spotting({canvas, life, glowing, wild, portraits, calm, away, click, him}) {
   const finder = document.querySelector('#finder'), {sight} = portraits
   const point = new THREE.Vector3()
   // Everybody there is to find.
@@ -53,13 +53,14 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
       const far = Math.hypot((1+point.x)*innerWidth/2-x,(1-point.y)*innerHeight/2-y), reach = animal.size*scale(animal.at)*1.5+60
       if (far < reach) close.push({animal,far})
     }
-    const found = []
+    // Somebody flying past him, or sitting on him, has to be touched exactly. Anything else there means him.
+    const found = [], his = him.on(x,y,false)
     for (const {animal} of close.sort((a,b) => a.far-b.far).slice(0,8)) {
       const shape = outline(animal,x,y)
       if (!shape) continue
       // A fingertip is a good deal wider than a snail, and whatever flies has moved on by the
       // time it lands. The smaller it is, the more room there is around it.
-      const large = Math.max(shape.right-shape.left,shape.bottom-shape.top), room = Math.max(9,25-large*.4)+(finger ? 9 : 0)+(restless.includes(animal.kind) ? 9 : 0)
+      const large = Math.max(shape.right-shape.left,shape.bottom-shape.top), room = his ? 5 : Math.max(9,25-large*.4)+(finger ? 9 : 0)+(restless.includes(animal.kind) ? 9 : 0)
       if (large > 2 && shape.near < room) found.push({animal,shape})
     }
     return found.sort((a,b) => a.shape.near-b.shape.near || a.shape.deep-b.shape.deep).slice(0,sight.most)
@@ -155,7 +156,7 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
     catch {}
     finally { over.asking = false }
     Object.assign(over,{animal,at:{x,y}})
-    canvas.style.cursor = animal ? 'pointer' : ''
+    canvas.style.cursor = him.hover(x,y) || animal ? 'pointer' : ''
   }
   let turn = 0
   return {

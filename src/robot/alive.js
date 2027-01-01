@@ -71,6 +71,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
     lately:null,
     // Somebody has the controls.
     taken:false,
+    // Somebody is on the way in to him and he looks 'up', or has just come and he looks 'out'. Or only has the mouse on him.
+    called:false, glances:false,
     // He has set something on fire, and has not faced it yet.
     regret:false,
     // Seconds of wagging left, how dizzy it is from 0 to 1, and when it was last shoved.
@@ -214,6 +216,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
       pitch = glance.pitch
     }
     if (intent.nod !== null) pitch = intent.nod
+    // He is never too busy for a glance, unless he has something in his jaw.
+    if (now.glances && !intent.grip && !intent.asleep) { yaw = viewYaw; pitch = .5 }
     pitch = clamp(pitch,-.55,.56)
     // Eyes move in jumps: hold a fixation until the target drifts off it.
     const jump = Math.hypot(wrap(yaw-fixation.yaw),pitch-fixation.pitch)
@@ -263,6 +267,8 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
     /* Where that can be seen from in here, or null while nobody is. */
     set sill(place) { sill = place },
     get asleep() { return intent.asleep },
+    set called(value) { now.called = value },
+    set glances(value) { now.glances = value },
     /* How far down he has to look to see what he is bent over, or null. And how far up he stretches. */
     get down() { return intent.gaze && intent.face !== null ? current?.one.down ?? null : null },
     get crane() { return intent.crane },

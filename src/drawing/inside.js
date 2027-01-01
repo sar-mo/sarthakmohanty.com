@@ -64,8 +64,9 @@ export const inside = {
   /* How much of it is there, from 0 to 1. */
   get ready() { return ready },
   /* Builds it all, a little at a time and only while it is `quiet`, so that everything goes on as it
-     was. Once somebody waits for it `now`, it hurries. `last` tries the whole picture once. */
-  build({renderer, scene, camera, post, quiet, paint, last, now}) {
+     was. Once somebody waits for it `now`, it hurries. All of it in one picture still takes a moment the
+     first time, and that is left for when his lids are shut. */
+  build({renderer, scene, camera, post, quiet, paint, now}) {
     hurried = now ?? hurried
     return built ??= (async () => {
       // Between two pieces the page gets its turn, and a longer one if they are `heavy` and nobody waits.
@@ -160,8 +161,6 @@ export const inside = {
           if (i%4 === 3) await turn()
         }
       }
-      last()
-      await turn()
       small.dispose()
       ready = 1
     })()

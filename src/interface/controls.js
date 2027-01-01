@@ -7,7 +7,7 @@ import { thumbs } from './thumbs.js'
  */
 const steering = ['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']
 
-export function controls({canvas, watcher, coarse, door, busy, spotted, pointed, eyes, touched}) {
+export function controls({canvas, watcher, coarse, door, busy, spotted, pointed, eyes, touched, him}) {
   const {camera, offset} = watcher
   const keys = new Set(), direction = new THREE.Vector3(), touch = new THREE.Vector2(), pointer = new THREE.Vector2()
   const pivot = new THREE.Vector3()
@@ -24,6 +24,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
   // Whoever is there has his picture taken. Anything else is touched, and from inside he looks at it.
   async function tap(x, y, finger) {
     if (door.open || (finger ? await spotted(x,y) : pointed(x,y))) return
+    if (him.on(x,y,finger)) return him.enter()
     const far = touched(x,y)
     if (!eyes.on) return
     eyes.toward(x,y,far)
@@ -39,6 +40,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
   const thumb = thumbs(canvas,{
     push(x,y) { touch.set(x,y) },
     looks:() => eyes.on,
+    his:(x,y) => him.on(x,y,true),
     look(x,y) {
       looked = 0
       eyes.turn(-x*.0055,-y*.0045)
@@ -65,6 +67,7 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
       // Nobody means to shoot the one they are pointing at.
       if (!door.open && !eyes.on) {
         if (pointed(event.clientX,event.clientY)) return
+        if (him.on(event.clientX,event.clientY)) return him.enter(!coarse)
         if (!document.body.classList.contains('driven')) touched(event.clientX,event.clientY)
       }
       if (eyes.on) press = gripped() ? {x:innerWidth/2, y:innerHeight/2, age:0} : {x:event.clientX, y:event.clientY, age:0}
@@ -154,7 +157,8 @@ export function controls({canvas, watcher, coarse, door, busy, spotted, pointed,
         // Whatever was still turning him does not wait for the next time.
         turning = swipe.x = swipe.y = 0
         press = null
-        if (gripped()) document.exitPointerLock()
+        // On the way in he is given the mouse a little ahead of the view.
+        if (gripped() && !him.wanted) document.exitPointerLock()
       }
       // A point to go by, just after he has been given the mouse and then only over somebody.
       dot.classList.toggle('on',eyes.on && gripped() && (taken < 1.6 || canvas.style.cursor === 'pointer'))

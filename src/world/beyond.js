@@ -85,7 +85,7 @@ function beyond() {
 
 /* Only for whoever looks out of his eyes, so nobody else has to wait for it or send it anywhere:
    it is made the first time he is asked for. `soil` is what the ground is painted with, and
-   `grow` makes what stands on it. */
+   `grow` makes what stands on it, and gives back what makes the rest. */
 export function horizon(scene, soil, grow) {
   const all = new THREE.Group()
   all.matrixAutoUpdate = all.visible = false
@@ -98,7 +98,7 @@ export function horizon(scene, soil, grow) {
     land.receiveShadow = true
     land.renderOrder = 1
     all.add(land)
-    inside.later(() => grow(all,lie))
+    inside.later(() => inside.later(grow(all,lie)))
   })
   return all
 }

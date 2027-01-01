@@ -126,7 +126,7 @@ door.loaded('place',0.8)
 begin()
 // By now the second half of it is here as well.
 const {
-  butterflies, pollen, fireflies, portraits, poking, looking, lids, spotting, controlling, panels, dandelions, alive, cable, driving, finishBody, weld,
+  butterflies, pollen, fireflies, portraits, poking, looking, visiting, lids, spotting, controlling, panels, dandelions, alive, cable, driving, finishBody, weld,
   gait, chin, loadRobot, marking, solids, soaking, shot, snore, sound, prints, drips, embers, flames, flotsam, gusty, rainbow, heavens, stream, water
 } = await persist(() => import('./second.js'))
 await breath()
@@ -164,12 +164,15 @@ const fire = laser(scene,[...rocks,...oak.trunk,...buried.targets],{lamps:glares
   onFire:shot({camera, watcher, burn, sparks, flowers, edge, puddles, life, sea, adrift, clocks, oak, plank, buried, stones, blaze, obstacles, listen, mind:() => mind})})
 post.glare = fire.glare
 const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer.domElement,post,calm),calm)
-const controls = controlling({canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), pointed:(x,y) => spots.point(x,y,focus), touched:(x,y) => touched(x,y)})
+const visit = visiting({canvas:renderer.domElement, camera, player, head:() => head, mind:() => mind, eyes, calm, coarse, away:() => door.open, ready:() => settled && !fire.locked,
+  // By himself again at once, unless somebody keeps walking.
+  left:() => robot.release()})
+const controls = controlling({him:visit, canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), pointed:(x,y) => spots.point(x,y,focus), touched:(x,y) => touched(x,y)})
 const {glance, direction} = controls
 const touched = poking({burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const portrait = portraits({renderer, scene, post, scales:[sparks.scale,glowing.scale,drops.scale], night:light.uniforms.night})
 const spots = spotting({canvas:renderer.domElement, life, glowing, wild:() => wild, portraits:portrait, calm,
-  away:() => door.open, click:at => listen.tiny('shutter',at,1)})
+  away:() => door.open || visit.coming || eyes.closing, click:at => listen.tiny('shutter',at,1), him:visit})
 const marks = marking({flowers,trail,sparks,dust})
 const robot = driving({
   player, facing:Math.atan2(view.x,view.z)-Math.PI, move, obstacles, overhead:oak.boughs, edge, sparks, watcher,
@@ -313,8 +316,9 @@ function think(now) {
   time += dt
 
   // Who is in charge, and where that takes him.
-  const steering = controls.read(dt), firing = controls.firing
-  const taken = robot.taken(dt,steering || controls.calling,firing,eyes.on) || panel.still
+  visit.update(dt)
+  const steering = controls.read(dt) && !visit.coming, firing = controls.firing && !visit.coming
+  const taken = robot.taken(dt,steering || controls.calling,firing,eyes.on) && !visit.coming || panel.still
   if (taken !== driven) document.body.classList.toggle('driven',driven = taken)
   mind.sill = eyes.on ? eyes.sill : null
   mind.update(dt,driven,fire.charge)
@@ -366,7 +370,7 @@ function think(now) {
 
   // Where it is all seen from.
   const glanced = glance.update(dt)
-  watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.motion.velocity, friend:driven ? null : mind.beside, frame:driven ? null : mind.frame, framing:door.update(dt), fire, close:mind.close, glance:glanced})
+  watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.motion.velocity, friend:driven ? null : mind.beside, frame:driven ? null : mind.frame, framing:door.update(dt), fire, close:mind.close, glance:glanced, visit})
   distance.visible = sea.far = eyes.on && !eyes.drowsy
   light.update(dt,time,focus,eyes.on ? eyes.facing : null,camera)
   if (light.night > .5 !== dark) { document.body.classList.toggle('night',dark = light.night > .5); nameToggle() }
@@ -384,7 +388,7 @@ function think(now) {
   nearing.look(eyes.on && !eyes.drowsy ? eyes.camera : null,dt)
   fit(eyes.on ? eyes.camera.position : null)
   // From here on it is known who looks, and from where.
-  const grain = eyes.on ? eyes.grain(watcher) : watcher.grain*glanced
+  const grain = eyes.on ? eyes.grain(watcher) : watcher.grain*glanced*visit.zoom
   picture.look(eyes.on ? eyes.camera : camera,grain)
   sparks.scale.value = glowing.scale.value = drops.scale.value = grain
   loose.update()
@@ -434,20 +438,7 @@ function show(dt) {
   }
 }
 
-eyes.prepare = now => inside.build({renderer,scene,camera:eyes.camera,post,now,quiet:() => !driven && !eyes.closing, paint:draw, last() {
-  // Once all of it, painted over before anybody sees it.
-  if (eyes.on && !eyes.drowsy || !head) return
-  const near = facing => { light.update(.001,time,focus,facing,camera); oak.update(.001,time,player,head,gusts,walk.feet) }
-  const facing = eyes.borrow(head)
-  nearing.look(eyes.camera,.016)
-  distance.visible = true
-  near(facing)
-  post.render(time,focus,{eye:eyes.camera})
-  nearing.look(null)
-  distance.visible = false
-  near(null)
-  draw()
-}})
+eyes.prepare = now => inside.build({renderer,scene,camera:eyes.camera,post,now,quiet:() => !driven && !eyes.closing,paint:draw})
 eyes.made = () => inside.ready
 eyes.drawn = async count => {
   while (count--) await new Promise(done => { drawn = done })

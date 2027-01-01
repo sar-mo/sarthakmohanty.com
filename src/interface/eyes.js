@@ -5,8 +5,8 @@ import { clamp } from '../robot/range.js'
 import { spring } from '../robot/spring.js'
 
 /*
- * What he sees, from where the beam comes out. Only #debug asks for it. The view sits right
- * at his lens, and what happens to him is felt in it: his steps, a knock, his lids.
+ * What he sees, from where the beam comes out. visit.js is the way there and back.
+ * The view sits right at his lens, and what happens to him is felt in it: his steps, a knock, his lids.
  */
 const lens = new THREE.Vector3(0,.39,-.9)
 // How near the middle of a leg he may come: half its width, and what the picture needs.
@@ -93,7 +93,8 @@ export function eyes(scene, above, shutters, calm) {
       drowsy = dim
       if (dim) { shut = .45; blurred = 1; held = true }
       api.on = value
-      await api.drawn(1)
+      // The second one of all he sees can still take as long as the first.
+      await api.drawn(value && !dim ? 2 : 1)
     }
     changing = true
     shutters.lay(light)
@@ -133,19 +134,12 @@ export function eyes(scene, above, shutters, calm) {
       if (!wish) back?.()
       if (!changing && wish !== on) change()
     },
+    /* Where the visitor wants to be, which the lids may still be seeing to. */
+    get wanted() { return changing ? wish : on },
     /* Whether his lids are on their way down. */
     get closing() { return closing },
     /* Whether he only sees what can be seen from above as well. */
     get drowsy() { return drowsy },
-    /* Puts the camera where he would look from, to try it out, and says which way that is. */
-    borrow(head) {
-      head.localToWorld(camera.position.copy(lens))
-      head.getWorldQuaternion(camera.quaternion)
-      camera.aspect = innerWidth/innerHeight
-      camera.updateProjectionMatrix()
-      camera.updateMatrixWorld()
-      return turned.setFromRotationMatrix(head.matrixWorld,'YXZ').y
-    },
     /* Whatever has to be there before he can look out, `now` if somebody is waiting for it, and how much of it is. */
     prepare:async now => {},
     made:() => 1,
@@ -211,6 +205,8 @@ export function eyes(scene, above, shutters, calm) {
       const fresh = rise === null
       if (fresh || led !== driven) Object.assign(view,fresh ? {yaw:turned.y, pitch:turned.x} : before,{x:0, y:0})
       led = driven
+      // Whoever comes in while walking him looks the way he was going, not where they looked last time.
+      if (fresh && driven) { look.yaw = turned.y; look.pitch = clamp(turned.x,-.3,.2) }
       let yaw = look.yaw, pitch = look.pitch
       if (!driven) {
         // By himself he holds his head up for whoever is above him. In here that is a little high.

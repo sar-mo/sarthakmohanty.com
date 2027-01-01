@@ -32,7 +32,7 @@ export function twin(renderer, scene, coarse, samples) {
   scene.addEventListener('childadded',() => { things = null })
   // The water he is in: how high it stands, and how much there is to see in it. `through` is who
   // looks, and `cold` until they have seen the first of it.
-  let level = null, here = 0, then = 0, through = null, cold = true, round = 0, found = null, stale = true
+  let level = null, here = 0, then = 0, through = null, cold = true, round = 0, found = null, stale = true, tried = false
 
   function draw(camera, into, layer) {
     const {background} = scene, alpha = renderer.getClearAlpha(), shadows = renderer.shadowMap.autoUpdate
@@ -198,8 +198,11 @@ export function twin(renderer, scene, coarse, samples) {
       const fresh = through !== inside, stood = level
       if (begin(inside)) found = standing(eyeAt.x+x*1.1,eyeAt.z+z*1.1,basis.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
       shown.ownMap.value = full.texture
-      if (!settle(time) || found && !found.seen) { stale = true; return }
-      foot.set(eyeAt.x,level,eyeAt.z)
+      // The first time it takes a moment, so that is done at once, water or not, with his lids still shut.
+      const trying = !tried
+      tried = true
+      if (!settle(time) || found && !found.seen) { stale = true; if (!trying) return }
+      foot.set(eyeAt.x,level ?? eyeAt.y-1.3,eyeAt.z)
       // All that stands about is as much to draw as the view itself. A phone does it every other
       // time, and finds it again by where he looked from then.
       stale ||= fresh || stood === null || Math.abs(level-stood) > .05
@@ -220,7 +223,7 @@ export function twin(renderer, scene, coarse, samples) {
       const low = Math.atan2(-ahead.y,l)+eye.fov*Math.PI/360
       renderer.setRenderTarget(full)
       // Drawing nothing wipes it as well, and WebGPU can leave the depth alone then.
-      if (low < 1.05-lean) return renderer.isWebGPURenderer ? draw(inside,full,nobody) : renderer.clear()
+      if (!trying && low < 1.05-lean) return renderer.isWebGPURenderer ? draw(inside,full,nobody) : renderer.clear()
       normal.set(-x*Math.sin(lean),Math.cos(lean),-z*Math.sin(lean))
       // And whoever looks at his own eye finds it looking back, however he holds his head.
       // It is a little nearer his shoulders than it would be, or he would be all neck.

@@ -62,7 +62,7 @@ export function watcher({scene, renderer, calm}) {
       kick.set(x,y,z)
     },
     /* `drive` is where a driver is headed, `friend` whoever he is with, and `framing` the way in. */
-    update(dt, time, {player, ground, driven, drive, friend, frame, framing, fire, close, glance}) {
+    update(dt, time, {player, ground, driven, drive, friend, frame, framing, fire, close, glance, visit}) {
       // Look a little way ahead of someone in a hurry.
       if (driven) wanted.copy(drive).multiplyScalar(.26)
       else wanted.set(0,0,0)
@@ -81,6 +81,8 @@ export function watcher({scene, renderer, calm}) {
       camera.position.copy(focus).add(offset).add(kick)
       // On the doorstep the robot stands aside for the words.
       if (framing.away) camera.position.addScaledVector(along(1),-2*framing.y*camera.top/framing.zoom)
+      // On the way to his eye it ends up in the middle, and never swerves getting there.
+      if (visit.near) camera.position.addScaledVector(wanted.subVectors(visit.eye,focus),1-(1-visit.near)/visit.zoom)
       kick.multiplyScalar(Math.exp(-9*dt))
       shake = Math.max(0,shake-dt*1.9)
       if (shake) {
@@ -93,7 +95,7 @@ export function watcher({scene, renderer, calm}) {
       charging += ((fire.locked ? .965 : 1+.045*fire.charge)-charging)*(1-Math.exp(-(fire.locked ? 30 : 7)*dt))
       // Small things are watched from a little nearer. It drifts in, never jumps.
       nearer += (close-nearer)*(1-Math.exp(-(driven ? 5 : 1.9)*dt))
-      camera.zoom = charging*nearer*framing.zoom*glance
+      camera.zoom = charging*nearer*framing.zoom*glance*visit.zoom
       camera.updateProjectionMatrix()
     }
   }
