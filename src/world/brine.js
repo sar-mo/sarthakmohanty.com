@@ -59,7 +59,9 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
     const s = seaward(spot).toVar(), view = vec3(.2723,.5083,.8170).toVar()
     If(flat.not(),() => { view.assign(normalize(cameraPosition.sub(at))) })
     const edge = washAt(spot.y,seaTime).x.add(surgeAt(spot).y).toVar()
-    Discard(s.add(edge).lessThan(0))
+    // How wide a dot of the screen is out here, and how much of this one the water has got to.
+    const wide = length(fwidth(spot)).toVar(), over = s.add(edge).toVar(), reached = clamp(over.div(wide.max(.001)).add(.5),0,1).toVar()
+    Discard(reached.lessThanEqual(0))
     const open = chopAt(s).toVar()
     // Painted in short strokes that lie along the waves. Each is one colour,
     // the way each blade of grass is.
@@ -188,9 +190,9 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
     const froth = memory.z.toVar(), ride = vec2(spot).toVar(), air = float(0).toVar(), drawn = float(0).toVar()
     If(within,() => { const {y, z, w} = see(printMap,q).toVar(); ride.subAssign(vec2(y,w)); air.assign(z); drawn.assign(drawnOut(y,see(printMap,q.sub(vec2(apart/(strip.to-strip.from),0))).y)) })
     const form = min(0,roller.y).mul(1.5).add(.82).add(min(.2,max(0,roller.x.sub(.25))).mul(.5)).toVar()
-    const raft = foamOnSea(spot,s,edge,froth,air,crest,seaTime,ride,form,drawn).toVar(), dab = raft.x, tone = raft.y
+    const raft = foamOnSea(spot,s,edge,froth,air,crest,seaTime,ride,form,drawn,wide).toVar(), dab = raft.x, tone = raft.y
     // Too far off to draw one by one, they run together into a paler sea and do not flicker.
-    const grain = smoothstep(.05,.22,length(fwidth(spot))).toVar()
+    const grain = smoothstep(.05,.22,wide).toVar()
     dab.assign(mix(dab,smoothstep(.1,.9,raft.w).mul(.75),grain))
     tone.assign(mix(tone,form,grain))
     // It stands up out of the water, and shades what is just in front of it.
@@ -213,6 +215,7 @@ export function brineMaterial(options, slots, scene, strip, eyes) {
     const cover = mix(exp(d.negate().mul(5)).oneMinus().mul(.84).add(.16),1,smoothstep(6,12,s)).toVar()
     cover.assign(max(cover,face.mul(.9).mul(smoothstep(.03,.2,roller.x))))
     cover.assign(max(cover,dab.mul(.96)))
+    cover.mulAssign(reached)
     return vec4(fogged(vec4(color,1)).rgb.mul(cover),cover)
   })()
   return material

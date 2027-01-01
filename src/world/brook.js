@@ -1,5 +1,5 @@
 import { NodeMaterial } from 'three/webgpu'
-import { Continue, Discard, Fn, If, Loop, abs, array, attribute, cameraProjectionMatrix, exp, float, floor, max, min, mix, modelViewMatrix, positionGeometry, select, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
+import { Continue, Discard, Fn, If, Loop, abs, array, attribute, cameraProjectionMatrix, exp, float, floor, fwidth, length, max, min, mix, modelViewMatrix, positionGeometry, select, sin, smoothstep, varyingProperty, vec2, vec3, vec4 } from 'three/tsl'
 import { currents } from '../shading/current.js'
 import { foamOnBrook, foamOverStep } from '../shading/foam.js'
 import { fogging } from '../shading/fog.js'
@@ -81,14 +81,14 @@ export function brookMaterial(options, slots, scene) {
     const bore = boreAt(way).toVar()
     color.mulAssign(bore.x.sub(bore.y.mul(1.7)).mul(.4).add(1))
     amount.assign(max(amount,bore.y.mul(smoothstep(.36,.62,fold).mul(.6).add(.5)).mul(smoothstep(-.12,.03,e).oneMinus())))
-    const raft = foamOnBrook(vec2(p.x,way.y),amount,clock).toVar()
+    const raft = foamOnBrook(vec2(p.x,way.y),amount,clock,length(fwidth(p))).toVar()
     color.mulAssign(raft.z.oneMinus())
     const white = max(raft.x,cords).mul(smoothstep(-.02,.06,e).oneMinus()).toVar()
     shade.assign(select(raft.x.greaterThan(cords),raft.y,shade))
     color.assign(mix(color,mix(vec3(.44,.6,.66),vec3(.88,.92,.88),floor(shade.mul(3.99)).div(3)).mul(ambient.mul(.95).add(direct.mul(lit).mul(.7))),white.mul(.95)))
     color.addAssign(vec3(1,.4,.12).mul(fireLight(field)).mul(.12).add(vec3(1,.62,.34).mul(lampLight(field)).mul(.25)))
     Discard(max(solid,white).lessThan(.01))
-    return fogged(vec4(color,select(white.greaterThan(.5),out.oneMinus(),solid)))
+    return fogged(vec4(color,mix(solid,out.oneMinus(),white)))
   })()
   return material
 }

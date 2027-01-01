@@ -1,5 +1,5 @@
 import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { Fn, If, Loop, abs, add, all, atan, clamp, cos, dot, exp, float, floor, fract, length, lessThan, mat2, max, min, mix, mul, normalize, output, positionGeometry, pow, property, sin, smoothstep, step, sub, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, Loop, abs, add, all, atan, clamp, cos, dot, exp, float, floor, fract, fwidth, length, lessThan, mat2, max, min, mix, mul, normalize, output, positionGeometry, pow, property, sin, smoothstep, step, sub, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { burning } from '../shading/burn.js'
 import { apart, drawnOut, foamOnSand } from '../shading/foam.js'
 import { graining } from '../shading/grain.js'
@@ -31,7 +31,7 @@ export function soilMaterial(options, slots, eyes) {
   },{ p: 'vec2',return: 'float' })
   const soil = Fn(() => {
     soilTone.assign(vec3(1))
-    const p = field.xz.toVar()
+    const p = field.xz.toVar(), wide = length(fwidth(p)).toVar()
     const n = grain(p.mul(1.3)).add(mul(.3,grain(p.mul(8)))).toVar()
     const turf = vec4(0).toVar()
     const bed = vec4(0).toVar()
@@ -230,7 +230,7 @@ export function soilMaterial(options, slots, eyes) {
     soilTone.assign(mix(soilTone,vec3(.075,.062,.045),min(wet,puddle).mul(.4)))
     // What the wash leaves behind on the sand.
     If(froth.greaterThan(.02).and(seaward(p).lessThan(.3)),() => {
-      const raft = foamOnSand(p,p.sub(come),froth,drawn).toVar()
+      const raft = foamOnSand(p,p.sub(come),froth,drawn,wide).toVar()
       soilTone.assign(mix(soilTone,mix(vec3(.72,.78,.78),vec3(.92,.93,.9),raft.y),raft.x))
     })
     If(puddle.mul(wet).mul(fire.w).greaterThan(.01),() => {
