@@ -30,7 +30,7 @@ export async function replay(origin, {seed = 1, minutes = 5, hour = 13, driven =
   try {
     // Nothing is drawn, so it does not matter who would. WebGPU goes on in its own time, not in ours.
     await page.goto(`${origin}/?webgl&seed=${seed}&hour=${hour}`)
-    if (!await page.until('window.robot?.wild && queue.length',60)) throw Error(`The world never started. ${page.errors}`)
+    if (!await page.until('window.robot?.wild && robot.renderer.getAnimationLoop()',60)) throw Error(`The world never started. ${page.errors}`)
     const seen = await page.run(`
       robot.renderer.shadowMap.autoUpdate = false
       for (let i = 0; i < 8; i++) tick(25)

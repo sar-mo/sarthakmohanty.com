@@ -2,15 +2,13 @@ import { InterpolationSamplingMode, InterpolationSamplingType, MeshStandardNodeM
 import { property } from 'three/tsl'
 
 /*
- * What three has no nodes for: things that both renderers can do, each in a way of its own.
- * How the WebGL one is told about nodes at all is in webgl.js.
+ * What three has no nodes for.
  */
 // An attribute the mesh has, and not its geometry. The renderer looks for these two by name.
 class Held extends Node {
   constructor(name, type, at = name) { super(type); this.name = name; this.own = new ReferenceAttributeNode(at,type) }
-  // The other renderer, see webgpu.js, has a word of its own for them.
-  setup(builder) { return builder.plain ? null : this.own }
-  generate(builder) { return builder.plain ? builder.getAttribute(this.name,this.nodeType).name : this.own.build(builder,this.nodeType) }
+  setup() { return this.own }
+  generate(builder) { return this.own.build(builder,this.nodeType) }
 }
 /* Where this one of many is put. Only in the vertex shader. */
 export const instanceMatrix = new Held('instanceMatrix','mat4')
@@ -22,8 +20,8 @@ export const wide = property('float','dotWide')
 /* gl_PointSize, for a vertex shader to assign. */
 class PointSize extends Node {
   constructor() { super('float') }
-  setup(builder) { return builder.plain ? null : wide }
-  generate(builder) { return builder.plain ? 'gl_PointSize' : wide.build(builder) }
+  setup() { return wide }
+  generate(builder) { return wide.build(builder) }
 }
 export const pointSize = new PointSize()
 /* `centroid varying`: read where the thing really is, and not in the middle of a pixel that it only touches. */

@@ -1,7 +1,7 @@
 import { Fn, dot, exp, mat2, max, mix, sin, smoothstep, sub, vec2, vec3 } from 'three/tsl'
 import { kept, live, map, see } from './read.js'
 
-/* The open water that ocean.js or swell.js worked out. */
+/* The open water that ocean.js worked out. */
 export const swelling = kept(['swellA','swellB','swellMix','steepA','steepB'],slots => {
   const swellA = map(slots.swellA), swellB = map(slots.swellB), swellMix = live(slots.swellMix,'float'), steepA = map(slots.steepA), steepB = map(slots.steepB)
   const swellIn = Fn(([p]) => {

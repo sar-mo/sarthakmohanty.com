@@ -1,5 +1,5 @@
-import { Color, HalfFloatType, LinearFilter, Mesh, NoBlending, NodeMaterial, OrthographicCamera, PlaneGeometry, RenderTarget, StorageTexture } from 'three/webgpu'
-import { Continue, Fn, If, Loop, abs, clamp, cos, dot, exp, float, globalId, ivec2, length, mat2, max, min, mix, mul, outputStruct, positionGeometry, select, sin, smoothstep, step, struct, sub, texture, textureStore, uint, uniform, uv, vec2, vec4 } from 'three/tsl'
+import { Color, HalfFloatType, LinearFilter, Mesh, NoBlending, NodeMaterial, OrthographicCamera, PlaneGeometry, RenderTarget } from 'three/webgpu'
+import { Continue, Fn, If, Loop, abs, clamp, cos, dot, exp, float, length, mat2, max, min, mix, mul, outputStruct, positionGeometry, select, sin, smoothstep, step, struct, sub, uv, vec2, vec4 } from 'three/tsl'
 import { soft } from '../shading/dice.js'
 import { tongues } from '../shading/foam.js'
 import { shoreline } from '../shading/land.js'
@@ -7,8 +7,8 @@ import { live, many, map, see } from '../shading/read.js'
 import { waves } from '../shading/waves.js'
 
 /*
- * The sums of what the beach remembers, see sea.js. WebGPU works both pages out in one go, without
- * drawing anything; where there is only WebGL a square is drawn into them.
+ * The sums of what the beach remembers, see sea.js. Each time a square is drawn into both pages,
+ * which every graphics card can do.
  */
 function remembering(slots, {strip, cell, wide, tall}) {
   const {flood, washAt, wavesAt, surgeAt, surgeSlope} = waves(slots)
@@ -155,42 +155,7 @@ const ready = map => { map.type = HalfFloatType; map.minFilter = map.magFilter =
 /* Two pages of two maps that take turns. `step` works out so many rows from one on, and `maps`
    are the newest. */
 export function strand(renderer, slots, sizes) {
-  return (renderer.isWebGPURenderer ? byComputing : byDrawing)(renderer,remembering(slots,sizes),sizes.wide,sizes.tall)
-}
-
-function byComputing(renderer, sum, wide, tall) {
-  const pages = [0,1].map(() => [0,1].map(() => ready(new StorageTexture(wide,tall))))
-  const first = uniform(0,'uint'), last = uniform(0,'uint'), size = 8
-  const turns = pages.map((old, i) => Fn(() => {
-    const row = globalId.y.add(first).toVar()
-    // They come in blocks of eight, which reach past the end.
-    If(globalId.x.lessThan(uint(wide)).and(row.lessThan(last)),() => {
-      const spot = ivec2(globalId.x,row), at = vec2(globalId.x,row).add(.5).mul(vec2(1/wide,1/tall)).toVar()
-      const [shore,marked] = sum(at,texture(old[0]),texture(old[1]))
-      textureStore(pages[1-i][0],spot,shore).toWriteOnly()
-      textureStore(pages[1-i][1],spot,marked).toWriteOnly()
-    })
-  })().computeKernel([size,size]))
-  // The sand is wet to begin with, and dries.
-  const begin = pages.flat().map(map => Fn(() => {
-    If(globalId.x.lessThan(uint(wide)).and(globalId.y.lessThan(uint(tall))),() => { textureStore(map,ivec2(globalId.xy),vec4(0,0,0,1)).toWriteOnly() })
-  })().computeKernel([size,size]))
-  let now = 0, empty = true
-  return {
-    get maps() { return pages[now] },
-    built:() => renderer.compileComputeAsync([...begin,...turns]),
-    step(from, count) {
-      if (empty) for (const wipe of begin) renderer.compute(wipe,[Math.ceil(wide/size),Math.ceil(tall/size),1])
-      empty = false
-      first.value = from
-      last.value = from+count
-      renderer.compute(turns[now],[Math.ceil(wide/size),Math.ceil(count/size),1])
-      now ^= 1
-    }
-  }
-}
-
-function byDrawing(renderer, sum, wide, tall) {
+  const sum = remembering(slots,sizes), {wide, tall} = sizes
   const page = () => {
     const target = new RenderTarget(wide,tall,{count:2,type:HalfFloatType,depthBuffer:false})
     target.textures.forEach(ready)
@@ -209,6 +174,8 @@ function byDrawing(renderer, sum, wide, tall) {
   return {
     get maps() { return old.textures },
     material,
+    // One renderer waits for all in one go, and this is part of it.
+    built:() => renderer.compileAsync?.(quad,flat),
     step(from, count) {
       const target = renderer.getRenderTarget(), {autoClear} = renderer
       if (empty) {

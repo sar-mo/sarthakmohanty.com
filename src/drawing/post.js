@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { ours, suit } from './depth.js'
 import { twin } from './twin.js'
 import { inside } from './inside.js'
-import { patched } from './shadows.js'
+import { trembling } from './shadows.js'
 import { composing, enlarging, gathering, lensing, softening } from './passes.js'
 
 /*
@@ -21,7 +21,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   frame.depthTexture = new THREE.DepthTexture(4,4,THREE.UnsignedInt248Type)
   frame.depthTexture.format = THREE.DepthStencilFormat
   // WebGPU has four or none.
-  const real = !!renderer.isWebGPURenderer
+  const real = !!renderer.real
   frame.samples = coarse && !real ? 2 : 4
   // Only the finished depth is read. A phone would otherwise write all of its samples to memory for nothing.
   // But WebGPU has no finished depth, and reads the samples themselves.
@@ -45,7 +45,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   const gather = inside.wears(eyes => pass(gathering(coarse,eyes),shared))
   const soften = pass(softening,{image:{value:null},along:{value:new THREE.Vector2()}})
 
-  const own = twin(renderer,scene,coarse,frame.samples), close = coarse && patched(renderer,sun)
+  const own = twin(renderer,scene,coarse,frame.samples), trembles = coarse && trembling(sun)
   const composed = {...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()},glare:{value:new THREE.Vector3()}}
   const compose = inside.wears(eyes => pass(composing(eyes),composed))
 
@@ -113,8 +113,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       own.resize(width,height)
       for (const glow of glows) glow.setSize(Math.ceil(width/2),Math.ceil(height/2))
     },
-    /* Through somebody else's eyes, if there is a second camera. `dim` while what is only for those is not there yet. */
-    render(time, focus, {eye, dim = false} = {}) {
+    /* Through somebody else's eyes, if there is a second camera. */
+    render(time, focus, {eye} = {}) {
       shared.clock.value = time
       shared.centre.value.copy(focus)
       const slide = enlarge.slots.slide.value.set(0,0)
@@ -141,15 +141,14 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       // Everything is where it is for all of these, so that is worked out once and not for each.
       scene.updateMatrixWorld()
       scene.matrixWorldAutoUpdate = false
-      if (eye && !dim) own.within(eye,time)
-      else if (!eye) own.from(camera,time)
+      if (eye) own.within(eye,time)
+      else own.from(camera,time)
       renderer.setRenderTarget(frame)
       // The shadows are a third of all there is to draw. On a phone they are made every other time.
-      const trembles = !!eye && !!close?.whole?.(eye)
+      const anew = eye && trembles && trembles(eye)
       shaded = !coarse || !shaded || inwards !== !!eye
-      renderer.shadowMap.autoUpdate = shaded || trembles
+      renderer.shadowMap.autoUpdate = shaded || anew
       inwards = !!eye
-      if (close) close.eye = eye
       renderer.render(scene,seen)
       scene.matrixWorldAutoUpdate = true
       renderer.shadowMap.autoUpdate = false

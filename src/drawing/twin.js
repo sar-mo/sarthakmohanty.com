@@ -223,7 +223,7 @@ export function twin(renderer, scene, coarse, samples) {
       const low = Math.atan2(-ahead.y,l)+eye.fov*Math.PI/360
       renderer.setRenderTarget(full)
       // Drawing nothing wipes it as well, and WebGPU can leave the depth alone then.
-      if (!trying && low < 1.05-lean) return renderer.isWebGPURenderer ? draw(inside,full,nobody) : renderer.clear()
+      if (!trying && low < 1.05-lean) return draw(inside,full,nobody)
       normal.set(-x*Math.sin(lean),Math.cos(lean),-z*Math.sin(lean))
       // And whoever looks at his own eye finds it looking back, however he holds his head.
       // It is a little nearer his shoulders than it would be, or he would be all neck.

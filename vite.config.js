@@ -43,12 +43,12 @@ export default defineConfig(({command}) => ({
         for (const name of names) add(fileOf(name))
         return [...files]
       }
-      const start = all([],'index'), main = all(start,'main'), known = [...start,...main], own = ['webgl','webgpu'].map(name => all(known,name))
+      const start = all([],'index'), main = all(start,'main'), known = [...start,...main], own = all(known,'webgpu')
       const second = all(known,'second'), wild = all([...known,...second],'wildlife'), list = files => JSON.stringify(files.map(file => '/'+file))
       return [
         ...main.map(file => ({tag:'link',attrs:{rel:'modulepreload',crossorigin:true,href:`/${file}`},injectTo:'head'})),
         {tag:'script',children:`{const ahead=files=>files.map(href=>{const link=Object.assign(document.createElement('link'),{rel:'modulepreload',crossOrigin:'',href});document.head.append(link);return link})
-ahead(navigator.gpu&&(!/^Apple/.test(navigator.vendor)||parseFloat(/Version\\/([\\d.]+)/.exec(navigator.userAgent)?.[1])>=27.3)?${list(own[1])}:${list(own[0])})
+ahead(${list(own)})
 document.querySelector('[href="/${main[0]}"]').onload=()=>ahead(${list(second)})[0].onload=()=>ahead(${list(wild)})}`,injectTo:'head'}
       ]
     }}

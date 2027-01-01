@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { compile, kindOf } from './alone.js'
-import { linked, within } from './ready.js'
+import { kindOf } from './alone.js'
+import { within } from './ready.js'
 
 /*
  * Nobody waits for what is not in the picture. When the page opens that is a good part of the world: the
@@ -18,30 +18,14 @@ const frames = async count => {
   }
   return worst
 }
-/* `busy` says whether somebody is doing something just then, so that it had better go slowly. */
-export function turns({renderer, scene, camera, post, draw, busy}) {
+export function turns({renderer, scene, camera, draw}) {
   // Whoever is needed sooner, and the rest. Each is a kind of thing, or something else to do.
   const soon = [], later = [], lines = [soon,later]
   let running = null
 
-  // The shaders of the next few are built beside the picture meanwhile. That is WebGL's way of it.
-  function prepare(kind) {
-    if (kind.act || kind.built) return
-    kind.built = linked(compile({renderer,camera,scene},kind.thing,post.frame),8)
-  }
   const show = ({all}) => { for (const [thing,layers] of all) thing.layers.mask |= layers }
-  async function bring(kind) {
-    const {thing} = kind
-    if (renderer.ahead) await within(renderer.ahead(() => draw(thing)),8)
-    else {
-      prepare(kind)
-      await kind.built
-      // The longer it took, the longer the rest.
-      if (draw.once(thing)) await frames(Math.min(30,Math.round(await frames(3)/16*(busy() ? 4 : 1.5))))
-    }
-  }
+  const bring = ({thing}) => within(renderer.ahead(() => draw(thing)),8)
   async function turn(next) {
-    if (!renderer.ahead) prepare(lines.flat().slice(0,4).find(one => one.all && !one.built) ?? next)
     await (next.act ? next.act() : bring(next)).catch(error => console.error(error))
     if (next.all) { show(next); next.done() }
     for (const line of lines) if (line.includes(next)) line.splice(line.indexOf(next),1)

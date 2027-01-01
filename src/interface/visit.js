@@ -78,9 +78,10 @@ export function visit({canvas, camera, player, head, mind, eyes, calm, coarse, a
     get zoom() { return Math.exp(this.near*Math.log(clamp(.3*Math.min(innerWidth,innerHeight)*camera.top/(.25*innerHeight),3,6.5))) },
     get eye() { return head()?.localToWorld(eye.set(0,.39,-.86)) },
     update(dt) {
-      if (eyes.on !== shown) {
+      const inside = eyes.on || eyes.waiting
+      if (inside !== shown) {
         // The button turns into the other one while his lids are closed.
-        body.classList.toggle('inside',shown = eyes.on)
+        body.classList.toggle('inside',shown = inside)
         name()
         // #debug goes in and out by itself. Whoever has asked to come in again meanwhile still does.
         if (shown && eyes.wanted) wanted = asked = true

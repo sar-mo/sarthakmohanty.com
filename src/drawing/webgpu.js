@@ -1,15 +1,16 @@
 import { DoubleSide, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh } from 'three'
-import { CanvasTarget, NodeMaterial, WebGPURenderer } from 'three/webgpu'
+import { CanvasTarget, NodeMaterial, RenderTarget, WebGPURenderer } from 'three/webgpu'
 import { Fn, pointUV, positionLocal, screenSize, shadow, varyingProperty, vec2, vertexIndex } from 'three/tsl'
 import { wide } from './nodes.js'
 import { casting } from '../shading/read.js'
 import { byHand } from './shadows.js'
 import { quicken } from './quick.js'
 import { mend } from './mend.js'
+import { finished } from './ready.js'
 
 /*
- * The world drawn by WebGPU. All of this is for what it does not have, or does another way than
- * the WebGL renderer that the rest was written for.
+ * Three's renderer for WebGPU, which does it with WebGL where there is none. All of this is for what it
+ * does not have, or what would hold up the picture. `real` says whether it is WebGPU underneath.
  */
 const corner = varyingProperty('vec2','dotCorner')
 
@@ -56,27 +57,83 @@ function tabled(shader) {
   return text+[...known].map(([numbers,name]) => `\nconst ${name} = ${numbers};`).join('')
 }
 
-export async function webgpu() {
-  const renderer = new WebGPURenderer({antialias:false,depth:false})
+/* What WebGL cannot do in a vertex shader, sums that only phones get wrong, and tables that it would write out anew
+   at each place that reads them. */
+const row = /(\w+)\[ (\d+) \]\( ((?:[^()a-z]|[iu]?vec[234]\( [-\d., eu]+ \))+) \)/g
+function glsl(builder) {
+  const compare = builder.generateTextureCompare, build = builder.build
+  builder.generateTextureCompare = function (map, name, at, depth, ...more) {
+    return this.shaderStage === 'vertex' ? `textureLod( ${name}, vec3( ${at}, ${depth} ), 0. )` : compare.call(this,map,name,at,depth,...more)
+  }
+  builder.build = function (...how) {
+    const built = build.apply(this,how)
+    if (!this.vertexShader) return built
+    const matrix = this.vertexShader.match(/\w+\.cameraProjectionMatrix|\bcameraProjectionMatrix/)?.[0]
+    if (matrix) this.vertexShader = this.vertexShader.replace(/(v_positionViewDirection = )([^;]+);/,(_, to, sum) => `${to}${matrix}[2][3] == 0. ? vec3(0.,0.,1.) : ${sum};`)
+    for (const stage of ['vertexShader','fragmentShader']) {
+      const known = new Map()
+      const text = this[stage].replace(row,(all, type, many, numbers) => { if (!known.has(all)) known.set(all,[`table${known.size}`,`const ${type} table${known.size}[${many}] = ${type}[${many}]( ${numbers} );`]); return known.get(all)[0] })
+      this[stage] = text.replace('\n// codes',() => `\n// tables\n${[...known.values()].map(([,line]) => line).join('\n')}\n// codes`)
+    }
+    return built
+  }
+  return builder
+}
+
+/* Three asks after all shaders in the same picture, and finishes all that are there. In Safari that is
+   one long stop. So here they are finished a few at a time. */
+function patient(backend) {
+  const waiting = [], {gl, parallel} = backend, create = backend.createRenderPipeline
+  let due = false
+  const look = () => {
+    const end = performance.now()+8
+    for (let i = 0; i < waiting.length && performance.now() < end;) {
+      const [thing,pipeline,done] = waiting[i]
+      if (parallel && !gl.getProgramParameter(backend.get(pipeline).programGPU,parallel.COMPLETION_STATUS_KHR)) { i++; continue }
+      waiting.splice(i,1)
+      backend._completeCompile(thing,pipeline)
+      done()
+    }
+    due = waiting.length > 0
+    if (due) setTimeout(look,4)
+  }
+  backend.createRenderPipeline = function (thing, promises) {
+    if (!promises) return create.call(this,thing,promises)
+    const {parallel} = this, kept = this._completeCompile
+    // Only begun here.
+    this.parallel = null
+    this._completeCompile = () => {}
+    try { create.call(this,thing,null) } finally { this.parallel = parallel; this._completeCompile = kept }
+    promises.push(new Promise(done => waiting.push([thing,thing.pipeline,done])))
+    if (!due) { due = true; setTimeout(look,4) }
+  }
+}
+
+export async function webgpu(forceWebGL = false) {
+  const renderer = new WebGPURenderer({antialias:false,depth:false,forceWebGL})
   // Our own last pass turns the colors into what a screen wants.
   renderer.outputColorSpace = LinearSRGBColorSpace
   // The first few say it all.
   const wrong = window.wrong = []
   await renderer.init()
-  // Three would go on with WebGL by itself. We have a better one for that, see renderer.js.
-  if (!renderer.backend.isWebGPUBackend) { renderer.dispose(); throw new Error('no WebGPU after all') }
+  const real = renderer.real = !!renderer.backend.isWebGPUBackend
   // The graphics card can be taken away, run full, or not take a shader of ours. The page then starts
   // over with WebGL, and stays with it for this visit.
   let leaving = false
   const leave = () => {
     if (leaving) return
     leaving = true
-    try { sessionStorage.setItem('lost','1') } catch {}
+    // With WebGL as well, now and then. But not over and over.
+    try {
+      const often = +(sessionStorage.getItem('lost') ?? 0)
+      if (often > 2) return
+      sessionStorage.setItem('lost',often+1)
+    } catch { if (!real) return }
     location.reload()
   }
   const lost = renderer.onDeviceLost
   renderer.onDeviceLost = info => { lost.call(renderer,info); leave() }
-  renderer.backend.device.onuncapturederror = ({error}) => { if (error instanceof GPUOutOfMemoryError) leave(); if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
+  if (real) renderer.backend.device.onuncapturederror = ({error}) => { if (error instanceof GPUOutOfMemoryError) leave(); if (wrong.length < 20) { wrong.push(error.message); console.error(error.message) } }
 
   // Like the other renderer: into `given`, from the bottom row up.
   const read = renderer.readRenderTargetPixelsAsync
@@ -145,6 +202,7 @@ export async function webgpu() {
     let camera = null
     Object.defineProperty(builder,'camera',{get:() => camera,set(value) { camera = value && Object.create(value,{isOrthographicCamera:{value:false}}) }})
     // Ours are also compared inside branches, and in vertex shaders, where only the plain way is allowed.
+    if (!real) return glsl(builder)
     builder.generateTextureCompare = (_, name, at, depth) => `textureSampleCompareLevel( ${name}, ${name}_sampler, ${at}, ${depth} )`
     const build = builder.build
     builder.build = function (...how) {
@@ -162,8 +220,8 @@ export async function webgpu() {
     }
     return builder
   }
-  const begins = further(backend)
-  quicken(renderer,begins)
+  if (real) quicken(renderer,further(backend))
+  else patient(backend)
 
   // Whatever `draw` draws with is asked for all at once and built beside each other, and the page goes
   // on meanwhile. What is not there yet is left out of the picture. `compileAsync` would only see to
@@ -172,12 +230,31 @@ export async function webgpu() {
   // Which things of a picture have had their turn already, if it is made in pieces, and whether any have not.
   const spell = 50
   let made = null, until = 0, left = false
+  /* Over WebGL a shader is only really done once something has been drawn with it, and the page waits for
+     that. So while the picture is made in pieces, a few of them are drawn with in each. */
+  const few = 3, most = 6, warm = new Set()
+  let asking = null, more = 0, owed = 0
+  if (!real) {
+    const put = backend.draw
+    backend.draw = function (thing, info) {
+      if (!made) return put.call(this,thing,info)
+      const {programGPU} = this.get(thing.pipeline)
+      if (!warm.has(programGPU)) {
+        if (!more) return void (left = true)
+        more--
+        warm.add(programGPU)
+        put.call(this,thing,info)
+      }
+      warm.add(asking)
+    }
+  }
   function another(object, material, group) {
     const what = [object.id,material.id,renderer._currentRenderContext.id,group?.materialIndex].join()
-    if (made.has(what)) return false
+    if (made.has(what)) return !real && !warm.has(asking = what)
     // The time runs from the first new one on, or a slow phone might never get to any.
     until ||= performance.now()+spell
-    if (performance.now() > until) return !(left = true)
+    if (performance.now() > until || !real && coming.length+owed >= most) return !(left = true)
+    asking = what
     return !!made.add(what)
   }
   // Three throws away what nothing uses just then, and going into his eyes and out again would build it anew
@@ -200,9 +277,11 @@ export async function webgpu() {
      None of it goes on the page itself, where nobody sees it yet: whenever something is drawn there, the
      page in Safari waits for the card, and that has all the shaders to build first. */
   renderer.piecemeal = async (draw, told, many) => {
-    const had = new Set(), all = [], page = renderer.getCanvasTarget(), aside = new CanvasTarget(new OffscreenCanvas(1,1))
+    const had = new Set(), all = [], page = renderer.getCanvasTarget(), aside = real ? new CanvasTarget(new OffscreenCanvas(1,1)) : page
     const {width,height} = page.domElement
-    aside.setSize(width,height,false)
+    if (real) aside.setSize(width,height,false)
+    // Over WebGL there is only the one canvas, so there it goes into a picture.
+    const sheet = real ? null : new RenderTarget(width,height,{depthBuffer:false})
     let asked = 0, done = 0, still = 0
     // Shadows are only in every other picture, so one with nothing new in it does not say much.
     for (; still < 2; still = left ? 0 : still+1) {
@@ -212,14 +291,23 @@ export async function webgpu() {
       made = had
       until = 0
       left = false
+      more = few
       renderer.setCanvasTarget(aside)
-      try { draw() } finally { coming = made = null; renderer.setCanvasTarget(page) }
+      renderer.setOutputRenderTarget(sheet)
+      try { draw() } finally { coming = made = null; renderer.setCanvasTarget(page); renderer.setOutputRenderTarget(null) }
       asked += waiting.length
-      for (const one of waiting) one.then(() => { done++; told(done/(still < 2 ? Math.max(many,asked) : asked)) })
+      owed += waiting.length
+      for (const one of waiting) one.then(() => { done++; owed--; told(done/(still < 2 ? Math.max(many,asked) : asked)) })
       all.push(...waiting)
+      if (real) continue
+      if (more < few) await finished(renderer)
+      // Nothing to draw with yet. Some are still being built.
+      else if (done < asked) await new Promise(done => setTimeout(done,16))
+      if (done < asked) left = true
     }
     await Promise.all(all)
-    aside.dispose()
+    if (real) aside.dispose()
+    sheet?.dispose()
     whole()
   }
   return renderer

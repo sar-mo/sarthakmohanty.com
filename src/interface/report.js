@@ -1,7 +1,7 @@
 /*
  * For phones we do not have: `?report` opens the site as always, times itself, and at the end shows
  * what it found, to be sent on by whoever holds the phone. Nothing is sent from here.
- * `&webgl` or `&webgpu` insists on one of the two.
+ * `&webgl` insists on that, also where there is WebGPU.
  */
 const store = sessionStorage, asked = new URLSearchParams(location.search), page = performance.now.bind(performance)
 const wait = ms => new Promise(done => setTimeout(done,ms))
@@ -66,7 +66,7 @@ function show(lines) {
 const about = () => [
   `${/(?:iPhone )?OS ([\d_]+)/.exec(navigator.userAgent)?.[1]?.replaceAll('_','.') ?? '?'} · ${navigator.userAgent}`,
   `Screen ${screen.width} x ${screen.height} at ${devicePixelRatio}, window ${innerWidth} x ${innerHeight}`,
-  `WebGPU in this browser: ${navigator.gpu ? 'yes' : 'no'}${asked.has('webgpu') ? ', insisted on' : asked.has('webgl') ? ', WebGL insisted on' : ''}`
+  `WebGPU in this browser: ${navigator.gpu ? 'yes' : 'no'}${asked.has('webgl') ? ', WebGL insisted on' : ''}`
 ]
 
 /* Whether to go on with opening the site. After three times there is no use in it. */

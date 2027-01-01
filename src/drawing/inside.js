@@ -103,64 +103,17 @@ export const inside = {
       // Those for the water are quick, for WebGL mostly knows them by then.
       const pieces = [...views.values()].map(thing => () => draw(thing)), rest = [...waters.values()].map(thing => () => draw(thing,post.own.around))
       pieces.push(...passes.map(material => () => pass(material)),...more.map(({once}) => () => once(renderer,paint,draw)))
-      if (renderer.ahead) {
-        const all = [], busy = new Set()
-        for (const piece of [...pieces,...rest]) {
-          const one = renderer.ahead(piece).then(() => { ready += .9/(pieces.length+rest.length); busy.delete(one) })
-          all.push(one)
-          busy.add(one)
-          await turn()
-          // With too many of them on its hands the card has no time left for the picture.
-          while (busy.size > 3) await Promise.race(busy)
-        }
-        await within(Promise.all(all),20)
-      } else {
-        const {programs} = renderer.info, known = new Set(programs), bare = new THREE.Scene()
-        const compile = (thing, scene, into) => {
-          renderer.setRenderTarget(into)
-          renderer.compile(thing,camera,scene)
-          renderer.setRenderTarget(null)
-        }
-        for (const thing of views.values()) {
-          dressed(thing,() => compile(thing,scene,post.frame))
-          await turn()
-        }
-        // Mostly the same ones again for the water, but not all of them.
-        for (const [i,thing] of [...waters.values()].entries()) {
-          dressed(thing,() => compile(thing,scene,post.own.around))
-          if (i%4 === 3) await turn()
-        }
-        // What is done to the whole picture has no light on it and no fog.
-        for (const material of passes) {
-          compile(new THREE.Mesh(new THREE.PlaneGeometry(2,2),toHim(material)),bare,post.frame)
-          await turn()
-        }
-        for (const {shade} of more) if (shade) {
-          // There is no fog in a shadow.
-          compile(shade,Object.create(scene,{fog:{value:null}}),post.frame)
-          await turn()
-        }
-        const fresh = programs.filter(program => !known.has(program)), asked = performance.now()
-        await within((async () => { for (;;) {
-          const done = fresh.filter(program => program.isReady()).length
-          ready = .3*done/Math.max(1,fresh.length)
-          if (done === fresh.length) return
-          await new Promise(done => setTimeout(done,20))
-        } })(),20)
-        ready = .3
-        // The rest of it happens the first time something is drawn, and for each the card then stops for
-        // two or three pictures, unless it had these before: then it was quick just now, and this is too.
-        const heavy = performance.now()-asked > 120
-        for (const piece of pieces) {
-          piece()
-          ready += .6/pieces.length
-          await turn(heavy)
-        }
-        for (const [i,piece] of rest.entries()) {
-          piece()
-          if (i%4 === 3) await turn()
-        }
+      const all = [], busy = new Set()
+      for (const piece of [...pieces,...rest]) {
+        // Over WebGL the last of the work is only done once something is drawn with it.
+        const one = renderer.ahead(piece).then(() => renderer.real || piece()).then(() => { ready += .9/(pieces.length+rest.length); busy.delete(one) })
+        all.push(one)
+        busy.add(one)
+        await turn()
+        // With too many of them on its hands the card has no time left for the picture.
+        while (busy.size > 3) await Promise.race(busy)
       }
+      await within(Promise.all(all),20)
       small.dispose()
       ready = 1
     })()

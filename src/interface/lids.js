@@ -1,18 +1,18 @@
 /*
  * His two lids, for whoever looks out from behind them. They are no part of the picture, but two small
  * paintings that lie over it. The browser slides them by itself, so they close as smoothly as ever
- * however busy the page is. While his sight is still being made they hang low, and it is a blur.
+ * however busy the page is. While his sight is still being made they stay shut, and say how far it is.
  */
 // How far down the page they meet, how much their edges bow, and how tall the upper and the lower one are.
 const seam = .6, bow = .08, tall = [.8,.62]
 const sheet = `
 #lids,#lids *{position:absolute;pointer-events:none}#lids{position:fixed;inset:0;overflow:hidden}
 #lids canvas{left:0;width:100%;will-change:transform}#lids canvas:first-of-type{bottom:0;height:${tall[1]*100}%}#lids canvas:last-of-type{top:0;height:${tall[0]*100}%}
-#lids b,#lids i{inset:0}#lids [hidden]{display:none}#lids i{background:#1a1322;opacity:0;will-change:opacity}`
+#lids i{inset:0;background:#1a1322;opacity:0;will-change:opacity}#lids p{left:0;right:0;top:44%;margin:0;text-align:center;color:#fff9e8;font:600 17px system-ui,sans-serif;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .2s}#lids p.told{opacity:.85}`
 const smooth = 'cubic-bezier(.4,0,.6,1)'
 
 export function lids(canvas, post, calm) {
-  let box = null, low, high, plain, mist
+  let box = null, low, high, plain, words, telling = 0
   // How far they are closed when nobody moves them, from 0 to 1. What is on its way, and from where to where.
   let resting = 0, painted = null, moving = null, from = 0, to = 0, veiled = false
   const place = amount => [`translateY(${(1-amount)*100}%)`,`translateY(${(amount-1)*100}%)`]
@@ -69,8 +69,8 @@ export function lids(canvas, post, calm) {
         box = document.createElement('div')
         box.id = 'lids'
         box.ariaHidden = 'true'
-        box.innerHTML = `<style>${sheet}</style><b hidden></b><canvas></canvas><canvas></canvas><i></i>`
-        ;[,mist,low,high,plain] = box.children
+        box.innerHTML = `<style>${sheet}</style><canvas></canvas><canvas></canvas><i></i><p></p>`
+        ;[,low,high,plain,words] = box.children
         canvas.after(box)
         this.rest(0)
       }
@@ -78,11 +78,15 @@ export function lids(canvas, post, calm) {
     },
     close(light) { this.lay(light); return go(1,190) },
     open() { return go(veiled ? 0 : resting,340) },
-    /* How blurred it all is behind them, from 0 to 1. */
-    blur(much) {
-      if (!box) return
-      mist.hidden = much < .004
-      if (!mist.hidden) mist.style.backdropFilter = mist.style.webkitBackdropFilter = `blur(${(much*.035*Math.min(innerWidth,innerHeight)).toFixed(1)}px)`
+    /* Writes on them how much of it is there, which `much` says from 0 to 1, until it is told null. */
+    tell(much) {
+      clearInterval(telling)
+      words.classList.toggle('told',!!much)
+      if (!much) return
+      let told = 0
+      const write = () => { told = Math.max(told,much()); words.textContent = `Loading ${Math.floor(100*told)}%` }
+      write()
+      telling = setInterval(write,100)
     },
     /* How far they are down while nobody opens or closes them. */
     rest(amount) {

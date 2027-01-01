@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { between } from '../sums.js'
-import { height, shoreline, waterline } from '../world/terrain.js'
+import { height, sand, shoreline, waterline } from '../world/terrain.js'
 import { crab, holds } from './crab.js'
 import { ease, foothold, pick, skin, solid, tread, turned } from './shellwork.js'
 
 const {clamp, smoothstep} = THREE.MathUtils
 const up = new THREE.Vector3(0,1,0), normal = new THREE.Vector3()
 const damp = '#c9a273', grain = new THREE.Color('#c59a68')
+// The meadow reaches further down the beach in some places than in others. This is as far up as there is only sand.
+const bare = (x, z) => { while (sand(x+.25,z) < .97 && x > shoreline(z)+1) x -= .1; return x }
 const away = (a, x, z) => Math.hypot(a.x-x,a.z-z)
 
 function shapes() {
@@ -80,7 +82,7 @@ export function crabs(world, beach) {
   function site(z, reach) {
     for (let i = 0; i < 14; i++) {
       const at = clamp(z+between(-reach,reach),-13,13), x = shoreline(at)+between(3.1,4.4)
-      if (free(x,at,.7) && list.every(c => away(c.den,x,at) > 1.9)) return {x,z:at}
+      if (bare(x+.3,at) === x+.3 && free(x,at,.7) && list.every(c => away(c.den,x,at) > 1.9)) return {x,z:at}
     }
   }
 
@@ -105,8 +107,8 @@ export function crabs(world, beach) {
       meet(match, side) { start(duel(match,side)); me.foe = side ? match.a : match.b },
       /* Somebody is on the doorstep. */
       roused() { if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) } },
-      // Only on dry sand and right out of its hole: in the wash it has to hold on.
-      get game() { return me.doing === 'out' && last !== 'home' && !me.foe && !depth && sunk < .1 && water(at.x,at.z) < .005 },
+      // Nobody can see one dance in the grass. And only on dry sand and right out of its hole: in the wash it has to hold on.
+      get game() { return me.doing === 'out' && last !== 'home' && !me.foe && !depth && sunk < .1 && water(at.x,at.z) < .005 && sand(at.x,at.z) > .9 },
       // A crab with a gull over it is about to be somewhere else.
       get free() { return me.game && !life.near(at,4.5,['gull']) },
       // On its own the robot comes more gently than when it is being driven.
@@ -135,7 +137,7 @@ export function crabs(world, beach) {
     const both = hold => { pose[0] = pose[1] = hold }
     function* wait(s) { for (let t = 0; t < s; t += dt) yield }
     function* to(x, z, pace, near = .05, limit = 6) {
-      goal = {x,z,pace}
+      goal = {x:x = bare(x,z),z,pace}
       for (let t = 0; t < limit && away(at,x,z) > near; t += dt) yield
       goal = null
     }
@@ -269,7 +271,7 @@ export function crabs(world, beach) {
       if (row.long > .75) return
       for (let r = .36+row.long*.9; r < 1.35 && me.hunger > .08; r += .115) {
         const x = home.x+s*r, z = home.z+c*r
-        if (!free(x,z,.2) || water(x,z) > .005) break
+        if (!free(x,z,.2) || water(x,z) > .005 || bare(x,z) < x) break
         yield* to(x-c*.1,z+s*.1,.55,.04,1.5)
         yield* scoop(Math.ceil(between(2,6)))
         row.long = Math.max(row.long,(r-.3)/1.02)
@@ -368,7 +370,7 @@ export function crabs(world, beach) {
       const stand = (gap, pace) => {
         const a = match.turn+(side ? 0 : Math.PI)
         goal ??= {x:0,z:0,pace}
-        goal.x = match.x+Math.sin(a)*gap/2; goal.z = match.z+Math.cos(a)*gap/2; goal.pace = pace
+        goal.z = match.z+Math.cos(a)*gap/2; goal.x = bare(match.x+Math.sin(a)*gap/2,goal.z); goal.pace = pace
         face = a+Math.PI
       }
       // Each shows the other what it has got, by turns.

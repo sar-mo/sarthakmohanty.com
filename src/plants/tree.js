@@ -237,14 +237,6 @@ export function tree(scene, sky, view, coarse, life) {
   group.add(leaves)
   // The shade under it moves for whoever stands there.
   const stirred = cast(oaken.leaves.castShadowPositionNode)
-  inside.also({shade:Object.create(leaves,{material:{value:stirred}}), once(renderer, paint) {
-    if (renderer.ahead) return
-    leaves.customDepthMaterial = stirred
-    // A phone only does the shadows every other time.
-    paint()
-    paint()
-    leaves.customDepthMaterial = undefined
-  }})
   let among = false
   const closer = () => {
     // From further off nobody can tell.

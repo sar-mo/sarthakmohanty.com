@@ -21,5 +21,5 @@ export function lit(plain) {
   material.receivedShadowPositionNode = upright()
   return material
 }
-/* What a thing throws its shadow with that is not where it stands still, for the WebGL renderer. */
+/* What a thing throws its shadow with that is not where it stands still. */
 export const shade = place => Object.assign(bare({side:DoubleSide}),{positionNode:place,fragmentNode:vec4(1)})

@@ -21,5 +21,13 @@ let roll
    rolls, so without this whoever rolled next would get what the others happened to leave. */
 export function deal(part = 0) { if (fixed) roll = finerDice(Math.imul(Number(asked)+part*7717,7919)) }
 deal()
+/* Drawing has dice of its own. Each new shader takes a few rolls for its name, and how many of them there
+   are in a picture is up to the computer. */
+const others = finerDice(1)
+export function apart(act) {
+  const kept = roll
+  roll = others
+  try { act() } finally { roll = kept }
+}
 // Some keep hold of the dice from the start, so these stay the same ones throughout.
 if (fixed) Math.random = () => roll()

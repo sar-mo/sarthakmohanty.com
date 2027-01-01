@@ -1,4 +1,4 @@
-import { deal, fixed } from './random.js'
+import { apart, deal, fixed } from './random.js'
 import * as THREE from 'three'
 import { living } from './animals/life.js'
 import { grown, menagerie } from './animals/zoo.js'
@@ -81,12 +81,10 @@ const shore = coast(coarse)
 // Somebody waits for what the picture begins with, so the graphics card gets to know that as soon as it
 // is there. All the rest comes in behind it, one thing after the other.
 const alone = drawing({renderer,scene,camera,post})
-const ready = readying({renderer,scene,camera,post,draw:alone,aside:shore}), queue = turns({renderer,scene,camera,post,draw:alone,busy:() => driven})
+const ready = readying({renderer,scene,camera,post,aside:shore}), queue = turns({renderer,scene,camera,post,draw:alone})
 // What is drawn wherever it is may well be gone again by the time he is here. And the same life every
 // time has to be made in the same order, with nothing in between: even a name for a shader is a roll.
-const begin = () => { if (!fixed) ready.begin(...queue.here.filter(({frustumCulled}) => frustumCulled)) }
 watcher.resize(post,false)
-if (!fixed) ready.begin()
 const buried = relics(scene,light.uniforms,coarse)
 const trail = trails()
 const weather = showers(light.uniforms,gusts)
@@ -97,7 +95,6 @@ const etched = etch(renderer)
 if (fixed) await surveyed('all')
 const {laid, soil, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,drains,etched,await surveyed('strip0'))
 door.loaded('place',0.3)
-begin()
 await breath()
 const growing = meadow(scene,light.uniforms,burn)
 const {rocks, large, standing, flowers, update:bendFlowers} = fixed ? whole(growing) : await turnwise(growing)
@@ -114,7 +111,6 @@ const rain = rainfall(scene,light.uniforms,burn.uniforms.clock,gusts,pads,coarse
 puddleTops(scene,light.uniforms,burn,etched)
 const drops = dew(scene,light.uniforms,trail,coarse)
 door.loaded('place',0.6)
-begin()
 await breath()
 const sowing = grass(scene,burn,light.uniforms,obstacles,trail,coarse), lawn = fixed ? whole(sowing) : await turnwise(sowing)
 const distance = horizon(scene,soil,(land,lie) => afar(land,lie,lawn,coarse))
@@ -123,7 +119,6 @@ const stones = pebbles(loose,obstacles)
 // Added last: it stops a driver, but grass and pebbles still belong under it.
 obstacles.push(plank.core,...buried.obstacles,...large)
 door.loaded('place',0.8)
-begin()
 // By now the second half of it is here as well.
 const {
   butterflies, pollen, fireflies, portraits, poking, looking, visiting, lids, spotting, controlling, panels, dandelions, alive, cable, driving, finishBody, weld,
@@ -199,7 +194,6 @@ const arrival = loadRobot().then(made => {
   wire = cable(him,head)
   weld(him,['Yaw_bearing'])
   weld(head,['Light','Aerial'])
-  begin()
   post.own.of(him,walk.limbs,head)
   puddles.wade(walk.feet)
   sea.wade(walk.feet)
@@ -287,9 +281,9 @@ function stir(dt) {
 let time = 0, last = performance.now()
 let driven = false, dark = null, hummed = false, shown = 0, drawn = null, coming = null, late = false, settled = false
 const lens = new THREE.Vector3(), ahead = new THREE.Vector3()
-const paint = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null, dim:eyes.drowsy})
+const paint = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
 // While things are still coming in, whatever is not there yet is left out. WebGL does that by itself.
-const draw = () => queue.over || !renderer.ahead ? paint() : void renderer.ahead(paint)
+const draw = () => queue.over ? paint() : void renderer.ahead(paint)
 // How long the shore has been waiting for its turn.
 let ebb = 0
 // As much of the coast as can still be made out through his eye.
@@ -303,7 +297,8 @@ function frame(now) {
   // Some phones ask for 120 pictures a second, and get hot in the hand making them.
   if (coarse && now-last < 11) return
   panel.begin(now)
-  show(think(now))
+  const dt = think(now)
+  apart(() => show(dt))
   panel.end()
 }
 /* All that happens in one of them, and how many seconds that was. */
@@ -371,7 +366,7 @@ function think(now) {
   // Where it is all seen from.
   const glanced = glance.update(dt)
   watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.motion.velocity, friend:driven ? null : mind.beside, frame:driven ? null : mind.frame, framing:door.update(dt), fire, close:mind.close, glance:glanced, visit})
-  distance.visible = sea.far = eyes.on && !eyes.drowsy
+  distance.visible = sea.far = eyes.on
   light.update(dt,time,focus,eyes.on ? eyes.facing : null,camera)
   if (light.night > .5 !== dark) { document.body.classList.toggle('night',dark = light.night > .5); nameToggle() }
   camera.updateMatrixWorld()
@@ -385,7 +380,7 @@ function think(now) {
     eyes.camera.zoom = 1+.07*fire.charge
     eyes.update(dt,time,{head, at:player, driven, feet:feet(), knees:walk.knees, pace:robot.pacing, going:robot.going, room:robot.room, down:mind.down, crane:mind.crane, shaking:wetness.shaking})
   }
-  nearing.look(eyes.on && !eyes.drowsy ? eyes.camera : null,dt)
+  nearing.look(eyes.on ? eyes.camera : null,dt)
   fit(eyes.on ? eyes.camera.position : null)
   // From here on it is known who looks, and from where.
   const grain = eyes.on ? eyes.grain(watcher) : watcher.grain*glanced*visit.zoom
@@ -452,13 +447,10 @@ laid.then(listen.open)
 laid.then(() => door.loaded('place'))
 const washed = async () => { await ready.shore(); lapping = true }
 async function open() {
-  begin()
-  const begun = ready.begun(focus,much => door.loaded('paint',.6*much)).catch(error => console.error(error))
   await Promise.all([arrival,laid,surveyed('all')])
   // On a slow connection nobody waits for the animals.
   late = !await Promise.race([fetched.then(() => true),new Promise(done => setTimeout(done,Math.max(0,12000-performance.now())))])
   if (!late) await populate()
-  await begun
   // The same life every time has to begin with everything there.
   if (!fixed) {
     // A few times round without a picture, and it is known what there is to be seen. And he has looked up by
@@ -467,11 +459,9 @@ async function open() {
     post.own.resting = true
     queue.rest()
   }
-  await ready.build(focus,queue.here,much => door.loaded('paint',renderer.ahead ? .9*much : .6+.3*much))
+  await ready.build(focus,queue.here,much => door.loaded('paint',.9*much))
   await washed()
-  // The first turn is the longest: it is also the first shadow of something that is not in the picture. With
-  // WebGPU none of them holds anything up, and nobody has to wait for it.
-  if (!renderer.ahead || fixed) await queue.first()
+  if (fixed) await queue.first()
   door.loaded('paint')
   deal(2)
   last = performance.now()
