@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { browser } from './browser.js'
+import { first } from './first.js'
 import { source } from './server.js'
 
 const folder = new URL('../public/sight/',import.meta.url), visits = 3
@@ -24,13 +25,6 @@ const shapes = {tall:{width:547, height:928}, wide:{width:1441, height:500}}
 const poses = [[0,.5,0,1,1],[0,.5,0,.45,1],[0,.5,0,.08,1],
   ...[1,-1].flatMap(side => [[.12,.46],[.36,.38],[.6,.27],[.7,.22]].map(([yaw,pitch]) => [side*yaw,pitch,0,1,1])),
   ...[1,-1].flatMap(side => [.08,.19,.26].map(roll => [0,.5,side*roll,1,1.3]))]
-// The first picture that is shown is kept, and then he stands still.
-const before = `addEventListener('DOMContentLoaded',() => new MutationObserver(() => {
-  if (document.body.classList.contains('loading') || !window.robot || window.first) return
-  robot.renderer.setAnimationLoop(null)
-  const {width,height} = robot.renderer.domElement, all = window.first = new OffscreenCanvas(width,height).getContext('2d')
-  all.drawImage(robot.renderer.domElement,0,0)
-}).observe(document.body,{attributes:true}))`
 
 // What is built on a machine without a graphics card has the pictures that came with it.
 if (process.env.CI) process.exit()
@@ -39,7 +33,7 @@ const asked = process.argv.slice(2), all = asked.includes('all')
 const telling = ['day','night','dawn3','dusk3']
 const site = await source()
 // Upright it is a phone, which has fewer flowers and another grass, and wide a computer.
-const pages = {tall:await browser({size:'phone',before}), wide:await browser({before})}
+const pages = {tall:await browser({size:'phone',before:first}), wide:await browser({before:first})}
 mkdirSync(folder,{recursive:true})
 const now = new Date(), season = Math.cos((now.getMonth()+now.getDate()/31+.35)/6*Math.PI)
 const sun = {rise:6.4+.9*season, set:18.2-1.2*season}

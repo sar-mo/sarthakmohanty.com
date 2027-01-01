@@ -30,14 +30,27 @@ export function looking(w, h, fine) {
   }
   const known = new Map(all.map(thing => [thing,kindOf(thing)])), target = new THREE.RenderTarget(W,H)
 
+  /* How he looks at himself in the water: as if he stood upside down on the other side of it. */
+  function upsideDown(act) {
+    const level = window.robot.post.own.shown.ownLevel.value, {matrixWorld, matrixWorldInverse} = camera, was = [matrixWorld.clone(),matrixWorldInverse.clone()]
+    const mirror = new THREE.Matrix4().makeTranslation(0,2*level,0).scale(new THREE.Vector3(1,-1,1))
+    camera.matrixWorldAutoUpdate = false
+    matrixWorldInverse.multiply(mirror)
+    matrixWorld.copy(matrixWorldInverse).invert()
+    act()
+    matrixWorld.copy(was[0])
+    matrixWorldInverse.copy(was[1])
+    camera.matrixWorldAutoUpdate = true
+  }
+
   /* A picture in which everything wears what `wear(kind, thing, number)` gives it. Its own colours go with it if that is `tinted`.
-     Of no kind at all is the grass, which is only in it if `lawn` says so. */
-  async function seen(wear, lawn = false) {
+     Of no kind at all is the grass, which is only in it if `lawn` says so. Or it is only him, in the water: `twin`. */
+  async function seen(wear, {lawn = false, twin = false} = {}) {
     const was = all.map(thing => [thing,thing.layers.mask,thing.material,thing.instanceColor]), {background, fog} = scene
     const rows = new Uint8Array(N*4), out = new Uint8Array(N*4)
     for (const [i,thing] of all.entries()) {
       const {material} = thing
-      if (!known.get(thing) && !(lawn && thing.geometry.attributes.stem)) { thing.layers.mask = 0; continue }
+      if (twin ? !own.has(thing) || !known.get(thing) : !known.get(thing) && !(lawn && thing.geometry.attributes.stem)) { thing.layers.mask = 0; continue }
       thing.material = Object.assign(wear(known.get(thing),thing,i),{positionNode:material.positionNode ?? null})
       if (!thing.material.tinted) thing.instanceColor = null
     }
@@ -45,7 +58,9 @@ export function looking(w, h, fine) {
     renderer.setClearColor(0,0)
     renderer.setRenderTarget(target)
     renderer.clear()
-    renderer.render(scene,camera)
+    const draw = () => renderer.render(scene,camera)
+    if (twin) upsideDown(draw)
+    else draw()
     await renderer.readRenderTargetPixelsAsync(target,0,0,W,H,rows)
     renderer.setRenderTarget(null)
     Object.assign(scene,{background,fog})
@@ -74,7 +89,7 @@ export function looking(w, h, fine) {
   return {
     W, H, N, seen, ground, water, path,
     // Up to three numbers from 0 to 255 for each spot, by what is there.
-    numbered:(...tell) => seen((...thing) => dress(vec3(...[0,1,2].map(i => tell[i]?.(...thing) ?? 0)).div(255))),
+    numbered:(tell, how) => seen((...thing) => dress(vec3(...[0,1,2].map(i => tell[i]?.(...thing) ?? 0)).div(255)),how),
     // The same things without any light on them.
     plain:({material:{color, map}, geometry}) => Object.assign(new THREE.MeshBasicNodeMaterial({color:color ?? 0xffffff, map:map ?? null, vertexColors:!!geometry.attributes.color, side:THREE.DoubleSide}),{tinted:true}),
     // For each blade of grass its tuft, which one of them it is, and how far up on it: nowhere is nought.
@@ -85,14 +100,14 @@ export function looking(w, h, fine) {
         if (kind) return dress(vec3(0))
         if (!all.has(material)) all.set(material,dress(blade))
         return all.get(material)
-      },true)
+      },{lawn:true})
     },
-    facing:() => seen(() => dress(normalFlat.mul(.5).add(.5))),
+    facing:how => seen(() => dress(normalFlat.mul(.5).add(.5)),how),
     // Which one it is, of many that are one thing to the graphics card.
     one:thing => thing.isInstancedMesh ? varying(float(instanceIndex.mod(255).add(1))).round() : 0,
-    async depth() {
+    async depth(how) {
       const {near, far} = camera, deep = clamp(positionView.z.negate().sub(near).div(far-near),0,1).mul(255)
-      const all = await seen(() => dress(vec3(floor(deep),floor(fract(deep).mul(255)),fract(deep.mul(255)).mul(255)).div(255)))
+      const all = await seen(() => dress(vec3(floor(deep),floor(fract(deep).mul(255)),fract(deep.mul(255)).mul(255)).div(255)),how)
       return i => (all[i*4]+all[i*4+1]/255+all[i*4+2]/65025)/255*(far-near)
     }
   }
