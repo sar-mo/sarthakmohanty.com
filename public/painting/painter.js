@@ -326,6 +326,8 @@ function outlined(code, rows, color = '#000') {
     draw(stroke,stroke.long*i/steps)
   }
   const sheet = draft(), pencil = begin(sheet,color)
+  // What it rubs away is on a sheet that nobody sees here.
+  for (const {brush, line} of pencil.strokes) if (brush) line.length = 0
   return {all:on.canvas, upTo(line) { pencil.to(line*last); return sheet.canvas }}
 }
 
