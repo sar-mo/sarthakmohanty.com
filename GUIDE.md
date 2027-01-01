@@ -18,7 +18,7 @@ Nothing keeps a list of who might care. Whatever is so at a place is asked for b
 
 - `gusts.at(p)` is the wind there, `burn.at(x,z)` how burnt the ground is, and `trail` where it has been trodden.
 - `robot.feet` are where his feet are, and each says how far `up` it is, whether it has `landed` just now, and how hard (`quick`).
-- `life.startle()` tells everybody near who has a mind. Something with a `startled()` on `life.all` hears it. A family shares one `mind`, or it would be told several times. A hello or a rainbow is no fright: that is `life.greet()`, and `noticed()`.
+- `life.startle()` tells everybody near who has a mind. Something with a `startled()` on `life.all` hears it. A family shares one `mind`, or it would be told several times. A hello or a rainbow is no fright: that is `life.greet()`, and `noticed()`. While he takes aim `life.aimed()` tells whoever is in the way, and `dodge()` is how each of them gets out of it before the shot.
 - `picture.sees(at)` is whether it is in the picture, whoever is looking.
 
 So a new plant that asks these needs nobody to know about it.

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { glowing as additive, premixed } from '../drawing/stencil.js'
 
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
+import { beam as past } from '../world/beam.js'
 import { beamNodes, scorchNodes, throughNodes } from '../nodes/laser.js'
 
 const chargeTime = .7
@@ -199,10 +200,14 @@ export function laser(scene, targets, {lamps:[light,flash], onFire, dust, reach,
       mesh.quaternion.setFromUnitVectors(outward,direction)
       mesh.userData.reached = distance < length
     }
-    // What goes up into the sky does nothing to the field beyond where it has left it.
-    let low = length
-    if (open) for (low = 0; low < length && origin.y+direction.y*low < ground(origin.x+direction.x*low,origin.z+direction.z*low)+4;) low += .5
-    onFire({origin,direction,length:low,hit:hit?.point ?? null, barred:barred ? end : null})
+    onFire({origin,direction,length:low(),hit:hit?.point ?? null, barred:barred ? end : null})
+  }
+
+  // What goes up into the sky does nothing to the field beyond where it has left it.
+  function low() {
+    let s = length
+    if (open) for (s = 0; s < length && origin.y+direction.y*s < ground(origin.x+direction.x*s,origin.z+direction.z*s)+4;) s += .5
+    return s
   }
 
   function explode(point) {
@@ -421,6 +426,9 @@ export function laser(scene, targets, {lamps:[light,flash], onFire, dust, reach,
     rising:yaw => rising(-Math.sin(yaw),-Math.cos(yaw)),
     /* How far along the current charge is, from 0 to 1. */
     get charge() { return elapsed/chargeTime },
+    /* For how many seconds he has been at it, and where it would go now. */
+    get winding() { return elapsed },
+    aim(eye) { sweep(eye); return past(origin,direction,low()) },
     get light() { return uniforms.width.value }
   }
 }

@@ -60,7 +60,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
   scene.add(mesh)
 
   const crew = Array.from({length:many},(_,i) => ({i, travel:0, x:nest.x, z:nest.z, turn:between(-3,3), s:0, way:1, lane:between(.025,.085), pace:between(.23,.31), beat:between(0,6),
-    load:0, feel:0, look:0, home:true, wait:between(0,3), lost:0, greet:0, shy:between(0,3), roam:between(-3,3), scout:i < scouts}))
+    load:0, feel:0, look:0, home:true, wait:between(0,3), lost:0, dash:0, greet:0, shy:between(0,3), roam:between(-3,3), scout:i < scouts}))
   // What they are after: petals and leaves that came down, or a beetle's shell.
   const bits = {
     petal:sheer(patterned(new THREE.CircleGeometry(.17,7).scale(.8,1.1,1).rotateX(-Math.PI/2),(x,y,z) => z > .05 ? '#f4c9a0' : '#e8857a')),
@@ -92,6 +92,18 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       if (ant.home || flat(ant,x,z) > reach) continue
       ant.lost = between(1.2,2.8)
       ant.roam = Math.atan2(ant.x-x,ant.z-z)+between(-.7,.7)
+    }
+    bother = 1
+  }
+  // All of them that are in the line of it, not only the few that are heard of.
+  function dodge(beam) {
+    for (const ant of crew) {
+      const [along,aside] = beam.past(ant)
+      if (ant.home || along < 0 || along > beam.length+.8 || Math.abs(aside) > 1.05) continue
+      const side = Math.sign(aside) || 1, x = -beam.way.z*side, z = beam.way.x*side
+      // Once it is on its way it keeps to that, unless he has swung round to the other side of it.
+      if (!(ant.lost > 0 && ant.dash > 0 && Math.sin(ant.roam)*x+Math.cos(ant.roam)*z > 0)) ant.roam = Math.atan2(x,z)+between(-.3,.3)
+      ant.lost = between(1.2,2.4); ant.dash = .25; ant.look = ant.greet = 0
     }
     bother = 1
   }
@@ -148,9 +160,10 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       const mate = team && known > 0 && ant.i < 6 && !hidden
       if (ant.lost > 0) {
         ant.lost -= dt
-        ant.roam += between(-7,7)*dt
+        ant.dash -= dt
+        ant.roam += between(-7,7)*dt*(ant.dash > 0 ? .3 : 1)
         tx = ant.x+Math.sin(ant.roam); tz = ant.z+Math.cos(ant.roam)
-        quick *= 1.9
+        quick = ant.dash > 0 ? 2.2 : quick*1.9
         if (ant.lost <= 0) ant.s = nearest(ant)
       } else if (mate) {
         // A place each round the edge, and all together.
@@ -185,7 +198,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
         } else if (ant.way > 0 && ant.s > 1.02) ant.way = -1
       }
       const dx = tx-ant.x, dz = tz-ant.z, off = wrap(Math.atan2(-dx,-dz)-ant.turn)
-      ant.turn += off*(1-Math.exp(-11*dt))
+      ant.turn += off*(1-Math.exp(-(ant.dash > 0 ? 30 : 11)*dt))
       const s = quick*dt*(1-.6*smoothstep(Math.abs(off),.6,2))
       ant.x -= Math.sin(ant.turn)*s
       ant.z -= Math.cos(ant.turn)*s
@@ -256,6 +269,7 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
     life.add({kind:'ant', mind:crew, at:one.at, size:.18, get doing() { return prize.phase },
       get shown() { return about(one.ant) },
       reply:() => wonder(one.ant),
+      dodge:(way, room, beam) => dodge(beam),
       startled(from, force, by) { if (force > .5) scatter(from.x,from.z,by === 'shot' ? 2.5 : .6+force*.4) }})
     return one
   })
@@ -329,6 +343,11 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
       get shown() { return root.visible },
       // Up a hand's breadth, once round, and down on the same flower.
       reply() { if (bug.state === 'fly' || bug.up < .8 || cold()) return 0; bug.state = 'hop'; bug.hop = 0; return 2 },
+      // No time to open up properly: off the flower and away, cold or not.
+      dodge(way) {
+        if (bug.state !== 'fly') { takeOff(bug); bug.open = bug.spread = .7 }
+        if (bug.state === 'fly') { bug.velocity.x = way.x*2.2; bug.velocity.z = way.z*2.2 }
+      },
       startled(from, force) { if (force > .35 && bug.state !== 'fly') bug.scared = force > .8 ? 2 : 1 }})
     return bug
   })
@@ -459,7 +478,14 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
     life.add({kind:'pillbug',at:bug.at,size:.22,
       get shown() { return root.visible },
       reply() { if (bug.shut > 0) return 0; bug.shut = 1.5; bug.vx = bug.vz = 0; return 2.6 },
-      get doing() { return bug.shut > 0 ? 'rolled up' : 'walking' },startled(from, force) { if (force > .3) shut(bug,from,force) }})
+      get doing() { return bug.shut > 0 ? 'rolled up' : 'walking' },
+      // Shut, and off like a marble.
+      dodge(way, room) {
+        bug.shut = between(2.5,4.5); bug.curl = Math.max(bug.curl,.5)
+        const hard = 1.2+1.6*room
+        if (bug.vx*way.x+bug.vz*way.z < hard) { bug.vx = way.x*hard; bug.vz = way.z*hard }
+      },
+      startled(from, force) { if (force > .3) shut(bug,from,force) }})
     return bug
   })
   function shut(bug, from, force) {

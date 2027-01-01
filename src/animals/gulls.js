@@ -67,6 +67,13 @@ export function gulls(world, beach) {
         else if (by === 'shot' || me.fear > .75) flush(from)
         else heed(from)
       },
+      // Up, and to that side, whichever way it was facing.
+      dodge(way) {
+        if (!me.here || me.veering > 0) return
+        me.fear = Math.min(2,me.fear+.8)
+        me.veering = 1
+        start(escape(null,way))
+      },
       /* A crab has it by the bill. */
       pinched(crab) { if (!me.flying) start(smart(crab)) },
       /* Somebody wants this perch. */
@@ -136,13 +143,13 @@ export function gulls(world, beach) {
       aloftness = 1
     }
     /* From its feet to the wing: down, up, and into the wind if it can. */
-    function* rise(from) {
-      const wet = me.spot?.kind === 'water', out = from ? into+clamp(turned(Math.atan2(at.x-from.x,at.z-from.z)-into),-1.9,1.9)*.75 : into
+    function* rise(from, way) {
+      const wet = me.spot?.kind === 'water', out = way ? Math.atan2(way.x,way.z) : from ? into+clamp(turned(Math.atan2(at.x-from.x,at.z-from.z)-into),-1.9,1.9)*.75 : into
       me.doing = 'rise'
-      if (!from) { look(heads.tall); face = out; yield* wait(between(.4,.8)) }
+      if (!from && !way) { look(heads.tall); face = out; yield* wait(between(.4,.8)) }
       look(heads.fly)
       Object.assign(want,{crouch:.55,fold:.25,quick:20,lift:.9})
-      yield* wait(from ? .1 : .2)
+      if (!me.flying) yield* wait(way ? .03 : from ? .1 : .2)
       if (me.spot?.perch) life.leave(me.spot.perch,me)
       me.spot = null
       me.flying = true
@@ -150,15 +157,17 @@ export function gulls(world, beach) {
       figure.wet = false
       if (wet) splash(6)
       life.startle(at,2.6,me,.35)
-      speed = 1.3; vy = 1.7; roll = 0
+      const before = aloftness
+      speed = way ? 2.6 : 1.3; vy = way ? 2.3 : 1.7; roll = 0
       for (let t = 0; t < 1; t += dt) {
         yaw += clamp(turned(out-yaw),-2.6*dt,2.6*dt)
         speed += 2.6*dt; vy += (1.35-vy)*ease(3,dt)
-        vx = Math.sin(yaw)*speed; vz = Math.cos(yaw)*speed
+        // In a hurry it is blown sideways first, and turns to face that way in the air.
+        vx = Math.sin(way ? out : yaw)*speed; vz = Math.cos(way ? out : yaw)*speed
         at.x += vx*dt; at.y += vy*dt; at.z += vz*dt
         pitch += (-.42*(1-t)-pitch)*ease(9,dt)
         flap = 1.15
-        aloftness = smoothstep(t,.05,.6)
+        aloftness = Math.max(before,smoothstep(t,.05,way ? .3 : .6))
         Object.assign(want,{fold:0,lift:.15,bend:-.12,sweep:.05,lean:0,quick:16,crouch:0})
         yield
       }
@@ -302,8 +311,9 @@ export function gulls(world, beach) {
       me.calm *= .5
       start(escape({x:from.x,z:from.z}))
     }
-    function* escape(from) {
-      yield* rise(from)
+    function* escape(from, way) {
+      yield* rise(from,way)
+      me.veering = 0
       shy = false
       yield* soar(between(.5,1))
       if (me.fear < 1.2 && Math.random() > .3/bold && (yield* land(spots.sand(5) ?? spots.water()))) return

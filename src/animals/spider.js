@@ -802,7 +802,9 @@ export function spider(world) {
   }
 
   life.add({kind:'spider', at:she.root.position, size:.2, get shown() { return she.root.visible },
-    get doing() { return state }, startled(from, force, by) {
+    get doing() { return state },
+    // Behind the post, and not down on a thread: that would be right in front of it.
+    dodge() { threat = 1; flee() }, startled(from, force, by) {
     const dx = from.x-middle.x, dz = from.z-middle.z, d = Math.hypot(dx,dz)
     if (by === 'shot' && d < 1.3) tear(inWorld(heart[0]+clamp(dx*U.x+dz*U.z,-.35,.35),heart[1]+.05,other),d < .7 ? 1.3 : .7)
     else if (force > .2) quiver = Math.min(1,quiver+force*.3)

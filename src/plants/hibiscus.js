@@ -395,7 +395,7 @@ export function hibiscus(world) {
   }
 
   /* ---- A shot nearby ---- */
-  life.add({kind:'bush',at,size:radius,startled(from, force, by) {
+  life.add({kind:'bush',rooted:true,at,size:radius,startled(from, force, by) {
     if (by !== 'shot') { if (force > .6) tremble(from,.25*force); return }
     const near = Math.hypot(at.x-from.x,at.z-from.z)
     tremble(from,clamp(2.4-near*.3,0,1.6))

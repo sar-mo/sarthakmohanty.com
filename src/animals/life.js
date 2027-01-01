@@ -3,7 +3,7 @@
  * anything sudden is told to whoever is close enough to notice.
  *
  * A living thing: {kind, at:{x,y,z}, size, startled?(from, force, by),
- * noticed?(from), shown?, free?, bears?(pace), visited?(near), reply?(), mind?}. reply() is asked by the robot when it wants to
+ * dodge?(way, room, beam), noticed?(from), shown?, free?, bears?(pace), visited?(near), reply?(), mind?}. reply() is asked by the robot when it wants to
  * play: the animal does its own thing back, and says how long that takes, or 0 if
  * it would rather not. `free` is whether it is worth walking over to: able to
  * answer, and not in the middle of something. Only the animal knows, so nobody else
@@ -14,6 +14,8 @@
  * is only pottering about potters on where it is, and has a look at who is coming.
  * `shown` is false while there is nothing of it to be seen: down a hole, or still out at sea.
  * noticed() is told when there is something to look up at, and nothing to fear.
+ * dodge() is told while he takes aim at it, and again for as long as it is in the way: `way` is
+ * off to the nearer side, `room` how far it still has to go. Who has none is startled from there.
  * Several may be of one `mind`, like a family of ducks, and are told things as one.
  */
 export function living(weather) {
@@ -74,6 +76,20 @@ export function living(weather) {
     startle(at, reach, by, force = 1) { tell(by,from(at,reach,force)) },
     /* Something worth a look: he says hello, or there is a rainbow. */
     greet(at, reach) { tell(null,from(at,reach,1),'noticed') },
+    /* He is taking aim along there, for so many seconds now. Everyone sees the glow, the nearest
+       first, and nobody waits for what comes after it. */
+    aimed(beam, since) {
+      for (const thing of all) {
+        if (!(thing.dodge || thing.startled) || thing.rooted || thing.shown === false) continue
+        const [along,aside] = beam.past(thing.at), high = beam.from.y+beam.way.y*along-thing.at.y
+        const room = 1+thing.size*.5-Math.abs(aside)
+        if (room < 0 || along < 0 || along > beam.length+.8 || high > 3.2 || high < -1.2 || since < .05+along*.004) continue
+        const side = Math.sign(aside) || 1, flat = Math.hypot(beam.way.x,beam.way.z) || 1
+        const way = {x:-beam.way.z*side/flat, z:beam.way.x*side/flat}
+        if (thing.dodge) thing.dodge(way,room,beam)
+        else thing.startled({x:thing.at.x-way.x*.5,y:thing.at.y,z:thing.at.z-way.z*.5},.9,'aim')
+      }
+    },
     /* A shot is as sudden all the way along as where it starts. */
     shot(beam) {
       tell('shot',at => {

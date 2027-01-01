@@ -103,7 +103,7 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
     for (let i = 0; i < 3; i++) perches[i].copy(local[i]).applyMatrix4(supports[i].matrixWorld)
   }
   place()
-  life.add({kind:'scarecrow', at:him.position, size:1, startled(from, force, by) {
+  life.add({kind:'scarecrow', rooted:true, at:him.position, size:1, startled(from, force, by) {
     // Nothing frightens him, but a shot going by sets him swinging.
     if (by === 'shot') spin += force*(from.x > him.position.x ? -1.3 : 1.3)
   }})

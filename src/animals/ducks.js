@@ -346,7 +346,7 @@ export function ducks(world) {
 
   function move(b, dt) {
     const nerve = weir(b,dt)
-    const {at,kind,young} = b, wet = b.afloat > .5, turnRate = (young ? 6 : 3.2)*(wet ? .75 : 1)*(b.rush ? 1.6 : 1)
+    const {at,kind,young} = b, wet = b.afloat > .5, turnRate = (young ? 6 : 3.2)*(wet ? .75 : 1)*(b.dash > 0 ? 4 : b.rush ? 1.6 : 1)
     const dx = way.x-at.x, dz = way.z-at.z, dist = Math.hypot(dx,dz)
     let v = 0, err = b.face === null ? 0 : wrap(b.face-b.yaw)
     if (b.speed && dist > .02) {
@@ -356,9 +356,9 @@ export function ducks(world) {
     // Hard work against the stream where it is narrow, easy going down it.
     const hurry = wet ? clamp(.75/breadth(at.x),.2,1) : 0
     v *= 1-.3*hurry*Math.sin(b.yaw)
-    b.spin += (clamp(err*7,-turnRate,turnRate)-b.spin)*ease(young ? 16 : 10,dt)
+    b.spin += (clamp(err*7,-turnRate,turnRate)-b.spin)*ease(b.dash > 0 ? 30 : young ? 16 : 10,dt)
     b.yaw = wrap(b.yaw+b.spin*dt)
-    b.v += (v-b.v)*ease(wet ? 2.4 : 8,dt)
+    b.v += (v-b.v)*ease(b.dash > 0 ? 14 : wet ? 2.4 : 8,dt)
     b.paddle += dt*(wet ? 3+Math.min(24,b.v*(young ? 22 : 13))+Math.abs(b.spin)*2 : 0)
     const go = b.v*(wet ? 1+.13/(1+2*b.v)*Math.sin(b.paddle*2) : 1)*dt, sin = Math.sin(b.yaw), cos = Math.cos(b.yaw)
     at.x += sin*go; at.z += cos*go
@@ -806,6 +806,7 @@ export function ducks(world) {
   }
   function scatter(from) {
     for (const b of brood) {
+      b.dash = 0
       if (b.mode === 'ride') jump(b,.6)
       const a = Math.atan2(b.at.x-from.x,b.at.z-from.z)+between(-1.1,1.1), l = between(.7,1.7)
       b.mode = b.cling > .9 ? 'cling' : 'scatter'; b.wait = between(.9,1.9); b.on = null
@@ -823,6 +824,21 @@ export function ducks(world) {
     if (by === 'shot') tame = Math.max(0,tame-.2*Math.min(1,force))
     if (force > .4) flee()
     else if (force > .12 && mother.mood === 'calm') { mood('alarm'); mother.alarmFor = between(.8,1.6) }
+  }
+  // Out of the way first, each by itself, on the shortest way there. What to make of it comes after.
+  function dodge(b, way, room) {
+    if (b.mode === 'ride') return
+    if (!(b.dash > 0)) { jump(b,b.young ? .75 : .5); b.hush = 0; b.on = null; act(b,'idle',9) }
+    b.dash = .3
+    go(b,b.at.x+way.x*(room+.3),b.at.z+way.z*(room+.3),Math.max(2.2,room*3))
+    b.rush = 1
+    if (b === mother && mother.mood === 'calm') { mood('alarm'); mother.alarmFor = between(1,1.8) }
+  }
+  function dashing(b, dt) {
+    if (!(b.dash > 0)) return false
+    if ((b.dash -= dt) > 0) return true
+    b.rush = 0; stop(b)
+    return false
   }
   // One flaps, and then they all have to.
   const game = () => mother.mood === 'calm' && !mother.brooding && mother.act !== 'sleep' && !mother.away
@@ -1231,7 +1247,7 @@ export function ducks(world) {
     b.at.set(home.x+(b.young ? between(-.6,.6) : 0),0,home.z+(b.young ? between(-.5,.5) : 0))
     b.at.y = support(b,b.at.x,b.at.z,b.kind.tall)
     for (const leg of b.legs) leg.at.set(b.at.x,ground(b,b.at.x,b.at.z),b.at.z)
-    b.life = life.add({mind:family,kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,noticed,bears,visited,reply,
+    b.life = life.add({mind:family,kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,noticed,bears,visited,reply,dodge:(way, room) => dodge(b,way,room),
       get game() { return game() && (!b.young || b.mode === 'near') },
       get free() { return this.game && !this.asleep && (b.young || !['roam','past','rest','sleep'].includes(mother.doing)) },
       get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }})
@@ -1274,10 +1290,10 @@ export function ducks(world) {
         sense()
       }
       if (troop.on) parade(dt)
-      lead(dt)
+      if (!dashing(mother,dt)) lead(dt)
       if (mother.act === 'peck' && mother.morsel) { life.startle(mother.morsel.at,.3,mother.life,.8); mother.morsel = null }
       lay()
-      for (const b of brood) mind(b,dt)
+      for (const b of brood) if (!dashing(b,dt)) mind(b,dt)
       for (const b of family) {
         // Ashore, the water has to go somewhere.
         if (b.drop > 0 && b.afloat < .5 && (b.drop -= dt) <= 0 && b.act === 'idle' && !b.rush) { act(b,'shake',.85); spray(b,b.young ? 3 : 8,.8,.9); b.hush = b.young ? .85 : 0 }

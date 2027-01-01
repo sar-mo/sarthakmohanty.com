@@ -191,6 +191,14 @@ export function rabbits(world) {
         else if (force > .12) b.noticed(from)
         else b.turn = aside(b,from)
       },
+      // One long leap to the side, and flat on the ground until it has gone by.
+      dodge(way, room) {
+        if (b.hidden || b.air || b.next === 'aside' && b.goal || ['dive','peek','under'].includes(b.doing)) return
+        b.panic = true; b.alarm = 0; b.crop = null; b.leap = false
+        const far = Math.max(room+.2,.9)
+        go(b,{x:b.at.x+way.x*far,z:b.at.z+way.z*far},'aside')
+        b.left = 0
+      },
       noticed(from) {
         if (b.hidden || b.panic) return
         b.turn = aside(b,from)
@@ -310,6 +318,7 @@ export function rabbits(world) {
       case 'watch':
         b.heading = Math.atan2(outside.x-b.at.x,outside.z-b.at.z)
         return wait(b,'listen','stand',1.6)
+      case 'aside': return wait(b,'thump','flat',.75)
       case 'answer':
         b.heading = Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)
         return wait(b,'listen','sit',2.4)

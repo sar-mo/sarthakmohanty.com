@@ -392,6 +392,8 @@ function think(now) {
   // The hum of it winding up lifts every head for a moment before the shot.
   if (fire.charge > .3 && !hummed && !fire.locked) { hummed = true; life.startle(player,9,'hum',.42) }
   else if (fire.charge < .1) hummed = false
+  // And whoever is where it will go does not wait to see what comes of it.
+  if (fire.winding && !fire.locked) life.aimed(fire.aim(eyes.on ? eyes.camera : null),fire.winding)
   blaze.lend(fire.flash,player)
   controls.thumb.charge(fire.charge,fire.locked)
   burn.uniforms.blastLight.value = fire.light

@@ -107,6 +107,12 @@ export function crabs(world, beach) {
         if (me.fear < .55) return
         if (!me.out) { if (sunk < .8) start(under(between(4,10))) } else if (!scared()) start(flee())
       },
+      // Down its hole if that is right there, or else along the sand as fast as it goes.
+      dodge(way, room) {
+        me.fear = Math.min(2,Math.max(me.fear,.9))
+        if (!me.out) { if (sunk < .8 && me.doing !== 'under') start(under(between(4,10))) }
+        else if (me.doing !== 'dodge') start(dodge(at.x+way.x*(room+.25),at.z+way.z*(room+.25)))
+      },
       meet(match, side) { start(duel(match,side)); me.foe = side ? match.a : match.b },
       /* Somebody is on the doorstep. */
       roused() { if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) } },
@@ -127,7 +133,7 @@ export function crabs(world, beach) {
       },
       update
     }
-    const scared = () => me.doing === 'flee' || me.doing === 'defend'
+    const scared = () => me.doing === 'flee' || me.doing === 'dodge' || me.doing === 'defend'
     let yaw = between(0,6), vx = 0, vz = 0, dt = 0, clock = between(0,50), think = 0
     let goal = null, face = null, chaser = null, last = '', shown = false
     // How far down its hole it is and is going, which side first, and how it is held.
@@ -186,6 +192,15 @@ export function crabs(world, beach) {
       lead = Math.sin(Math.atan2(vx,vz)-yaw) > 0 ? 1 : -1
       depth = 1; rate = 3.4; eyes = 0
       while (sunk < .97) yield
+    }
+    function* dodge(x, z) {
+      me.doing = 'dodge'
+      both(holds.tuck)
+      if (away(at,home.x,home.z) < .35) { yield* down(); return start(under(between(5,12))) }
+      yield* to(x,z,3.2,.06,.7)
+      crouch = 1
+      yield* wait(.9)
+      start(flee())
     }
     function* flee() {
       me.doing = 'flee'
