@@ -543,7 +543,8 @@ async function open() {
     // then, as he has in the picture that is there until now, so that one can turn into the other.
     deal(4)
     for (let i = 0; i < 6; i++) think(last+40)
-    post.own.resting = true
+    // His likeness in the puddle may come later where a painting lies over it until then. Any other picture would lose it for a moment.
+    post.own.resting = !!sight.ask
     queue.rest()
   }
   await ready.build(focus,queue.here,much => door.loaded('paint',.9*much))
