@@ -254,7 +254,7 @@ async function populate() {
   // Whoever is here before them sees them come out of the ground, once all of it is ready.
   if (late) coming = arriving(scene,queue)
   const made = await wildlife({
-    loaded:much => door.loaded('animals',much), scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock, rocks,
+    loaded:much => door.loaded('animals',much), scene, camera, coarse, life, light, sky:light.uniforms, burn, trail, puddles, sea, sparks, oak, plank, flowers, stones, blaze, buried, flock,
     wind:gusts, detail:() => keepUp.level, say:listen, view, obstacles,
     robot:{at:player, get feet() { return feet() }, get head() { return head }, get pace() { return robot.pacing }, get driven() { return driven }, get asleep() { return mind?.asleep ?? 0 }, get mind() { return mind }}
   })

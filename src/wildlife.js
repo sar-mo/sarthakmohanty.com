@@ -14,7 +14,6 @@ import { rabbits } from './animals/rabbits.js'
 import { spider } from './animals/spider.js'
 import { crawlers } from './animals/crawlers.js'
 import { dragonflies } from './animals/dragonfly.js'
-import { snails } from './animals/snails.js'
 import { hoppers } from './animals/hoppers.js'
 import { passing } from './animals/passing.js'
 import { motes } from './world/motes.js'
@@ -38,7 +37,6 @@ const makers = {
   rabbits:{make:rabbits, uses:['garden']},
   spider:{make:spider},
   crawlers:{make:crawlers},
-  snails:{make:snails, uses:['garden']},
   dragonflies:{make:dragonflies, uses:['banks']},
   // For whoever looks out of his eyes, and nobody else.
   hoppers:{make:hoppers},

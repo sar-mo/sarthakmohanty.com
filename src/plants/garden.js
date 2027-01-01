@@ -380,7 +380,7 @@ export function garden(world) {
   }
 
   return {
-    crops, scarecrow, perches, seedheads,
+    crops, scarecrow, perches,
     update(dt, time) {
       if (among !== nearing.on) {
         among = nearing.on

@@ -893,7 +893,7 @@ export function ducks(world) {
       if (guest.kind === 'rabbit' && land() && !mother.brooding) plan(doIt('alarm',1.2,2.2),doIt('idle',1),goTo(open()))
       return
     }
-    const morsel = life.near(mother.at,1.1,['worm','snail','ant'])
+    const morsel = life.near(mother.at,1.1,['worm','ant'])
     if (morsel && mother.hunger > .3 && !mother.brooding && !mother.away && bank(morsel.at.x,morsel.at.z) < 1.2) {
       foeIn = clock+between(20,40)
       const a = toward(mother,morsel.at.x,morsel.at.z)

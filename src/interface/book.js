@@ -21,7 +21,6 @@ export const pages = {
   duckling:['Duckling','M10 29l5 0 6-3 1-4-2-5 3-6 7-1 5 4 5 2-5 3-3 4 2 6-3 6-5 3 0 3 3 1-6 0 0-4-5 0 0 3 3 1-6 0 0-4-4-4z'],
   gull:['Gull','M2 17l10-5 8 3 5 8 5-10 9-5 7 2-8 4-5 10-4 6 7 3-6 1-6 3-8-1-8 4 3-6-2-7-6-7z'],
   crab:['Crab','M15 24l-6-3-3-7 3-6 2 5 3-3 1 6-2 3 5 3 4-1-1-5 3 0 1 5 1-5 3 0-1 5 4 1 5-3-2-3 1-6 3 3 2-5 3 6-3 7-6 3 1 4 6 3 0 5-3-3-5-1 2 6-5-4-5 2-7 0-5-2-5 4 2-6-5 1-3 3 0-5 6-3z'],
-  snail:['Snail','M4 38l5-4 4-3-2-8 5-8 8-3 8 3 4 7 0 6 3-4-1-8-3-5 2-1 3 5 2-6 2 1-1 7 2 6-3 9-6 6z'],
   ladybird:['Ladybug','M20 12l-5-6 1-1 6 5 4 0 6-5 1 1-5 6 3 4 5 1 4-3 1 1-5 5 1 5 6 1 0 2-6 0-2 6 4 5-1 1-5-4-5 4-4 1-4-1-5-4-5 4-1-1 4-5-2-6-6 0 0-2 6-1 1-5-5-5 1-1 4 3 5-1z'],
   ant:['Ant','M20 9l-6-5 1-1 8 6 2 0 8-6 1 1-6 5 1 5-3 3 9-5 5 5-2 0-4-3-7 5 10 2 4 7-2 0-3-5-9-2 4 4 1 8-3 7-3 3-3 0-3-3-3-7 1-8 4-4-9 2-3 5-2 0 4-7 10-2-7-5-4 3-2 0 5-5 9 5-3-3z'],
   pillbug:['Pill bug','M5 34l0-7 4-7 7-5 8-2 9 2 7 5 3 7 1 6 3 3-1 1-5-2-2 4-1 0-1-4-4 0-1 4-1 0-1-4-4 0-1 4-1 0-1-4-4 0-1 4-1 0-1-4-4 0-2 4-1 0 0-4z'],
@@ -32,12 +31,12 @@ export const pages = {
   chick:['Chick','M24 6l7 6 5 11 0 9-5 7-7 3-7-3-5-7 0-9 5-11z']
 }
 
-// Two to a page, by where they live. The smallest have one for the three of them.
-const leaves = [['butterfly','bee'],['ladybird','ant','pillbug'],['bird','chick'],['rabbit','spider'],['snail','worm'],['duck','duckling'],['dragonfly','firefly'],['gull','crab']]
+// Two to a page, by where they live.
+const leaves = [['butterfly','bee'],['ladybird','ant'],['bird','chick'],['rabbit','spider'],['pillbug','worm'],['duck','duckling'],['dragonfly','firefly'],['gull','crab']]
 const count = leaves.length+2, pageOf = kind => leaves.findIndex(kinds => kinds.includes(kind))+2
 const homes = {
   rabbit:[21,2.8], bird:[10.2,-3.2], chick:[5.4,1], bee:[-14.4,5], butterfly:[-6.5,0], dragonfly:[4.6,run(4.6)], duck:[pond.x-1.2,pond.z], duckling:[pond.x+1.8,pond.z+.6], gull:[-24.5,0], crab:[-18.6,5.5],
-  snail:[12,12.4], ladybird:[-8,-8], ant:[path(3),3], pillbug:[path(-1.5)+1.4,-1.8], worm:[path(10.9)+1.6,10.9], firefly:[4,-9.5], spider:[(webSpan[0].x+webSpan[1].x)/2,webSpan[0].z]
+  ladybird:[-8,-8], ant:[path(3),3], pillbug:[path(-1.5)+1.4,-1.8], worm:[path(10.9)+1.6,10.9], firefly:[4,-9.5], spider:[(webSpan[0].x+webSpan[1].x)/2,webSpan[0].z]
 }
 // Pixels in a print to one of the photograph, so that they are even at any size.
 const coarse = 3
@@ -80,11 +79,11 @@ export function book({calm}) {
       <path class="hatch" clip-path="url(#in-${kind})" d="${Array.from({length:19},(_,i) => `M${i*5-34+i%3*.4} 50l${32+i%2} -${52-i%4}`).join('')}"/>
       <path d="${line}"/><path d="${line}" transform="rotate(1.3 24 24) translate(.3 -.2)" opacity=".5"/></g><path class="corners" d="M.7 5V.7H6M58 .7h5.3V5M63.3 43v4.3H58M6 47.3H.7V43"/></svg>`
   }
-  function slot(kind, i, of, lean) {
-    const made = make('div','slot'), size = of > 2 ? .45 : single ? .72 : .66, right = (i+lean)%2
+  function slot(kind, i, lean) {
+    const made = make('div','slot'), size = single ? .72 : .66, right = (i+lean)%2
     const edge = single ? [.12,.05] : lean ? [.11,.08] : [.08,.11]
     made.dataset.kind = kind
-    made.style.cssText = `width:${size*100}%;${right ? `right:${edge[1]*100}` : `left:${edge[0]*100}`}%;top:${(of > 2 ? [.045,.35,.655] : [.05,.525])[i]*100}%;--turn:${[-1.7,1.3,-1.1,2,-.8][(pageOf(kind)*2+i)%5]}deg`
+    made.style.cssText = `width:${size*100}%;${right ? `right:${edge[1]*100}` : `left:${edge[0]*100}`}%;top:${[.05,.525][i]*100}%;--turn:${[-1.7,1.3,-1.1,2,-.8][(pageOf(kind)*2+i)%5]}deg`
     const name = make('span','name',written(pages[kind][0]))
     if (found[kind]) made.append(print(kind))
     else {
@@ -128,7 +127,7 @@ export function book({calm}) {
     made.setAttribute('role','group')
     if (n < 0 || n >= count) { made.append(paper(wide,tall,1,40)); return made }
     made.setAttribute('aria-label',n < 2 ? 'Map of the meadow' : `Page ${n+1} of ${count}`)
-    made.append(painting(n),...(n < 2 ? marks(n+1) : leaves[n-2].map((kind,i,{length}) => slot(kind,i,length,n%2))))
+    made.append(painting(n),...(n < 2 ? marks(n+1) : leaves[n-2].map((kind,i) => slot(kind,i,n%2))))
     return made
   }
 

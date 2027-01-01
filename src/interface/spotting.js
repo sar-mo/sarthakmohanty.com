@@ -58,7 +58,7 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
     for (const {animal} of close.sort((a,b) => a.far-b.far).slice(0,8)) {
       const shape = outline(animal,x,y)
       if (!shape) continue
-      // A fingertip is a good deal wider than a snail, and whatever flies has moved on by the
+      // A fingertip is a good deal wider than a ladybird, and whatever flies has moved on by the
       // time it lands. The smaller it is, the more room there is around it.
       const large = Math.max(shape.right-shape.left,shape.bottom-shape.top), room = his ? 5 : Math.max(9,25-large*.4)+(finger ? 9 : 0)+(restless.includes(animal.kind) ? 9 : 0)
       if (large > 2 && shape.near < room) found.push({animal,shape})
