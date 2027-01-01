@@ -241,10 +241,10 @@ export function ducks(world) {
 
   const bird = young => Object.assign(makeBird(zoo,young),{
     young, yaw:between(-3,3), spin:0, v:0, tx:0, tz:0, speed:0, face:null, act:'idle', t:0, left:1, glance:0, glanceIn:0, side:1, itch:itches[0], itchIn:0,
-    seed:Math.random()*9, afloat:0, drop:0, odo:0, paddle:Math.random()*6, tilt:0, on:null, slope:0, lean:0, mode:'near', wait:0, rush:0, gust:0, coming:0
+    seed:Math.random()*9, afloat:0, drop:0, odo:0, paddle:Math.random()*6, tilt:0, on:null, slope:0, lean:0, mode:'near', wait:0, rush:0, gust:0, best:Infinity, stuck:0, turn:0
   })
   const mother = bird(false)
-  Object.assign(mother,{hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,lured:-99,pause:0,passed:-99,drunk:-999,drifted:-65,waitIn:0})
+  Object.assign(mother,{hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,lured:-99,pause:0,passed:-99,drunk:-999,drifted:-65,waitIn:0,before:new THREE.Vector3()})
   const brood = natures.map((nature,i) => Object.assign(bird(true),nature,{i,s:0,space:.27,hush:0,tired:Math.random()*.5,rides:between(120,400)}))
   const late = brood.at(-1), family = [mother,...brood]
 
@@ -254,6 +254,12 @@ export function ducks(world) {
   }
   const go = (b, x, z, speed) => { b.tx = x; b.tz = z; b.speed = speed; b.face = null }
   const stop = (b, face = null) => { b.speed = 0; b.face = face }
+  // For how long it has got no nearer to where it is going. Whoever only has far to go is not stuck.
+  function stuck(b, left, dt) {
+    if (left < b.best-.1) { b.best = left; b.stuck = 0 } else b.stuck += dt
+    return b.stuck
+  }
+  const afresh = b => { b.best = Infinity; b.stuck = b.turn = 0 }
   const toward = (b, x, z) => Math.atan2(x-b.at.x,z-b.at.z)
   // Broadside to whoever is watching, whichever way is the shorter turn.
   const sideOn = () => { const a = Math.atan2(view.x,view.z); return wrap(a+(Math.sin(mother.yaw-a) > 0 ? 1.35 : -1.35)) }
@@ -280,17 +286,19 @@ export function ducks(world) {
     const d = Math.hypot(dx,dz) || .001
     if (d < reach) { b.at.x += dx/d*(reach-d); b.at.z += dz/d*(reach-d); }
   }
-  // Which way to head so as not to swim into what lies ahead.
+  // Which way to head so as not to swim into what lies ahead. With a `turn` it keeps to that side
+  // until it is past all of it. Otherwise it could go to and fro between two stones for ever.
   function clear(b, way, far) {
     let turn = 0
     const look = solid => {
       if (solid.slab && solid.slab === b.on) return
       const dx = solid.x-b.at.x, dz = solid.z-b.at.z, d = Math.hypot(dx,dz)
       if (d > solid.r+.55 || d > far+solid.r*.5) return
-      const off = wrap(Math.atan2(dx,dz)-way), wide = Math.asin(Math.min(1,(solid.r+b.kind.wide*1.15)/Math.max(d,.01)))
-      if (Math.abs(off) < wide) { const t = (off > 0 ? -1 : 1)*(wide-Math.abs(off)); if (Math.abs(t) > Math.abs(turn)) turn = t }
+      const off = wrap(Math.atan2(dx,dz)-way-(b.turn && turn)), wide = Math.asin(Math.min(1,(solid.r+b.kind.wide*1.15)/Math.max(d,.01)))
+      if (b.turn) { if (Math.abs(off) < wide-.001) turn += off+b.turn*wide }
+      else if (Math.abs(off) < wide) { const t = (off > 0 ? -1 : 1)*(wide-Math.abs(off)); if (Math.abs(t) > Math.abs(turn)) turn = t }
     }
-    round.forEach(look); legs.forEach(look)
+    for (let n = b.turn ? 4 : 1; n > 0; n--) { round.forEach(look); legs.forEach(look) }
     return way+turn
   }
   const ground = (b, x, z) => b.on && Math.hypot(x-b.on.x,z-b.on.z) < b.on.r+.07 ? b.on.top : height(x,z)
@@ -338,9 +346,10 @@ export function ducks(world) {
     }
     b.round ||= past > -1.25
     if (!b.round) return 1
-    const dry = !wet && at.z < run(at.x) && bank(at.x,at.z) > .1
-    way.x = sill+(dry || past > -.3 && !wet ? .85 : -.85); way.z = bankside(way.x)
-    if (dry && past > .35) { b.round = false; b.over = true }
+    // Out of the water first, then along the bank: straight across it would be in again at once.
+    const ashore = !wet && at.z < run(at.x)
+    way.x = ashore ? Math.min(at.x+.4,sill+.85) : sill-.85; way.z = bankside(way.x)
+    if (ashore && past > .35) { b.round = false; b.over = true }
     return 1.25
   }
 
@@ -350,7 +359,7 @@ export function ducks(world) {
     const dx = way.x-at.x, dz = way.z-at.z, dist = Math.hypot(dx,dz)
     let v = 0, err = b.face === null ? 0 : wrap(b.face-b.yaw)
     if (b.speed && dist > .02) {
-      err = wrap((b.coming > 18 ? Math.atan2(dx,dz) : clear(b,Math.atan2(dx,dz),dist))-b.yaw)
+      err = wrap(clear(b,Math.atan2(dx,dz),dist)-b.yaw)
       v = nerve*b.speed*Math.min(1,dist/(young ? .16 : .3)+.08)*Math.max(wet ? .12 : 0,Math.cos(err))**1.4
     }
     // Hard work against the stream where it is narrow, easy going down it.
@@ -366,8 +375,7 @@ export function ducks(world) {
     const gust = wind.at(at)
     b.gust = gust
     if (gust > .1 && wet) { at.x += wind.direction.x*gust*.12*dt; at.z += wind.direction.z*gust*.12*dt }
-    // One that has been stuck behind a stone for long enough goes over it.
-    if (!(b.coming > 18)) for (const solid of round) around(b,solid)
+    for (const solid of round) around(b,solid)
     for (const leg of legs) around(b,leg)
 
     // The ground, or the water, a little ahead and behind sets how the body lies.
@@ -559,8 +567,8 @@ export function ducks(world) {
   function route(b, x, z, side = 0) {
     const {at} = b, dir = Math.sign(x-at.x) || 1, ahead = thing => (thing.x-at.x)*dir
     const gate = (dir > 0 ? gates : gates.toReversed()).find(gate => ahead(gate) > .1 && ahead(gate) < 1.6 && (x-gate.x)*dir > .25)
-    if (gate) { aim.x = gate.x; aim.z = gate.z }
-    else if (Math.abs(x-at.x) < .9) { aim.x = x; aim.z = z }
+    if (Math.abs(x-at.x) < .9) { aim.x = x; aim.z = z }
+    else if (gate) { aim.x = gate.x; aim.z = gate.z }
     else { const e = bank(at.x,at.z); aim.x = at.x+dir*(e > .1 ? .35 : .7); aim.z = lane(aim.x,side*.45) }
     return aim
   }
@@ -675,6 +683,7 @@ export function ducks(world) {
       if (!s) return choose()
       mother.step = s
       s.age = 0
+      afresh(mother)
       if (s.act) { act(mother,s.act,s.left); stop(mother,['preen','flap','rest','shake','upend','dabble','drink'].includes(s.act) ? sideOn() : null) } else act(mother,'idle',9)
       if (s.act === 'flap') copy('flap',1.2,.5)
       if (s.act === 'drink') copy('drink',3.2,.95)
@@ -702,10 +711,7 @@ export function ducks(world) {
     // The narrow part lies behind tall grass, where there is nothing to stop for.
     go(mother,to.x,to.z,s.speed*(land() ? .8 : mother.at.x > -8 && mother.at.x < -2.2 ? 1.6 : 1))
     // Something is in the way, and there are other places to be.
-    s.last ??= mother.at.clone()
-    s.stuck = flat(mother.at,s.last) > .15 ? 0 : (s.stuck ?? 0)+dt
-    if (!s.stuck) s.last.copy(mother.at)
-    if (d < .14 || s.stuck > 5) { over(); stop(mother) }
+    if (d < .14 || stuck(mother,d,dt) > 5) { over(); stop(mother) }
   }
   // Whatever she does, some of them have to try too.
   function copy(name, left, chance) { for (const b of brood) if (b.mode === 'near' && Math.random() < chance) { b.mimic = name; b.mimicFor = left; b.wait = between(.2,1.6) } }
@@ -741,6 +747,8 @@ export function ducks(world) {
     troop.middle.set(0,0,0)
     for (const b of troop.list) troop.middle.addScaledVector(b.at,1/troop.list.length)
     if (mother.mood === 'home') return
+    // If somebody takes him away from there, they go after him.
+    if (robot.mind?.with !== outing) troop.round = null
     // Evenly spaced, however fast he goes.
     if (trod) heel(trod-1,spot); else { spot.x = robot.at.x; spot.z = robot.at.z }
     const gone = Math.hypot(spot.x-robot.at.x,spot.z-robot.at.z), {x,z} = spot
@@ -794,6 +802,7 @@ export function ducks(world) {
   // Whatever belongs to the one is gone with it, and so is what she was in the middle of.
   function mood(name) {
     Object.assign(mother,{mood:name,moodFor:0,pause:0,ease:0,called:false})
+    afresh(mother)
     if (name !== 'calm') { mother.queue = []; mother.step = null }
   }
   function refuge() {
@@ -985,7 +994,7 @@ export function ducks(world) {
         return
       // Head down, tail up, and none the wiser.
       case 'blind':
-        if (mother.bound && flat(mother.bound,at) > .3 && t < 14) { const to = route(mother,mother.bound.x,mother.bound.z); act(mother,'idle',.1); go(mother,to.x,to.z,.5); return }
+        if (mother.bound && flat(mother.bound,at) > .3 && stuck(mother,flat(mother.bound,at),dt) < 5) { const to = route(mother,mother.bound.x,mother.bound.z); act(mother,'idle',.1); go(mother,to.x,to.z,.5); return }
         stop(mother,sideOn())
         if (mother.left < 0 || !['upend','dabble','peck'].includes(mother.act)) act(mother,land() ? 'peck' : mother.act === 'upend' ? 'dabble' : 'upend',between(1.6,2.6))
         if (troop.t > troop.until) { mood('miss'); act(mother,'alarm',2) }
@@ -1001,7 +1010,8 @@ export function ducks(world) {
         const to = robot.pace < .6 && flat(robot.at,troop.middle) < 4 ? robot.at : troop.middle, d = flat(to,at)
         go(mother,to.x,to.z,clamp(d*1.3,.6,2.1))
         if (mother.afloat > .5 && Math.random() < dt*20) spray(mother,2,.8,1.2)
-        if (d < 1.45 || t > 14) { mother.rush = 0; mood('scold'); act(mother,'hiss',9) }
+        // He may be too fast for her. From far off she only calls.
+        if (d < 1.45 || stuck(mother,d,dt) > 5) { mother.rush = 0; mood('scold'); act(mother,d < 2 ? 'hiss' : 'call',9) }
         return
       }
       case 'scold':
@@ -1018,10 +1028,10 @@ export function ducks(world) {
         }
         return
       case 'home': {
-        const d = Math.hypot(haven.x-at.x,haven.z-at.z)
+        const d = flat(haven,at)
         go(mother,haven.x,haven.z,.62)
         for (const b of brood) if (b.mode === 'line' && b.s < laid-140) rejoin(b)
-        if (d < .3 || t > 16) { troop.on = false; mood('calm'); plan(doIt('idle',1),doIt('flap',1.4),doIt('wag',.8),doIt('preen',2,4)) }
+        if (d < .3 || stuck(mother,d,dt) > 5) { troop.on = false; mood('calm'); plan(doIt('idle',1),doIt('flap',1.4),doIt('wag',.8),doIt('preen',2,4)) }
         return
       }
       default: carryOn(dt)
@@ -1061,7 +1071,8 @@ export function ducks(world) {
   function loose(b, dt) {
     const {at} = b, away = flat(at,mother.at), reach = lerp(1.45,.5,b.cling)*(mother.brooding ? .7 : 1)
     b.rush = 0
-    if (b.speed && Math.hypot(b.tx-at.x,b.tz-at.z) < .06) { stop(b); b.wait = 0 }
+    const left = Math.hypot(b.tx-at.x,b.tz-at.z)
+    if (b.speed && (left < .06 || stuck(b,left,dt) > 1)) { stop(b); b.wait = 0 }
     if (away > reach+.6 && b.wait > .4 && !b.speed) b.wait = .3
     if ((b.wait -= dt) > 0) return
     if (b.mimic) { act(b,b.mimic,b.mimicFor); stop(b); b.wait = b.mimicFor; b.mimic = null; return }
@@ -1081,6 +1092,7 @@ export function ducks(world) {
     if (land() ? e > .8 : e > -.12) { b.wait = .1; return }
     act(b,'idle',9)
     go(b,x,z,Math.random() < .2 ? .7 : between(.2,.38))
+    afresh(b)
     b.wait = 5
   }
 
@@ -1088,7 +1100,7 @@ export function ducks(world) {
   function mind(b, dt) {
     const {at} = b
     b.tired = Math.min(1,b.tired+dt/200)
-    if (b.mode !== 'come') b.coming = 0
+    if (b.mode !== b.was) { b.was = b.mode; afresh(b) }
     if (b.hush > 0) { b.hush -= dt; stop(b); if (b.hush <= 0) act(b,'idle',9); return }
     const travelling = mother.away && (mother.mood === 'calm' || mother.mood === 'lead')
     if (b.mode === 'near') {
@@ -1101,7 +1113,7 @@ export function ducks(world) {
       case 'near': return loose(b,dt)
       case 'adopt': if (troop.on) return heelward(b,dt); b.mode = 'come'; return
       case 'line':
-        if (!mother.away) { b.mode = 'near'; b.wait = 0; b.rush = 0; return }
+        if (!mother.away) { b.mode = flat(at,mother.at) < 2.5 ? 'near' : 'come'; b.wait = 0; b.rush = 0; return }
         if (mother.mood === 'calm' && clock > b.strayIn && flat(at,mother.at) < 2) {
           b.strayIn = clock+(b === late ? between(6,14) : between(12,30))
           if (b === late) { b.thing = distraction(b); b.mode = 'stray'; b.wait = between(2.4,4); b.rush = 0; act(b,'idle',9); return }
@@ -1113,13 +1125,13 @@ export function ducks(world) {
       case 'stray': {
         const {fly,flower,r = 0} = b.thing
         if (fly) { b.thing.x = fly.position.x; b.thing.z = fly.position.z }
-        const {x,z} = b.thing, d = flat(b.thing,at), arrived = d < .13+r
+        const {x,z} = b.thing, d = flat(b.thing,at), arrived = d < .13+r || stuck(b,d,dt) > 1
         if (arrived || b.speed === 0) { stop(b,toward(b,x,z)); if (b.act === 'idle') act(b,fly ? 'peer' : dry(at.x,at.z) ? 'peck' : 'dabble',9); if (flower && Math.random() < dt*1.6) flower.nudge(between(-.5,.5),between(-.5,.5)) }
         else if (bank(x,z) < .9) go(b,x,z,.3)
         else stop(b)
         b.wait -= dt
         // There is always something else.
-        if (arrived && b.wait > 3 && Math.random() < dt*.3) { b.thing = distraction(b); act(b,'idle',9) }
+        if (arrived && b.wait > 3 && Math.random() < dt*.3) { b.thing = distraction(b); afresh(b); act(b,'idle',9) }
         if (mother.pause > 0) b.wait = Math.min(b.wait,1.4)
         // Where did everybody go?
         if (b.wait < 0) { b.mode = 'realise'; b.wait = between(.45,.75); act(b,'alarm',2); stop(b) }
@@ -1132,19 +1144,17 @@ export function ducks(world) {
         return
       case 'come':
       case 'cling': {
-        // Straight to her, by water if it is far.
-        const d = flat(at,mother.at), to = route(b,mother.at.x+Math.sin(b.seed)*.34,mother.at.z+Math.cos(b.seed)*.34)
+        // Straight to her, by water if it is far. Each keeps to its own side, but there may be a stone there, so in the end to her.
+        const d = flat(at,mother.at), beside = d > 1 ? .34 : 0, to = route(b,mother.at.x+Math.sin(b.seed)*beside,mother.at.z+Math.cos(b.seed)*beside)
         b.rush = d > .8 ? 1 : 0
-        // Still not there: a stone is in the way, so it tries round one side and then the other.
-        b.coming += dt
-        if (b.coming > 18 && b.coming-dt <= 18) jump(b,1.1)
-        if (b.coming > 6 && b.coming < 18 && b.coming%4 < 1.6) {
-          const a = Math.atan2(to.x-at.x,to.z-at.z)+(b.coming%8 < 4 ? 1.4 : -1.4)
-          to.x = at.x+Math.sin(a)*.6; to.z = at.z+Math.cos(a)*.6
-        }
+        // What she has gone herself does not count, either way. And round the step is no nearer at first.
+        b.best += d-flat(at,mother.before)
+        const held = stuck(b,d,b.round ? 0 : dt)
+        // So there are stones in the way: round one side of them, and if that is no good either, round the other.
+        b.turn = held < 1 ? 0 : held%8 < 4 ? 1 : -1
         if (b.rush && b.afloat > .5 && Math.random() < dt*12) spray(b,1,.5,.9)
         go(b,to.x,to.z,clamp(d*1.3,.3,b.mode === 'cling' ? 1.4 : 1.15))
-        if (d < (b.coming > 8 ? 1.3 : .5) && mother.mood !== 'rush') { b.rush = 0; stop(b); b.wait = .3; b.mode = travelling ? 'line' : 'near'; if (travelling) rejoin(b) }
+        if (d < (held > 2 ? 1.3 : .5) && mother.mood !== 'rush') { b.rush = 0; stop(b); b.wait = .3; b.mode = travelling ? 'line' : 'near'; if (travelling) rejoin(b) }
         return
       }
       case 'scatter':
@@ -1294,6 +1304,7 @@ export function ducks(world) {
       if (mother.act === 'peck' && mother.morsel) { life.startle(mother.morsel.at,.3,mother.life,.8); mother.morsel = null }
       lay()
       for (const b of brood) if (!dashing(b,dt)) mind(b,dt)
+      mother.before.copy(mother.at)
       for (const b of family) {
         // Ashore, the water has to go somewhere.
         if (b.drop > 0 && b.afloat < .5 && (b.drop -= dt) <= 0 && b.act === 'idle' && !b.rush) { act(b,'shake',.85); spray(b,b.young ? 3 : 8,.8,.9); b.hush = b.young ? .85 : 0 }

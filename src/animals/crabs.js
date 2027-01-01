@@ -10,8 +10,6 @@ const damp = '#c9a273', grain = new THREE.Color('#c59a68')
 // Tall grass stands between the beach and whoever looks down on it, so there has to be none for a good
 // step that way either, and none right behind.
 const clear = (x, z) => sand(x+.25,z) >= .97 && [0,.4,.8,1.2].every(k => sand(x+.32*k,z+.95*k) >= .97)
-// The meadow reaches further down the beach in some places than in others. This is as far up as one can be seen.
-const bare = (x, z) => { while (!clear(x,z) && x > shoreline(z)+1) x -= .1; return x }
 const away = (a, x, z) => Math.hypot(a.x-x,a.z-z)
 
 function shapes() {
@@ -35,8 +33,12 @@ function shapes() {
 
 export function crabs(world, beach) {
   const {zoo, life, sea, sparks, robot, coarse} = world
-  const made = shapes(), list = [], {free} = beach
+  const made = shapes(), list = [], {free, things} = beach
   const water = (x, z) => sea.water(x,z)
+  // Whoever chooses a place for a crab asks this: bare sand, where it can be seen, nothing lying on it, and nobody else's hole.
+  const fits = (me, x, z, room = 0) => clear(x,z) && free(x,z,room) && list.every(c => c === me || c.den.open < .1 || away(c.den,x,z) > .25+room)
+  // The meadow reaches further down the beach in some places than in others. This is as far up as one can go.
+  const bare = (me, x, z) => { while (!fits(me,x,z) && x > shoreline(z)+1) x -= .1; return x }
 
   /* Where a crab lives: a hole, what it threw out, and the sand it has been
      through for food, in rows of little balls. The sea smooths it all away. */
@@ -81,15 +83,17 @@ export function crabs(world, beach) {
     }
   }
 
-  // Dry enough to dig in, damp enough to hold: above most of the waves.
+  // Dry enough to dig in, damp enough to hold: above most of the waves. Few spots on the beach will do, so it looks for long.
   function site(z, reach) {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 400; i++) {
       const at = clamp(z+between(-reach,reach),-13,13), x = shoreline(at)+between(3.1,4.4)
-      if (bare(x+.3,at) === x+.3 && free(x,at,.7) && list.every(c => away(c.den,x,at) > 1.9)) return {x,z:at}
+      if (clear(x+.3,at) && fits(null,x,at,.7) && list.every(c => away(c.den,x,at) > 1.9)) return {x,z:at}
     }
   }
 
   function live() {
+    const born = site(0,9)
+    if (!born) return
     const size = between(.98,1.18), bold = between(.75,1.3)
     const strong = Math.random() < .5 ? 0 : 1, weak = 1-strong
     const figure = crab(zoo,size,strong), {root,body,legs,claws} = figure
@@ -146,7 +150,9 @@ export function crabs(world, beach) {
     const both = hold => { pose[0] = pose[1] = hold }
     function* wait(s) { for (let t = 0; t < s; t += dt) yield }
     function* to(x, z, pace, near = .05, limit = 6) {
-      goal = {x:x = bare(x,z),z,pace}
+      x = bare(me,x,z)
+      if (!fits(me,x,z)) return
+      goal = {x,z,pace}
       for (let t = 0; t < limit && away(at,x,z) > near; t += dt) yield
       goal = null
     }
@@ -188,6 +194,11 @@ export function crabs(world, beach) {
       yield* to(home.x+Math.sin(side)*.32,home.z+Math.cos(side)*.32,.5)
       yield* wait(between(.3,1.2))
     }
+    // Whether it got there: whatever is done at home is done nowhere else.
+    function* homeward() {
+      yield* stroll(home.x,home.z)
+      return away(at,home.x,home.z) < .5
+    }
     function* down() {
       lead = Math.sin(Math.atan2(vx,vz)-yaw) > 0 ? 1 : -1
       depth = 1; rate = 3.4; eyes = 0
@@ -210,7 +221,7 @@ export function crabs(world, beach) {
         // Something stands between it and home. Along the beach, then, and flat.
         for (let n = 0; n < 3 && away(at,threat.x,threat.z) < 2.6; n++) {
           const z = at.z+(Math.sign(at.z-threat.z) || 1)*between(1.2,2), x = clamp(at.x+between(-.3,.5),shoreline(z)+1,shoreline(z)+4.5)
-          if (!free(x,z,.3)) break
+          if (!fits(me,x,z,.3)) break
           yield* to(x,z,1.5,.1,1.6)
         }
         crouch = 1
@@ -224,6 +235,7 @@ export function crabs(world, beach) {
       start(under(between(6,16)/bold))
     }
     function* rest() {
+      yield* homeward()
       yield* to(home.x+Math.sin(home.turn+2.6)*.3,home.z+Math.cos(home.turn+2.6)*.3,.7)
       for (let i = between(1,4); i > 0; i--) {
         face = yaw+between(-.7,.7)
@@ -286,10 +298,10 @@ export function crabs(world, beach) {
        what it is done with behind in little balls. */
     function* sift() {
       const row = home.rows.reduce((a, b) => b.long < a.long ? b : a), a = home.turn+row.turn, s = Math.sin(a), c = Math.cos(a)
-      if (row.long > .75) return
+      if (row.long > .75 || !(yield* homeward())) return
       for (let r = .36+row.long*.9; r < 1.35 && me.hunger > .08; r += .115) {
         const x = home.x+s*r, z = home.z+c*r
-        if (!free(x,z,.2) || water(x,z) > .005 || bare(x,z) < x) break
+        if (!fits(me,x,z,.2) || water(x,z) > .005) break
         yield* to(x-c*.1,z+s*.1,.55,.04,1.5)
         yield* scoop(Math.ceil(between(2,6)))
         row.long = Math.max(row.long,(r-.3)/1.02)
@@ -303,7 +315,7 @@ export function crabs(world, beach) {
       const middle = home.z+between(-1.6,1.6)
       for (let n = between(3,6); n > 0 && me.hunger > .06; n--) {
         const z = at.z+(middle-at.z)*.5+between(-.5,.5), x = Math.max(waterline(z)+between(.5,2.1),at.x-1.5)
-        if (!free(x,z,.25) || x > shoreline(z)+4.6) break
+        if (!fits(me,x,z,.25) || x > shoreline(z)+4.6) break
         yield* to(x,z,between(.9,1.3),.06,3)
         yield* wait(between(.15,.7))
         yield* scoop(Math.ceil(between(3,8)))
@@ -360,6 +372,7 @@ export function crabs(world, beach) {
       const place = site(home.z,3)
       if (!place) return
       yield* stroll(place.x,place.z)
+      if (away(at,place.x,place.z) > .5) return
       home.clear()
       home.put(place.x,place.z,between(0,6.28))
       yield* dig(6)
@@ -388,7 +401,7 @@ export function crabs(world, beach) {
       const stand = (gap, pace) => {
         const a = match.turn+(side ? 0 : Math.PI)
         goal ??= {x:0,z:0,pace}
-        goal.z = match.z+Math.cos(a)*gap/2; goal.x = bare(match.x+Math.sin(a)*gap/2,goal.z); goal.pace = pace
+        goal.z = match.z+Math.cos(a)*gap/2; goal.x = bare(me,match.x+Math.sin(a)*gap/2,goal.z); goal.pace = pace
         face = a+Math.PI
       }
       // Each shows the other what it has got, by turns.
@@ -468,9 +481,10 @@ export function crabs(world, beach) {
       return !!life.near(here,1.2*more,['rabbit','duck'])
     }
     const acts = {
-      rest, sift, forage, settle, covet, scavenge:() => scavenge(beach.shell), dig:() => dig(Math.ceil(between(1,3))),
+      rest, sift, forage, settle, covet, scavenge:() => scavenge(beach.shell),
+      *dig() { if (yield* homeward()) yield* dig(Math.ceil(between(1,3))) },
       *home() {
-        yield* stroll(home.x,home.z)
+        if (!(yield* homeward())) return
         yield* to(home.x,home.z,.8,.05,3)
         yield* down()
         start(under(between(8,30)))
@@ -541,6 +555,8 @@ export function crabs(world, beach) {
       if (goal && me.doing !== 'duel' && d > .08) { const a = Math.atan2(dx,dz)-Math.PI/2; want = Math.abs(turned(a-yaw)) < Math.PI/2 ? a : a+Math.PI }
       if (want !== null && !braced) yaw += clamp(turned(want-yaw),-7*dt,7*dt)
       at.x += vx*dt; at.z += vz*dt
+      // What lies between here and there it goes round.
+      for (const thing of things) { const gap = thing.gap(at.x,at.z,normal)-.12; if (gap < 0) at.addScaledVector(normal,-gap) }
       me.pace = Math.hypot(vx,vz)
       sunk += clamp(depth-sunk,-rate*dt,rate*dt)
       // Going in or out it clears the way.
@@ -572,10 +588,9 @@ export function crabs(world, beach) {
       figure.look(stalk,.08*Math.sin(clock*1.7))
     }
 
-    const place0 = site(0,9) ?? {x:shoreline(list.length*3)+3.6,z:list.length*3}
     home.heap = between(.2,1)
     for (const row of home.rows) row.long = Math.random() < .4 ? between(.2,.9) : 0
-    home.put(place0.x,place0.z,between(0,6.28))
+    home.put(born.x,born.z,between(0,6.28))
     at.set(home.x,height(home.x,home.z),home.z)
     list.push(life.add(me))
   }
