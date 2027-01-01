@@ -1,4 +1,4 @@
-import { apart, deal, fixed } from './random.js'
+import { apart, deal, fixed, part } from './random.js'
 import * as THREE from 'three'
 import { living } from './animals/life.js'
 import { grown, menagerie } from './animals/zoo.js'
@@ -66,7 +66,9 @@ const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
 
 // The place. It is made in a few turns, so the page can show its first words meanwhile.
 // Without the 1 it would go ahead of whatever waits already, such as the percent. The same life every time keeps its order.
-const breath = () => new Promise(done => setTimeout(done,fixed ? 0 : 1))
+// Whoever comes in between throws the dice as well, so each turn begins with fresh ones.
+let turn = 100
+const breath = async () => { await new Promise(done => setTimeout(done,fixed ? 0 : 1)); if (!fixed) deal(turn++) }
 // For what takes too long in one go. The same life every time does it in one go all the same: any turn in
 // between would change the order of things.
 const whole = steps => { for (;;) { const {done, value} = steps.next(); if (done) return value } }
@@ -249,6 +251,9 @@ const panel = panels({eyes, prepare:() => { if (settled) eyes.prepare().catch(()
 
 // The animals and the taller plants. Fetched while the ground is being laid.
 const fetched = persist(() => import('./wildlife.js'))
+// What the page shows until there is a meadow. Nothing the meadow needs is still on its way then, so that can have its paint.
+const sight = document.querySelector('#sight')
+fetched.then(() => sight.colors?.())
 async function populate() {
   const {wildlife} = await fetched
   // Whoever is here before them sees them come out of the ground, once all of it is ready.
@@ -282,6 +287,8 @@ let time = 0, last = performance.now()
 // How many pictures have been drawn. `?report` asks as well.
 export let shown = 0
 let driven = false, dark = null, hummed = false, drawn = null, coming = null, late = false, settled = false
+// Where the page begins with a painting, everything holds the pose it has there until that is done.
+let held = !fixed && !!sight.ask
 const lens = new THREE.Vector3(), ahead = new THREE.Vector3()
 const paint = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
 // While things are still coming in, whatever is not there yet is left out. WebGL does that by itself.
@@ -299,6 +306,11 @@ function frame(now) {
   // Some phones ask for 120 pictures a second, and get hot in the hand making them. They get every second one.
   // With 90 they get all of them: half would be too few, and two out of three would jerk.
   if (coarse && now-last < 9.5) return
+  if (held) {
+    if (shown > 3) { last = now; return }
+    last = now
+    deal(50+shown)
+  }
   panel.begin(now)
   const dt = think(now)
   apart(() => show(dt))
@@ -334,7 +346,8 @@ function think(now) {
   lawn.update(time)
   flock.update(dt,time,{position:player, speed:robot.pacing, seat:weather.rain.value > .1 ? null : mind.seat ?? null, rain:weather.rain.value, wind:gusts, night:light.night})
   blow(dt)
-  strokes.update(dt,time,focus,gusts)
+  // In the painting the wind only shows in what it bends.
+  strokes.update(dt,time,focus,post.cross?.on ? {blowing:false} : gusts)
   // Slowly he steps over them. Backing away from his pile, he would have it down again.
   if (robot.pacing > 2) for (const foot of feet()) stones.disturb(foot,.38,robot.going.x/robot.pacing,robot.going.z/robot.pacing,.36*robot.pacing)
   stones.update(dt)
@@ -428,14 +441,42 @@ function show(dt) {
   }
   spots.update(dt)
   if (coming?.rise(dt)) coming = null
+  if (post.cross?.update(dt,!door.open)) renderer.domElement.style.imageRendering = ''
   draw()
   eyes.over(dt,{time, asleep:!!mind.asleep, light:1-.6*light.night})
   drawn?.()
   // The first few pictures are still for the graphics card to catch its breath.
   if (++shown === 4) {
     door.ready()
+    if (held) painted()
+    else part()
     follow().catch(error => console.error(error))
   }
+}
+
+/* The painting is asked for. Once it is as good as done the page draws it from there on, and lets it live. */
+async function painted() {
+  const asked = within(sight.ask(),9)
+  post.cross.prepare()
+  const known = within(renderer.ahead(paint),6).catch(() => {})
+  // One that never gets done holds nobody up for good.
+  const painting = await asked
+  if (painting) await known
+  part()
+  held = false
+  if (!painting) {
+    post.cross?.drop()
+    // Too late. Otherwise there is none, and the pencil goes on by itself.
+    if (painting === undefined) sight.taken()
+    return
+  }
+  // Its lines are finer than the pixels of the real picture, and a canvas may be drawn only as fine as it says it is.
+  renderer.domElement.style.imageRendering = 'auto'
+  post.cross.begin(painting,head)
+  gusts.blow(.46,13)
+  mind.play('wake')
+  // Until that is there its sheet stays on top.
+  requestAnimationFrame(() => requestAnimationFrame(sight.taken))
 }
 
 // Whoever is waiting for it goes first. Otherwise it is only done when nothing else is going on, and never
@@ -461,6 +502,7 @@ async function open() {
   if (!fixed) {
     // A few times round without a picture, and it is known what there is to be seen. And he has looked up by
     // then, as he has in the picture that is there until now, so that one can turn into the other.
+    deal(4)
     for (let i = 0; i < 6; i++) think(last+40)
     post.own.resting = true
     queue.rest()

@@ -57,7 +57,8 @@ for (const [light,[from,later]] of Object.entries(lights)) for (const [shape,siz
       })
       return [...urls,await url(strip.canvas)]`))
   }
-  const files = [[`${shape}-${light}`,.36],[`him-${light}`,.6]]
+  // The one that is painted after is looked at more closely.
+  const files = [[`${shape}-${light}`,shape === 'tall' && light === 'day' ? .72 : .36],[`him-${light}`,.6]]
   for (const [n,[name,quality]] of files.entries()) {
     if (!shots[0][n]) continue
     // The middle one of the three, for each spot.

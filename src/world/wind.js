@@ -7,7 +7,7 @@ export function wind(sky) {
   let front = -99
   let end = 0
   let strength = 0
-  let blowing = false
+  let blowing = false, asked, off = 19
   return {
     direction,
     get blowing() { return blowing },
@@ -17,16 +17,19 @@ export function wind(sky) {
       const s = p.x*direction.x+p.z*direction.z-front
       return strength*(1-THREE.MathUtils.smoothstep(s,-1.2,1.8))*Math.exp(Math.min(s,0)*.17)
     },
-    blow() { wait = 0 },
+    /* Strong enough to have him brace himself, unless it is told otherwise. */
+    blow(much, far = 19) { wait = 0; asked = much; off = far },
     calm() { front = end+1 },
     update(dt, focus) {
       wait -= dt
       if (!blowing && wait <= 0) {
         blowing = true
         const here = focus.x*direction.x+focus.z*direction.z
-        front = here-19
+        front = here-off
+        off = 19
         end = here+46
-        strength = .8+Math.random()*.3
+        strength = asked ?? .8+Math.random()*.3
+        asked = undefined
       }
       if (blowing) {
         front += 8.5*dt

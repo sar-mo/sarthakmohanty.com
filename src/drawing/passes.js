@@ -15,14 +15,14 @@ import { skyLight } from '../shading/sky.js'
  * have the numbers these read.
  */
 const at = uv()
-const pass = draw => Object.assign(new NodeMaterial(),{fog:false,depthTest:false,depthWrite:false,vertexNode:vec4(positionGeometry.xy,0,1),fragmentNode:draw()})
+export const pass = draw => Object.assign(new NodeMaterial(),{fog:false,depthTest:false,depthWrite:false,vertexNode:vec4(positionGeometry.xy,0,1),fragmentNode:draw()})
 // An ordered pattern hides the gaps between samples, and suits the pixels.
 const weave = Fn(([p]) => fract(mul(52.9829189,fract(dot(floor(p),vec2(.06711056,.00583715))))),{p:'vec2',return:'float'})
 // How far in it is, in metres. From one place, depth is not evenly spread.
 const measured = (range, lit) => d => lit(range.x.mul(range.y).div(range.y.sub(d.mul(range.y.sub(range.x)))),range.x.add(d.mul(range.y.sub(range.x))))
 
 /* What gather and compose both know. */
-function common(slots, eyes) {
+export function common(slots, eyes) {
   const sky = skyLight(slots), eyeAt = live(slots.eyeAt,'vec4'), lit = (a, b) => eyes ? a : b
   const image = map(slots.image), depth = map(slots.depth), toWorld = live(slots.toWorld,'mat4'), toScreen = live(slots.toScreen,'mat4')
   const [view,sideways,upward,sunColor,haze] = [slots.view,slots.sideways,slots.upward,slots.sunColor,slots.haze].map(slot => live(slot,'vec3'))

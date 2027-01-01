@@ -96,6 +96,8 @@ function turn(now) {
 }
 
 onmessage = async ({data}) => {
+  // Somebody else has drawn so much of it already.
+  if (data.shown) shown = data.shown
   if (data.told) told = Math.max(told,data.told)
   if (data.sheets) [paper,ink] = data.sheets.map(sheet => sheet.getContext('2d'))
   if (data.drawing) rows = (await data.drawing.text()).split('\n').map(row => row.split(',').map(Number))

@@ -28,7 +28,10 @@ root.dataset.dark=h<rise-.35||h>set+.4||''
 root.dataset.light=[[rise-1,'night'],[rise-.57,'dawn1'],[rise-.33,'dawn2'],[rise-.05,'dawn3'],[rise+.8,'dawn4'],[rise+1.47,'dawn5'],[set-1.45,'day'],[set-.87,'dusk1'],[set+.05,'dusk2'],[set+.33,'dusk3'],[set+.57,'dusk4'],[set+.9,'dusk5']].find(([until])=>h<until)?.[1]??'night'
 root.dataset.shape=innerWidth>innerHeight*1.05?'wide':'tall'
 // And the drawing that goes over it, with the one who draws it. Both are on their way already, see the top.
-if('OffscreenCanvas' in self&&HTMLCanvasElement.prototype.transferControlToOffscreen&&!matchMedia('(prefers-reduced-motion:reduce)').matches)self.drawing=Object.fromEntries(['/pencil.js',`/sight/${root.dataset.shape}.txt`].map(file=>[file,fetch(file,{priority:'high'}).then(got=>got.ok?got.blob():Promise.reject(Error(file)))]))
+if('OffscreenCanvas' in self&&HTMLCanvasElement.prototype.transferControlToOffscreen&&!matchMedia('(prefers-reduced-motion:reduce)').matches){self.bring=(...files)=>Promise.all(files.map(file=>fetch(file,{priority:'high'}).then(got=>got.ok?got.blob():Promise.reject(Error(file)))))
+// Upright and by day it is a painting. Not with a seed, where nothing may depend on when it is done.
+self.painted=root.dataset.shape==='tall'&&root.dataset.light==='day'&&'ImageBitmap' in self&&!new URLSearchParams(location.search).has('seed')
+self.drawing=painted?bring('/pencil.js','/painting/outline.txt','/painting/painter.js'):bring('/pencil.js',`/sight/${root.dataset.shape}.txt`)}
 for(const name of [root.dataset.shape,'him']){const link=document.createElement('link');Object.assign(link,{rel:'preload',as:'image',href:`/sight/${name}-${root.dataset.light}.webp`,fetchPriority:name==='him'?'low':'high'});document.head.append(link)}}
 </script>
 <style>
@@ -201,18 +204,28 @@ him.style.transform=`translate(${across/2}px,${down*y}px) scale(${meter*23/925})
 const scale=innerHeight/2/half/meter;return {width:innerWidth,height:innerHeight,sharp:Math.min(2,devicePixelRatio),scale,x:innerWidth/2-across/2*scale,y:y*innerHeight-down*y*scale,colors:dataset.dark?['#131c33','#aab6dc']:['#f3f0d8','#39443a']}}
 let size=lie();show(heads,'him')
 // The drawing is made beside the page, which has its hands full. Whoever cannot have that sees the picture right away.
-let pencil=null,ended;sight.drawn=new Promise(done=>{ended=()=>{sheet.classList.add('done');setTimeout(()=>sheet.remove(),400);pencil?.terminate();pencil=null;done()}})
+let pencil=null,ended,hand,asked=false,instead=null;const handed=new Promise(done=>hand=done);sight.drawn=new Promise(done=>{ended=()=>{sheet.classList.add('done');setTimeout(()=>sheet.remove(),400);pencil?.terminate();pencil=null;hand(null);done()}})
 if(!self.drawing)ended()
-else Promise.all(Object.values(drawing)).then(([code,rows])=>{
-if(!sheet.isConnected)return
+else drawing.then(([code,rows,painter])=>{if(sheet.isConnected)(painter?paint:sketch)(code,rows,painter)},ended)
+const give=()=>[...sheet.children].slice(-2).map(canvas=>canvas.transferControlToOffscreen())
+function sketch(code,rows,_,shown=0,before=[]){
 pencil=new Worker(URL.createObjectURL(code));pencil.onerror=ended
-pencil.onmessage=({data})=>{if(data==='begun')sheet.classList.add('begun');else ended()}
-const sheets=[...sheet.children].map(canvas=>canvas.transferControlToOffscreen())
-pencil.postMessage({sheets,drawing:rows,size,told:sight.much},sheets)},ended)
+pencil.onmessage=({data})=>{if(data==='begun'){sheet.classList.add('begun');before.forEach(canvas=>canvas.remove())}else ended()}
+const sheets=give();pencil.postMessage({sheets,drawing:rows,size,told:sight.much,shown},sheets)}
+// The painting goes on in the meadow itself. `ask` has it as soon as it is good enough for that, or else nothing, and then the
+// pencil goes on from where it got to. What it is painted with comes when nothing else has to come any more, see main.js.
+if(self.drawing&&painted)Object.assign(sight,{ask:()=>{pencil?.postMessage({asked:asked=true});return handed},taken:()=>{sheet.remove();ended()},
+colors:()=>drawing.then(()=>bring('/sight/tall-day.webp','/painting/shade.txt','/painting/strokes.txt',...[0,1,2,3].map(n=>`/painting/water-${n}.webp`))).then(paint=>pencil?.postMessage({paint}),()=>{})})
+function paint(code,rows,painter){
+const own=pencil=new Worker(URL.createObjectURL(painter),{type:'module'}),[canvas]=give()
+instead=(rows,line)=>{instead=null;own.terminate();hand(null);const before=[...sheet.children];sheet.append(...before.map(()=>document.createElement('canvas')));sketch(code,rows,null,line*.46,before)}
+own.onerror=()=>instead?.(rows,0)
+own.onmessage=({data:{painting,line}})=>{if(painting){instead=null;hand(painting)}else instead?.(rows,line)}
+own.postMessage({canvas,pencil:code,outline:rows,size,told:sight.much,asked},[canvas])}
 // Safari knows its height only after a while, and does not always say so. A phone that is turned needs the other drawing.
 const again=()=>{const was=size,had=shape;size=lie();if(size.width===was.width&&size.height===was.height)return
 if(shape===had)return pencil?.postMessage({size})
-fetch(`/sight/${shape?'wide':'tall'}.txt`).then(got=>got.blob()).then(rows=>pencil?.postMessage({size,drawing:rows}),ended)}
+fetch(`/sight/${shape?'wide':'tall'}.txt`).then(got=>got.blob()).then(rows=>{if(instead)instead(rows,Math.min(1,sight.much/.46));else pencil?.postMessage({size,drawing:rows})},ended)}
 addEventListener('resize',again);const measuring=setInterval(()=>{if(sheet.isConnected)again();else clearInterval(measuring)},100)
 // Which of his heads is to be seen, and for how many milliseconds. What stands still between two of them is moved by nobody.
 const play=(steps,how)=>{const all=steps.reduce((sum,[,long])=>sum+long,0);let at=0

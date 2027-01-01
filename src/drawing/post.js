@@ -3,6 +3,7 @@ import { ours, suit } from './depth.js'
 import { twin } from './twin.js'
 import { inside } from './inside.js'
 import { trembling } from './shadows.js'
+import { crossing } from './crossing.js'
 import { composing, enlarging, gathering, lensing, softening } from './passes.js'
 
 /*
@@ -58,6 +59,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   // lets the picture slide by any fraction without a jump.
   const enlarge = pass(enlarging,{image:{value:focused.texture},size:{value:new THREE.Vector2()},screen:{value:new THREE.Vector2()},slide:{value:new THREE.Vector2()}})
 
+  // Only until the painting that the page begins with has become all of this.
+  let cross = document.querySelector('#sight').ask ? crossing({shared,frame,focused,enlarge:enlarge.slots,target}) : null
+
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2),gather)
   quad.frustumCulled = false
   const right = new THREE.Vector3()
@@ -95,6 +99,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
     // The pieces it is made of, for a picture of another size: see portrait.js.
     parts:{shared,compose,through,bloom,run,plainly},
     own, frame, materials:[gather,compose,lens,soften], last:enlarge,
+    get cross() { return cross },
     set waves(value) { compose.slots.waves.value = value },
     set bow({light, way, at, stands}) { Object.assign(compose.slots,{bow:light, bowWay:way, bowAt:at, bowEnds:stands}) },
     set glare(value) { compose.slots.glare.value = value },
@@ -113,6 +118,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       enlarge.slots.screen.value.set(across,down)
       shared.texel.value.set(1/width,1/height)
       own.resize(width,height)
+      cross?.resize(width,height)
       for (const glow of glows) glow.setSize(Math.ceil(width/2),Math.ceil(height/2))
     },
     /* Through somebody else's eyes, if there is a second camera. */
@@ -158,7 +164,9 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       run(compose,finished)
       if (!eye) run(lens,focused)
       enlarge.slots.image.value = (eye ? finished : focused).texture
-      run(enlarge,null)
+      if (cross && !cross.on) cross = null
+      if (cross && !eye) cross.draw(run)
+      if (!cross?.shown || eye) run(enlarge,null)
       renderer.shadowMap.autoUpdate = shadows
       shared.simple.value = simple
     }

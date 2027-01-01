@@ -85,6 +85,24 @@ export function idling({around, before, between, blink, body, bow, either, elsew
       }
     },
 
+    // Still painted, and finds that he can move. Only then he notices who is there.
+    wake:{
+      calm:true,
+      *act() {
+        intent.yaw = viewYaw
+        intent.pitch = .5
+        intent.face = viewYaw
+        intent.neck = .1
+        yield* rest(.05)
+        blink(true)
+        yield* rest(.25)
+        intent.roll = either(.13)
+        perk(.5)
+        yield* rest(.7)
+        return {name:'greet'}
+      }
+    },
+
     // The first thing he does is notice the visitor, unless they have met.
     greet:{
       calm:true, when:() => last.greet === undefined && last.manual === undefined,

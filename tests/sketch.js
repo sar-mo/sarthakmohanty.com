@@ -10,23 +10,26 @@ import { writeFileSync } from 'node:fs'
 import { browser } from './browser.js'
 import { source } from './server.js'
 
-const shapes = {tall:{w:545, h:925, middle:.4}, wide:{w:1200, h:512, middle:.48}}
+const shapes = {tall:{w:545, h:925, middle:.4}, wide:{w:1200, h:512, middle:.48},
+  // What is painted over, see public/painting/, has every pebble and every animal in it: everybody begins with the same ones.
+  outline:{w:545, h:925, middle:.4, small:true}}
 // What there is to be seen: the ground, him, whatever has flat sides, plants, leaves on a tree, water, and the trail.
 const kinds = {bare:1, he:2, hard:3, plant:4, leaf:5, wet:6, trail:7}, {bare, he, hard, plant, leaf, wet, trail} = kinds
 const away = ([ax,ay], [bx,by]) => Math.hypot(ax-bx,ay-by), long = line => line.reduce((sum,at,i) => i ? sum+away(at,line[i-1]) : 0,0)
 
 /* Runs in the page. Gives the outlines, as [kind, corners], and of what kind each spot of the picture is. */
-async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
+async function trace({w, h, small, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
   const loaded = name => import(performance.getEntriesByType('resource').map(({name}) => name).find(url => url.includes(`deps/${name}.js`)))
   const THREE = await loaded('three_webgpu'), {clamp, floor, fract, normalFlat, positionView, vec3} = await loaded('three_tsl')
   const land = await import('/src/world/terrain.js')
   const {scene, camera, renderer, him} = window.robot, fine = 3, W = w*fine, H = h*fine, N = W*H
   const own = new Set(), all = []
-  him.traverse(thing => own.add(thing))
+  for (const part of small ? [him,window.robot.walk.limbs] : [him]) part.traverse(thing => own.add(thing))
   scene.traverse(thing => { if (thing.isMesh || thing.isPoints || thing.isSprite) all.push(thing) })
   // Whatever lives there is left out, and so are grass, light and water, which have materials of their own,
   // pebbles, and what has yet to come up out of the ground.
   const kindOf = ({material, geometry, count, castShadow, receiveShadow, isInstancedMesh, isBatchedMesh, customDepthMaterial}, thing) => {
+    if (small && isBatchedMesh) return own.has(thing) ? he : plant
     if (!(material.isMeshStandardMaterial || material.isMeshStandardNodeMaterial) || material.transparent || customDepthMaterial || geometry.attributes.position.count < 20) return 0
     if (geometry.userData.rougher) return bare
     if (own.has(thing)) return he
@@ -296,12 +299,12 @@ const site = await source(), before = `addEventListener('DOMContentLoaded',() =>
   if (!document.body.classList.contains('loading') && window.robot) robot.renderer.setAnimationLoop(null)
 }).observe(document.body,{attributes:true}))`
 for (const [shape,size] of Object.entries(shapes)) {
-  const page = await browser({size:'phone',before}), {w, h} = size
+  const page = await browser({size:'phone',before}), {w, h, small} = size
   await page.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:true})
-  await page.goto(site.origin+'/?webgl&seed=1&hour=13')
+  await page.goto(`${site.origin}/?webgl&hour=13${small ? '' : '&seed=1'}`)
   if (!await page.until('window.robot && !document.body.classList.contains("loading")',90)) throw Error(`never opened: ${page.errors}`)
-  const drawing = plan(await page.run(`return (${trace})(${JSON.stringify({w,h,kinds})})`),size)
-  writeFileSync(new URL(`../public/sight/${shape}.txt`,import.meta.url),drawing)
+  const drawing = plan(await page.run(`return (${trace})(${JSON.stringify({w,h,small,kinds})})`),size)
+  writeFileSync(new URL(`../public/${small ? 'painting' : 'sight'}/${shape}.txt`,import.meta.url),drawing)
   console.log(shape,`${drawing.split('\n').length} strokes, ${(drawing.length/1000).toFixed(0)} KB`)
   await page.close()
 }
