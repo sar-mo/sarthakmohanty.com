@@ -38,7 +38,8 @@ export async function browser({size = 'desk', before = ''} = {}) {
     const {id:to, method, params, result, error} = JSON.parse(data)
     if (to) { const {done,fail} = waiting.get(to); waiting.delete(to); error ? fail(Error(error.message)) : done(result) }
     else if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text)
-    else if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map(arg => arg.description ?? arg.value).join(' '))
+    // Three only warns of what it is about to take away.
+    else if (method === 'Runtime.consoleAPICalled' && (params.type === 'error' || params.type === 'warning' && /THREE\..*(deprecated|renamed|replaced|removed)/.test(params.args[0]?.value))) errors.push(params.args.map(arg => arg.description ?? arg.value).join(' '))
   }
   const send = (method, params = {}) => new Promise((done,fail) => {
     waiting.set(++id,{done,fail})

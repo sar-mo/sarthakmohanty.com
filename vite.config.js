@@ -23,14 +23,6 @@ export default defineConfig(({command}) => ({
       return `export default import.meta.ROLLUP_FILE_URL_${ref}`
     }
   },{
-    // What three does itself when it puts its large files together: shaders go without their comments.
-    name:'bare-shaders',
-    apply:'build',
-    transform(code, id) {
-      if (!id.includes('/three/src/renderers/shaders/')) return
-      return {map:null,code:code.replace(/\/\* glsl \*\/`(.*?)`/gs,(_, text) => JSON.stringify(text.trim().replace(/[ \t]*\/\/.*\n/g,'').replace(/[ \t]*\/\*[\s\S]*?\*\//g,'').replace(/\n{2,}/g,'\n')))}
-    }
-  },{
     // The page says from the start what is going to be asked for, or one thing would only be sent for once
     // another is there. Nobody gets both of those who draw, see renderer.js. What is needed later waits
     // for what is needed first to arrive: on a slow connection it would only take up its room.
