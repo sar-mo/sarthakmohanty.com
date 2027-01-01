@@ -127,7 +127,7 @@ Phones should hold 60 frames a second. Measured in December 2026, in the meadow 
 
 ## Checking
 
-- `drawing/renderer.js` settles who draws: WebGPU where it is any good, and else WebGL. `?webgl` insists on the second, and `?cold` has everything built as on a first visit. Look at both after changing a shader.
+- `drawing/renderer.js` settles who draws: WebGPU where it is any good, and else WebGL. `?webgl` insists on the second, and `?cold` has everything built as on a first visit. `?webgpu` insists on that in an older Safari. `?report` is for phones we do not have (`interface/report.js`): it times itself, and whoever holds the phone sends on what it says. Look at both after changing a shader.
 - `pnpm check` takes a second and finds names and imports that do not exist, and whatever is made and never used.
 - `pnpm test` opens the site as a visitor would, and lives through some minutes of it. It takes about half a minute, and GitHub runs both on every push.
 

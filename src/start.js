@@ -3,9 +3,10 @@
  * that one while all the rest is still on its way. Nobody has to download the other. And it has the land
  * worked out meanwhile.
  */
-import './drawing/renderer.js'
+import { drawn } from './drawing/renderer.js'
 import './world/surveyed.js'
 const asked = new URLSearchParams(location.search)
+const going = !asked.has('report') || (await import('./interface/report.js')).report(drawn)
 if (asked.has('cold')) await import('./drawing/cold.js')
 // Making the world keeps the page from showing anything for a while. The picture of it goes first, if it is as good as here.
 // The same life every time waits for nobody: its clock stands still until it is there.
@@ -15,4 +16,4 @@ if (!asked.has('seed')) await Promise.race([Promise.resolve(scene?.decode()).cat
 // fixed to it even later. Once the world is being made that would have to wait, and all of it hang too low.
 const intro = document.querySelector('#intro'), fits = () => innerHeight < screen.height && Math.abs(intro.getBoundingClientRect().height-innerHeight) < 1
 if (/iPhone/.test(navigator.userAgent) && !asked.has('seed')) for (const from = performance.now(); !fits() && performance.now()-from < 300;) await shown()
-import('./main.js')
+if (going) import('./main.js')

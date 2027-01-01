@@ -438,7 +438,8 @@ function show(dt) {
   }
 }
 
-eyes.prepare = now => inside.build({renderer,scene,camera:eyes.camera,post,now,quiet:() => !driven && !eyes.closing,paint:draw})
+// A phone that has trouble keeping up only does that once somebody asks for it.
+eyes.prepare = now => inside.build({renderer,scene,camera:eyes.camera,post,now,quiet:() => !driven && !eyes.closing && !keepUp.level,paint:draw})
 eyes.made = () => inside.ready
 eyes.drawn = async count => {
   while (count--) await new Promise(done => { drawn = done })

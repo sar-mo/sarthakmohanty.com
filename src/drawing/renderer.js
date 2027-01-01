@@ -6,8 +6,10 @@
 /* Three also takes a graphics card that can do only part of it, or none at all, played by the
    processor. WebGL is the better way there, and where the card was taken away before. */
 async function strong() {
+  // `?webgpu` insists on it, to see how an older one does.
+  const insisted = new URLSearchParams(location.search).has('webgpu')
   // Until 27.3 Safari stood still for seconds while it built shaders, whoever asked for them.
-  if (/^Apple/.test(navigator.vendor) && !(parseFloat(/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1]) >= 27.3)) return false
+  if (!insisted && /^Apple/.test(navigator.vendor) && !(parseFloat(/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1]) >= 27.3)) return false
   // Some browsers let nobody look in there.
   try { if (sessionStorage.getItem('lost')) return false } catch {}
   const card = await navigator.gpu?.requestAdapter().catch(() => null)
@@ -16,6 +18,7 @@ async function strong() {
 
 /* Whether it is WebGPU that draws. */
 let onGPU = false
+export const drawn = () => onGPU ? 'WebGPU' : 'WebGL'
 const plain = () => import('./webgl.js').then(({webgl}) => webgl)
 async function choose() {
   onGPU = !new URLSearchParams(location.search).has('webgl') && await strong()
@@ -30,6 +33,7 @@ export async function renderers() {
   // It may promise much and then not start.
   try { return await make() } catch (error) {
     console.error(error)
+    onGPU = false
     return (await plain())()
   }
 }
