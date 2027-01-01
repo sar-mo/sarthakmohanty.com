@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { painted } from '../drawing/painted.js'
 import { veiling } from '../drawing/stencil.js'
 
 const lasts = 3.4
@@ -8,17 +9,15 @@ const lasts = 3.4
  */
 export function snore(scene) {
   // A bold shape with a dark edge, so it reads against grass and leaves.
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 64
-  const ctx = canvas.getContext('2d')
-  const shape = new Path2D('M13 13H51V24L30 40H51V51H13V40L34 24H13Z')
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = 13
-  ctx.strokeStyle = '#403754b0'
-  ctx.stroke(shape)
-  ctx.fillStyle = '#fff9e8'
-  ctx.fill(shape)
-  const map = new THREE.CanvasTexture(canvas)
+  const map = painted(64,pen => {
+    const shape = new Path2D('M13 13H51V24L30 40H51V51H13V40L34 24H13Z')
+    pen.lineJoin = 'round'
+    pen.lineWidth = 13
+    pen.strokeStyle = '#403754b0'
+    pen.stroke(shape)
+    pen.fillStyle = '#fff9e8'
+    pen.fill(shape)
+  })
   map.colorSpace = THREE.SRGBColorSpace
   const letters = Array.from({length:4}, () => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map, ...veiling, depthTest:false}))

@@ -55,6 +55,8 @@ export function coast(coarse) {
     uniforms, soles, stands,
     /* What it is drawn with, where it is drawn. */
     material:renderer => remembered(renderer).material,
+    /* With WebGPU nothing is drawn for it. Its sums are built on the side, or the first of them would hold everything up. */
+    built:renderer => remembered(renderer).built(),
     /* A bird's foot comes down on the sand. */
     web(x, z, yaw, size) { webs.find(web => web.w <= 0)?.set(x,z,yaw,size) },
     /* Shove the surface down at a point. */

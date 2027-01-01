@@ -33,7 +33,8 @@ export function placed(shape, list, first) {
  * One tuft, drawn many times. The field is cut into beds so that only the
  * ones on screen are drawn, which pays for the extra density.
  */
-export function grass(scene, burn, sky, obstacles, trail, coarse) {
+/* At each `yield` the page may have a turn in between. */
+export function* grass(scene, burn, sky, obstacles, trail, coarse) {
   const random = thrower(721)
 
   // `joints` are how far up a blade bends, `slim` how narrow it is, and `loose` how far apart they stand.
@@ -130,6 +131,7 @@ export function grass(scene, burn, sky, obstacles, trail, coarse) {
     plot.size = Math.max(plot.size,size)
     tufts++
   }
+  yield
   const fields = []
   // How many of a bed's tufts are worth drawing at all.
   const draws = (field, share) => { field.many = count(field.full,share); field.short = field.many < field.full }

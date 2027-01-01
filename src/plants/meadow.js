@@ -14,7 +14,8 @@ import { inside } from '../drawing/inside.js'
 import { dampNodes } from '../nodes/damp.js'
 import { skyward } from '../shading/skyward.js'
 
-export function meadow(scene, sky, burn) {
+/* At each `yield` the page may have a turn in between. */
+export function* meadow(scene, sky, burn) {
   const random = diceOf(35)
   const transform = new THREE.Object3D()
   const palette = ['#fbf0cf', '#f4b94e', '#e98468'], kinds = [tulip,susan,poppy]
@@ -242,6 +243,7 @@ export function meadow(scene, sky, burn) {
 
   // Stones along the stream, some with their feet in it, and the ones across
   // the ford. All the rock there is gets drawn as a single piece.
+  yield
   const {rocks,pieces} = hewn(), colors = ['#938d86','#aaa397','#777783']
   const chipped = [2,5,6,9,12].map(seed => cobble(seed)), chips = [3,7,10].map(seed => cobble(seed,false))
   const pick = (list, x, z) => list[Math.floor(Math.abs(x*7.3+z*3.1)*9)%list.length]

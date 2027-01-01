@@ -48,7 +48,7 @@ export default defineConfig(({command}) => ({
       return [
         ...main.map(file => ({tag:'link',attrs:{rel:'modulepreload',crossorigin:true,href:`/${file}`},injectTo:'head'})),
         {tag:'script',children:`{const ahead=files=>files.map(href=>{const link=Object.assign(document.createElement('link'),{rel:'modulepreload',crossOrigin:'',href});document.head.append(link);return link})
-ahead(navigator.gpu&&!/^Apple/.test(navigator.vendor)?${list(own[1])}:${list(own[0])})
+ahead(navigator.gpu&&(!/^Apple/.test(navigator.vendor)||parseFloat(/Version\\/([\\d.]+)/.exec(navigator.userAgent)?.[1])>=27.3)?${list(own[1])}:${list(own[0])})
 document.querySelector('[href="/${main[0]}"]').onload=()=>ahead(${list(second)})[0].onload=()=>ahead(${list(wild)})}`,injectTo:'head'}
       ]
     }}

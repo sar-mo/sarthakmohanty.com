@@ -6,10 +6,8 @@
 /* Three also takes a graphics card that can do only part of it, or none at all, played by the
    processor. WebGL is the better way there, and where the card was taken away before. */
 async function strong() {
-  // Safari, and every browser on an iPhone, builds the shaders of WebGPU one by one and stops for each. On a
-  // phone that comes to more than ten seconds of nothing at all. With WebGL it builds them on the side, and
-  // draws each picture faster too (measured in Safari 26.5).
-  if (/^Apple/.test(navigator.vendor)) return false
+  // Until 27.3 Safari stood still for seconds while it built shaders, whoever asked for them.
+  if (/^Apple/.test(navigator.vendor) && !(parseFloat(/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1]) >= 27.3)) return false
   // Some browsers let nobody look in there.
   try { if (sessionStorage.getItem('lost')) return false } catch {}
   const card = await navigator.gpu?.requestAdapter().catch(() => null)

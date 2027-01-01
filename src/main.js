@@ -65,7 +65,12 @@ document.body.prepend(renderer.domElement)
 const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
 
 // The place. It is made in a few turns, so the page can show its first words meanwhile.
-const breath = () => new Promise(done => setTimeout(done))
+// Without the 1 it would go ahead of whatever waits already, such as the percent. The same life every time keeps its order.
+const breath = () => new Promise(done => setTimeout(done,fixed ? 0 : 1))
+// For what takes too long in one go. The same life every time does it in one go all the same: any turn in
+// between would change the order of things.
+const whole = steps => { for (;;) { const {done, value} = steps.next(); if (done) return value } }
+const turnwise = async steps => { for (;;) { const {done, value} = steps.next(); if (done) return value; await breath() } }
 const light = daylight(scene,coarse)
 soften(light.sun.shadow)
 const moon = tides(flood,light), glares = lamps(scene)
@@ -94,7 +99,9 @@ const {laid, soil, fit} = ground(scene,burn,light.uniforms,shore.uniforms,trail,
 door.loaded('place',0.3)
 begin()
 await breath()
-const {rocks, large, standing, flowers, update:bendFlowers} = meadow(scene,light.uniforms,burn)
+const growing = meadow(scene,light.uniforms,burn)
+const {rocks, large, standing, flowers, update:bendFlowers} = fixed ? whole(growing) : await turnwise(growing)
+if (!fixed) await breath()
 const {move, obstacles, footing} = rockCollision(rocks)
 const oak = tree(scene,light.uniforms,view,coarse,life)
 obstacles.push(oak.obstacle)
@@ -109,7 +116,7 @@ const drops = dew(scene,light.uniforms,trail,coarse)
 door.loaded('place',0.6)
 begin()
 await breath()
-const lawn = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
+const sowing = grass(scene,burn,light.uniforms,obstacles,trail,coarse), lawn = fixed ? whole(sowing) : await turnwise(sowing)
 const distance = horizon(scene,soil,(land,lie) => afar(land,lie,lawn,coarse))
 renderer.shine?.(scene,light.sun)
 const stones = pebbles(loose,obstacles)
@@ -468,10 +475,11 @@ async function open() {
     post.own.resting = true
     queue.rest()
   }
-  await ready.build(focus,queue.here,much => door.loaded('paint',.6+.3*much))
+  await ready.build(focus,queue.here,much => door.loaded('paint',renderer.ahead ? .9*much : .6+.3*much))
   await washed()
-  // The first turn is the longest: it is also the first shadow of something that is not in the picture.
-  await queue.first()
+  // The first turn is the longest: it is also the first shadow of something that is not in the picture. With
+  // WebGPU none of them holds anything up, and nobody has to wait for it.
+  if (!renderer.ahead || fixed) await queue.first()
   door.loaded('paint')
   deal(2)
   last = performance.now()

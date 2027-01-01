@@ -178,6 +178,7 @@ function byComputing(renderer, sum, wide, tall) {
   let now = 0, empty = true
   return {
     get maps() { return pages[now] },
+    built:() => renderer.compileComputeAsync([...begin,...turns]),
     step(from, count) {
       if (empty) for (const wipe of begin) renderer.compute(wipe,[Math.ceil(wide/size),Math.ceil(tall/size),1])
       empty = false

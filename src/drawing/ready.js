@@ -122,7 +122,13 @@ export function readying({renderer, scene, camera, post, draw, aside}) {
     },
     /* Whatever is in the picture now. */
     async build(focus, things, told) {
-      if (renderer.ahead) return within(renderer.ahead(() => post.render(0,focus),told),10)
+      if (renderer.ahead) {
+        // To make these smaller, three has one shader built at once. Behind all the others the card would say
+        // nothing for as long as they take, and the percent would stand still.
+        for (const {material} of things) if (material.map) renderer.initTexture(material.map)
+        pause().then(() => aside.built(renderer)).catch(() => {})
+        return within(renderer.piecemeal(() => post.render(0,focus),told,new Set(things.map(kindOf)).size),10)
+      }
       await build(scene)
       await each(things,told)
     },
@@ -136,8 +142,8 @@ export function readying({renderer, scene, camera, post, draw, aside}) {
     },
     /* What the sand remembers. */
     async shore() {
-      if (renderer.ahead) return within(renderer.ahead(() => aside.render(renderer,0)),8)
-      await build(new THREE.Scene().add(flat(aside.material(renderer))))
+      if (renderer.ahead) await within(aside.built(renderer),8)
+      else await build(new THREE.Scene().add(flat(aside.material(renderer))))
       aside.render(renderer,0)
     }
   }

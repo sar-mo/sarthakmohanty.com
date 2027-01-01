@@ -1,5 +1,5 @@
 import { DoubleSide, InstancedBufferGeometry, LinearSRGBColorSpace, Mesh } from 'three'
-import { NodeMaterial, WebGPURenderer } from 'three/webgpu'
+import { CanvasTarget, NodeMaterial, WebGPURenderer } from 'three/webgpu'
 import { Fn, pointUV, positionLocal, screenSize, shadow, varyingProperty, vec2, vertexIndex } from 'three/tsl'
 import { wide } from './nodes.js'
 import { casting } from '../shading/read.js'
@@ -129,6 +129,7 @@ export async function webgpu() {
   }
   function show(object, scene, camera, geometry, material, group, lights, clipping, pass) {
     if (object.unseen === camera) return
+    if (made && !another(object,material,group)) return
     // Shadows are cast from where a thing stands still, unless it has a material of its own for that.
     if (casting.on && !material.castShadowPositionNode && material.positionNode && !object.customDepthMaterial) material.castShadowPositionNode = positionLocal
     if (!object.isPoints) return draw.call(this,object,scene,camera,geometry,material,group,lights,clipping,pass)
@@ -168,17 +169,58 @@ export async function webgpu() {
   // on meanwhile. What is not there yet is left out of the picture. `compileAsync` would only see to
   // what is in the picture, and not to its shadows or to what is done to it afterwards.
   const pipelines = renderer._pipelines, get = pipelines.getForRender
+  // Which things of a picture have had their turn already, if it is made in pieces, and whether any have not.
+  const spell = 50
+  let made = null, until = 0, left = false
+  function another(object, material, group) {
+    const what = [object.id,material.id,renderer._currentRenderContext.id,group?.materialIndex].join()
+    if (made.has(what)) return false
+    // The time runs from the first new one on, or a slow phone might never get to any.
+    until ||= performance.now()+spell
+    if (performance.now() > until) return !(left = true)
+    return !!made.add(what)
+  }
   // Three throws away what nothing uses just then, and going into his eyes and out again would build it anew
   // each time. There are only so many: they go by their text.
   pipelines._releasePipeline = pipelines._releaseProgram = () => {}
   let coming = null
   pipelines.getForRender = function (thing, promises = coming) { return get.call(this,thing,promises) }
+  const whole = () => { for (const one of pipelines.caches.values()) if (backend.get(one).error) leave() }
   renderer.ahead = (draw, told) => {
     const waiting = coming = []
     try { draw() } finally { coming = null }
     let done = 0
     if (told) for (const one of waiting) one.then(() => told(++done/waiting.length))
-    return Promise.all(waiting).then(() => { for (const one of pipelines.caches.values()) if (renderer.backend.get(one).error) leave() })
+    return Promise.all(waiting).then(whole)
+  }
+  /* The same in pieces of `spell` milliseconds, with the page getting its turn in between. Three writes the
+     shaders in the page itself, and for a whole picture that is most of a second on a phone. So it is drawn
+     again and again, each time only some of what was not in it yet. `told` hears how far it is, out of at
+     least so `many`: at first there is little to wait for, and that would look like nearly done.
+     None of it goes on the page itself, where nobody sees it yet: whenever something is drawn there, the
+     page in Safari waits for the card, and that has all the shaders to build first. */
+  renderer.piecemeal = async (draw, told, many) => {
+    const had = new Set(), all = [], page = renderer.getCanvasTarget(), aside = new CanvasTarget(new OffscreenCanvas(1,1))
+    const {width,height} = page.domElement
+    aside.setSize(width,height,false)
+    let asked = 0, done = 0, still = 0
+    // Shadows are only in every other picture, so one with nothing new in it does not say much.
+    for (; still < 2; still = left ? 0 : still+1) {
+      await new Promise(done => setTimeout(done))
+      renderer.next()
+      const waiting = coming = []
+      made = had
+      until = 0
+      left = false
+      renderer.setCanvasTarget(aside)
+      try { draw() } finally { coming = made = null; renderer.setCanvasTarget(page) }
+      asked += waiting.length
+      for (const one of waiting) one.then(() => { done++; told(done/(still < 2 ? Math.max(many,asked) : asked)) })
+      all.push(...waiting)
+    }
+    await Promise.all(all)
+    aside.dispose()
+    whole()
   }
   return renderer
 }
