@@ -88,7 +88,7 @@ export function intro({calm, enter}) {
     update(dt) {
       if (!open) left = Math.min(1,left+dt/seconds)
       away = 1-smooth(left)
-      const wide = innerWidth > innerHeight*1.05
+      const wide = innerWidth*31 > innerHeight*34
       return {away, y:away*(wide ? .02 : .1), zoom:1-away*.09}
     }
   }

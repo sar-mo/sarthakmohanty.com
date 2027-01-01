@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Sarthak Mohanty</title>
 <!-- What he is drawn with. The browser reads ahead for links, and would ask for all of the code before the script below runs. -->
 <link rel="preload" as="fetch" crossorigin fetchpriority="high" href="/pencil.js" media="(prefers-reduced-motion:no-preference)">
-<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="/sight/tall.txt" media="(prefers-reduced-motion:no-preference) and (max-aspect-ratio:21/20)">
-<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="/sight/wide.txt" media="(prefers-reduced-motion:no-preference) and (min-aspect-ratio:21/20)">
+<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="/sight/tall.txt" media="(prefers-reduced-motion:no-preference) and (max-aspect-ratio:34/31)">
+<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="/sight/wide.txt" media="(prefers-reduced-motion:no-preference) and (min-aspect-ratio:34/31)">
 <meta name="description" content="Sarthak Mohanty’s personal website.">
 <link rel="canonical" href="https://sarthakmohanty.com/">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
@@ -26,13 +26,15 @@
 const season=Math.cos((now.getMonth()+now.getDate()/31+.35)/6*Math.PI),rise=6.4+.9*season,set=18.2-1.2*season
 root.dataset.dark=h<rise-.35||h>set+.4||''
 root.dataset.light=[[rise-1,'night'],[rise-.57,'dawn1'],[rise-.33,'dawn2'],[rise-.05,'dawn3'],[rise+.8,'dawn4'],[rise+1.47,'dawn5'],[set-1.45,'day'],[set-.87,'dusk1'],[set+.05,'dusk2'],[set+.33,'dusk3'],[set+.57,'dusk4'],[set+.9,'dusk5']].find(([until])=>h<until)?.[1]??'night'
-root.dataset.shape=innerWidth>innerHeight*1.05?'wide':'tall'
+// Two pieces of the same view: as wide as it ever gets below 34 to 31, where the camera stops coming closer, and as high as above that.
+root.dataset.shape=innerWidth*31>innerHeight*34?'wide':'tall'
 // And the drawing that goes over it, with the one who draws it. Both are on their way already, see the top.
 if('OffscreenCanvas' in self&&HTMLCanvasElement.prototype.transferControlToOffscreen&&!matchMedia('(prefers-reduced-motion:reduce)').matches){self.bring=(...files)=>Promise.all(files.map(file=>fetch(file,{priority:'high'}).then(got=>got.ok?got.blob():Promise.reject(Error(file)))))
-// Upright and by day it is a painting. Not with a seed, where nothing may depend on when it is done.
-self.painted=root.dataset.shape==='tall'&&root.dataset.light==='day'&&'ImageBitmap' in self&&!new URLSearchParams(location.search).has('seed')
-self.drawing=painted?bring('/pencil.js','/painting/outline.txt','/painting/painter.js'):bring('/pencil.js',`/sight/${root.dataset.shape}.txt`)}
-for(const name of [root.dataset.shape,'him']){const link=document.createElement('link');Object.assign(link,{rel:'preload',as:'image',href:`/sight/${name}-${root.dataset.light}.webp`,fetchPriority:name==='him'?'low':'high'});document.head.append(link)}}
+// It is a painting, except with a seed, where nothing may depend on when it is done.
+self.painted='ImageBitmap' in self&&!new URLSearchParams(location.search).has('seed')
+self.drawing=bring('/pencil.js',`/sight/${root.dataset.shape}.txt`,...painted?['/painting/painter.js']:[])}
+// Under a painting the picture is not seen, and only its colors are needed, later.
+for(const name of [root.dataset.shape,'him']){const link=document.createElement('link');Object.assign(link,{rel:'preload',as:'image',href:`/sight/${name}-${root.dataset.light}.webp`,fetchPriority:self.painted||name==='him'?'low':'high'});document.head.append(link)}}
 </script>
 <style>
 :root{--disc:#fffdf5f2;--icon:#15170f;--hot:#8a3320;--on:#fff9e8}
@@ -197,16 +199,16 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
 // Inside `place` everything goes by the pixels of the picture, from its corner, whatever it is and however large the window.
 const show=(image,name)=>{image.src=`/sight/${name}-${dataset.light}.webp`}
 let shape=null
-const lie=()=>{const wide=innerWidth>innerHeight*1.05,half=Math.max(6.2,Math.min(11.5,6.8*innerHeight/innerWidth)),[across,down,meter,y]=wide?[1200,512,512/12.4,.48]:[545,925,925/23,.4]
+const lie=()=>{const wide=innerWidth*31>innerHeight*34,half=Math.max(6.2,Math.min(11.5,6.8*innerHeight/innerWidth)),[across,down,meter,y]=wide?[1441,500,500/12.4,.48]:[547,928,928/23,.4]
 if(shape!==wide)show(scene,(shape=wide)?'wide':'tall')
 place.style.transform=`translateY(${y*innerHeight}px) scale(${innerHeight/2/half/meter}) translate(${-across/2}px,${-down*y}px)`
-him.style.transform=`translate(${across/2}px,${down*y}px) scale(${meter*23/925})`
-const scale=innerHeight/2/half/meter;return {width:innerWidth,height:innerHeight,sharp:Math.min(2,devicePixelRatio),scale,x:innerWidth/2-across/2*scale,y:y*innerHeight-down*y*scale,colors:dataset.dark?['#131c33','#aab6dc']:['#f3f0d8','#39443a']}}
+him.style.transform=`translate(${across/2}px,${down*y}px) scale(${meter*23/928})`
+const scale=innerHeight/2/half/meter;return {picture:`${across}x${down}`,width:innerWidth,height:innerHeight,sharp:Math.min(2,devicePixelRatio),scale,x:innerWidth/2-across/2*scale,y:y*innerHeight-down*y*scale,colors:dataset.dark?['#131c33','#aab6dc']:['#f3f0d8','#39443a']}}
 let size=lie();show(heads,'him')
 // The drawing is made beside the page, which has its hands full. Whoever cannot have that sees the picture right away.
 let pencil=null,ended,hand,asked=false,instead=null;const handed=new Promise(done=>hand=done);sight.drawn=new Promise(done=>{ended=()=>{sheet.classList.add('done');setTimeout(()=>sheet.remove(),400);pencil?.terminate();pencil=null;hand(null);done()}})
 if(!self.drawing)ended()
-else drawing.then(([code,rows,painter])=>{if(sheet.isConnected)(painter?paint:sketch)(code,rows,painter)},ended)
+else drawing.then(([code,rows,painter])=>{if(sheet.isConnected)(painter&&shape===(dataset.shape==='wide')?paint:sketch)(code,rows,painter)},ended)
 const give=()=>[...sheet.children].slice(-2).map(canvas=>canvas.transferControlToOffscreen())
 function sketch(code,rows,_,shown=0,before=[]){
 pencil=new Worker(URL.createObjectURL(code));pencil.onerror=ended
@@ -215,9 +217,9 @@ const sheets=give();pencil.postMessage({sheets,drawing:rows,size,told:sight.much
 // The painting goes on in the meadow itself. `ask` has it as soon as it is good enough for that, or else nothing, and then the
 // pencil goes on from where it got to. What it is painted with comes when nothing else has to come any more, see main.js.
 if(self.drawing&&painted)Object.assign(sight,{ask:()=>{pencil?.postMessage({asked:asked=true});return handed},taken:()=>{sheet.remove();ended()},
-colors:()=>drawing.then(()=>bring('/sight/tall-day.webp','/painting/shade.txt','/painting/strokes.txt',...[0,1,2,3].map(n=>`/painting/water-${n}.webp`))).then(paint=>pencil?.postMessage({paint}),()=>{})})
+colors:()=>drawing.then(()=>bring(`/sight/${dataset.shape}-${dataset.light}.webp`,...['shade.txt','strokes.txt',...[0,1,2,3].map(n=>`water-${n}.webp`),...dataset.light==='day'?[]:['day.webp']].map(file=>`/painting/${dataset.shape}/${file}`))).then(paint=>pencil?.postMessage({paint}),()=>{})})
 function paint(code,rows,painter){
-const own=pencil=new Worker(URL.createObjectURL(painter),{type:'module'}),[canvas]=give()
+const own=pencil=new Worker(URL.createObjectURL(painter),{type:'module',name:size.picture}),[canvas]=give()
 instead=(rows,line)=>{instead=null;own.terminate();hand(null);const before=[...sheet.children];sheet.append(...before.map(()=>document.createElement('canvas')));sketch(code,rows,null,line*.46,before)}
 own.onerror=()=>instead?.(rows,0)
 own.onmessage=({data:{painting,line}})=>{if(painting){instead=null;hand(painting)}else instead?.(rows,line)}

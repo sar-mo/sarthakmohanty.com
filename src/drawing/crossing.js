@@ -23,10 +23,12 @@ export function crossing({shared, frame, focused, enlarge, target}) {
     size:enlarge.size, slide:enlarge.slide, screen:enlarge.screen, slid:{value:new THREE.Vector2()}, toPainting:{value:new THREE.Matrix4()},
     // His head: from the world into it, from there to where it was painted, how large it is, and where he stands.
     inHead:{value:new THREE.Matrix4()}, headWas:{value:new THREE.Matrix4()}, low:{value:new THREE.Vector3(1,1,1)}, high:{value:new THREE.Vector3(-1,-1,-1)}, mid:{value:new THREE.Vector3()},
-    him:{value:new THREE.Vector3()}, middle:{value:new THREE.Vector2()}, age:{value:0}, pace:{value:1}, along:{value:new THREE.Vector2()}
+    him:{value:new THREE.Vector3()}, middle:{value:new THREE.Vector2()},
+    // The color of its lines, and how many meters fit on the page from top to bottom.
+    ink:{value:new THREE.Vector3()}, span:{value:23}, age:{value:0}, pace:{value:1}, along:{value:new THREE.Vector2()}
   }
   function known() {
-    const all = common(slots,false), {depth, toScreen, worldAt, metres, gustAt, clock, view} = all
+    const all = common(slots,false), {depth, toScreen, worldAt, metres, gustAt, clock, view, night} = all
     const [size,slide,slid,screen] = [slots.size,slots.slide,slots.slid,slots.screen].map(slot => live(slot,'vec2')), age = live(slots.age,'float')
     const [toPainting,inHead,headWas] = [slots.toPainting,slots.inHead,slots.headWas].map(slot => live(slot,'mat4')), [low,high,mid,him] = [slots.low,slots.high,slots.mid,slots.him].map(slot => live(slot,'vec3'))
     const real = map(slots.real), full = map(slots.full), bare = map(slots.bare), before = map(slots.was), unfinished = map(slots.before), when = map(slots.when), begun = live(slots.begun,'float')
@@ -40,7 +42,7 @@ export function crossing({shared, frame, focused, enlarge, target}) {
       const done = sub(1,still.x.add(still.y).div(max(sum,.0001))).toVar()
       return mix(sheet(unfinished,p),sheet(bare,p),select(sum.greaterThan(.001),done,smoothstep(0,.3,age)))
     }
-    const light = c => sRGBTransferOETF(clamp(c,0,1)), ink = vec3(.224,.267,.227)
+    const light = c => sRGBTransferOETF(clamp(c,0,1)), ink = live(slots.ink,'vec3'), span = live(slots.span,'float')
     // How far off on the screen the painting has what is at `p` now and was at `lay` then. And how deep it was there.
     const painted = (p, lay) => {
       const then = toPainting.mul(vec4(lay,1)), now = toScreen.mul(vec4(p,1))
@@ -66,14 +68,14 @@ export function crossing({shared, frame, focused, enlarge, target}) {
       const mask = place => see(before,place.mul(grid).add(1).add(slid).div(size)).toVar()
       const onHead = max(own,mask(headHome).g).toVar(), there = mask(home).toVar()
       return {u, d, foot, onHead, mask, gone:there.g.mul(sub(1,onHead)).toVar(), tall, squall, his, home:select(onHead.greaterThan(.5),headHome,home).toVar(),
-        // What was not there when it was painted: a butterfly, or what his head was in front of.
-        fresh:max(max(smoothstep(.9,1.3,metres(there.r).sub(metres(depthThen))),smoothstep(.2,.4,metres(depthThen).sub(metres(there.a))).mul(his)),there.g).mul(sub(1,onHead)).toVar()}
+        // What was not there when it was painted: a butterfly, or what his head was in front of. Fireflies wait for their glow.
+        fresh:max(max(smoothstep(.9,1.3,metres(there.r).sub(metres(depthThen))).mul(mix(1,ramp(1.2,2.4,age),night)),smoothstep(.2,.4,metres(depthThen).sub(metres(there.a))).mul(his)),there.g).mul(sub(1,onHead)).toVar()}
     }
     const add3 = (a, b, c) => a.add(b).add(c)
-    /* The color a painter would mix for it. */
-    const mixed = c => { const l = dot(c,vec3(.3,.59,.11)).toVar(); return clamp(mix(l.mul(1.07).add(c.sub(l).mul(1.2)),vec3(.97,.96,.93),.14),.03,.99) }
+    /* The color a painter would mix for it, with a little white where it is not dark. */
+    const mixed = c => { const l = dot(c,vec3(.3,.59,.11)).toVar(); return clamp(mix(l.mul(1.07).add(c.sub(l).mul(1.2)),vec3(.97,.96,.93),min(1,l.mul(3)).mul(.14)),.03,.99) }
     const logs = c => log(c.add(.06))
-    return {...all, washed, size, image:all.image, slide, screen, age, real, full, bare, grid, sheet, light, ink, look, mixed, logs, within, inHead, metres}
+    return {...all, washed, size, image:all.image, slide, screen, age, real, full, bare, grid, sheet, light, ink, span, look, mixed, logs, within, inHead, metres}
   }
   /* What was where when it was painted, and which of it is his head, with the line around it. */
   const remembering = pass(() => {
@@ -113,7 +115,7 @@ export function crossing({shared, frame, focused, enlarge, target}) {
     })()
   })
   const living = pass(() => {
-    const {real, full, bare, image, size, slide, screen, grid, age, sheet, light, ink, look, mixed, logs, washed} = known(), tones = map(slots.tones), him = live(slots.him,'vec3')
+    const {real, full, bare, image, size, slide, screen, grid, age, sheet, light, ink, span, look, mixed, logs, washed} = known(), tones = map(slots.tones), him = live(slots.him,'vec3')
     return Fn(() => {
       const {u, foot, tall, squall, his, home, fresh, onHead, mask, gone} = look(at)
       // As in `enlarging`: crisp pixels.
@@ -127,9 +129,9 @@ export function crossing({shared, frame, focused, enlarge, target}) {
       const paint = mix(plain,mixed(truth),max(fresh,shut)).toVar()
       // What his head was in front of is washed in with what is next to it.
       If(gone.greaterThan(.01),() => {
-        const out = at.sub(live(slots.middle,'vec2')).mul(screen).normalize().div(screen).toVar(), beside = vec2(home).toVar()
+        const out = at.sub(live(slots.middle,'vec2')).mul(screen).normalize().div(screen).mul(screen.y.div(span)).toVar(), beside = vec2(home).toVar()
         Loop(7,() => {
-          beside.addAssign(out.mul(8))
+          beside.addAssign(out.mul(.11))
           If(mask(beside).g.lessThan(.02),() => { Break() })
         })
         paint.assign(mix(paint,washed(beside),gone))
@@ -138,11 +140,12 @@ export function crossing({shared, frame, focused, enlarge, target}) {
       const along = clamp(dot(foot.sub(him.xz),vec2(.94,-.34)).div(11).add(.5),0,1).toVar(), t = age.sub(mix(along.mul(.25).add(min(length(foot.sub(him.xz)),12).mul(.02)).add(.85),.45,his)).toVar()
       const fine = mix(ramp(-.2,2.1,t).mul(.4).add(clamp(t.add(.2).div(2.3),0,1).mul(.6)),ramp(0,1.2,t),his).toVar()
       const wet = smoothstep(.02,.15,sub(1,clamp(see(image,u).a,0,1))).toVar()
-      // Bushes by their height, and rocks down to the ground by their gray.
-      const gray = sub(1,smoothstep(.07,.13,max(dry.r,max(dry.g,dry.b)).sub(min(dry.r,min(dry.g,dry.b))))).mul(sub(1,smoothstep(.74,.82,dry.b)))
+      // Bushes by their height, and rocks down to the ground by their gray: the darker, the less of a color is one.
+      const most = max(dry.r,max(dry.g,dry.b)).toVar(), dim = clamp(most.mul(2.5),.1,1)
+      const gray = sub(1,smoothstep(dim.mul(.07),dim.mul(.13),most.sub(min(dry.r,min(dry.g,dry.b))))).mul(sub(1,smoothstep(.74,.82,dry.b)))
       const solid = max(smoothstep(.45,.8,tall),gray).mul(sub(1,his)).mul(sub(1,wet)).toVar()
       // What was drawn around his head, like the antenna, does not stay behind when he moves it.
-      const near = max(his,sub(1,smoothstep(.055,.09,length(at.sub(live(slots.middle,'vec2')).mul(vec2(screen.x.div(screen.y),1)))))).toVar()
+      const near = max(his,sub(1,smoothstep(1.27,2.08,length(at.sub(live(slots.middle,'vec2')).mul(vec2(screen.x.div(screen.y),1))).mul(span)))).toVar()
       const lines = mix(mix(ramp(-.1,1.7,t),ramp(.5,2,t),solid),ramp(.35,1.3,age),near).toVar()
       // Shade falls first, and into it the sun.
       const day = age.sub(along.mul(.2).add(2.7)).toVar(), broad = see(tones,u).rgb.toVar(), sunny = smoothstep(-.08,.08,dot(broad,vec3(.3,.59,.11))).toVar()
@@ -182,10 +185,13 @@ export function crossing({shared, frame, focused, enlarge, target}) {
       else if (Math.abs(was.width/was.height-width/height) > .03) turned = true
       for (const one of parts) one.setSize(Math.ceil(width/4),Math.ceil(height/4))
     },
-    /* The painting, with its lines and without, as it is now, when its last strokes come and how far they are, and him, as he was painted. */
-    begin({full, bare, now, when, at, pace}, his) {
+    /* The painting, with its lines and without, as it is now, when its last strokes come and how far they are, the
+       color of its lines, and him, as he was painted. */
+    begin({full, bare, now, when, at, pace, ink = '#39443a'}, his) {
       // Turned since.
       if (Math.abs(full.width/full.height-was.width/was.height) > .03) return this.drop()
+      // As it is on the page: what it is mixed with is not in light either.
+      slots.ink.value.setFromColor(new THREE.Color().setStyle(ink,THREE.LinearSRGBColorSpace))
       slots.pace.value = pace
       slots.begun.value = at
       for (const [slot,image] of [[slots.full,full],[slots.bare,bare],[slots.before,now],[slots.when,when]]) {
@@ -227,6 +233,7 @@ export function crossing({shared, frame, focused, enlarge, target}) {
       if (state === 'first' || state === 'loading') {
         if (head) { slots.headWas.value.copy(head.matrixWorld); slots.him.value.setFromMatrixPosition(head.matrixWorld) }
         slots.toPainting.value.copy(shared.toScreen.value)
+        slots.span.value = 2/Math.hypot(...[1,5,9].map(i => shared.toScreen.value.elements[i]))
         slots.slid.value.copy(slots.slide.value)
         run(remembering,was)
         if (head) {
