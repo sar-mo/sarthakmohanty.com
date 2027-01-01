@@ -174,7 +174,8 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
         // A scout with news runs.
         if (ant.news) quick *= 1.55
         ant.s += ant.way*quick*dt/long
-        const p = onLine(ant.s+ant.way*.045,ant.lane*ant.way+.012*Math.sin(ant.beat*.17+ant.i*3))
+        // The last bit leads in at the door. Each keeps to its own lane until then, or it would go round and round beside it.
+        const p = ant.way < 0 && ant.s < .05 ? nest : onLine(ant.s+ant.way*.045,ant.lane*ant.way+.012*Math.sin(ant.beat*.17+ant.i*3))
         tx = p.x; tz = p.z
         if (ant.way > 0 && flat(ant,prize.x,prize.z) < .16 && prize.phase === 'lying') {
           ant.way = -1
