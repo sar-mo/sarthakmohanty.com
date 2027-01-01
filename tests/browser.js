@@ -13,13 +13,16 @@ const places = [
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'
 ]
 export const sizes = {desk:{width:1280,height:800,mobile:false}, phone:{width:390,height:844,mobile:true}, small:{width:640,height:480,mobile:false}}
+// Three only warns of what it is about to take away.
+const leaving = ({type, args}) => type === 'warning' && /THREE\..*(deprecated|renamed|replaced|removed)/.test(args[0]?.value)
 export const sleep = ms => new Promise(done => setTimeout(done,ms))
 
 /* An empty page. `before` runs in it ahead of anything the site does. */
 export async function browser({size = 'desk', before = ''} = {}) {
   const chrome = places.find(place => place && existsSync(place))
   if (!chrome) throw Error('No Chrome found. Set CHROME to its path.')
-  const {width,height,mobile} = sizes[size], profile = mkdtempSync(join(tmpdir(),'meadow-'))
+  const {width,height,mobile} = sizes[size]
+  const profile = mkdtempSync(join(tmpdir(),'meadow-'))
   // Machines without a graphics card, such as GitHub's, draw in software.
   const software = process.env.CI ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'] : []
   const child = spawn(chrome,['--headless=new','--mute-audio','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-first-run',...software,`--window-size=${width},${height}`,'about:blank'],{stdio:['ignore','ignore','pipe']})
@@ -27,7 +30,10 @@ export async function browser({size = 'desk', before = ''} = {}) {
   process.on('exit',() => child.kill())
   const port = await new Promise((done,fail) => {
     child.on('exit',() => fail(Error('Chrome stopped before it started')))
-    child.stderr.on('data',data => { const found = /127\.0\.0\.1:(\d+)/.exec(data); if (found) done(found[1]) })
+    child.stderr.on('data',data => {
+      const found = /127\.0\.0\.1:(\d+)/.exec(data)
+      if (found) done(found[1])
+    })
   })
   const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(target => target.type === 'page')
   const socket = new WebSocket(page.webSocketDebuggerUrl)
@@ -36,10 +42,13 @@ export async function browser({size = 'desk', before = ''} = {}) {
   let id = 0
   socket.onmessage = ({data}) => {
     const {id:to, method, params, result, error} = JSON.parse(data)
-    if (to) { const {done,fail} = waiting.get(to); waiting.delete(to); error ? fail(Error(error.message)) : done(result) }
-    else if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text)
-    // Three only warns of what it is about to take away.
-    else if (method === 'Runtime.consoleAPICalled' && (params.type === 'error' || params.type === 'warning' && /THREE\..*(deprecated|renamed|replaced|removed)/.test(params.args[0]?.value))) errors.push(params.args.map(arg => arg.description ?? arg.value).join(' '))
+    if (to) {
+      const {done,fail} = waiting.get(to)
+      waiting.delete(to)
+      if (error) fail(Error(error.message))
+      else done(result)
+    } else if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text)
+    else if (method === 'Runtime.consoleAPICalled' && (params.type === 'error' || leaving(params))) errors.push(params.args.map(arg => arg.description ?? arg.value).join(' '))
   }
   const send = (method, params = {}) => new Promise((done,fail) => {
     waiting.set(++id,{done,fail})

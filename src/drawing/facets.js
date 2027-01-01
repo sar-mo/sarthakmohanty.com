@@ -22,7 +22,11 @@ export function facets(dice = Math.random) {
       n.crossVectors(a.fromArray(q).sub(b.fromArray(p)),out.fromArray(r).sub(b)).normalize()
       if (from) {
         out.set(p[0]+q[0]+r[0]-3*from[0],p[1]+q[1]+r[1]-3*from[1],p[2]+q[2]+r[2]-3*from[2])
-        if (n.dot(out) < 0) { [q,r] = [r,q]; n.negate(); if (colors) colors = [colors[0],colors[2],colors[1]] }
+        if (n.dot(out) < 0) {
+          [q,r] = [r,q]
+          n.negate()
+          if (colors) colors = [colors[0],colors[2],colors[1]]
+        }
       }
       const shade = 1+uneven*(dice()*2-1)
       tones.forEach((tone,i) => tone.set(colors ? colors[i] : hue).multiplyScalar(shade))
@@ -63,7 +67,8 @@ export function facets(dice = Math.random) {
        split rather than turned. */
     beam(points, thick, {sides = 4, rough = 0, flat = 1, turn = .6, caps} = {}) {
       const along = new THREE.Vector3().fromArray(points.at(-1)).sub(b.fromArray(points[0])).normalize()
-      const across = new THREE.Vector3(Math.abs(along.y) > .8 ? 1 : 0,Math.abs(along.y) > .8 ? 0 : 1,0).cross(along).normalize()
+      const upright = Math.abs(along.y) > .8
+      const across = new THREE.Vector3(upright ? 1 : 0,upright ? 0 : 1,0).cross(along).normalize()
       const over = new THREE.Vector3().crossVectors(along,across)
       const lumps = Array.from({length:sides},() => 1+rough*(dice()*2-1))
       return api.skin(points.map((p,i) => Array.from({length:sides},(_,k) => {

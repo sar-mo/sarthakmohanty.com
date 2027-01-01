@@ -46,8 +46,13 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   const gather = inside.wears(eyes => pass(gathering(coarse,eyes),shared))
   const soften = pass(softening,{image:{value:null},along:{value:new THREE.Vector2()}})
 
-  const own = twin(renderer,scene,coarse,frame.samples), trembles = coarse && trembling(sun)
-  const composed = {...shared,...own.shown,glow:{value:glows[0].texture},waves:{value:null},bow:{value:new THREE.Vector4()},bowWay:{value:new THREE.Vector3()},bowAt:{value:new THREE.Vector3()},bowEnds:{value:new THREE.Vector4()},glare:{value:new THREE.Vector3()}}
+  const own = twin(renderer,scene,coarse,frame.samples)
+  const trembles = coarse && trembling(sun)
+  const composed = {
+    ...shared, ...own.shown,
+    glow:{value:glows[0].texture}, waves:{value:null}, glare:{value:new THREE.Vector3()},
+    bow:{value:new THREE.Vector4()}, bowWay:{value:new THREE.Vector3()}, bowAt:{value:new THREE.Vector3()}, bowEnds:{value:new THREE.Vector4()}
+  }
   const compose = inside.wears(eyes => pass(composing(eyes),composed))
 
   // Out of focus, every point of light becomes a disc the shape of the opening
@@ -140,7 +145,8 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
       const seen = eye ?? camera, simple = shared.simple.value
       // Shafts and blur are worked out for looking down from afar.
       if (eye) shared.simple.value = 1
-      shared.eyeAt.value.setFromMatrixPosition(seen.matrixWorld).w = eye ? 1 : 0
+      shared.eyeAt.value.setFromMatrixPosition(seen.matrixWorld)
+      shared.eyeAt.value.w = eye ? 1 : 0
       shared.range.value.set(seen.near,seen.far)
       through(seen)
       seen.matrixWorld.extractBasis(shared.sideways.value,shared.upward.value,shared.view.value)

@@ -52,15 +52,22 @@ export function fits({above, between, blink, body, burst, ease, either, flock, f
   // It keeps its head still for somebody, for as long as it is at this.
   function invite(range) {
     if (now.clock-(last.guest ?? -99) < 80) return null
-    let best = null
-    for (const fly of flock.flock) if (fly.state !== 'dance' && !fly.fear && !fly.guide && flat(fly.position,player) < range && (!best || flat(fly.position,player) < flat(best.position,player))) best = fly
+    let best = null, nearest = range
+    for (const fly of flock.flock) {
+      if (fly.state === 'dance' || fly.fear || fly.guide) continue
+      const far = flat(fly.position,player)
+      if (far < nearest) { best = fly; nearest = far }
+    }
     if (!best) return null
     intent.welcome = true
     flock.visit(best,perch)
     return best
   }
   function* inhale(way, then) {
-    if (now.clock-(last.sneeze ?? -60) > 200 && random() < .45) { last.sneeze = now.clock; return yield* sneeze(way,then) }
+    if (now.clock-(last.sneeze ?? -60) > 200 && random() < .45) {
+      last.sneeze = now.clock
+      return yield* sneeze(way,then)
+    }
     const yaw = Math.atan2(-way.x,-way.z)
     intent.gaze = null
     intent.yaw = yaw
@@ -74,10 +81,14 @@ export function fits({above, between, blink, body, burst, ease, either, flock, f
         intent.shift = .34
         intent.squint = true
         const dt = yield
-        t += dt; stir -= dt
+        t += dt
+        stir -= dt
         if (stir > 0) continue
         stir = .1
-        for (const one of flowers) { const d = flat(one,spot); if (d < 1.9) one.nudge(way.x*2.4*(1-d/1.9)+between(-.5,.5),way.z*2.4*(1-d/1.9)+between(-.5,.5)) }
+        for (const one of flowers) {
+          const d = flat(one,spot)
+          if (d < 1.9) one.nudge(way.x*2.4*(1-d/1.9)+between(-.5,.5),way.z*2.4*(1-d/1.9)+between(-.5,.5))
+        }
       }
       intent.squint = false
       then?.()

@@ -257,7 +257,8 @@ export function eyes(scene, above, shutters, calm) {
       past.copy(camera.position)
       for (let pass = 0; pass < 2; pass++) knees.forEach((knee,i) => {
         leg.subVectors(feet[i],knee)
-        const t = clamp(to.subVectors(past,knee).dot(leg)/leg.lengthSq(),0,1), near = shank*(1-.4*t)-to.addScaledVector(leg,-t).length()
+        const t = clamp(to.subVectors(past,knee).dot(leg)/leg.lengthSq(),0,1)
+        const near = shank*(1-.4*t)-to.addScaledVector(leg,-t).length()
         if (near > 0) past.addScaledVector(to.setY(Math.max(to.y,0)+.25).normalize(),near)
       })
       past.sub(camera.position)
@@ -290,7 +291,8 @@ export function eyes(scene, above, shutters, calm) {
       peering = Math.max(0,peering-dt)
       peered += ((peering > 0 ? 1 : 0)-peered)*easing(peering > 0 ? 5 : 2.5,dt)
       // Held upright, a phone would be a slit to look through.
-      camera.fov = (Math.max(api.wide,Math.atan(.42/camera.aspect)*360/Math.PI)+3.5*fast)*(1-.14*peered)
+      const wide = Math.max(api.wide,Math.atan(.42/camera.aspect)*360/Math.PI)
+      camera.fov = (wide+3.5*fast)*(1-.14*peered)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       above.update(dt,time)

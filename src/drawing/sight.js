@@ -40,7 +40,8 @@ export function sight({renderer, post}) {
     measure(null,reach)
     grid.fill(2)
     for (let i = 0; i+2 < spots.length; i += 3) {
-      const a = spots[i], b = spots[i+1], c = spots[i+2], area = (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)
+      const a = spots[i], b = spots[i+1], c = spots[i+2]
+      const area = (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)
       if (Math.abs(area) < 1e-6) continue
       const across = [a.x,b.x,c.x].map(v => (v-first.x)/step), down = [a.y,b.y,c.y].map(v => (v-first.y)/step)
       for (let v = Math.max(0,Math.ceil(Math.min(...down))); v <= Math.min(cells-1,Math.floor(Math.max(...down))); v++) {

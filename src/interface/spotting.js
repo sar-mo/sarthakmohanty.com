@@ -39,10 +39,18 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
   // Pixels of the page to a metre, that far from whoever is looking.
   const scale = at => {
     const camera = picture.camera
-    return innerHeight/2*camera.projectionMatrix.elements[5]/(camera.isPerspectiveCamera ? Math.max(.2,at.distanceTo(camera.position)) : 1)
+    const far = camera.isPerspectiveCamera ? Math.max(.2,at.distanceTo(camera.position)) : 1
+    return innerHeight/2*camera.projectionMatrix.elements[5]/far
   }
   /* Where it is on the page and how much of it that takes up, or null if it is not all there. */
-  const outline = (animal, x, y) => animal.hidden ? null : sight.outline((tell,clear) => { if (tell) animal.measure(tell); else animal.clear?.(clear) },picture.camera,x,y)
+  function outline(animal, x, y) {
+    if (animal.hidden) return null
+    const measure = (tell,clear) => {
+      if (tell) animal.measure(tell)
+      else animal.clear?.(clear)
+    }
+    return sight.outline(measure,picture.camera,x,y)
+  }
   // Whoever is near there, the nearest first.
   function near(x, y, finger) {
     const close = []
@@ -50,7 +58,8 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
       if (book.has(animal.kind) || animal.hidden) continue
       point.copy(animal.at).project(picture.camera)
       if (Math.abs(point.z) > 1) continue
-      const far = Math.hypot((1+point.x)*innerWidth/2-x,(1-point.y)*innerHeight/2-y), reach = animal.size*scale(animal.at)*1.5+60
+      const far = Math.hypot((1+point.x)*innerWidth/2-x,(1-point.y)*innerHeight/2-y)
+      const reach = animal.size*scale(animal.at)*1.5+60
       if (far < reach) close.push({animal,far})
     }
     // Somebody flying past him, or sitting on him, has to be touched exactly. Anything else there means him.
@@ -60,7 +69,8 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
       if (!shape) continue
       // A fingertip is a good deal wider than a ladybird, and whatever flies has moved on by the
       // time it lands. The smaller it is, the more room there is around it.
-      const large = Math.max(shape.right-shape.left,shape.bottom-shape.top), room = his ? 5 : Math.max(9,25-large*.4)+(finger ? 9 : 0)+(restless.includes(animal.kind) ? 9 : 0)
+      const large = Math.max(shape.right-shape.left,shape.bottom-shape.top)
+      const room = his ? 5 : Math.max(9,25-large*.4)+(finger ? 9 : 0)+(restless.includes(animal.kind) ? 9 : 0)
       if (large > 2 && shape.near < room) found.push({animal,shape})
     }
     return found.sort((a,b) => a.shape.near-b.shape.near || a.shape.deep-b.shape.deep).slice(0,sight.most)
@@ -73,7 +83,8 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
 
   // Small ones are taken from closer by, but never so close that nothing is round them.
   function framed(animal, shape) {
-    const metre = scale(animal.at), much = Math.max(shape.right-shape.left,(shape.bottom-shape.top)*across/down)/metre
+    const metre = scale(animal.at)
+    const much = Math.max(shape.right-shape.left,(shape.bottom-shape.top)*across/down)/metre
     const wide = Math.max(.5+1.25*much,much/.74)*metre, tall = wide*down/across
     // Within the page, as long as all of it is in the picture.
     const within = (from, to, size, page) => {
@@ -116,19 +127,22 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
       const shape = outline(animal)
       if (shape) found.push({animal,shape,score:Math.min(40,shape.right-shape.left)/(1+Math.hypot(point.x,point.y)*1.5)})
     }
-    found.sort((a,b) => b.score-a.score).length = Math.min(found.length,sight.most)
-    return found.length ? first(found,await sight.shares(found.map(({shape}) => shape))) : null
+    const best = found.sort((a,b) => b.score-a.score).slice(0,sight.most)
+    return best.length ? first(best,await sight.shares(best.map(({shape}) => shape))) : null
   }
   function letOn(dt) {
     if (hint.animal) {
-      const shape = (hint.left -= dt) > 0 && outline(hint.animal)
+      hint.left -= dt
+      const shape = hint.left > 0 && outline(hint.animal)
       if (shape) return frame(framed(hint.animal,shape))
       hint.animal = null
       hint.wait = patience.next
       finder.classList.remove('on')
       return
     }
-    if (hint.asking || !book.empty || (hint.wait -= dt) > 0) return
+    if (hint.asking || !book.empty) return
+    hint.wait -= dt
+    if (hint.wait > 0) return
     // Nobody is waiting for this one, so neither does the page.
     hint.asking = true
     hint.wait = patience.again
@@ -145,7 +159,13 @@ export function spotting({canvas, life, glowing, wild, portraits, calm, away, cl
   /* ---- The cursor ---- */
   const over = {x:0, y:0, here:false, animal:null, asking:false, at:null}
   // Once he has the mouse it is always in the middle.
-  canvas.addEventListener('pointermove',event => { if (event.pointerType === 'mouse') Object.assign(over,document.pointerLockElement === canvas ? {x:innerWidth/2,y:innerHeight/2} : {x:event.clientX,y:event.clientY},{here:true}) })
+  canvas.addEventListener('pointermove',event => {
+    if (event.pointerType !== 'mouse') return
+    const his = document.pointerLockElement === canvas
+    over.x = his ? innerWidth/2 : event.clientX
+    over.y = his ? innerHeight/2 : event.clientY
+    over.here = true
+  })
   canvas.addEventListener('pointerleave',() => { over.here = false })
   // They move about under a mouse that does not, so it is asked again all the time.
   async function look() {

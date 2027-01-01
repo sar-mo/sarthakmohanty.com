@@ -37,7 +37,10 @@ export function arriving(scene, turns) {
       inside.dress(scene)
       for (const [part,layers] of late) part.layers.mask = layers
       const held = []
-      for (const root of new Set(late.map(([part]) => part))) root.traverse(part => { if (part.material && part.layers.mask) held.push(turns.hold(part)) })
+      const roots = new Set(late.map(([part]) => part))
+      for (const root of roots) root.traverse(part => {
+        if (part.material && part.layers.mask) held.push(turns.hold(part))
+      })
       turns.go()
       await Promise.all(held)
       begun = true

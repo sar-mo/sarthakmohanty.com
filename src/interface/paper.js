@@ -6,7 +6,10 @@ import { burrows, posts, tilled } from '../plants/plot.js'
  * What the field book is made of: paper, and a map of the meadow, all of it painted
  * here in short flat strokes, with pixels as large as those of the world behind it.
  */
-const dice = seed => () => (seed = Math.imul(seed^seed>>>15,seed|1)^seed+Math.imul(seed^seed>>>7,seed|61), ((seed^seed>>>14)>>>0)/4294967296)
+const dice = seed => () => {
+  seed = Math.imul(seed^seed>>>15,seed|1)^seed+Math.imul(seed^seed>>>7,seed|61)
+  return ((seed^seed>>>14)>>>0)/4294967296
+}
 function canvas(wide, tall) {
   const made = document.createElement('canvas'), pen = made.getContext('2d')
   made.width = Math.round(wide/2)
@@ -26,8 +29,19 @@ function dab(pen, color, x, y, long, wide, turn = 0) {
 }
 // Not quite straight along any side, as if cut by hand and turned by many thumbs.
 function rim(w, h, luck, rough) {
-  const points = [], side = (x0,y0,x1,y1,n) => { for (let i = 0; i < n; i++) { const t = i/n; points.push([x0+(x1-x0)*t+(y1 !== y0 ? luck()*rough : 0),y0+(y1-y0)*t+(x1 !== x0 ? luck()*rough : 0)]) } }
-  side(rough,0,w-rough*2,0,7); side(w-rough,rough,w-rough,h-rough*2,9); side(w-rough,h-rough,rough,h-rough,7); side(0,h-rough,0,rough,9)
+  const points = []
+  const side = (x0,y0,x1,y1,n) => {
+    for (let i = 0; i < n; i++) {
+      const t = i/n
+      const x = x0+(x1-x0)*t+(y1 !== y0 ? luck()*rough : 0)
+      const y = y0+(y1-y0)*t+(x1 !== x0 ? luck()*rough : 0)
+      points.push([x,y])
+    }
+  }
+  side(rough,0,w-rough*2,0,7)
+  side(w-rough,rough,w-rough,h-rough*2,9)
+  side(w-rough,h-rough,rough,h-rough,7)
+  side(0,h-rough,0,rough,9)
   return points
 }
 
@@ -68,7 +82,9 @@ function ground(x, z) {
   return y > 2.6 ? 'high' : y > .7 ? 'mid' : 'low'
 }
 export function map(wide, tall) {
-  const {made, pen, w, h} = canvas(wide,tall), luck = dice(7), scale = w/across, brush = Math.max(.5,Math.min(1,scale/7)), north = top(h/w), at = (x,z) => [(x-west)*scale,(z-north)*scale]
+  const {made, pen, w, h} = canvas(wide,tall), luck = dice(7)
+  const scale = w/across, north = top(h/w), at = (x,z) => [(x-west)*scale,(z-north)*scale]
+  const brush = Math.max(.5,Math.min(1,scale/7))
   // The paint has no straight edge.
   const inside = (px, py) => Math.min(px,w-px,py,h-py)-6 > 3*Math.sin(px*.11+py*.07)+2*Math.sin(py*.23-px*.17)
   for (let y = 0; y < h+3; y += 3*brush) for (let x = 0; x < w+4; x += 4*brush) {
@@ -76,15 +92,25 @@ export function map(wide, tall) {
     if (!inside(px,py)) continue
     const kind = ground(west+px/scale,north+py/scale), list = wash[kind]
     const grassy = ['low','mid','high'].includes(kind)
-    dab(pen,list[Math.floor(luck()*list.length)],px,py,(kind === 'water' ? 6 : 9+luck()*6)*brush,3.6*brush,grassy ? -.5+luck()*.5 : (luck()-.5)*.16)
+    const tone = list[Math.floor(luck()*list.length)]
+    const long = kind === 'water' ? 6 : 9+luck()*6
+    const turn = grassy ? -.5+luck()*.5 : (luck()-.5)*.16
+    dab(pen,tone,px,py,long*brush,3.6*brush,turn)
   }
   // Where the waves turn back.
   for (let py = 0; py < h; py += 2) for (const out of [.1,1.7]) {
     const z = north+py/scale
-    for (let x = west; x < west+14; x += .2) if (Math.abs(offshore(x,z)-out) < .11 && luck() < .8 && inside((x-west)*scale,py)) dab(pen,'#eef0dd',(x-west)*scale,py,2.5,1.4,1.3)
+    for (let x = west; x < west+14; x += .2) {
+      const px = (x-west)*scale
+      if (Math.abs(offshore(x,z)-out) < .11 && luck() < .8 && inside(px,py)) dab(pen,'#eef0dd',px,py,2.5,1.4,1.3)
+    }
   }
   const dot = (x, z, r, lit, dark, sides) => {
-    const turn = luck()*6, [px,py] = at(x,z), R = r*scale, ring = Array.from({length:sides},(_,i) => [px+Math.cos(turn+i/sides*6.283)*R*(.85+.3*luck()),py+Math.sin(turn+i/sides*6.283)*R*(.75+.25*luck())])
+    const turn = luck()*6, [px,py] = at(x,z), R = r*scale
+    const ring = Array.from({length:sides},(_,i) => {
+      const angle = turn+i/sides*6.283
+      return [px+Math.cos(angle)*R*(.85+.3*luck()),py+Math.sin(angle)*R*(.75+.25*luck())]
+    })
     if (!inside(px,py)) return
     shape(pen,dark,ring.map(([a,b]) => [a+.8,b+1.5]))
     shape(pen,dark,ring)
@@ -107,7 +133,10 @@ export function map(wide, tall) {
     if (inside(px,py)) dab(pen,['#de7a62','#f4ead0','#e9a23f'][Math.floor((x+30)/5+z/9)%3],px,py,2,2)
   }
   // The hibiscus.
-  for (let i = 0; i < 9; i++) { const a = i*2.4, d = .24*Math.sqrt(i)*1.5; dot(-14.4+Math.cos(a)*d,5.2+Math.sin(a)*d,.52,'#7d9a55','#58793f',5) }
+  for (let i = 0; i < 9; i++) {
+    const a = i*2.4, d = .24*Math.sqrt(i)*1.5
+    dot(-14.4+Math.cos(a)*d,5.2+Math.sin(a)*d,.52,'#7d9a55','#58793f',5)
+  }
   for (let i = 0; i < 5; i++) dot(-14.4+Math.cos(i*2.1+1)*.8,5.2+Math.sin(i*2.1+1)*.65,.2,'#e8836d','#c5584a',5)
   // The oak, all of it, from its shadow up.
   if (inside(...at(7.3,-.6))) {
@@ -115,7 +144,11 @@ export function map(wide, tall) {
     pen.globalAlpha = .35
     shape(pen,'#5f6b3c',Array.from({length:9},(_,i) => [ox+3+Math.cos(i*.7)*scale*3.1,oy+6+Math.sin(i*.7)*scale*2.5]))
     pen.globalAlpha = 1
-    for (let i = 0; i < 26; i++) { const a = i*2.4, d = .5*Math.sqrt(i); dot(7.3+Math.cos(a)*d,-.9+Math.sin(a)*d*.85,.95-.012*i,['#eb9a3c','#e07f35','#f0b04c'][i%3],['#b95a2c','#a94a2a'][i%2],6) }
+    for (let i = 0; i < 26; i++) {
+      const a = i*2.4, d = .5*Math.sqrt(i)
+      const lit = ['#eb9a3c','#e07f35','#f0b04c'][i%3], dark = ['#b95a2c','#a94a2a'][i%2]
+      dot(7.3+Math.cos(a)*d,-.9+Math.sin(a)*d*.85,.95-.012*i,lit,dark,6)
+    }
   }
   // The boat on the beach.
   const [bx,by] = at(-17.4,10.4)

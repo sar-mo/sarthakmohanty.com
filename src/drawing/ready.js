@@ -49,7 +49,8 @@ export function readying({renderer, scene, camera, post, aside}) {
       for (const {material} of things) if (material.map) renderer.initTexture(material.map)
       pause().then(() => aside.built(renderer)).catch(() => {})
       const seconds = 10
-      await within(renderer.piecemeal(() => post.render(0,focus),told,new Set(things.map(kindOf)).size,seconds),seconds)
+      const kinds = new Set(things.map(kindOf)).size
+      await within(renderer.piecemeal(() => post.render(0,focus),told,kinds,seconds),seconds)
     },
     /* Draws everything once, to be painted over in the same frame. */
     rehearse,

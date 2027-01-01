@@ -129,13 +129,18 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
   for (const [name,one] of Object.entries(activities)) one.name = name
 
   // What he goes and looks for, and what the world does to him, the most urgent first.
-  const all = Object.values(activities), firmly = one => one ? one.hold ?? 1 : 0
-  const things = all.filter(one => one.find), urges = all.filter(one => one.when).sort((a,b) => firmly(b)-firmly(a))
+  const all = Object.values(activities)
+  const firmly = one => one ? one.hold ?? 1 : 0
+  const things = all.filter(one => one.find)
+  const urges = all.filter(one => one.when).sort((a,b) => firmly(b)-firmly(a))
 
   // Torn away from something he had barely begun, he has not done it, and will want to again.
   // A butterfly on his head is not that sort of thing: he had been hoping for it.
   function leave(by) {
-    if (current && firmly(by) > 2 && now.clock-current.since < 8) ({last:last[current.one.name], lately:now.lately} = current.was)
+    if (current && firmly(by) > 2 && now.clock-current.since < 8) {
+      last[current.one.name] = current.was.last
+      now.lately = current.was.lately
+    }
     current?.run.return()
   }
 
@@ -167,15 +172,22 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
       if (!found) continue
       const want = (one.keen ?? 1)*(found.want ?? 1)*longing(one)
       // What is close by, and what the last thing left him in the mood for.
-      const score = one.name === now.lately ? 0 : (want*(one.after?.[now.lately] ?? 1)/(1+(flat(found.at,player)/(one.far ?? 5.5))**2))**1.4
+      let score = 0
+      if (one.name !== now.lately) {
+        const mood = one.after?.[now.lately] ?? 1
+        const away = flat(found.at,player)/(one.far ?? 5.5)
+        score = (want*mood/(1+away**2))**1.4
+      }
       open.push({one,found,want,score})
       sum += score
     }
     // Enough for now, or nothing worth it. A moment to itself, and then off in
     // the direction of whatever it has gone longest without.
     if (rests < 1 && spell <= 0 || sum < (rests < 1 ? .03 : .0015)) {
-      const far = open.filter(({one,found,want}) => one.name !== now.lately && want > .3 && flat(found.at,player) > 3)
-        .map(({found:{at},want}) => ({at,want:want*(.6+random()*.4)})).sort((a,b) => b.want-a.want)[0]
+      const far = open
+        .filter(({one,found,want}) => one.name !== now.lately && want > .3 && flat(found.at,player) > 3)
+        .map(({found:{at},want}) => ({at,want:want*(.6+random()*.4)}))
+        .sort((a,b) => b.want-a.want)[0]
       const ways = ['scan','stroll'].filter(name => since(name) > 8)
       const quiet = sum < .05 && rests < 1 ? 'stroll' : ways[Math.floor(random()*ways.length)] ?? 'stroll'
       // Now and then it takes two of these before it finds something.
@@ -210,7 +222,9 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
       glance.timer -= dt
       if (glance.timer < 0) {
         const aside = random() < .4
-        glance = {yaw:aside ? either(between(.4,.95)) : 0, pitch:aside ? between(-.15,.2) : -.12, timer:aside ? between(.5,.9) : between(.9,2)}
+        glance = aside
+          ? {yaw:either(between(.4,.95)), pitch:between(-.15,.2), timer:between(.5,.9)}
+          : {yaw:0, pitch:-.12, timer:between(.9,2)}
       }
       yaw = Math.atan2(-velocity.x,-velocity.z) + glance.yaw
       pitch = glance.pitch
@@ -262,7 +276,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
     /* All that he can be asked to do. */
     acts:all.filter(one => one.find || !one.act.length).map(one => one.name),
     /* A place to land, once it has been standing still for a moment. */
-    get seat() { return intent.welcome ? perch : quiet > 1.2 && (current?.one.name === 'guest' || since('guest') > 45) ? perch : null },
+    get seat() {
+      if (intent.welcome) return perch
+      return quiet > 1.2 && (current?.one.name === 'guest' || since('guest') > 45) ? perch : null
+    },
     lantern:1,
     /* Where that can be seen from in here, or null while nobody is. */
     set sill(place) { sill = place },
@@ -298,8 +315,10 @@ export function alive({blaze, robot, head, flock, flowers, pollen, obstacles:sta
       let found
       const urge = urges.find(one => firmly(one) > firmly(current?.one) && (found = one.when()))
       if (urge) start(urge.name,found)
-      else if (!current) { if ((breath -= dt) < 0) choose() }
-      else {
+      else if (!current) {
+        breath -= dt
+        if (breath < 0) choose()
+      } else {
         const {done, value:next} = current.run.next(dt)
         if (done) {
           // A moment to itself before the next thing, unless this one leads straight on to it.

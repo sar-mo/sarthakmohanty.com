@@ -12,11 +12,16 @@ const all = []
  */
 export function rows(scene, squares, material, {room = 0, parent = scene, order = 0, shadow = true} = {}) {
   const place = key => key.split(',').map(Number)
-  const shapes = [...squares].sort(([a],[b]) => place(a)[1]-place(b)[1] || place(a)[0]-place(b)[0]).map(([,shape]) => shape)
+  const sorted = [...squares].sort(([a],[b]) => {
+    const [ax,az] = place(a), [bx,bz] = place(b)
+    return az-bz || ax-bx
+  })
+  const shapes = sorted.map(([,shape]) => shape)
   const list = mergeGeometries(shapes), shade = new THREE.Mesh(list,material)
   let end = 0
   const parts = shapes.map(shape => {
-    const own = new THREE.BufferGeometry(), {count} = shape.index ?? shape.attributes.position, mesh = new THREE.Mesh(own,material)
+    const own = new THREE.BufferGeometry(), mesh = new THREE.Mesh(own,material)
+    const {count} = shape.index ?? shape.attributes.position
     own.attributes = list.attributes
     own.index = list.index
     own.setDrawRange(end,count)
@@ -50,7 +55,8 @@ export function shading({shadow}) {
     const frame = shadow.getFrustum()
     for (const {shade,parts} of all) {
       const lit = parts.filter(({mesh,own}) => !mesh.frustumCulled || frame.intersectsSphere(own.boundingSphere))
-      if (!(shade.visible = lit.length > 0)) continue
+      shade.visible = lit.length > 0
+      if (!shade.visible) continue
       const from = lit[0].own.drawRange.start, last = lit.at(-1)
       shade.geometry.setDrawRange(from,last.own.drawRange.start+last.many-from)
     }
