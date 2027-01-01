@@ -11,7 +11,8 @@ const both = make => [-1,1].flatMap(make)
 const outline = points => new THREE.ShapeGeometry(new THREE.Shape(points.map(([x,z]) => new THREE.Vector2(x,-z)))).rotateX(-Math.PI/2)
 /* A pair of wings lying out to the sides: the clear part, and the veins that hold it up. */
 function wings(edge, veins, wide, dark, mark) {
-  const clear = joined([[outline(edge),'#ffffff']]), ribs = veins.map(line => [rod(line.map(([x,z]) => [x,.001,z]),line.map((_,i) => wide*(1-.6*i/(line.length-1)))),dark])
+  const clear = joined([[outline(edge),'#ffffff']])
+  const ribs = veins.map(line => [rod(line.map(([x,z]) => [x,.001,z]),line.map((_,i) => wide*(1-.6*i/(line.length-1)))),dark])
   if (mark) ribs.push([sheer(outline(mark)).translate(0,.003,0),dark])
   const frame = joined(ribs)
   return {clear:[clear,mirrored(clear)], frame:[frame,mirrored(frame)]}
@@ -64,13 +65,21 @@ export function ladybirdShapes() {
       [rod([[s*.008,.021,-.064],[s*.017,.027,-.074],[s*.023,.025,-.081]],[.0018,.0015,.003]),'#211a1f'],
       ...[-.026,.002,.03].map(z => [rod([[s*.024,.013,z],[s*.05,.018,z*1.2],[s*.058,.001,z*1.45]],[.004,.0034,.0018]),'#211a1f'])])
   ])
-  const dome = (x, z, up = 0) => new THREE.Vector3(x,0,z).setY(b*Math.sqrt(Math.max(0,1-(x/a)**2-(z/c)**2))).addScaledVector(new THREE.Vector3(x/a,Math.sqrt(Math.max(0,1-(x/a)**2-(z/c)**2)),z/c).normalize(),up)
+  const dome = (x, z, up = 0) => {
+    const high = Math.sqrt(Math.max(0,1-(x/a)**2-(z/c)**2))
+    return new THREE.Vector3(x,b*high,z).addScaledVector(new THREE.Vector3(x/a,high,z/c).normalize(),up)
+  }
   const half = new THREE.SphereGeometry(1,8,5,Math.PI/2,Math.PI,0,Math.PI/2).scale(a,b,c)
   // One facet is paler, where the sky would shine on it.
   const parts = [[half,(x,y,z) => y > .033 && x > .008 && x < .03 && z < -.004 ? '#f0705a' : y < .012 ? '#a9231c' : '#d8331f']]
-  const patch = list => { const shape = new THREE.BufferGeometry(); shape.setAttribute('position',new THREE.Float32BufferAttribute(list.flatMap(v => v.toArray()),3)); parts.push([shape,'#1d1419']) }
+  const patch = list => {
+    const shape = new THREE.BufferGeometry()
+    shape.setAttribute('position',new THREE.Float32BufferAttribute(list.flatMap(v => v.toArray()),3))
+    parts.push([shape,'#1d1419'])
+  }
   for (const [x,z,r] of [[0,-.034,.0125],[.026,-.014,.0105],[.021,.017,.0125],[.036,.014,.0085]]) {
-    const ring = Array.from({length:7},(_,k) => dome(Math.max(0,x+Math.sin(k/7*6.283)*r),z+Math.cos(k/7*6.283)*r,.0022)), middle = dome(x,z,.0032)
+    const ring = Array.from({length:7},(_,k) => dome(Math.max(0,x+Math.sin(k/7*6.283)*r),z+Math.cos(k/7*6.283)*r,.0022))
+    const middle = dome(x,z,.0032)
     patch(ring.flatMap((p,k) => [middle,p,ring[(k+1)%7]]))
   }
   // The line down the back, where the two of them meet.
@@ -89,17 +98,29 @@ export function pillbugShapes(plates, long) {
   const girth = Array.from({length:plates},(_,i) => .064*Math.sin((i+1.1)/(plates+1.2)*Math.PI)**.5)
   const rows = [[-.72,.93],[.5,1.04],[.72,1.06]], sides = 8
   const segments = girth.map((r,i) => {
-    const list = [], at = (row, k) => { const [z,wide] = rows[row], a = k/sides*Math.PI; return [-Math.cos(a)*r*wide*1.04,Math.sin(a)*r*wide,(z+(k%sides ? 0 : .22))*gap] }
+    const list = []
+    const at = (row, k) => {
+      const [z,wide] = rows[row], a = k/sides*Math.PI
+      return [-Math.cos(a)*r*wide*1.04,Math.sin(a)*r*wide,(z+(k%sides ? 0 : .22))*gap]
+    }
     for (let row = 0; row < 2; row++) for (let k = 0; k < sides; k++) list.push(at(row,k),at(row+1,k),at(row,k+1),at(row,k+1),at(row+1,k),at(row+1,k+1))
     const shape = new THREE.BufferGeometry()
     shape.setAttribute('position',new THREE.Float32BufferAttribute(list.flat(),3))
-    return joined([[shape,(x,y,z) => z > .42*gap ? '#8e8a97' : Math.abs(Math.abs(x)-r*.52) < r*.2 && i > 0 && i < 7 ? '#948c86' : y > r*.7 ? (i%2 ? '#75727f' : '#807d8a') : '#57555f']])
+    return joined([[shape,(x,y,z) => {
+      if (z > .42*gap) return '#8e8a97'
+      if (Math.abs(Math.abs(x)-r*.52) < r*.2 && i > 0 && i < 7) return '#948c86'
+      if (y > r*.7) return i%2 ? '#75727f' : '#807d8a'
+      return '#57555f'
+    }]])
   })
   const head = joined([[gem(.035,.029,.016),'#57555f'],...both(s => [[gem(.0065,.0065,.0055,0).translate(s*.022,.013,-.009),'#17141a']])])
   const tail = joined([[gem(.032,.026,.014),'#66636f'],...both(s => [[rod([[s*.01,-.012,.008],[s*.012,-.015,.016]],[.005,.001]),'#aaa5ae']])])
   // Two sets of legs that take turns.
   const legs = [0,1].map(odd => joined(both(s => Array.from({length:7},(_,i) => i).filter(i => (i+(s > 0 ? 1 : 0))%2 === odd)
-    .map(i => { const z = (i-3)*.021; return [rod([[s*.035,.02,z],[s*.066,.022,z*1.06],[s*.078,.001,z*1.12]],[.0045,.0036,.0014]),'#cbbca6'] }))))
+    .map(i => {
+      const z = (i-3)*.021
+      return [rod([[s*.035,.02,z],[s*.066,.022,z*1.06],[s*.078,.001,z*1.12]],[.0045,.0036,.0014]),'#cbbca6']
+    }))))
   const feelers = joined(both(s => [[rod([[s*.012,.024,-.098],[s*.036,.036,-.112],[s*.045,.03,-.13],[s*.056,.01,-.15]],[.0035,.0032,.0028,.0012]),'#8d7f82']]))
   return {gap, girth, segments, head, tail, legs, feelers}
 }

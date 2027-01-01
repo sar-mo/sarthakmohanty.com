@@ -32,7 +32,8 @@ export function hoppers({zoo, robot, sky}) {
     const ahead = between(1,1.9), aside = between(-.9,.9), x = robot.at.x+dx*ahead-dz*aside, z = robot.at.z+dz*ahead+dx*aside
     if (!grassy(x,z)) return
     // Away from him, and rather to one side.
-    const turn = Math.atan2(dx,dz)-Math.sign(aside)*between(.25,1.1), far = between(1.3,2.6), tx = x+Math.sin(turn)*far, tz = z+Math.cos(turn)*far
+    const turn = Math.atan2(dx,dz)-Math.sign(aside)*between(.25,1.1), far = between(1.3,2.6)
+    const tx = x+Math.sin(turn)*far, tz = z+Math.cos(turn)*far
     if (!grassy(tx,tz)) return
     one.from.set(x,height(x,z)+.16,z)
     one.to.set(tx,height(tx,tz)+.08,tz)
@@ -45,7 +46,11 @@ export function hoppers({zoo, robot, sky}) {
       last = {x:robot.at.x, z:robot.at.z}
       if (nearing.on && moved > .002 && moved < .5 && sky.night.value < .5 && sky.rain.value < .05) {
         gone -= moved
-        if (gone < 0) { gone = between(3,11); const one = pool.find(({age,long}) => age > long+.1); if (one) jump(one,mx/moved,mz/moved) }
+        if (gone < 0) {
+          gone = between(3,11)
+          const one = pool.find(({age,long}) => age > long+.1)
+          if (one) jump(one,mx/moved,mz/moved)
+        }
       }
       for (const one of pool) {
         const {root,wings,at,from,to,long,high} = one

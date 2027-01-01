@@ -190,7 +190,8 @@ export function surf(ctx, out) {
     if (!set.length) return null
     let i = Math.floor(Math.random()*set.length)
     if (i === last[name]) i = (i+1)%set.length
-    return set[last[name] = i]
+    last[name] = i
+    return set[i]
   }
 
   return {

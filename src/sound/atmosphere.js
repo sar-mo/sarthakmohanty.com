@@ -226,7 +226,10 @@ export function* atmosphere(ctx, out) {
     return (now,{rain,roof,pond,crown,wind},late) => {
       if (rain < .004 && crown < .04) {
         if (falling) for (const node of [wash,body]) glide(node.gain,0,1.2)
-        if (sources && !falling && now > next+6) { for (const source of sources) { source.stop(); source.disconnect() } sources = null }
+        if (sources && !falling && now > next+6) {
+          for (const source of sources) { source.stop(); source.disconnect() }
+          sources = null
+        }
         if (falling) next = now
         falling = false
         return
@@ -254,7 +257,8 @@ export function* atmosphere(ctx, out) {
         glide(veil.frequency,4200+1000*rain+1400*gust-2700*roof,.5)
       }
       // How many of each there are in a second. Only the first few can be counted.
-      const leaves = 1.2*Math.min(1,rain*12)+16*rain+(5+9*roof)*crown*(.35+.65*roof), water = (1+8*rain)*pond*Math.min(1,rain*8+.4*crown)
+      const leaves = 1.2*Math.min(1,rain*12)+16*rain+(5+9*roof)*crown*(.35+.65*roof)
+      const water = (1+8*rain)*pond*Math.min(1,rain*8+.4*crown)
       // After a stall they do not all come down at once.
       if (leafAt < now-.1) leafAt = now
       if (waterAt < now-.1) waterAt = now

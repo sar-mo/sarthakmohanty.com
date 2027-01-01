@@ -23,7 +23,8 @@ function faces(list) {
    along the outside. The points are across and forward; `hem` is which of them have one. */
 function wing(points, hem) {
   const root = [.012,0,-points[0][1]], list = []
-  const out = ([x,z]) => [x,.018*Math.sin(Math.min(1,x/.3)*Math.PI),-z], within = (p, i) => hem.includes(i) ? [p[0]*.86+.002,p[1]*.86+.002] : p
+  const out = ([x,z]) => [x,.018*Math.sin(Math.min(1,x/.3)*Math.PI),-z]
+  const within = (p, i) => hem.includes(i) ? [p[0]*.86+.002,p[1]*.86+.002] : p
   for (let i = 1; i < points.length; i++) {
     const a = points[i-1], b = points[i], c = within(a,i-1), d = within(b,i)
     list.push([[root,out(d),out(c)],i%2 ? 1 : .88])
@@ -104,7 +105,11 @@ export function butterflies(scene, flowers, obstacles, start, life) {
       let near = Infinity
       for (const flower of blooms) {
         const distance = flat(flower,fly.position)
-        if (distance < near && flower.length > .3 && alive(flower) && flat(flower,robot.position) > 1.5 && !flock.some(other => other !== fly && other.flower === flower)) { near = distance; fly.flower = flower }
+        if (distance < near && flower.length > .3 && alive(flower) && flat(flower,robot.position) > 1.5 &&
+          !flock.some(other => other !== fly && other.flower === flower)) {
+          near = distance
+          fly.flower = flower
+        }
       }
       fly.cruise = .6
       if (fly.flower) return
@@ -175,7 +180,9 @@ export function butterflies(scene, flowers, obstacles, start, life) {
         position.lerp(target,1-Math.exp(-16*dt))
         fly.group.rotation.set(.12+1.75*fly.hidden,fly.yaw+.25*Math.sin(time*.5+fly.seed)*(1-fly.hidden),.12*fly.hidden*Math.sin(time*5+fly.seed),'YXZ')
         // A slow approach is tolerated; a charging robot is not.
-        const flushed = fly.seat && robot.rain > .12 ? true : fly.guide || fly.seat ? robot.speed > .4 : distance < 1 || robot.speed > 1.3 && distance < 2.2 || nearing.far(position) < .9 || !alive(fly.flower)
+        const flushed = fly.seat && robot.rain > .12 ? true
+          : fly.guide || fly.seat ? robot.speed > .4
+          : distance < 1 || robot.speed > 1.3 && distance < 2.2 || nearing.far(position) < .9 || !alive(fly.flower)
         if (flushed) frighten(fly,robot.position,.9)
         if (scared || flushed || fly.timer <= 0) {
           depart(fly,fly.guide ? null : robot)
@@ -247,9 +254,12 @@ export function butterflies(scene, flowers, obstacles, start, life) {
         drift.multiplyScalar(4).clampLength(.3,1.1)
         velocity.lerp(drift,1-Math.exp(-8*dt))
       } else {
-        const wanted = (scared ? Math.atan2(position.x-fly.from.x,position.z-fly.from.z) : Math.atan2(target.x-position.x,target.z-position.z)) + fly.swerve
+        const wanted = fly.swerve + (scared
+          ? Math.atan2(position.x-fly.from.x,position.z-fly.from.z)
+          : Math.atan2(target.x-position.x,target.z-position.z))
         // Someone behind it: quicker when crowded, dawdling when they fall back.
-        const pace = scared ? 4.3 : fly.guide ? THREE.MathUtils.lerp(3.1,.7,THREE.MathUtils.smoothstep(distance,1.3,4))*(fly.flapping ? 1.1 : .85)
+        const pace = scared ? 4.3
+          : fly.guide ? THREE.MathUtils.lerp(3.1,.7,THREE.MathUtils.smoothstep(distance,1.3,4))*(fly.flapping ? 1.1 : .85)
           : hurry*fly.pace*(fly.flapping ? 1.2 : .8)*(robot.rain > .08 ? 1.7 : 1)
         const level = scared ? height(position.x,position.z)+2.7
           : away < 1.3 ? target.y+.12+away*.45 : height(position.x,position.z)+fly.cruise

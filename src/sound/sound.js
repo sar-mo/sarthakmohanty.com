@@ -16,7 +16,8 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
   const button = document.querySelector('#sound')
   let wanted = true
   try { wanted = localStorage.getItem('sound') !== 'off' } catch {}
-  let ctx = null, master, air, play, swell, broken = false, woken = false, hello = Infinity, loosed = 0, worn = 0, heavy = false, where = null
+  let ctx = null, master, air, play, swell, broken = false, woken = false
+  let hello = Infinity, loosed = 0, where = null, worn = 0, heavy = false
   let spoke = -9, clock = 0, standing = 0, swung = -9, way = 1, still = null
   let roofed = 0
   // Whether all of it is made, whether anybody has asked to hear it, and what to do once both are so.
@@ -26,7 +27,8 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
 
   function name() {
     button.setAttribute('aria-pressed',wanted)
-    button.setAttribute('aria-label',button.title = wanted ? 'Turn sound off' : 'Turn sound on')
+    button.title = wanted ? 'Turn sound off' : 'Turn sound on'
+    button.setAttribute('aria-label',button.title)
   }
   name()
   // Fades instead of cutting, then rests so it costs nothing.
@@ -179,10 +181,13 @@ export function sound({weather, feet, side, oak, plank, edge, blaze, stones, clo
       if (!heard()) return
       roofed += ((oak.roof(player.x,player.z) ? 1 : 0)-roofed)*(1-Math.exp(-3*dt))
       const pond = Math.max(0,Math.min(1,1.6-.3*wet(player.x,player.z)))
-      air.update(dt,{rain:weather.rain.value, crown:weather.crown*Math.max(0,1-Math.hypot(player.x-oak.base.x,player.z-oak.base.z)/9), roof:roofed, pond, night, wind:Math.min(1,wind),fire:Math.min(1,fires.reduce((sum,fire) => sum+fire.w,0)*.4)})
+      const crown = weather.crown*Math.max(0,1-Math.hypot(player.x-oak.base.x,player.z-oak.base.z)/9)
+      const fire = Math.min(1,fires.reduce((sum,fire) => sum+fire.w,0)*.4)
+      air.update(dt,{rain:weather.rain.value, crown, roof:roofed, pond, night, wind:Math.min(1,wind), fire})
       near = Math.max(0,Math.min(1,1+(seaward(player.x,player.z)+1)/13))
       const coast = waterline(player.z)-1.5
-      swell.update(dt,{near,side:Math.max(-1,Math.min(1,side({x:coast,y:tide+flood.value,z:player.z}))),night,wind:Math.min(1,wind)})
+      const shore = Math.max(-1,Math.min(1,side({x:coast,y:tide+flood.value,z:player.z})))
+      swell.update(dt,{near,side:shore,night,wind:Math.min(1,wind)})
       play.charge(charge)
 
       if (clock > hello) {
