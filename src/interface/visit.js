@@ -103,7 +103,7 @@ export function visit({canvas, camera, player, head, mind, eyes, calm, coarse, a
       waited += dt
       if (waited <= settling) return
       // Made ahead of time, little by little, so that nobody has to wait for it.
-      eyes.prepare(false).catch(() => {})
+      eyes.prepare().catch(() => {})
       if (!calm.matches && !wanted) button.classList.add('blinks')
     }
   }

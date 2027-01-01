@@ -308,7 +308,7 @@ function frame(now) {
 function think(now) {
   const passed = (now-last)/1000
   last = now
-  keepUp.frame(passed,!settled)
+  keepUp.frame(passed,!settled || !!coming)
   settleDetail(Math.min(.04,passed))
   const dt = Math.max(.001,Math.min(.04,passed)*panel.rate)
   time += dt
@@ -438,8 +438,9 @@ function show(dt) {
   }
 }
 
-// A phone that has trouble keeping up only does that once somebody asks for it.
-eyes.prepare = now => inside.build({renderer,scene,camera:eyes.camera,post,now,quiet:() => !driven && !eyes.closing && !keepUp.level,paint:draw})
+// Whoever is waiting for it goes first. Otherwise it is only done when nothing else is going on, and never
+// on a phone that has trouble keeping up.
+eyes.prepare = () => inside.build({renderer,scene,camera:eyes.camera,post,may:() => eyes.awaited || !driven && !eyes.closing && !keepUp.level,paint:draw})
 eyes.made = () => inside.ready
 eyes.drawn = async count => {
   while (count--) await new Promise(done => { drawn = done })
@@ -477,12 +478,15 @@ async function follow() {
   // Making the sounds takes long enough to have a turn of its own.
   if (!fixed) queue.job(async () => listen.prepare())
   queue.job(async () => { post.own.resting = false })
-  queue.go()
-  if (late) await populate()
   // He has had his picture taken already when all of it was drawn once.
-  if (!fixed) queue.job(() => ready.photograph(portrait))
+  const photograph = () => { if (!fixed) queue.job(() => ready.photograph(portrait)) }
+  photograph()
   await queue.go()
   settled = true
   if (panel.open) eyes.prepare().catch(() => {})
+  if (!late) return
+  // Nothing waits for them: they may never come.
+  await populate()
+  photograph()
 }
 open().catch(error => console.error(error))

@@ -1,6 +1,7 @@
 import { kindOf } from './alone.js'
 
-/* Some things never arrive and never fail either. Nothing here is worth waiting for forever. */
+/* Some things never arrive and never fail either. Nothing here is worth waiting for forever. This only stops
+   the waiting: work that goes on by itself has to be told how long it has. */
 export const within = (wait, seconds) => Promise.race([wait,new Promise(done => setTimeout(done,seconds*1000))])
 
 const pause = (ms = 0) => new Promise(done => setTimeout(done,ms))
@@ -47,7 +48,8 @@ export function readying({renderer, scene, camera, post, aside}) {
       // nothing for as long as they take, and the percent would stand still.
       for (const {material} of things) if (material.map) renderer.initTexture(material.map)
       pause().then(() => aside.built(renderer)).catch(() => {})
-      await within(renderer.piecemeal(() => post.render(0,focus),told,new Set(things.map(kindOf)).size),10)
+      const seconds = 10
+      await within(renderer.piecemeal(() => post.render(0,focus),told,new Set(things.map(kindOf)).size,seconds),seconds)
     },
     /* Draws everything once, to be painted over in the same frame. */
     rehearse,

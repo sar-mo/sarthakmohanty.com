@@ -33,7 +33,13 @@ test('the site opens', {concurrency:process.env.CI ? 1 : 3}, async t => {
       await opens(page)
       assert.deepEqual(page.errors,[])
     }))),
-    t.test('the animals never arrive',() => visit({stop:'*wildlife*'},opens)),
+    t.test('the animals never arrive',() => visit({stop:'*wildlife*'},async page => {
+      await opens(page)
+      // Nor does looking out of his eyes wait for them. Without a graphics card that takes minutes.
+      if (process.env.CI) return
+      await page.run('document.querySelector("#eyes").click()')
+      assert.ok(await page.until('document.body.classList.contains("inside")',patience),'his eyes never opened')
+    })),
     t.test('the packed robot never arrives',() => visit({script:`
       const ask = fetch
       window.fetch = (url, how) => String(url.url ?? url).includes('.bin') ? new Promise((_,fail) => how?.signal?.addEventListener('abort',() => fail(how.signal.reason))) : ask(url,how)`},opens)),

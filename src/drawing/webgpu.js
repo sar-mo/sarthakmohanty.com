@@ -128,8 +128,11 @@ export async function webgpu(forceWebGL = false) {
       const often = +(sessionStorage.getItem('lost') ?? 0)
       if (often > 2) return
       sessionStorage.setItem('lost',often+1)
-    } catch { if (!real) return }
-    location.reload()
+      location.reload()
+    } catch {
+      // Where nothing can be remembered, the address has to say it.
+      if (real) location.replace(`${location.search ? location.search+'&' : '?'}webgl${location.hash}`)
+    }
   }
   const lost = renderer.onDeviceLost
   renderer.onDeviceLost = info => { lost.call(renderer,info); leave() }
@@ -274,10 +277,12 @@ export async function webgpu(forceWebGL = false) {
   /* The same in pieces of `spell` milliseconds, with the page getting its turn in between. Three writes the
      shaders in the page itself, and for a whole picture that is most of a second on a phone. So it is drawn
      again and again, each time only some of what was not in it yet. `told` hears how far it is, out of at
-     least so `many`: at first there is little to wait for, and that would look like nearly done.
+     least so `many`: at first there is little to wait for, and that would look like nearly done. After so many
+     `seconds` it draws no more, and whatever is missing is built when the page first draws it.
      None of it goes on the page itself, where nobody sees it yet: whenever something is drawn there, the
      page in Safari waits for the card, and that has all the shaders to build first. */
-  renderer.piecemeal = async (draw, told, many) => {
+  renderer.piecemeal = async (draw, told, many, seconds) => {
+    const end = performance.now()+seconds*1000
     const had = new Set(), all = [], page = renderer.getCanvasTarget(), aside = real ? new CanvasTarget(new OffscreenCanvas(1,1)) : page
     const {width,height} = page.domElement
     if (real) aside.setSize(width,height,false)
@@ -285,7 +290,7 @@ export async function webgpu(forceWebGL = false) {
     const sheet = real ? null : new RenderTarget(width,height,{depthBuffer:false})
     let asked = 0, done = 0, still = 0
     // Shadows are only in every other picture, so one with nothing new in it does not say much.
-    for (; still < 2; still = left ? 0 : still+1) {
+    for (; still < 2 && performance.now() < end; still = left ? 0 : still+1) {
       await new Promise(done => setTimeout(done))
       renderer.next()
       const waiting = coming = []

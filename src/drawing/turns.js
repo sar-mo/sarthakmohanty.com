@@ -9,15 +9,7 @@ import { within } from './ready.js'
  * nothing ever appears in it. Drawing the first of a kind can hold up the picture for a moment, so in
  * between there is always time for a few pictures that nothing holds up.
  */
-const frames = async count => {
-  let worst = 0
-  for (let last = await new Promise(requestAnimationFrame); count > 0; count--) {
-    const now = await new Promise(requestAnimationFrame)
-    worst = Math.max(worst,now-last)
-    last = now
-  }
-  return worst
-}
+const frames = async count => { while (count--) await new Promise(requestAnimationFrame) }
 export function turns({renderer, scene, camera, draw}) {
   // Whoever is needed sooner, and the rest. Each is a kind of thing, or something else to do.
   const soon = [], later = [], lines = [soon,later]
@@ -32,7 +24,7 @@ export function turns({renderer, scene, camera, draw}) {
   }
   async function run() {
     for (;;) {
-      await frames(1)
+      await frames(2)
       const [next] = lines.flat()
       if (!next) return running = null
       await turn(next)

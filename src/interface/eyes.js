@@ -91,15 +91,13 @@ export function eyes(scene, above, shutters, calm) {
     const close = async () => { closing = true; await shutters.close(light); closing = false }
     if (wish && api.made() < 1) {
       let made = false
-      const all = api.prepare(true).catch(() => {}).then(() => { made = true })
+      const all = api.prepare().catch(() => {}).then(() => { made = true })
       await close()
       await shutters.open()
       await close()
       waiting = true
       shutters.tell(() => api.made())
       while (wish && !made) await Promise.race([all,new Promise(done => { back = done })])
-      // The rest of it can take its time again.
-      if (!made) api.prepare(false).catch(() => {})
     } else await close()
     api.on = wish
     // The second one of all he sees can still take as long as the first.
@@ -137,8 +135,10 @@ export function eyes(scene, above, shutters, calm) {
     get closing() { return closing },
     /* Whether they stay shut until all of it is there. */
     get waiting() { return waiting },
-    /* Whatever has to be there before he can look out, `now` if somebody is waiting for it, and how much of it is. */
-    prepare:async now => {},
+    /* Whether somebody has asked to look out and does not yet. Until they do, or think better of it, that goes before everything else. */
+    get awaited() { return changing && wish && !on },
+    /* Whatever has to be there before he can look out, and how much of it is. */
+    prepare:async () => {},
     made:() => 1,
     /* Once this many more pictures are drawn, and really there. */
     drawn:async count => {},

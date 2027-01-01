@@ -12,7 +12,7 @@ import { within } from './ready.js'
 const looks = new Map(), plains = new Map(), waiting = [], unmade = [], brought = new Set()
 // The layer he is on, see twin.js.
 const his = 1
-let world = null, on = false, joined = false, built = null, hurried = false, ready = 0
+let world = null, on = false, joined = false, built = null, ready = 0
 const more = []
 const toHim = material => {
   const look = looks.get(material)
@@ -63,17 +63,12 @@ export const inside = {
   also(job) { more.push(job) },
   /* How much of it is there, from 0 to 1. */
   get ready() { return ready },
-  /* Builds it all, a little at a time and only while it is `quiet`, so that everything goes on as it
-     was. Once somebody waits for it `now`, it hurries. All of it in one picture still takes a moment the
-     first time, and that is left for when his lids are shut. */
-  build({renderer, scene, camera, post, quiet, paint, now}) {
-    hurried = now ?? hurried
+  /* Builds it all, a little at a time and only while it `may`, which is asked again before each piece. All
+     of it in one picture still takes a moment the first time, and that is left for when his lids are shut. */
+  build({renderer, scene, camera, post, may, paint}) {
     return built ??= (async () => {
-      // Between two pieces the page gets its turn, and a longer one if they are `heavy` and nobody waits.
-      const turn = async heavy => {
-        const from = performance.now()
-        do await new Promise(requestAnimationFrame); while (!hurried && (!quiet() || heavy && performance.now()-from < 250))
-      }
+      // Between two pieces the page gets its turn.
+      const turn = async () => { do await new Promise(requestAnimationFrame); while (!may()) }
       await turn()
       for (; unmade.length; await turn()) unmade.shift()()
       const late = new Set(waiting.flatMap(([,things]) => things))
@@ -106,14 +101,14 @@ export const inside = {
       const all = [], busy = new Set()
       for (const piece of [...pieces,...rest]) {
         // Over WebGL the last of the work is only done once something is drawn with it.
-        const one = renderer.ahead(piece).then(() => renderer.real || piece()).then(() => { ready += .9/(pieces.length+rest.length); busy.delete(one) })
+        const one = within(renderer.ahead(piece).then(() => renderer.real || piece()),20).then(() => { ready += .9/(pieces.length+rest.length); busy.delete(one) })
         all.push(one)
         busy.add(one)
         await turn()
         // With too many of them on its hands the card has no time left for the picture.
         while (busy.size > 3) await Promise.race(busy)
       }
-      await within(Promise.all(all),20)
+      await Promise.all(all)
       small.dispose()
       ready = 1
     })()
