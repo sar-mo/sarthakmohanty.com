@@ -195,11 +195,11 @@ nav{z-index:2}
 {const {body,documentElement:{dataset}}=document,$=id=>document.querySelector(id),sight=$('#sight'),him=$('#him'),sheet=$('#sheet'),small=$('#intro small'),explore=$('#intro button'),place=sight.firstChild,[scene]=place.children,[heads]=him.children
 if(dataset.dark)body.classList.add('night')
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
-// The same sums as in interface/camera.js, for a picture with so many pixels to a meter and him that far down in it.
+// The same sums as in interface/camera.js and intro.js, for a picture with so many pixels to a meter and him that far down in it.
 // Inside `place` everything goes by the pixels of the picture, from its corner, whatever it is and however large the window.
 const show=(image,name)=>{image.src=`/sight/${name}-${dataset.light}.webp`}
 let shape=null
-const lie=()=>{const wide=innerWidth*31>innerHeight*34,half=Math.max(6.2,Math.min(11.5,6.8*innerHeight/innerWidth)),[across,down,meter,y]=wide?[1441,500,500/12.4,.48]:[547,928,928/23,.4]
+const lie=()=>{const wide=innerWidth*31>innerHeight*34,half=Math.min(17.8*innerHeight/innerWidth,Math.max(6.2,Math.min(11.5,6.8*innerHeight/innerWidth))),[across,down,meter,y]=wide?[1441,500,500/12.4,.48]:[547,928,928/23,.4]
 if(shape!==wide)show(scene,(shape=wide)?'wide':'tall')
 place.style.transform=`translateY(${y*innerHeight}px) scale(${innerHeight/2/half/meter}) translate(${-across/2}px,${-down*y}px)`
 him.style.transform=`translate(${across/2}px,${down*y}px) scale(${meter*23/928})`
@@ -215,8 +215,8 @@ pencil=new Worker(URL.createObjectURL(code));pencil.onerror=ended
 pencil.onmessage=({data})=>{if(data==='begun'){sheet.classList.add('begun');before.forEach(canvas=>canvas.remove())}else ended()}
 const sheets=give();pencil.postMessage({sheets,drawing:rows,size,told:sight.much,shown},sheets)}
 // The painting goes on in the meadow itself. `ask` has it as soon as it is good enough for that, or else nothing, and then the
-// pencil goes on from where it got to. What it is painted with comes when nothing else has to come any more, see main.js.
-if(self.drawing&&painted)Object.assign(sight,{ask:()=>{pencil?.postMessage({asked:asked=true});return handed},taken:()=>{sheet.remove();ended()},
+// pencil goes on from where it got to. Nobody waits for somebody who has not even begun. What it is painted with comes when nothing else has to come any more, see main.js.
+if(self.drawing&&painted)Object.assign(sight,{ask:()=>{asked=true;pencil?.postMessage({asked});setTimeout(()=>{if(!pencil)hand()},1200);return handed},taken:()=>{sheet.remove();ended()},
 colors:()=>drawing.then(()=>bring(`/sight/${dataset.shape}-${dataset.light}.webp`,...['shade.txt','strokes.txt',...[0,1,2,3].map(n=>`water-${n}.webp`),...dataset.light==='day'?[]:['day.webp']].map(file=>`/painting/${dataset.shape}/${file}`))).then(paint=>pencil?.postMessage({paint}),()=>{})})
 function paint(code,rows,painter){
 const own=pencil=new Worker(URL.createObjectURL(painter),{type:'module',name:size.picture}),[canvas]=give()

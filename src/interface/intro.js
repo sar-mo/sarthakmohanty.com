@@ -89,7 +89,9 @@ export function intro({calm, enter}) {
       if (!open) left = Math.min(1,left+dt/seconds)
       away = 1-smooth(left)
       const wide = innerWidth*31 > innerHeight*34
-      return {away, y:away*(wide ? .02 : .1), zoom:1-away*.09}
+      // So much is painted to either side of him, and a very wide window begins close enough to see no more than that.
+      const close = Math.max(1,6.2*innerWidth/innerHeight/17.8)
+      return {away, y:away*(wide ? .02 : .1), zoom:1+away*(.91*close-1)}
     }
   }
 }

@@ -19,10 +19,12 @@ float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return 
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float fbm(vec2 p){return noise(p)*.5+noise(p*2.03+17.)*.27+noise(p*4.1+5.)*.15+noise(p*8.3+41.)*.08;}
 float tooth(vec2 p){return noise(p*.9)*.5+noise(p*2.1+31.)*.5;}
+// How much of a leaf there is in a color: yellow to green, but neither orange nor gray.
+float leaf(vec3 c){return c.g-c.b-2.*max(0.,c.r-c.g);}
 float luma(vec3 c){return dot(c,vec3(.3,.59,.11));}
 `
 /* The water. Of every spot it is known when each of the three washes gets there, and what is left of them when it is dry. */
-const water = shared+`uniform sampler2D uTimes,uBase,uGlaze,uFine,uNow,uDay;uniform vec4 uView;uniform vec3 uPaper;uniform float uT,uOther;in vec2 vAt;out vec4 oColor;
+const water = shared+`uniform sampler2D uTimes,uBase,uGlaze,uFine,uNow,uDay,uLeaf;uniform vec4 uView;uniform vec3 uPaper;uniform float uT,uOther;in vec2 vAt;out vec4 oColor;
 float grain(vec2 p){return noise(p*.62)*.55+noise(p*1.35+31.)*.45;}
 vec4 cell(ivec2 o,int side){return texelFetch(uTimes,clamp(o,ivec2(0),ivec2(SIZE)-1)+ivec2(side*${W},0),0);}
 vec2 soaked(vec2 p){return texture(uTimes,vec2(${W*2}.+clamp(p.x*.5,.5,${W+1>>1}.-.5),clamp(p.y*.5,.5,${H>>1}.-.5))/vec2(${W*2+(W+1>>1)}.,SIZE.y)).rg*255.;}
@@ -44,11 +46,17 @@ vec3 frame(vec2 p,float t){
   // What was worked out by day, in the light there is now: as much lighter or darker than the day's picture, and as much off its
   // hue. But what is only paler than that, where the water took the color away, takes the hue of the hour.
   vec3 now=texture(uNow,p/SIZE).rgb,day=texture(uDay,p/SIZE).rgb+.01,thin=col/PAPER;float much=luma(col)/luma(day);
+  // Grass is as green as its blades are, and a little greener where the haze left them pale. But not his eye: what glows red all around is not grass.
+  vec3 green=texture(uLeaf,p/SIZE).rgb;float top=max(green.r,max(green.g,green.b)),dull=clamp(.4*top/max(.01,top-min(green.r,min(green.g,green.b))),1.,1.9);
+  green=max(vec3(0),mix(vec3(luma(green)),green,dull));green.r=mix(green.r,min(green.r,green.g*.95),min(1.,(dull-1.)*2.));
+  now=mix(now,green*luma(now)/max(luma(green),.01),smoothstep(-.02,.06,leaf(thin))*(1.-smoothstep(.06,.15,thin.r-thin.g))*(1.-smoothstep(.1,.2,now.r-now.g)));
   vec3 off=min(col/day/much,1.+1.5*smoothstep(-.3,0.,thin-max(thin.r,max(thin.g,thin.b))));
+  // And what was gray by day does not turn violet.
+  off.b=min(off.b,1.05+max(0.,leaf(thin)));
   off=mix(off,vec3(1),smoothstep(1.1,1.6,much)*smoothstep(.35,.6,min(thin.r,min(thin.g,thin.b))));
   vec3 lit=now*off;lit=mix(vec3(luma(now)),lit*luma(now)/max(luma(lit),.001),1.1);
   // Nothing gets much lighter than it is there, or than the paper.
-  float most=min(luma(now)*1.5+.02,.93),l=luma(now)*much/most;l=most*(l<.7?l:.7+.3*(1.-exp((.7-l)/.3)));
+  float most=min(luma(now)*1.2+.02,.93),l=luma(now)*much/most;l=most*(l<.7?l:.7+.3*(1.-exp((.7-l)/.3)));
   lit=max(vec3(0),lit)*l/max(luma(now),.001);
   // On dark paper the paint does not let it through, it covers it.
   float cover=max(on.r,max(on.g,on.b));col=mix(mix(col,uPaper*(1.+(h-.5)*.1*smoothstep(0.,.05,t)),step(uPaper.g,.5)),lit,cover);}
@@ -65,10 +73,13 @@ void main(){vec2 p=vec2(vAt.x,1.-vAt.y)*SIZE;float lod=max(0.,log2(uReach*.22));
   for(int i=0;i<10;i++){float r=uReach*sqrt((float(i)+.5)/10.),a=from+(fract(float(i)*.618)-.5)*1.15;vec3 c=textureLod(uPicture,(p+r*vec2(cos(a),sin(a)))/SIZE,lod).rgb;m+=c;v+=dot(c,c);n++;}
   m/=n;v=abs(v/n-dot(m,m));float w=1./(1e-5+pow(v*60.,3.));sum+=m*w;all+=w;}
  oColor=vec4(sum/all,1);}`
-/* A picture as soft as it can be and still tell where the light falls. */
-const soften = shared+`uniform sampler2D uPicture;uniform float uLod;in vec2 vAt;out vec4 oColor;
+/* A picture as soft as it can be and still tell where the light falls. Or of everything around a spot only the color of its
+   leaves, and not of the haze between them. */
+const soften = shared+`uniform sampler2D uPicture;uniform float uLod,uLeaf;in vec2 vAt;out vec4 oColor;
 void main(){vec2 u=vec2(vAt.x,1.-vAt.y);vec3 sum=vec3(0);float all=0.;
  for(int i=0;i<25;i++){vec2 o=vec2(i%5-2,i/5-2);float w=exp(-dot(o,o)*.35);sum+=textureLod(uPicture,u+o*8./SIZE,uLod).rgb*w;all+=w;}
+ if(uLeaf>.5){sum=vec3(0);all=0.;
+  for(int i=0;i<121;i++){vec2 o=vec2(i%11-5,i/11-5);vec3 c=textureLod(uPicture,u+o*3.5/SIZE,0.).rgb;float w=.0004+pow(max(0.,leaf(c)),2.);sum+=c*w;all+=w;}}
  oColor=vec4(sum/all,1);}`
 /* A curve of two ends and a bend. It is laid by the brush, or if it is fine by a colored pencil. Or else it only tells when: when the shade
    seeps in there, or when the brush got there. */
@@ -95,7 +106,7 @@ void main(){float s=vOn.x,v=vOn.y,l=vSelf.x,w=vSelf.y,own=vSelf.z;if(uKind!=MOME
  else if(uKind==BRUSH){a=edge*mix(1.,smoothstep(.16,.42,hair+.34*(1.-s)),smoothstep(.45,1.,s))*.97;c*=1.+(bristle-.5)*.09;}
  if(uKind==MOMENTS){if(a<.35)discard;float t=clamp((vSelf.w*${(brushing[1]-brushing[0]).toFixed(2)}+${brushing[0].toFixed(2)}-${late.toFixed(2)})/${span.toFixed(2)}*250./255./.64,0.,1.);oColor=vec4(t,t,0,1);return;}
  oColor=vec4(clamp(c,0.,1.)*a,a);}`
-const all = shared+`uniform sampler2D uPicture,uNear,uWhen,uWater,uInk,uStrokes,uHeld;uniform vec4 uView;uniform vec3 uInkColor,uPaperColor;uniform float uT,uLine,uLines,uOver,uOther;in vec2 vAt;out vec4 oColor;
+const all = shared+`uniform sampler2D uPicture,uNear,uWhen,uWater,uInk,uStrokes,uHeld;uniform vec4 uView;uniform vec3 uInkColor;uniform float uT,uLine,uLines,uOver,uOther;in vec2 vAt;out vec4 oColor;
 void main(){vec2 p=uView.xy+vAt*uView.zw,u=p/SIZE,here=vec2(vAt.x,1.-vAt.y);vec3 col=texture(uWater,here).rgb;
  // What lies in the shade, over it when it is dry, so with an edge that runs a little.
  if(uT>${shading[0].toFixed(2)}){float h=tooth(p),when=texture(uWhen,vec2(u.x,1.-u.y)+(vec2(noise(p*.05),noise(p*.05+40.))-.5)*.02).g;
@@ -110,13 +121,7 @@ void main(){vec2 p=uView.xy+vAt*uView.zw,u=p/SIZE,here=vec2(vAt.x,1.-vAt.y);vec3
  if(uOver<.5)col=mix(col,uInkColor,line);
  vec4 s=texture(uStrokes,here);col=col*(1.-s.a)+s.rgb;if(uOver>.5)col=mix(col,uInkColor,line*(1.-texture(uHeld,here).a));
 
- // Beyond what was painted there is paper.
- vec2 off=max(-p,p-SIZE);col=mix(col,uPaperColor,smoothstep(-9.,-1.,max(off.x,off.y)+(fbm(p*.05)-.5)*14.)*step(8.,uView.z-SIZE.x));
  oColor=vec4(col,1);}`
-
-/* As long as there is nothing but the outline. */
-const sketch = shared+`uniform sampler2D uInk;uniform vec4 uView;uniform vec3 uPaper,uInkColor;uniform float uLine;in vec2 vAt;out vec4 oColor;
-void main(){vec4 i=texture(uInk,(uView.xy+vAt*uView.zw)/SIZE);oColor=vec4(mix(uPaper,uInkColor,i.a<.02?0.:i.a*smoothstep(i.r/i.a-.004,i.r/i.a+.004,uLine)),1);}`
 
 /* What is left of the outline: the more there is on top of it, the less one needs it. */
 const faded = t => { const s = Math.min(1,Math.max(0,(t-3.3)/2.4)); return 1-.75*s*s*(3-2*s) }
@@ -133,7 +138,6 @@ function unpack(buffer, fine) {
   return list
 }
 
-/* It can draw the outline before there is any paint. */
 function painter(ink) {
   const canvas = new OffscreenCanvas(2,2), gl = canvas.getContext('webgl2',{antialias:false,preserveDrawingBuffer:true,premultipliedAlpha:false})
   const program = (vertex, fragment) => {
@@ -147,8 +151,7 @@ function painter(ink) {
     gl.linkProgram(made)
     return new Proxy({made},{get:(own,name) => own[name] ??= gl.getUniformLocation(made,name)})
   }
-  // Nobody asks whether these are any good before they are needed: that would have to wait for them.
-  const programs = {sketch:program(flat,sketch), simplify:program(flat,simplify), curve:program(curve,mark), all:program(flat,all), water:program(flat,water), soften:program(flat,soften)}
+  const programs = {simplify:program(flat,simplify), curve:program(curve,mark), all:program(flat,all), water:program(flat,water), soften:program(flat,soften)}
   function sheet(width, height, source, {coarser = false, lucid = false} = {}) {
     const texture = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D,texture)
@@ -177,7 +180,7 @@ function painter(ink) {
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
   const lines = sheet(0,0,ink,{lucid:true})
-  let curves = null, own, times, base, glaze, fine, near, when, paint, held, soaked, dry, view, had, hour, noon, paper, tint
+  let curves = null, own, times, base, glaze, fine, near, when, paint, held, soaked, dry, view, had, hour, leaves, noon, paper, tint
   function draw(which, kind, to, from, till) {
     const {array,buffer,many,longest,first} = curves[which], a = Math.max(0,first(from-longest)), b = till >= 1 ? many : first(till)
     if (b <= a) return
@@ -207,7 +210,6 @@ function painter(ink) {
   }
   return {
     canvas,
-    get paints() { return !!curves },
     /* Here is the paint. The lists are the curves of the shade and of the brush, each in the order of their moments. The water is mixed
        for the day: in any other light there has to be a small picture of that as well, to tell what is different. */
     fill({picture, sheets, lists, day}) {
@@ -235,11 +237,12 @@ function painter(ink) {
       cover()
       if (day) {
         gl.useProgram(programs.soften.made)
-        ;[hour,noon] = [[own,3],[sheet(0,0,day),0]].map(([uPicture,lod]) => {
+        ;[hour,leaves,noon] = [[own,3],[own,0,1],[sheet(0,0,day),0]].map(([uPicture,lod,leaf = 0]) => {
           const soft = sheet(W>>2,H>>2)
           onto(soft)
           give(programs.soften,{uPicture})
           gl.uniform1f(programs.soften.uLod,lod)
+          gl.uniform1f(programs.soften.uLeaf,leaf)
           cover()
           return soft
         })
@@ -260,16 +263,6 @@ function painter(ink) {
     },
     /* As it is when so much of the outline is there, 0 to 1, and so many seconds of the painting are over. It never goes back. */
     at(line, t, pencil = faded(t), over = false) {
-      if (!curves) {
-        gl.useProgram(programs.sketch.made)
-        onto(null)
-        give(programs.sketch,{uInk:lines})
-        gl.uniform4f(programs.sketch.uView,...view)
-        gl.uniform3f(programs.sketch.uPaper,...paper)
-        gl.uniform3f(programs.sketch.uInkColor,...tint)
-        gl.uniform1f(programs.sketch.uLine,line)
-        return cover()
-      }
       const now = Math.max(-1,(t-brushing[0])/(brushing[1]-brushing[0]))
       gl.enable(gl.BLEND)
       if (now > had) {
@@ -283,7 +276,7 @@ function painter(ink) {
         const far = Math.min(done,Math.max(0,t/soaking)**1.45)
         gl.useProgram(programs.water.made)
         onto(soaked)
-        give(programs.water,{uTimes:times,uBase:base,uGlaze:glaze,uFine:fine,uNow:hour ?? base,uDay:noon ?? base})
+        give(programs.water,{uTimes:times,uBase:base,uGlaze:glaze,uFine:fine,uNow:hour ?? base,uDay:noon ?? base,uLeaf:leaves ?? base})
         gl.uniform3f(programs.water.uPaper,...paper)
         gl.uniform1f(programs.water.uOther,+!!hour)
         gl.uniform4f(programs.water.uView,...view)
@@ -301,7 +294,6 @@ function painter(ink) {
       gl.uniform1f(programs.all.uOver,+over)
       gl.uniform1f(programs.all.uOther,+!!hour)
       gl.uniform3f(programs.all.uInkColor,...tint)
-      gl.uniform3f(programs.all.uPaperColor,...paper)
       cover()
     },
     /* Keeps in mind which lines are painted over by now. */
@@ -323,22 +315,36 @@ function painter(ink) {
   }
 }
 
-/* The live pencil itself draws the outline, here with the moment of each bit as its color. */
-function outlined(code, rows) {
-  const draft = () => new OffscreenCanvas(W*2,H*2).getContext('2d')
-  const sketch = new Function(`let onmessage;${code};return (i,p,r)=>{ink=i;paper=p;rows=r;lay({width:${W},height:${H},sharp:2,x:0,y:0,scale:1,colors:['#fff','#000']});return {strokes,draw}}`)()
-  const on = draft(), {strokes, draw} = sketch(on,draft(),rows.trim().split('\n').map(row => row.split(',').map(Number)))
-  const lines = strokes.filter(stroke => !stroke.brush), last = Math.max(...lines.map(({till}) => till)), steps = 8
+/* The live pencil itself draws the outline: as it is when so much of it is there, 0 to 1, which never goes back, and
+   `all` of it at once with the moment of each bit as its color. */
+function outlined(code, rows, color = '#000') {
+  const list = rows.trim().split('\n').map(row => row.split(',').map(Number)), draft = () => new OffscreenCanvas(W*2,H*2).getContext('2d')
+  const begin = (on, color) => new Function('i','p','r','colors',`let onmessage;${code};ink=i;paper=p;rows=r;lay({width:${W},height:${H},sharp:2,x:0,y:0,scale:1,colors});return {strokes,draw,to:much=>{shown=much;step(1)}}`)(on,draft(),list,['#fff',color])
+  const on = draft(), {strokes, draw} = begin(on,color), lines = strokes.filter(stroke => !stroke.brush), last = Math.max(...lines.map(({till}) => till)), steps = 8
   for (const stroke of lines) for (let i = 1; i <= steps; i++) {
     on.strokeStyle = `rgb(${(stroke.from+(stroke.till-stroke.from)*i/steps)/last*255|0},0,0)`
     draw(stroke,stroke.long*i/steps)
   }
-  return on.canvas
+  const sheet = draft(), pencil = begin(sheet,color)
+  return {all:on.canvas, upTo(line) { pencil.to(line*last); return sheet.canvas }}
+}
+
+/* Paints a picture of nothing, which nobody looks at. Every shader has to be built before it can be used, and who draws with
+   one that is not has to wait, in Safari for seconds. So somebody else does that first, and after that it is quick for everybody. */
+function practise() {
+  const work = painter(new ImageData(8,8)), dot = new ImageData(8,8), stroke = new Float32Array(columns)
+  work.size(8,8,[0,0,8,8],['#fff','#000'])
+  work.fill({picture:dot, sheets:[dot,dot,dot,dot], lists:[stroke,stroke], day:dot})
+  work.at(1,brushing[1])
+  work.hold()
+  work.when()
+  new OffscreenCanvas(8,8).getContext('2d').drawImage(work.canvas,0,0)
+  postMessage('practised')
 }
 
 // How far the painting is when the page may have it, in its own seconds, and what it makes do with as long as there is no page.
 const hand = 4.25, enough = 3.85
-let size = null, on = null, work = null, told = 0, asked = false, line = 0, t = 0, last = 0, since = 0, begun = null, over = false
+let size = null, on = null, work = null, outline = null, made = null, told = 0, asked = false, line = 0, t = 0, last = 0, since = 0, practised = false, over = false
 const seen = () => { const {width, height, scale, x, y} = size; return [-x/scale,-y/scale,width/scale,height/scale] }
 /* Whoever cannot have the painting, or only too late, has it coloured in from here on by the one who draws the other ones. */
 function stop(why) {
@@ -354,12 +360,26 @@ function turn(now) {
   const dt = Math.min(.05,(now-last)/1000), much = Math.min(1,told/.46)
   last = now
   if (line < 1) line = Math.min(1,line+Math.min(1.15,Math.max(told > .46 ? .5 : .1,(Math.max(line,much)-line)*6))*dt)
-  // The page is there, and the paint is not.
-  if (!work.paints) { if (asked && line >= 1) return stop() }
+  if (!work) {
+    // The page is there, and the paint is not.
+    if (asked && line >= 1 && !made) return stop()
+    if (practised && made) try {
+      work = painter(outline.all)
+      fit()
+      work.fill(made)
+    } catch (why) { return stop(why) }
+  }
   // The water may start while the last corners are still being drawn. Without a page to go on with it takes its time.
   else if (line > .86) t += dt*(asked ? 1 : Math.min(1,Math.max(t < enough ? .12 : 0,(enough+.4-t)*1.1/Math.max(.6,(now-since)/1000*(1/Math.max(told,.1)-1)))))
-  work.at(line,t)
-  on.drawImage(work.canvas,0,0)
+  if (t) {
+    work.at(line,t)
+    on.drawImage(work.canvas,0,0)
+  } else {
+    const {sharp, scale, x, y, colors} = size
+    on.fillStyle = colors[0]
+    on.fillRect(0,0,on.canvas.width,on.canvas.height)
+    on.drawImage(outline.upTo(line),x*sharp,y*sharp,W*scale*sharp,H*scale*sharp)
+  }
   if (!asked || t < hand || line < 1) return requestAnimationFrame(turn)
   // As it is, as it will be with its last stroke, with and without the outline, and when each of those strokes comes.
   const own = new OffscreenCanvas(on.canvas.width,on.canvas.height), copy = own.getContext('2d'), take = () => { copy.drawImage(work.canvas,0,0); return own.transferToImageBitmap() }
@@ -378,17 +398,20 @@ function turn(now) {
 
 function fit() {
   Object.assign(on.canvas,{width:size.width*size.sharp,height:size.height*size.sharp})
-  work.size(on.canvas.width,on.canvas.height,seen(),size.colors)
+  work?.size(on.canvas.width,on.canvas.height,seen(),size.colors)
 }
 onmessage = async ({data}) => {
+  if (data.practise) return practise()
   if (data.told) told = Math.max(told,data.told)
   if (data.asked) asked = true
-  if (data.size) { size = data.size; if (work) fit() }
+  if (data.size) { size = data.size; if (outline) fit() }
   if (data.canvas) {
     since = performance.now()
     on = data.canvas.getContext('2d')
-    begun = Promise.all([data.pencil.text(),data.outline.text()]).then(texts => { work = painter(outlined(...texts)) })
-    await begun
+    const other = new Worker(self.location.href,{type:'module',name:self.name}), ready = () => { practised = true; other.terminate() }
+    other.onmessage = other.onerror = ready
+    other.postMessage({practise:true})
+    outline = outlined(await data.pencil.text(),await data.outline.text(),size.colors[1])
     fit()
     last = performance.now()
     // The page leaves its blank sheet where it is: this one covers it, and without it what lies below would show for a moment.
@@ -398,7 +421,6 @@ onmessage = async ({data}) => {
   const [picture,shade,strokes,...rest] = data.paint, image = blob => createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
   // Five of them, if it is not day.
   const [times,base,glaze,fine,day] = await Promise.all(rest.map(image))
-  const made = {picture:await image(picture), sheets:[times,base,glaze,fine], day, lists:[unpack(await shade.arrayBuffer(),[1,1,2,2048]),unpack(await strokes.arrayBuffer(),[4,4,8,256])]}
-  await begun
-  if (!over) work.fill(made)
+  const all = {picture:await image(picture), sheets:[times,base,glaze,fine], day, lists:[unpack(await shade.arrayBuffer(),[1,1,2,2048]),unpack(await strokes.arrayBuffer(),[4,4,8,256])]}
+  made = all
 }
