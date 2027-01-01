@@ -1239,7 +1239,9 @@ export function ducks(world) {
 
   /* The game of following him. */
   const outing = {
-    get on() { return troop.on }, get ready() { const alone = left(); return alone.length > 2 && alone.some(b => flat(b.at,robot.at) < 6) }, get left() { return left() }, get tail() { return troop.list.at(-1) }, get middle() { return troop.middle }, get mood() { return mother.mood },
+    /* They have been left to themselves, not far from him, and she is further off than they are. */
+    get ready() { const near = Math.min(12,flat(mother.at,robot.at)), lost = left().filter(b => b.mode === 'stray'); return lost.length > 2 && lost.some(b => flat(b.at,robot.at) < near) },
+    get on() { return troop.on }, get left() { return left() }, get tail() { return troop.list.at(-1) }, get middle() { return troop.middle }, get mood() { return mother.mood },
     begin:() => adopt(true),
     /* They are busy, and she goes on ahead. */
     wait() { for (const b of left()) b.wait = Math.max(b.wait,1.5) },

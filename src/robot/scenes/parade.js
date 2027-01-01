@@ -34,9 +34,11 @@ export function parade({around, blink, body, during, either, free, intent, jolt,
 
   return {
     parade:{
-      first:0, every:300, keen:5, far:7, hold:5,
+      first:0, every:300, keen:5, far:12, hold:5,
       after:{rainbow:0},
-      // Only when they have been left by themselves, and he is close by as it is.
+      // Only when they have been left by themselves, and he is not far off as it is. That does
+      // not last, so whatever small thing he was at can wait, unless he is asleep.
+      when() { return !intent.asleep && !intent.welcome && this.find() },
       find() {
         const troop = ducks()?.troop, way = troop?.ready && since('parade') > 300 && since('rainbow') > 120 && course()
         return way && {at:troop.left[0].at, with:troop, way}
@@ -46,6 +48,9 @@ export function parade({around, blink, body, during, either, free, intent, jolt,
         keptAt = -9
         intent.gaze = first.at
         intent.eye = 1.3
+        perk(1)
+        // Nobody with them?
+        yield* during(rest(.7),() => troop.wait())
         // Their mother is off somewhere with her head under water.
         const near = () => troop.left.some(b => flat(player,b.at) < 2.2)
         yield* during(travel(list[0],3,.15,near),() => troop.wait())
