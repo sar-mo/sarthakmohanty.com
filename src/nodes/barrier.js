@@ -4,7 +4,10 @@ import { live, many } from '../shading/read.js'
 import { bare } from './kit.js'
 
 export function wallNodes(how, {slots, around, pitch, wide}) {
-  const {uniforms} = how, clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float'), shown = live(uniforms.shown,'float'), near = live(uniforms.near,'vec3'), hits = many(uniforms.hits,'vec4')
+  const {uniforms} = how
+  const clock = live(uniforms.clock,'float'), night = live(uniforms.night,'float')
+  const shown = live(uniforms.shown,'float'), near = live(uniforms.near,'vec3')
+  const hits = many(uniforms.hits,'vec4')
   const material = bare(how), at = varyingProperty('vec3','at'), away = varyingProperty('float','away')
   const from = (p, q) => length(vec2(mod(p.x.sub(q.x).add(around*.5),around).sub(around*.5),p.y.sub(q.y)))
   material.vertexNode = Fn(() => {
@@ -14,7 +17,8 @@ export function wallNodes(how, {slots, around, pitch, wide}) {
   })()
   material.fragmentNode = Fn(() => {
     const r = vec2(1,1.7320508), h = vec2(.5,1.7320508*.5), uv = at.xy.div(pitch).toVar(), flat = at.z.greaterThan(.5).toVar()
-    const a = mod(uv,r).sub(h).toVar(), b = mod(uv.sub(h),r).sub(h).toVar(), g = select(dot(a,a).lessThan(dot(b,b)),a,b).toVar()
+    const a = mod(uv,r).sub(h).toVar(), b = mod(uv.sub(h),r).sub(h).toVar()
+    const g = select(dot(a,a).lessThan(dot(b,b)),a,b).toVar()
     const cell = uv.sub(g).mul(pitch).toVar(), q = abs(g).toVar(), edge = max(dot(q,vec2(.5,.8660254)),q.x).mul(2).toVar()
     const luck = dice(floor(vec2(mod(cell.x,around-.01),cell.y).mul(7).add(.5))).toVar()
 

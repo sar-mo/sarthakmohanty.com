@@ -70,9 +70,14 @@ function beyond() {
   function lie(x, z) {
     const k = Math.max(Math.abs(x),Math.abs(z))
     if (k <= edge) return height(x,z)
-    const turn = -z === k ? 0 : x === k ? 1 : z === k ? 2 : 3, along = [x,z,-x,-z][turn], rows = sides[turn]
+    let turn = 3
+    if (-z === k) turn = 0
+    else if (x === k) turn = 1
+    else if (z === k) turn = 2
+    const along = [x,z,-x,-z][turn], rows = sides[turn]
     const r = Math.min(rows.length-2,rows.findLastIndex(row => row.k <= k)), near = rows[r], far = rows[r+1]
-    const t = (k-near.k)/(far.k-near.k), at = i => near.across[i]+(far.across[i]-near.across[i])*t
+    const t = (k-near.k)/(far.k-near.k)
+    const at = i => near.across[i]+(far.across[i]-near.across[i])*t
     let i = 0
     while (i < near.across.length-2 && at(i+1) < along) i++
     const s = Math.min(1,Math.max(0,(along-at(i))/(at(i+1)-at(i))))

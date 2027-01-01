@@ -11,7 +11,8 @@ import { falls } from './terrain.js'
 
 /* The look of the stream, for stream.js. */
 export function brookMaterial(options, slots, scene) {
-  const {brim, ambient, direct, cloudMap, shadowAt, cloudLight, lampLight, fireLight} = skyLight(slots), {fogDepth, fogged} = fogging(scene)
+  const {brim, ambient, direct, cloudMap, shadowAt, cloudLight, lampLight, fireLight} = skyLight(slots)
+  const {fogDepth, fogged} = fogging(scene)
   const {strokeAt, foldAt} = currents(slots), clock = live(slots.clock,'float'), wakeMap = map(slots.wakeMap), bores = many(slots.bores,'vec2')
   const field = varyingProperty('vec3','field'), way = varyingProperty('vec2','way')
   // A wave that comes in at the mouth does not stop there. It goes on up the stream as a low
@@ -20,7 +21,8 @@ export function brookMaterial(options, slots, scene) {
   const boreAt = Fn(([way]) => {
     const sum = vec2(0).toVar()
     Loop(3,({i}) => {
-      const bore = bores.element(i), d = bore.x.sub(way.x).sub(way.y.mul(.16).mul(way.y)).add(sin(way.y.mul(3.1).add(bore.x)).mul(.1)).toVar()
+      const bore = bores.element(i)
+      const d = bore.x.sub(way.x).sub(way.y.mul(.16).mul(way.y)).add(sin(way.y.mul(3.1).add(bore.x)).mul(.1)).toVar()
       sum.x.addAssign(bore.y.mul(select(d.greaterThan(0),exp(d.mul(-1.1)),exp(d.negate().mul(d).mul(30)))))
       sum.y.assign(max(sum.y,bore.y.mul(select(d.greaterThan(0),exp(d.mul(-5)),exp(d.negate().mul(d).mul(90))))))
     })
@@ -73,8 +75,10 @@ export function brookMaterial(options, slots, scene) {
         If(edge.mul(down).greaterThan(.05),() => { cord.assign(foamOverStep(way,past,edge.mul(down),drop,clock)) })
         If(cord.x.greaterThan(cords),() => { cords.assign(cord.x); shade.assign(cord.y) })
         const churn = smoothstep(-.05,.12,past).oneMinus().mul(exp(min(0,past).mul(2.4)))
-        amount.assign(max(amount,edge.mul(churn).mul(drop.mul(.5).add(.62)).mul(see(cloudMap,p.mul(.42).add(vec2(clock.mul(.09),clock.mul(-.07)))).r.mul(.5).add(.75))))
-        amount.assign(max(amount,edge.mul(smoothstep(-.05,.12,past).oneMinus()).mul(exp(min(0,past).mul(1.5))).mul(drop.mul(.35).add(.7)).mul(fold.mul(.6).add(.55))))
+        amount.assign(max(amount,edge.mul(churn).mul(drop.mul(.5).add(.62))
+          .mul(see(cloudMap,p.mul(.42).add(vec2(clock.mul(.09),clock.mul(-.07)))).r.mul(.5).add(.75))))
+        amount.assign(max(amount,edge.mul(smoothstep(-.05,.12,past).oneMinus()).mul(exp(min(0,past).mul(1.5)))
+          .mul(drop.mul(.35).add(.7)).mul(fold.mul(.6).add(.55))))
         solid.assign(max(solid,down.mul(edge).mul(.8)))
       })
     })

@@ -27,7 +27,8 @@ export function fluff(world) {
     /* Let some go from here, thrown a little by whatever shook them loose. */
     loose(from, count = 1, vx = 0, vz = 0) {
       for (let i = 0; i < count; i++) {
-        const fleck = flecks[next = (next+1)%flecks.length]
+        next = (next+1)%flecks.length
+        const fleck = flecks[next]
         if (fleck.root.visible) return
         fleck.root.visible = true
         fleck.at.copy(from)

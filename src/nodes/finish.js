@@ -12,7 +12,8 @@ const blotch = softly(hash)
 
 export function enamelNodes(plain, wetness) {
   const drench = live(wetness.drench,'float'), waded = live(wetness.waded,'float'), material = lit(plain)
-  const spot = varying(attribute('spot','vec3')), half = varying(attribute('halfSize','vec3')), marks = varying(attribute('marks','vec4')), down = varying(attribute('dust','float'))
+  const spot = varying(attribute('spot','vec3')), half = varying(attribute('halfSize','vec3'))
+  const marks = varying(attribute('marks','vec4')), down = varying(attribute('dust','float'))
   const washed = property('float','washed')
   // The colors of what was welded together are done here, before the marks go on.
   material.vertexColors = false

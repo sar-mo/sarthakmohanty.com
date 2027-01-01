@@ -62,7 +62,12 @@ function bluebell() {
       const a = k/12*6.283+i, lobe = k%2 ? 1 : .8, far = r*(down > size*1.6 ? lobe : 1)
       return s.put([x+Math.cos(a)*far,y-down+(down > size*2.2 && k%2 ? size*.3 : 0),z+Math.sin(a)*far],tones[k%2],[Math.cos(a)*flip,.45,Math.sin(a)*flip])
     })
-    const rows = [ring(0,size*.3,['#5a5cc4','#6266cc']),ring(size*.7,size*.72,['#5f62cd','#6d72d8']),ring(size*1.7,size*.78,['#6f74dc','#7f85e6']),ring(size*2.5,size*1.25,['#8a90ec','#a9b0f6'])]
+    const rows = [
+      ring(0,size*.3,['#5a5cc4','#6266cc']),
+      ring(size*.7,size*.72,['#5f62cd','#6d72d8']),
+      ring(size*1.7,size*.78,['#6f74dc','#7f85e6']),
+      ring(size*2.5,size*1.25,['#8a90ec','#a9b0f6'])
+    ]
     s.skin(rows)
   }
   return s.done(1)
@@ -72,7 +77,14 @@ function toadstool() {
   const s = drawn()
   s.turned([0,-.02,0],[[0,.05],[.03,.044],[.06,.031],[.11,.026],[.15,.025]],9,['#d9c8a8','#f1e6cf','#e8dabc','#f4ead6','#efe2c8'])
   s.turned([0,.098,0],[[0,.047],[.004,.044],[.014,.026]],9,['#e2d3b2','#f6eddb','#f4ead6'])
-  for (let i = 0; i < 26; i++) { const a = i/26*6.283, c = Math.cos(a), d = Math.sin(a), q = i%2 ? .094 : .09; s.face(s.put([0,.142,0],'#b89f7c',[0,-1,0]),s.put([c*q,.119,d*q],i%2 ? '#f3e7cc' : '#cdb48c',[0,-1,0]),s.put([Math.cos(a+.24)*q,.119,Math.sin(a+.24)*q],i%2 ? '#dcc8a2' : '#efe2c4',[0,-1,0])) }
+  for (let i = 0; i < 26; i++) {
+    const a = i/26*6.283, c = Math.cos(a), d = Math.sin(a), q = i%2 ? .094 : .09
+    s.face(
+      s.put([0,.142,0],'#b89f7c',[0,-1,0]),
+      s.put([c*q,.119,d*q],i%2 ? '#f3e7cc' : '#cdb48c',[0,-1,0]),
+      s.put([Math.cos(a+.24)*q,.119,Math.sin(a+.24)*q],i%2 ? '#dcc8a2' : '#efe2c4',[0,-1,0])
+    )
+  }
   const cap = [[0,.094],[.004,.1],[.024,.095],[.045,.079],[.06,.053],[.069,.024],[.071,0]]
   s.turned([0,.117,0],cap,13,['#e9c9a4','#a83a28','#b8442f','#c24c34','#c9553a','#cf6042','#d2664a'])
   for (let i = 0; i < 17; i++) {
@@ -108,7 +120,8 @@ export function tree(scene, sky, view, coarse, life) {
     const frames = curve.computeFrenetFrames(rings,false)
     const position = [], color = [], index = [], rough = []
     // Whole furrows only, or they would not meet where they come round.
-    const furrows = Math.max(3,Math.round(radii[Math.min(1,radii.length-1)]*2*Math.PI/.085)), length = curve.getLength(), about = sides+1
+    const furrows = Math.max(3,Math.round(radii[Math.min(1,radii.length-1)]*2*Math.PI/.085))
+    const length = curve.getLength(), about = sides+1
     const phase = fixed()*6
     for (let i = 0; i <= rings; i++) {
       const t = i/rings
@@ -192,7 +205,10 @@ export function tree(scene, sky, view, coarse, life) {
   const weight = pads.reduce((sum,pad) => sum+pad[3]**2,0)
   for (let i = 0; i < amount; i++) {
     let pick = fixed()*weight
-    const pad = pads.find(option => (pick -= option[3]**2) <= 0) ?? pads[0]
+    const pad = pads.find(option => {
+      pick -= option[3]**2
+      return pick <= 0
+    }) ?? pads[0]
     const [x,y,z,wide,thick,turned] = pad
     do way.set(fixed()*2-1,fixed()*2-1,fixed()*2-1); while (way.lengthSq() > 1 || way.lengthSq() < .02)
     way.normalize()
@@ -219,7 +235,10 @@ export function tree(scene, sky, view, coarse, life) {
     transform.updateMatrix()
     leaves.setMatrixAt(i,transform.matrix)
     const light = THREE.MathUtils.clamp(.42+way.y*.42+(spot.y-4.3)*.13+span(-.22,.22)-turned*.55,0,1)
-    tint.copy(tones[3]).lerp(tones[2],Math.min(1,light*2.4)).lerp(tones[1],THREE.MathUtils.clamp(light*2.4-.8,0,1)).lerp(tones[0],THREE.MathUtils.clamp(light*2.6-1.7,0,1))
+    tint.copy(tones[3])
+      .lerp(tones[2],Math.min(1,light*2.4))
+      .lerp(tones[1],THREE.MathUtils.clamp(light*2.4-.8,0,1))
+      .lerp(tones[0],THREE.MathUtils.clamp(light*2.6-1.7,0,1))
     if (fixed() < .08) tint.lerp(tones[4],.6)
     tint.multiplyScalar(buried ? .42 : .84+.2*way.y)
     leaves.setColorAt(i,tint)
@@ -461,7 +480,10 @@ export function tree(scene, sky, view, coarse, life) {
 
       idle -= dt*(1+squall*26)
       if (idle < 0) { dropFrom(anyone()); idle = between(1.3,4) }
-      due = due.filter(leaf => (leaf.wait -= dt) > 0 || dropFrom(leaf.pad))
+      due = due.filter(leaf => {
+        leaf.wait -= dt
+        return leaf.wait > 0 || dropFrom(leaf.pad)
+      })
 
       const pace = before.lengthSq() ? before.distanceTo(player)/dt : 0
       const stirring = pace > .5 && pace < 20 && Math.hypot(player.x-base.x,player.z-base.z) < 6
@@ -477,7 +499,10 @@ export function tree(scene, sky, view, coarse, life) {
               const x = at.x-foot.x, z = at.z-foot.z, away = Math.hypot(x,z)
               if (away < d) { d = away || .01; dx = x; dz = z }
             }
-            if (stirring && d < .5 && Math.random() < dt*pace*2.6) this.kicked?.(at),toss(leaf,dx/d*.8+(player.x-before.x)/dt*.45,between(.7,1.3+.35*pace),dz/d*.8+(player.z-before.z)/dt*.45)
+            if (stirring && d < .5 && Math.random() < dt*pace*2.6) {
+              this.kicked?.(at)
+              toss(leaf,dx/d*.8+(player.x-before.x)/dt*.45,between(.7,1.3+.35*pace),dz/d*.8+(player.z-before.z)/dt*.45)
+            }
             else if (squall > .3 && Math.random() < dt*squall*.8) toss(leaf,gusts.direction.x*4,between(.6,2),gusts.direction.z*4)
           }
           if (leaf.keeps || leaf.stage !== 'rest') return
@@ -508,7 +533,12 @@ export function tree(scene, sky, view, coarse, life) {
           turn.z = .8*Math.sin(t)
           turn.y += dt*.9
           // Over the sea it is no longer this tree's.
-          if (speed.y < 0 && at.y < tide+flood.value+.3 && this.adrift?.(at,turn,leaf.size,fallen.getColorAt(i,tint) ?? tint)) { leaf.stage = 'idle'; draw(leaf,i,0); return }
+          const low = speed.y < 0 && at.y < tide+flood.value+.3
+          if (low && this.adrift?.(at,turn,leaf.size,fallen.getColorAt(i,tint) ?? tint)) {
+            leaf.stage = 'idle'
+            draw(leaf,i,0)
+            return
+          }
           const ground = floor(at.x,at.z)
           if (at.y < ground && speed.y < 0) {
             at.y = ground

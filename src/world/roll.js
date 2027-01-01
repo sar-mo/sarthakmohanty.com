@@ -25,11 +25,18 @@ export function rolling({size, scale, seed, speed, kx, kz}, renderer) {
   const wave = map({value:table(waves)}), way = map({value:table(ways)}), time = uniform(0)
   const page = (many = 1) => {
     const target = new RenderTarget(size,size,{count:many,type:HalfFloatType,depthBuffer:false})
-    for (const map of target.textures) { map.minFilter = map.magFilter = many > 1 ? LinearFilter : NearestFilter; map.wrapS = map.wrapT = RepeatWrapping; map.generateMipmaps = false }
+    for (const map of target.textures) {
+      map.minFilter = map.magFilter = many > 1 ? LinearFilter : NearestFilter
+      map.wrapS = map.wrapT = RepeatWrapping
+      map.generateMipmaps = false
+    }
     return target
   }
   const draft = [page(),page()], pages = [page(2),page(2)], spot = Fn(() => ivec2(uv().mul(size)))
-  const sheet = fragmentNode => Object.assign(new NodeMaterial(),{fog:false,depthTest:false,depthWrite:false,blending:NoBlending,vertexNode:vec4(positionGeometry.xy,0,1),fragmentNode})
+  const sheet = fragmentNode => Object.assign(new NodeMaterial(),{
+    fog:false, depthTest:false, depthWrite:false, blending:NoBlending,
+    vertexNode:vec4(positionGeometry.xy,0,1), fragmentNode
+  })
 
   const begin = at => {
     // Paired with the wave going the other way, so that the sum is real.
@@ -42,8 +49,11 @@ export function rolling({size, scale, seed, speed, kx, kz}, renderer) {
   const turned = (v, c, s) => vec4(v.x.mul(c).sub(v.y.mul(s)),v.x.mul(s).add(v.y.mul(c)),v.z.mul(c).sub(v.w.mul(s)),v.z.mul(s).add(v.w.mul(c)))
   /* `along` is the way it goes, and `done` how many are added up already. */
   const step = (read, along, done) => sheet(Fn(() => {
-    const at = spot().toVar(), i = at.x.mul(along.x).add(at.y.mul(along.y)).toVar(), aside = at.mul(ivec2(1,1).sub(along)).toVar()
-    const many = done.mul(4).toVar(), within = i.mod(many).toVar(), from = i.div(many).mul(done).add(within.mod(done)).toVar()
+    const at = spot().toVar()
+    const i = at.x.mul(along.x).add(at.y.mul(along.y)).toVar()
+    const aside = at.mul(ivec2(1,1).sub(along)).toVar()
+    const many = done.mul(4).toVar(), within = i.mod(many).toVar()
+    const from = i.div(many).mul(done).add(within.mod(done)).toVar()
     const angle = float(within).mul(2*Math.PI).div(float(many)).toVar(), sum = vec4(read(aside.add(along.mul(from)))).toVar()
     for (let q = 1; q < 4; q++) sum.addAssign(turned(read(aside.add(along.mul(from.add(q*size/4)))).toVar(),cos(angle.mul(q)).toVar(),sin(angle.mul(q)).toVar()))
     return sum
@@ -55,7 +65,8 @@ export function rolling({size, scale, seed, speed, kx, kz}, renderer) {
   })
   const field = map({value:draft[1].texture}), pair = struct({lies:'vec4',steep:'vec4'})
   const both = Fn(() => {
-    const at = spot().toVar(), f = (x, y) => fetch(field,at.add(ivec2(x,y)).bitAnd(size-1))
+    const at = spot().toVar()
+    const f = (x, y) => fetch(field,at.add(ivec2(x,y)).bitAnd(size-1))
     const steepness = (x, y) => f(x,y).x.sub(f(-x,-y).x).mul(8).sub(f(x*2,y*2).x).add(f(-x*2,-y*2).x).div(12)
     return pair(vec4(f(0,0).xyz,0),vec4(steepness(1,0),steepness(0,1),0,0))
   })().toVar()

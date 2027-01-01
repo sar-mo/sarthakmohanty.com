@@ -12,7 +12,9 @@ import { dithered, givesWay } from '../shading/skyward.js'
 /* The look of all that grows and stays where it is, for flora.js. */
 export function greenMaterial(slots, pushers, {fine = false, eyes = fine}) {
   const {dusk, dawn, rain, soaked, direct, toSun, cloudMap, gust, cloudLight, shadowAt, gustAt} = skyLight(slots)
-  const {clock, burnAt, charred, pushAt} = burning(slots), {closeTo, aside, against} = nearness(slots), {trailAt} = trails(slots)
+  const {clock, burnAt, charred, pushAt} = burning(slots)
+  const {closeTo, aside, against} = nearness(slots)
+  const {trailAt} = trails(slots)
   const time = live(slots.time,'float'), rest = live(slots.rest,'float'), leans = many(slots.leans,'vec4'), push = many(slots.push,'vec4')
   const charring = varyingProperty('float','charring'), through = varyingProperty('vec3','through'), tier = varyingProperty('float','tier')
   const color = property('vec3','leafColor')
@@ -40,7 +42,9 @@ export function greenMaterial(slots, pushers, {fine = false, eyes = fine}) {
       // stem has a small tremble of its own.
       const swell = see(cloudMap,root.xz.mul(.05).sub(vec2(time.mul(.045),time.negate().mul(.016)))).r.toVar()
       const squall = gustAt(root.xz).toVar(), run = root.x.mul(.94).sub(root.z.mul(.34)).toVar()
-      lean.assign(vec2(.94,-.34).mul(smoothstep(.35,.75,swell).mul(.2).add(sin(time.mul(1.9).sub(run.mul(1.3)).sub(tall.mul(1.1))).mul(.05)).add(sin(time.mul(luck.add(4.1)).add(luck.mul(40)).sub(tall.mul(2))).mul(.022))))
+      lean.assign(vec2(.94,-.34).mul(smoothstep(.35,.75,swell).mul(.2)
+        .add(sin(time.mul(1.9).sub(run.mul(1.3)).sub(tall.mul(1.1))).mul(.05))
+        .add(sin(time.mul(luck.add(4.1)).add(luck.mul(40)).sub(tall.mul(2))).mul(.022))))
       lean.addAssign(vec2(.34,.94).mul(.03).mul(sin(time.mul(luck.mul(.6).add(1.3)).add(luck.mul(30)))))
       lean.addAssign(gust.xy.mul(squall).mul(sin(time.mul(15).add(root.x.mul(2))).mul(.12).add(.5)).add(laid.xy.mul(.6)).add(pushAt(root.xz).xy.mul(1.3)))
       // Tall ones part around a body and shiver after it has gone by.
@@ -48,7 +52,8 @@ export function greenMaterial(slots, pushers, {fine = false, eyes = fine}) {
         const one = push.element(i)
         If(one.w.greaterThan(.01),() => {
           const off = root.xz.sub(one.xy).toVar(), d = length(off).toVar(), close = smoothstep(.25,1,d.div(one.z)).oneMinus()
-          lean.addAssign(off.div(max(d,.05)).mul(close).mul(one.w).mul(smoothstep(.25,.8,tall)).mul(sin(time.mul(luck.mul(5).add(13)).add(luck.mul(20))).mul(.25).add(.8)))
+          lean.addAssign(off.div(max(d,.05)).mul(close).mul(one.w).mul(smoothstep(.25,.8,tall))
+            .mul(sin(time.mul(luck.mul(5).add(13)).add(luck.mul(20))).mul(.25).add(.8)))
         })
       }
     })
@@ -67,7 +72,8 @@ export function greenMaterial(slots, pushers, {fine = false, eyes = fine}) {
     const much = low.mul(.55).add(.1)
     through.assign(vec3(0))
     If(lucent.greaterThan(0),() => {
-      through.assign(direct.mul(lucent).mul(eyes ? much.add(against(root.xyz).mul(1.1)) : much).mul(shadowAt(p.add(toSun.mul(.12)))).mul(mix(.3,1,cloudLight(root.xyz))))
+      through.assign(direct.mul(lucent).mul(eyes ? much.add(against(root.xyz).mul(1.1)) : much)
+        .mul(shadowAt(p.add(toSun.mul(.12)))).mul(mix(.3,1,cloudLight(root.xyz))))
     })
     charring.assign(black)
     return p

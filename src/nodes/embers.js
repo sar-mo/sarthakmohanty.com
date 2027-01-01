@@ -36,7 +36,9 @@ export function sliverNodes(how) {
   const material = bare(how), tint = varyingProperty('vec4','tint')
   material.vertexNode = Fn(() => {
     const flight = attribute('flight','vec4'), speed = attribute('speed','vec4'), position = positionGeometry
-    const at = cameraViewMatrix.mul(vec4(flight.xyz,1)).toVar(), way = cameraViewMatrix.mul(vec4(speed.xyz,0)).xy.toVar(), pace = length(way).toVar()
+    const at = cameraViewMatrix.mul(vec4(flight.xyz,1)).toVar()
+    const way = cameraViewMatrix.mul(vec4(speed.xyz,0)).xy.toVar()
+    const pace = length(way).toVar()
     way.assign(select(pace.greaterThan(.01),way.div(pace),vec2(0,1)))
     const stretch = min(2.6,pace.mul(.55)).add(1).toVar(), t = speed.w
     at.xy.addAssign(vec2(way.y,way.x.negate()).mul(position.x).div(sqrt(stretch)).add(way.mul(position.y).mul(.5).mul(stretch)).mul(flight.w))
@@ -53,7 +55,9 @@ export function beadNodes(how) {
   const material = bare(how), tint = varyingProperty('vec4','tint')
   material.vertexNode = Fn(() => {
     const bead = attribute('bead','vec4'), dye = attribute('dye','vec4'), position = positionGeometry
-    const at = cameraViewMatrix.mul(vec4(bead.xyz,1)).toVar(), middle = at.xy.toVar(), way = cameraViewMatrix.mul(vec4(attribute('course','vec3'),0)).xy.toVar()
+    const at = cameraViewMatrix.mul(vec4(bead.xyz,1)).toVar()
+    const middle = at.xy.toVar()
+    const way = cameraViewMatrix.mul(vec4(attribute('course','vec3'),0)).xy.toVar()
     const pace = length(way).toVar(), stretch = min(1.5,pace.mul(.42)).add(1).toVar()
     way.assign(select(pace.greaterThan(.01),way.div(pace),vec2(0,1)))
     at.xy.addAssign(vec2(way.y,way.x.negate()).mul(position.x).div(sqrt(stretch)).add(way.mul(position.y).mul(.55).mul(stretch)).mul(bead.w).mul(1.25))

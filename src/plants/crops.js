@@ -22,7 +22,8 @@ export function vegetables({zoo, sparks, sky}, dice) {
   const finer = new Map(), nodes = []
   const mix = (a, b, t) => '#'+new THREE.Color(a).lerp(new THREE.Color(b),max(0,min(1,t))).getHexString()
   const curve = (points, t) => {
-    const i = min(points.length-2,Math.floor(t)), u = t-i, [a,b,c,d] = [points[max(0,i-1)],points[i],points[i+1],points[min(points.length-1,i+2)]]
+    const i = min(points.length-2,Math.floor(t)), u = t-i
+    const [a,b,c,d] = [points[max(0,i-1)],points[i],points[i+1],points[min(points.length-1,i+2)]]
     return b.map((_,k) => b[k]+.5*u*(c[k]-a[k]+u*(2*a[k]-5*b[k]+4*c[k]-d[k]+u*(3*(b[k]-c[k])+d[k]-a[k]))))
   }
   /* The same leaves with a round to them: a rib, veins that branch from it, blisters between them
@@ -60,9 +61,16 @@ export function vegetables({zoo, sparks, sky}, dice) {
       const e = k => i && i < rows.length-1 ? .018*sin(wave+i*2.3+k*2) : 0
       return [at(r-back+e(0),y+lift+e(1),-w),at(r-back*.3,y+lift*.25,-w*.5),at(r,y,0),at(r-back*.3,y+lift*.25,w*.5),at(r-back+e(2),y+lift+e(3),w)]
     })
-    const tone = (i,k) => k === 2 ? rib : k%4 ? i === rows.length-1 ? edge : mid : edge
-    for (let i = 0; i+1 < lines.length; i++) for (let k = 0; k < 4; k++)
-      made.quad(lines[i][k],lines[i+1][k],lines[i+1][k+1],lines[i][k+1],{both:both && i > 1,from:both ? i > 1 ? undefined : at(.2,-1) : at(-.1,.12),colors:[tone(i,k),tone(i+1,k),tone(i+1,k+1),tone(i,k+1)]})
+    const tone = (i,k) => {
+      if (k === 2) return rib
+      return k%4 && i !== rows.length-1 ? mid : edge
+    }
+    for (let i = 0; i+1 < lines.length; i++) for (let k = 0; k < 4; k++) {
+      let from = at(-.1,.12)
+      if (both) from = i > 1 ? undefined : at(.2,-1)
+      made.quad(lines[i][k],lines[i+1][k],lines[i+1][k+1],lines[i][k+1],
+        {both:both && i > 1,from,colors:[tone(i,k),tone(i+1,k),tone(i+1,k+1),tone(i,k+1)]})
+    }
     return lines
   }
   const blue = ['#d3dfbf','#84a98f','#a6c4a6'], cool = ['#d8e2ba','#92b88e','#b2cfa2']
@@ -87,8 +95,12 @@ export function vegetables({zoo, sparks, sky}, dice) {
       const root = at(.02,.02), waist = [at(reach*.5,h*.6,-w*.72),at(reach*.58,h*.45),at(reach*.5,h*.6,w*.72)]
       const rim = [-1,-.62,-.25,.1,.45,.75,1].map((s,k) => at(reach*(1.02-.34*s*s),h*(k%2 ? 1.08 : .86)*(1-.12*s*s),w*s*1.12))
       made.tri(root,waist[0],waist[1],{both,colors:[low,mid,low]}).tri(root,waist[1],waist[2],{both,colors:[low,low,mid]})
-      leaves.push([[-1,-.5,0,.5,1].map(s => at(.02,.02,.03*s)),[-1,-.5,0,.5,1].map(s => at(reach*(.55-.05*s*s),h*(.45+.15*s*s),w*.72*s)),[0,1,3,5,6].map(k => rim[k])])
-      for (let k = 0; k < 6; k++) made.tri(waist[k < 2 ? 0 : k < 4 ? 1 : 2],rim[k],rim[k+1],{both,colors:[mid,edge,edge]})
+      leaves.push([
+        [-1,-.5,0,.5,1].map(s => at(.02,.02,.03*s)),
+        [-1,-.5,0,.5,1].map(s => at(reach*(.55-.05*s*s),h*(.45+.15*s*s),w*.72*s)),
+        [0,1,3,5,6].map(k => rim[k])
+      ])
+      for (let k = 0; k < 6; k++) made.tri(waist[Math.floor(k/2)],rim[k],rim[k+1],{both,colors:[mid,edge,edge]})
       made.tri(waist[0],rim[2],waist[1],{both,colors:[mid,edge,low]}).tri(waist[1],rim[4],waist[2],{both,colors:[low,edge,mid]})
     }
     const plain = made.done()
@@ -109,7 +121,10 @@ export function vegetables({zoo, sparks, sky}, dice) {
 
   // Two seed leaves on a thread.
   const seedling = shape().paint('#a9cc6b',{vary:.05})
-  for (const angle of [.4,3.4]) { const at = spoke(angle); seedling.tri(at(0,.05),at(.08,.1,-.045),at(.13,.09),{both:true}).tri(at(0,.05),at(.13,.09),at(.08,.1,.045),{both:true}) }
+  for (const angle of [.4,3.4]) {
+    const at = spoke(angle)
+    seedling.tri(at(0,.05),at(.08,.1,-.045),at(.13,.09),{both:true}).tri(at(0,.05),at(.13,.09),at(.08,.1,.045),{both:true})
+  }
   seedling.paint('#c5d79a').tri([-.012,0,0],[.012,0,0],[0,.06,0],{both:true})
   const seed = [seedling.done(),0,.07,.26]
 
@@ -214,7 +229,11 @@ export function vegetables({zoo, sparks, sky}, dice) {
             leaving += dt
             rise = .05*smooth(.1,.4,leaving)+.3*smooth(.55,.75,leaving)
             lean = .15*sin(leaving*27)*(1-smooth(.4,.7,leaving))
-            if (leaving > .85) { crop.left = shown = leaving = rise = lean = 0; wait = sulk; for (const {node} of parts) node.visible = false }
+            if (leaving > .85) {
+              crop.left = shown = leaving = rise = lean = 0
+              wait = sulk
+              for (const {node} of parts) node.visible = false
+            }
           }
           // Fire takes it down to a black stump, and it comes back the same way.
           const goal = crop.left*(1-.85*black)

@@ -123,7 +123,8 @@ function bellies() {
   }
   // High thin cloud is combed out by the wind into tufts of hair that all bend the same way.
   for (let tuft = 0; tuft < 13; tuft++) {
-    const mx = random()*w, my = (tuft+between(.2,.8))/13*h, long = between(34,96), slant = between(-.16,.1), bend = between(.0025,.0075), many = 7+Math.floor(random()*9)
+    const mx = random()*w, my = (tuft+between(.2,.8))/13*h, long = between(34,96)
+    const slant = between(-.16,.1), bend = between(.0025,.0075), many = 7+Math.floor(random()*9)
     for (let i = 0; i < many; i++) {
       const own = long*between(.45,1), wide = between(.6,2), strong = between(.35,.95)
       let x = mx+between(-13,13), y = my+(i/many-.5)*between(12,17), turn = slant+between(-.05,.05)

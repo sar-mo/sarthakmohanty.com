@@ -14,7 +14,8 @@ import { regrow } from '../world/burn.js'
    them, and one sees the wind come. `fine` is for the slender ones right in front of him. */
 export function bladeMaterial(slots, {fine = false, eyes = fine} = {}) {
   const {night, dusk, dawn, rain, soaked, ambient, direct, toSun, cloudMap, gust, cloudLight, shadowAt, lampLight, flyLight, fireLight, gustAt} = skyLight(slots)
-  const {clock, blastLight, burnAt, charred, fromBeam, pushAt} = burning(slots), {closeTo, aside, against} = nearness(slots)
+  const {clock, blastLight, burnAt, charred, fromBeam, pushAt} = burning(slots)
+  const {closeTo, aside, against} = nearness(slots)
   const {trailAt, shakenAt} = trails(slots), {wornAt} = worn(slots)
   const time = live(slots.time,'float'), density = live(slots.density,'float'), sparse = live(slots.sparse,'float')
   const tint = centroid('vec3','tint'), blade = varyingProperty('vec3','blade')
@@ -126,10 +127,14 @@ export function bladeMaterial(slots, {fine = false, eyes = fine} = {}) {
       // New shoots come in paler before they match the rest.
       const fresh = caught.mul(smoothstep(regrow.start-.4,regrow.start+1.5,age)).mul(smoothstep(regrow.end-1.1,regrow.end+3,age).oneMinus()).toVar()
       tone.assign(mix(tone,vec3(.36,.6,.12).mul(ambient.add(direct.mul(lit))).mul(t.mul(.8).add(.4)),fresh.mul(.6).mul(char.oneMinus())))
-      tone.addAssign(vec3(1,.26,.03).mul(caught).mul(step(0,age)).mul(exp(age.negate().mul(1.9))).mul(t.mul(1.3).add(.35)).mul(sin(clock.mul(17).add(luck.mul(40))).mul(.5).add(.7)))
+      tone.addAssign(vec3(1,.26,.03).mul(caught).mul(step(0,age)).mul(exp(age.negate().mul(1.9)))
+        .mul(t.mul(1.3).add(.35)).mul(sin(clock.mul(17).add(luck.mul(40))).mul(.5).add(.7)))
       // Here and there the end of a stalk goes on glowing.
-      tone.addAssign(vec3(1.5,.3,.04).mul(char).mul(step(.74,luck)).mul(smoothstep(.45,1,t)).mul(step(0,age)).mul(exp(max(0,age.sub(luck.mul(3))).negate().mul(.75))).mul(sin(clock.mul(luck.mul(4).add(3)).add(luck.mul(90))).mul(.4).add(.6)))
-      tone.addAssign(vec3(1,.33,.08).mul(exp(beam.negate().mul(1.15))).add(vec3(.8,.1,.16).mul(.4).mul(exp(beam.negate().mul(.5)))).mul(blastLight).mul(t.mul(.6).add(.2)))
+      tone.addAssign(vec3(1.5,.3,.04).mul(char).mul(step(.74,luck)).mul(smoothstep(.45,1,t)).mul(step(0,age))
+        .mul(exp(max(0,age.sub(luck.mul(3))).negate().mul(.75)))
+        .mul(sin(clock.mul(luck.mul(4).add(3)).add(luck.mul(90))).mul(.4).add(.6)))
+      tone.addAssign(vec3(1,.33,.08).mul(exp(beam.negate().mul(1.15)))
+        .add(vec3(.8,.1,.16).mul(.4).mul(exp(beam.negate().mul(.5)))).mul(blastLight).mul(t.mul(.6).add(.2)))
       tint.assign(tone)
     })
     return p

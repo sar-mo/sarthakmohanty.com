@@ -10,9 +10,19 @@ const kinds = {float:Number, vec2:Vector2, vec3:Vector3, vec4:Vector4, mat4:Matr
 // WebGPU sends x, y and z, and a color has none of them.
 const tied = (node, slot, empty) => {
   const plain = new Vector3()
-  return Object.defineProperty(node,'value',{get() { const now = slot.value ?? empty; return now?.isColor ? plain.set(now.r,now.g,now.b) : now },set() {}})
+  return Object.defineProperty(node,'value',{get() {
+    const now = slot.value ?? empty
+    return now?.isColor ? plain.set(now.r,now.g,now.b) : now
+  },set() {}})
 }
-const once = make => { const made = new WeakMap(); return (slot, ...more) => { if (!slot) return; if (!made.has(slot)) made.set(slot,make(slot,...more)); return made.get(slot) } }
+const once = make => {
+  const made = new WeakMap()
+  return (slot, ...more) => {
+    if (!slot) return
+    if (!made.has(slot)) made.set(slot,make(slot,...more))
+    return made.get(slot)
+  }
+}
 /* The same for everything in one picture: sent once for it, and not for every single thing. */
 export const live = once((slot, type) => Object.assign(tied(uniform(new kinds[type](),type),slot,null).setGroup(renderGroup),{slot}))
 /* For what an object changes in its own onBeforeRender, while others wear the same material. */
@@ -35,7 +45,10 @@ export const kept = (names, make) => {
   const all = []
   return Object.assign(slots => {
     let one = all.find(({from}) => names.every((name, i) => from[i] === slots[name]))
-    if (!one) all.push(one = {from:names.map(name => slots[name]),made:make(slots)})
+    if (!one) {
+      one = {from:names.map(name => slots[name]),made:make(slots)}
+      all.push(one)
+    }
     return one.made
   },{needs:names})
 }
@@ -49,7 +62,10 @@ const asDrawn = node => {
     if (builder.isFlipY()) return at
     const base = this.getBase(), top = this.sampler ? at.y.oneMinus() : int(textureSize(this,0).y).sub(int(at.y)).sub(1)
     // What is not there yet when the shader is built can turn out to be either.
-    const y = base.value !== none ? drawn(base.value) ? top : at.y : this.sampler ? mix(at.y,top,upsideDown(base)) : select(upsideDown(base).greaterThan(.5),top,int(at.y))
+    let y
+    if (base.value !== none) y = drawn(base.value) ? top : at.y
+    else if (this.sampler) y = mix(at.y,top,upsideDown(base))
+    else y = select(upsideDown(base).greaterThan(.5),top,int(at.y))
     return this.sampler ? vec2(at.x,y) : ivec2(int(at.x),int(y))
   }
   return node
@@ -60,7 +76,8 @@ export const fetch = (map, at) => asDrawn(map.load(at))
 /* The four nearest depths, blended, as in shadows.js. */
 export const litIn = map => {
   // Most shaders are built before there is a shadow map, so its size cannot be a plain number.
-  const size = new Vector2(), wide = live({get value() { const {width,height} = map.value.image; return size.set(width,height) }},'vec2')
+  const size = new Vector2()
+  const wide = live({get value() { const {width,height} = map.value.image; return size.set(width,height) }},'vec2')
   return s => {
     if (!byHand) return asDrawn(map.sample(s.xy).compare(s.z))
     const p = s.xy.mul(wide).sub(.5).toVar(), f = fract(p).toVar(), i = ivec2(floor(p)).toVar()
@@ -86,10 +103,15 @@ export const upright = (more, place) => {
 export function soften(shadow) {
   sunShade = shadow
   shadow.filterNode = ({depthTexture, shadowCoord}) => {
-    const lit = litIn(texture(depthTexture)), at = vec2(shadowCoord.x,shadowCoord.y.oneMinus()).toVar(), z = shadowCoord.z.toVar()
+    const lit = litIn(texture(depthTexture))
+    const at = vec2(shadowCoord.x,shadowCoord.y.oneMinus()).toVar()
+    const z = shadowCoord.z.toVar()
     if (byHand) return lit(vec3(at,z))
     const turn = fract(fract(dot(pixel,vec2(.06711056,.00583715))).mul(52.9829189)).mul(Math.PI*2).toVar()
-    const one = i => { const way = turn.add(i*2.399963229728653); return lit(vec3(at.add(vec2(cos(way),sin(way)).mul(Math.sqrt((i+.5)/5)*shadow.radius/shadow.mapSize.x)),z)) }
+    const one = i => {
+      const way = turn.add(i*2.399963229728653)
+      return lit(vec3(at.add(vec2(cos(way),sin(way)).mul(Math.sqrt((i+.5)/5)*shadow.radius/shadow.mapSize.x)),z))
+    }
     return one(0).add(one(1)).add(one(2)).add(one(3)).add(one(4)).mul(.2)
   }
 }

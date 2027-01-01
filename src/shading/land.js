@@ -19,17 +19,24 @@ export const offshore = Fn(([p]) => {
 },{p: 'vec2',return: 'float'})
 export const sandAt = Fn(([p]) => {
   const s = offshore(p).toVar()
-  return sub(1,smoothstep(-.7,.6,s.negate().sub(5.1).sub(mul(.9,inlet(p.y))).sub(mul(.75,sin(p.y.mul(.83).add(p.x.mul(.4))))).sub(mul(.4,sin(p.y.mul(2.1).sub(p.x.mul(.7))))).sub(mul(.2,sin(p.y.mul(4.7).add(p.x.mul(1.9)))))))
+  return sub(1,smoothstep(-.7,.6,s.negate().sub(5.1).sub(mul(.9,inlet(p.y)))
+    .sub(mul(.75,sin(p.y.mul(.83).add(p.x.mul(.4)))))
+    .sub(mul(.4,sin(p.y.mul(2.1).sub(p.x.mul(.7)))))
+    .sub(mul(.2,sin(p.y.mul(4.7).add(p.x.mul(1.9)))))))
 },{p: 'vec2',return: 'float'})
 export const runAt = Fn(([x]) => {
   return add(15.8,mul(1.3,sin(x.mul(.28)))).add(mul(.5,sin(x.mul(.61)))).sub(mul(5.2,smoothstep(23.5,31,x)))
 },{x: 'float',return: 'float'})
 export const breadthAt = Fn(([x]) => {
-  return add(.88,mul(.17,sin(x.mul(1.1)))).add(mul(.07,sin(x.mul(2.7).add(1)))).add(mul(1.65,bell(x,-11,2.1))).add(mul(.52,bell(x,-.2,1.6))).add(mul(.5,bell(x,26.1,.8))).add(mul(.4,bell(x,-6.9,.9))).add(mul(1.3,sub(1,smoothstep(-20.5,-15.8,x))))
+  return add(.88,mul(.17,sin(x.mul(1.1)))).add(mul(.07,sin(x.mul(2.7).add(1)))).add(mul(1.65,bell(x,-11,2.1)))
+    .add(mul(.52,bell(x,-.2,1.6))).add(mul(.5,bell(x,26.1,.8))).add(mul(.4,bell(x,-6.9,.9)))
+    .add(mul(1.3,sub(1,smoothstep(-20.5,-15.8,x))))
 },{x: 'float',return: 'float'})
 // How much of the water here is the sea's, from 0 to 1. Where they mix it goes in drifts.
 export const saltAt = Fn(([p,t]) => {
-  return select(p.x.greaterThan(-12),0,sub(1,smoothstep(-18.6,-13.2,p.x.add(mul(.5,sin(p.y.mul(1.7).add(p.x.mul(.9)).add(t.mul(.21))))).add(mul(.3,sin(p.y.mul(3.1).sub(p.x.mul(1.6)).sub(t.mul(.33))))))))
+  return select(p.x.greaterThan(-12),0,sub(1,smoothstep(-18.6,-13.2,p.x
+    .add(mul(.5,sin(p.y.mul(1.7).add(p.x.mul(.9)).add(t.mul(.21)))))
+    .add(mul(.3,sin(p.y.mul(3.1).sub(p.x.mul(1.6)).sub(t.mul(.33))))))))
 },{p: 'vec2',t: 'float',return: 'float'})
 // Which way it runs here, as a slope of z over x.
 export const streamTurn = Fn(([x]) => {
@@ -56,7 +63,8 @@ export const shadeOf = Fn(([p]) => {
 export const vergeAt = Fn(([p]) => {
   const middle = mul(.85,sin(p.y.mul(.36))).add(mul(.3,sin(p.y.mul(.83)))).toVar()
   const side = select(p.x.greaterThan(middle),1,-1).toVar()
-  return abs(p.x.sub(middle)).sub(1.22).sub(mul(.34,sin(p.y.mul(.83).add(side.mul(1.9))))).sub(mul(.24,sin(p.y.mul(2.17).add(side.mul(4.1))))).sub(mul(.1,sin(p.y.mul(5.3).add(p.x.mul(2)))))
+  return abs(p.x.sub(middle)).sub(1.22).sub(mul(.34,sin(p.y.mul(.83).add(side.mul(1.9)))))
+    .sub(mul(.24,sin(p.y.mul(2.17).add(side.mul(4.1))))).sub(mul(.1,sin(p.y.mul(5.3).add(p.x.mul(2)))))
 },{p: 'vec2',return: 'float'})
 export const reclaimedAt = Fn(([p]) => {
   const n = sin(p.x.mul(1.9).add(p.y.mul(.7)).add(.6)).add(sin(p.y.mul(1.45).sub(p.x.mul(1.1)).add(2.2))).add(mul(.6,sin(p.x.mul(3.7).add(p.y.mul(3.1))))).toVar()

@@ -66,7 +66,11 @@ export function relics(scene, sky, coarse) {
   }
   const quad = (p, q, r, s) => [p,q,r,p,r,s]
   // A plank between two four-cornered ends.
-  const plank = (p, q) => [...[0,1,2,3].flatMap(i => { const j = (i+1)%4; return quad(p[i],p[j],q[j],q[i]) }),...quad(p[3],p[2],p[1],p[0]),...quad(q[0],q[1],q[2],q[3])]
+  const plank = (p, q) => [
+    ...[0,1,2,3].flatMap(i => { const j = (i+1)%4; return quad(p[i],p[j],q[j],q[i]) }),
+    ...quad(p[3],p[2],p[1],p[0]),
+    ...quad(q[0],q[1],q[2],q[3])
+  ]
   const box = (w, h, d) => new THREE.BoxGeometry(w,h,d)
   const rod = (top, bottom, tall, sides = 8, open = false) => new THREE.CylinderGeometry(top,bottom,tall,sides,1,open)
   // A round thing swept along a curve, ridged like weathered wood if asked.
@@ -112,7 +116,8 @@ export function relics(scene, sky, coarse) {
       a.fromBufferAttribute(at,i)
       b.fromBufferAttribute(at,i+1).sub(a)
       c.fromBufferAttribute(at,i+2).sub(a)
-      reach.push(sum += b.cross(c).length())
+      sum += b.cross(c).length()
+      reach.push(sum)
     }
     for (let tries = 0; tries < amount*60 && found.length < amount; tries++) {
       const goal = random()*sum, i = reach.findIndex(r => r >= goal)*3
@@ -205,18 +210,26 @@ export function relics(scene, sky, coarse) {
     const board = (w, h, d, x, y, z, color, rx = 0, ry = 0, rz = 0) => parts.push(bake(box(w,h,d),chain(pose,move(x,y,z,rx,ry,rz)),color))
     // Rails, keel, stem, seats.
     for (const side of [1,-1]) for (let i = side > 0 ? 4 : 0; i < pieces; i++) {
-      const end = t => { const p = hull(t,1,.05), q = hull(t,1,-.07); return [p,vec(p.x,p.y+.07,p.z),vec(q.x,q.y+.07,q.z),q] }
+      const end = t => {
+        const p = hull(t,1,.05), q = hull(t,1,-.07)
+        return [p,vec(p.x,p.y+.07,p.z),vec(q.x,q.y+.07,q.z),q]
+      }
       let p = end(i/pieces), q = end((i+1)/pieces)
       if (side < 0) [p,q] = [q.map(flip),p.map(flip)]
       parts.push(bake(facets(plank(p,q)),pose,'#a58f79'))
     }
-    const stem = [.8,.9,.97,1].map((t,i) => hull(t,0).add(vec(0,[0,.02,.08,.3][i],[.02,.06,.14,.2][i]))), tip = vec(0,rail(1)+.34,long/2+.52)
+    const stem = [.8,.9,.97,1].map((t,i) => hull(t,0).add(vec(0,[0,.02,.08,.3][i],[.02,.06,.14,.2][i])))
+    const tip = vec(0,rail(1)+.34,long/2+.52)
     parts.push(bake(sweep([...stem,hull(1,.5).setX(0).add(vec(0,.1,.16)),tip],[.07,.08,.08,.075],4,8),pose,'#8b7665'))
     board(1.5,.07,.34,0,-.22,.35,'#a8937d')
     board(.8,.07,.3,-.42,-.24,-.95,'#96826e',0,.1,.16)
     // One oar, still shipped.
     const lie = chain(pose,stand(vec(.42,.13,.72),[.82,.1,.5],[0,1,0]))
-    parts.push(bake(rod(.04,.045,2,6),lie,'#b39c82'),bake(box(.26,.6,.05),chain(lie,move(0,1.22,0)),'#e4d9c0'),bake(box(.27,.16,.055),chain(lie,move(0,1.06,0)),'#5fa8a1'))
+    parts.push(
+      bake(rod(.04,.045,2,6),lie,'#b39c82'),
+      bake(box(.26,.6,.05),chain(lie,move(0,1.22,0)),'#e4d9c0'),
+      bake(box(.27,.16,.055),chain(lie,move(0,1.06,0)),'#5fa8a1')
+    )
     settle(parts)
     // Where a bird might stand: the tip of the bow, and the rail behind it.
     perches.push({kind:'boat',at:tip.clone().add(vec(0,.007,-.02)).applyMatrix4(pose)},{kind:'boat',at:flip(hull(.62,1,-.01)).add(vec(0,.075,0)).applyMatrix4(pose)})
@@ -264,7 +277,11 @@ export function relics(scene, sky, coarse) {
       if (r > .45) perches.push({kind:'rock',at:highest(made)})
       wet.push({x,z,r:r*.95})
     }
-    const cluster = (z, up, list) => { const o = spot(z,up); for (const [x,dz,r,squat,turn] of list) stone(o.x+x,o.z+dz,r,squat,turn); return o }
+    const cluster = (z, up, list) => {
+      const o = spot(z,up)
+      for (const [x,dz,r,squat,turn] of list) stone(o.x+x,o.z+dz,r,squat,turn)
+      return o
+    }
     const west = cluster(-13.6,-.35,[[0,0,1.05,.92,.4],[1.05,.5,.62,.8,2],[-1,.62,.5,.7,1],[.45,1.2,.34,.7,4],[-.6,-1.1,.42,.7,3]])
     const small = cluster(5.9,-.5,[[0,0,.52,.8,1.3],[.62,.42,.3,.75,2.4]])
     for (const {r,made} of stones) {
@@ -274,15 +291,21 @@ export function relics(scene, sky, coarse) {
       // Mussels, wedged in side by side.
       for (const [p,n] of perch(made,Math.round(r*(coarse ? 1.4 : 2.4)),(p,n) => above(p) > .08 && above(p) < .5 && n.z > .1 && n.y < .8))
         for (const [q,m] of perch(made,6,(q,m) => q.distanceTo(p) < .24 && m.dot(n) > .5))
-          parts.push(bake(new THREE.OctahedronGeometry(1),chain(outOf(q,m,1),move(0,.03,0,span(-.4,.4),span(-.5,.5),0)).scale(vec(.05,.07,.105)),pick(['#2f3350','#3d4066','#262a40'])))
+          parts.push(bake(
+            new THREE.OctahedronGeometry(1),
+            chain(outOf(q,m,1),move(0,.03,0,span(-.4,.4),span(-.5,.5),0)).scale(vec(.05,.07,.105)),
+            pick(['#2f3350','#3d4066','#262a40'])
+          ))
       // Limpets, one here and one there.
       for (const [p,n] of perch(made,Math.round(r*4),(p,n) => above(p) > .3 && n.y > .1 && n.z > -.3))
         parts.push(bake(new THREE.ConeGeometry(1,.75,7,1,true),chain(outOf(p,n,span(.07,.1)),move(0,.3,0)),pick(['#cbb99b','#b7a58e','#ddcfb4'])))
       // Weed, hanging the way the last wave left it.
       for (const [p,n] of perch(made,Math.round(r*(coarse ? 7 : 15)),(p,n) => above(p) > .12 && above(p) < .4+.25*r && n.z > .05 && n.y < .8)) {
-        const down = vec(0,-1,0).addScaledVector(n,n.y).normalize(), side = n.clone().cross(down).multiplyScalar(span(.03,.055))
+        const down = vec(0,-1,0).addScaledVector(n,n.y).normalize()
+        const side = n.clone().cross(down).multiplyScalar(span(.03,.055))
         const from = p.clone().addScaledVector(n,.025), long = span(.2,.4)
-        const mid = from.clone().addScaledVector(down,long*.5).addScaledVector(n,.05), end = from.clone().addScaledVector(down,long).addScaledVector(n,.01).addScaledVector(side,span(-1.5,1.5))
+        const mid = from.clone().addScaledVector(down,long*.5).addScaledVector(n,.05)
+        const end = from.clone().addScaledVector(down,long).addScaledVector(n,.01).addScaledVector(side,span(-1.5,1.5))
         const color = pick(['#566f3a','#465f35','#6b7f42','#4d6638'])
         parts.push(bake(facets([...quad(from.clone().sub(side),mid.clone().addScaledVector(side,-1.2),mid.clone().addScaledVector(side,1.2),from.clone().add(side)),
           mid.clone().addScaledVector(side,-1.2),end,mid.clone().addScaledVector(side,1.2)]),null,color,.12))
@@ -306,7 +329,8 @@ export function relics(scene, sky, coarse) {
     {
       const at = spot(-17,3.2), m = stand(vec(at.x,at.y+.42,at.z),[.42,.78,-.2],[-.62,.1,-1],1.12)
       // Along y, nose down, its underside turned to the viewer.
-      const wide = [.13,.22,.26,.27,.27,.27,.27,.27,.26,.22,.13], bend = y => .5*Math.max(0,Math.abs(y)-.58)**1.25
+      const wide = [.13,.22,.26,.27,.27,.27,.27,.27,.26,.22,.13]
+      const bend = y => .5*Math.max(0,Math.abs(y)-.58)**1.25
       for (let i = 0; i < 10; i++) {
         const y0 = (i/10-.5)*1.9, y1 = ((i+1)/10-.5)*1.9
         const lanes = [-1,-.36,.36,1]
@@ -314,7 +338,10 @@ export function relics(scene, sky, coarse) {
           const end = (y, w) => [vec(lanes[k]*w,y,bend(y)),vec(lanes[k+1]*w,y,bend(y)),vec(lanes[k+1]*w,y,bend(y)+.06),vec(lanes[k]*w,y,bend(y)+.06)]
           put(m,facets(plank(end(y1,wide[i+1]),end(y0,wide[i]))),null,(p,n) => {
             const under = n.dot(vec(.5,.25,1).normalize())
-            tint.set(under > .6 ? k === 1 ? '#ecdcb6' : '#d7704f' : under < -.6 ? '#3f3c48' : '#c99c70')
+            let tone = '#c99c70'
+            if (under > .6) tone = k === 1 ? '#ecdcb6' : '#d7704f'
+            else if (under < -.6) tone = '#3f3c48'
+            tint.set(tone)
           },.05,deck)
         }
       }
@@ -338,7 +365,12 @@ export function relics(scene, sky, coarse) {
     // A letter that has not arrived.
     {
       const at = spot(2.6,1.15), m = stand(vec(at.x-.05,at.y+.12,at.z),[-.72,.42,.2],[.2,.5,1],1.25)
-      glass.push(bake(rod(.2,.19,.6,10,true),chain(m,move(0,0,0)),'#6db497',0),bake(new THREE.CircleGeometry(.19,10).rotateX(Math.PI/2),chain(m,move(0,-.29,0)),'#5a9c84',0),bake(rod(.075,.2,.16,10,true),chain(m,move(0,.38,0)),'#6db497',0),bake(rod(.08,.075,.2,8,true),chain(m,move(0,.55,0)),'#6db497',0))
+      glass.push(
+        bake(rod(.2,.19,.6,10,true),chain(m,move(0,0,0)),'#6db497',0),
+        bake(new THREE.CircleGeometry(.19,10).rotateX(Math.PI/2),chain(m,move(0,-.29,0)),'#5a9c84',0),
+        bake(rod(.075,.2,.16,10,true),chain(m,move(0,.38,0)),'#6db497',0),
+        bake(rod(.08,.075,.2,8,true),chain(m,move(0,.55,0)),'#6db497',0)
+      )
       put(m,rod(.1,.1,.09,8),move(0,.63,0),'#6f9f8b')
       put(m,rod(.07,.06,.15,7),move(0,.71,0),'#b98a5c')
       put(m,rod(.105,.105,.44,8),move(.01,-.02,-.03,0,0,.1),'#f0e3c4')
@@ -351,7 +383,10 @@ export function relics(scene, sky, coarse) {
     // A starfish, dropped by the last tide.
     {
       const at = spot(-7.4,1.7), list = []
-      const p = i => { const t = i/10*2*Math.PI+.4, d = i%2 ? .114 : .3, x = at.x+Math.cos(t)*d, zz = at.z+Math.sin(t)*d; return vec(x,height(x,zz)+(i%2 ? .02 : .035),zz) }
+      const p = i => {
+        const t = i/10*2*Math.PI+.4, d = i%2 ? .114 : .3, x = at.x+Math.cos(t)*d, zz = at.z+Math.sin(t)*d
+        return vec(x,height(x,zz)+(i%2 ? .02 : .035),zz)
+      }
       const hub = vec(at.x,at.y+.12,at.z)
       for (let i = 0; i < 10; i++) list.push(hub,p(i+1),p(i))
       parts.push(bake(facets(list),null,'#d9775a',.05))
@@ -366,7 +401,8 @@ export function relics(scene, sky, coarse) {
       // Nothing behind the hibiscus, which has the sand to itself.
       if (z > -1 && z < 7) continue
       // It lies along the line it was left on, tangled but never standing up.
-      let x = shoreline(z)+3.1+.22*Math.sin(z*1.3)+.1*Math.sin(z*3.7)+(random()+random()-1)*.17*(1+Math.max(0,thick)*.7), at = z+span(-.2,.2), angle = Math.PI/2+span(-.5,.5)
+      let x = shoreline(z)+3.1+.22*Math.sin(z*1.3)+.1*Math.sin(z*3.7)+(random()+random()-1)*.17*(1+Math.max(0,thick)*.7)
+      let at = z+span(-.2,.2), angle = Math.PI/2+span(-.5,.5)
       const wide = span(.018,.04), color = pick(wrack), list = []
       let left = null, right = null
       for (let i = 0; i < 4; i++) {
@@ -402,7 +438,9 @@ export function relics(scene, sky, coarse) {
           z = span(-19,19)
           // Thickest a little below the line of weed, and in loose patches.
           x = shoreline(z)+2.5+(random()+random()+random()-1.5)*2.3
-        } while (!clear(x,z) || sand(x,z) < .6 || random() > .25+.75*smoothstep(Math.sin(z*1.1+x*.6)+Math.sin(z*.47-x*.9+2),-.4,1.2) || z > -.5 && z < 5 && random() < .55)
+        } while (!clear(x,z) || sand(x,z) < .6 ||
+          random() > .25+.75*smoothstep(Math.sin(z*1.1+x*.6)+Math.sin(z*.47-x*.9+2),-.4,1.2) ||
+          z > -.5 && z < 5 && random() < .55)
         const size = lerp(low,high,random()**2.2)
         transform.position.set(x,height(x,z)+size*sink,z)
         transform.rotation.set(span(-.25,.25),random()*6.3,span(-.25,.25))
@@ -415,7 +453,8 @@ export function relics(scene, sky, coarse) {
       group.add(mesh)
     }
     // Mostly stone, now and then a bit of green or blue glass worn smooth.
-    scatter(new THREE.OctahedronGeometry(1),coarse ? 45 : 100,['#a89c92','#8d8790','#c4b7a2','#76727e','#b7a48c','#d8cdb9','#9b8f88','#a39a94','#c9bba5','#8bb8a2','#93b3ba'],.035,.1,.55,.2)
+    const tones = ['#a89c92','#8d8790','#c4b7a2','#76727e','#b7a48c','#d8cdb9','#9b8f88','#a39a94','#c9bba5','#8bb8a2','#93b3ba']
+    scatter(new THREE.OctahedronGeometry(1),coarse ? 45 : 100,tones,.035,.1,.55,.2)
     const fan = [], rays = 6
     for (let i = 0; i < rays; i++) {
       const p = (i, r, y) => { const t = (i/rays-.5)*2.3; return vec(Math.sin(t)*r,y,Math.cos(t)*r-.45) }

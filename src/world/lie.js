@@ -15,7 +15,8 @@ export const skips = [2,4,8]
 function amiss(place, wide, skip) {
   let most = 0
   for (let j = 0; j < wide-1; j += skip) for (let i = 0; i < wide-1; i += skip) {
-    const tall = (u, v) => place[((j+v)*wide+i+u)*3+2], a = tall(0,0), b = tall(0,skip), c = tall(skip,0), d = tall(skip,skip)
+    const tall = (u, v) => place[((j+v)*wide+i+u)*3+2]
+    const a = tall(0,0), b = tall(0,skip), c = tall(skip,0), d = tall(skip,skip)
     for (let v = 0; v <= skip; v++) for (let u = 0; u <= skip; u++) {
       const s = u/skip, t = v/skip
       most = Math.max(most,Math.abs(tall(u,v)-(s+t < 1 ? a+(c-a)*s+(b-a)*t : d+(b-d)*(1-s)+(c-d)*(1-t))))

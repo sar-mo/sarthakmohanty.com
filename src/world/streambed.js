@@ -31,10 +31,16 @@ export function streambed() {
   // Upstream of where the ducks swim, some are big enough to part the water.
   for (let x = 3.4; x < 33; x += .5+dice()*1.15) lay(x,(dice()*2-1)*breadth(x)*.72,.11+.1*dice(),.05,.8)
   // Where it runs out over the sand it leaves the heavier ones behind.
-  for (let i = 0; i < 26; i++) { const x = -15.4-3.6*dice(); lay(x,(dice() < .5 ? -1 : 1)*breadth(x)*(.45+.75*dice()),.045+.11*dice()**2,.25,.6) }
+  for (let i = 0; i < 26; i++) {
+    const x = -15.4-3.6*dice()
+    lay(x,(dice() < .5 ? -1 : 1)*breadth(x)*(.45+.75*dice()),.045+.11*dice()**2,.25,.6)
+  }
 
   // Each step is a sill of flat rock, held at either end by a bigger one.
-  const rock = (x, side, r, y, flat, tone) => { const at = off(x,side); rocks.push({...at,r,flat,y:y ?? height(at.x,at.z)+r*flat*.3,color:tones[tone]}) }
+  const rock = (x, side, r, y, flat, tone) => {
+    const at = off(x,side)
+    rocks.push({...at,r,flat,y:y ?? height(at.x,at.z)+r*flat*.3,color:tones[tone]})
+  }
   for (const {x,drop} of falls) {
     const wide = breadth(x), top = level(x+.4)
     for (let i = 0; i < 6; i++) {
@@ -47,7 +53,10 @@ export function streambed() {
     rock(x+.3,wide*(drop > .5 ? .3 : -.38),.2,top-.02,.8,0)
     // By the pond the far bank is left clear, for those who have to walk round.
     for (const end of x < 0 ? [1] : [-1,1]) {
-      rock(x+.1,end*(wide+.42),(x < 0 ? .26 : end > 0 ? .3 : .46)+.12*dice()+(end > 0 ? .04 : .16)*drop,top-.06-drop*.12,.95,end < 0 ? 1 : 0)
+      let least = .46
+      if (x < 0) least = .26
+      else if (end > 0) least = .3
+      rock(x+.1,end*(wide+.42),least+.12*dice()+(end > 0 ? .04 : .16)*drop,top-.06-drop*.12,.95,end < 0 ? 1 : 0)
       rock(x-.42-.2*dice(),end*(wide+.36),.24+.1*dice(),undefined,.7,2)
       rock(x+.72+.2*dice(),end*(wide+.4),.2+.1*dice(),undefined,.7,1)
     }
@@ -65,7 +74,9 @@ export function wakes(stones) {
     if (bank(x,z) > r || top < surface(x,z)+.005) continue
     const h = heading(x), way = along(x,z), side = (z-run(way))*Math.hypot(1,h)/(1+h*h)
     const i0 = (way-wake.from)/cell, j0 = (side+wake.wide)/cell, reach = Math.ceil((r+.5)/cell)
-    for (let j = Math.max(0,Math.floor(j0-reach)); j <= Math.min(rows-1,j0+reach); j++) for (let i = Math.max(0,Math.floor(i0-reach)); i <= Math.min(columns-1,i0+reach); i++) {
+    const left = Math.max(0,Math.floor(i0-reach)), right = Math.min(columns-1,i0+reach)
+    const first = Math.max(0,Math.floor(j0-reach)), last = Math.min(rows-1,j0+reach)
+    for (let j = first; j <= last; j++) for (let i = left; i <= right; i++) {
       // Longer behind it than in front.
       const dx = (i+.5-i0)*cell*Math.hypot(1,h), dz = (j+.5-j0)*cell, lee = THREE.MathUtils.smoothstep(-dx,-.25,r+.25)
       const near = 1-THREE.MathUtils.smoothstep(Math.hypot(dx,dz)-r,0,.09+.24*lee)

@@ -13,13 +13,18 @@ import { skyLight } from './sky.js'
 export const dithered = () => fract(fract(dot(floor(pixel),vec2(.06711056,.00583715))).mul(52.9829189)).toVar()
 export const clearOf = dice => If(positionView.z.negate().lessThan(dice.mul(.22).add(.3)),() => { Discard() })
 /* And one of a pair gives way to the other. */
-export const givesWay = (dice, tier, fine) => { clearOf(dice); If(fine ? tier.lessThanEqual(dice) : tier.greaterThan(dice),() => { Discard() }) }
+export const givesWay = (dice, tier, fine) => {
+  clearOf(dice)
+  If(fine ? tier.lessThanEqual(dice) : tier.greaterThan(dice),() => { Discard() })
+}
 
 /* A material for many of one thing, lit as if open to the sky. `glow` is how much of its color it keeps at night. */
 export function skyward(options, much, slots, {fine = false, eyes = fine, glow = 0} = {}) {
-  const {direct, toSun, night, shadowAt} = skyLight(slots), {closeTo, aside, against} = nearness(slots)
+  const {direct, toSun, night, shadowAt} = skyLight(slots)
+  const {closeTo, aside, against} = nearness(slots)
   const material = new MeshStandardNodeMaterial(options)
-  const root = instanceMatrix.element(3).xyz, tier = varying(closeTo(root,4,5.4)), lit = varying(against(root).mul(shadowAt(root.add(toSun.mul(.2)))))
+  const root = instanceMatrix.element(3).xyz, tier = varying(closeTo(root,4,5.4))
+  const lit = varying(against(root).mul(shadowAt(root.add(toSun.mul(.2)))))
   const tone = vertexColor().rgb.mul(instanceColor)
   material.normalNode = normalize(mix(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz,much))
   material.receivedShadowPositionNode = upright()

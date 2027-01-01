@@ -13,7 +13,9 @@ export function fireNodes(how) {
   const material = bare(how), tint = varyingProperty('vec4','tint')
   const dice = n => fract(sin(n).mul(43758.545))
   material.vertexNode = Fn(() => {
-    const place = attribute('place','vec4'), luck = attribute('luck','vec4'), trait = attribute('trait','vec2'), coat = attribute('coat','float'), position = positionGeometry
+    const place = attribute('place','vec4'), luck = attribute('luck','vec4')
+    const trait = attribute('trait','vec2'), coat = attribute('coat','float')
+    const position = positionGeometry
     const size = place.w, left = trait.y
     // Each tongue lives for under a second, then starts again elsewhere.
     const beat = time.mul(mix(1.05,1.7,luck.x)).div(size.mul(.35).add(.75)).add(luck.y.mul(7)).add(trait.x.mul(13)).toVar()
@@ -26,20 +28,25 @@ export function fireNodes(how) {
     const tall = size.mul(float(1.42).sub(coat.mul(.31))).mul(out.mul(1.35).oneMinus()).mul(c.mul(.85).mul(c).add(.42)).toVar()
     const grow = smoothstep(0,.42,t).toVar(), leave = smoothstep(.5,1,t).toVar(), s = position.y
     // Pulls free of the ground at the end and shrinks as it climbs.
-    const lift = leave.mul(tall).mul(.72), reach = tall.mul(grow).mul(leave.mul(.78).oneMinus()).toVar(), y = lift.add(s.mul(reach)).toVar()
+    const lift = leave.mul(tall).mul(.72)
+    const reach = tall.mul(grow).mul(leave.mul(.78).oneMinus()).toVar()
+    const y = lift.add(s.mul(reach)).toVar()
     const wide = size.mul(float(.125).sub(coat.mul(.013))).mul(b.mul(.55).add(.7)).mul(leave.mul(.62).oneMinus()).mul(grow)
     const shape = pow(max(0,sin(pow(mix(.1,1,s),.62).mul(3.1416))),.9).mul(s.mul(.25).oneMinus())
     // The air it moves through turns it about, all neighbours alike.
     const h = y.div(max(size,.001)).toVar()
     const curl = sin(h.mul(5.2).sub(time.mul(7)).add(trait.x.mul(30))).mul(.6).add(sin(h.mul(9).sub(time.mul(11.3)).add(luck.y.mul(6.3))).mul(.4))
-    const lean = curl.mul(.15).mul(h).add(h.mul(.17).mul(h)).mul(size).mul(left), hook = luck.x.sub(.5).mul(.6).mul(s).mul(s).mul(reach)
+    const lean = curl.mul(.15).mul(h).add(h.mul(.17).mul(h)).mul(size).mul(left)
+    const hook = luck.x.sub(.5).mul(.6).mul(s).mul(s).mul(reach)
     const p = place.xyz.add(vec3(spot.x,y.mul(left),spot.y))
       .add(row(0).mul(lean.add(hook).add(position.x.mul(wide).mul(shape).mul(here).mul(left.oneMinus().mul(.7).add(1)))))
       .add(row(2).mul(coat.mul(.02).add(.1)))
     const deep = vec3(.62,.045,.02), red = vec3(1.02,.17,.025), orange = vec3(1.3,.43,.045), gold = vec3(1.5,.86,.13), cream = vec3(1.65,1.36,.6)
     // Hot at the root, cooling as it rises and ages.
     const cool = clamp(s.mul(.55).add(t.mul(.6)).add(c.sub(.5).mul(.35)),0,1).toVar()
-    const color = select(coat.lessThan(.5),mix(red,deep,cool),select(coat.lessThan(1.5),mix(orange,red,cool.mul(.9)),select(coat.lessThan(2.5),mix(gold,orange,cool),mix(cream,gold,cool)))).toVar()
+    const color = select(coat.lessThan(.5),mix(red,deep,cool),
+      select(coat.lessThan(1.5),mix(orange,red,cool.mul(.9)),
+        select(coat.lessThan(2.5),mix(gold,orange,cool),mix(cream,gold,cool)))).toVar()
     // Eyes get used to the dark; without this it burns out to one yellow.
     color.mulAssign(mix(vec3(1),vec3(.8,.62,.5),night))
     // One side of the fold catches more light than the other.

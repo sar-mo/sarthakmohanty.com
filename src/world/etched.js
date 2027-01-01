@@ -17,7 +17,8 @@ export function etch(renderer) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2))
   quad.frustumCulled = false
   const draw = (size, options, node) => {
-    const page = new THREE.WebGLRenderTarget(size,size,{type:THREE.HalfFloatType,depthBuffer:false,...options}), material = new NodeMaterial()
+    const page = new THREE.WebGLRenderTarget(size,size,{type:THREE.HalfFloatType,depthBuffer:false,...options})
+    const material = new NodeMaterial()
     Object.assign(material,{fog:false,depthTest:false,depthWrite:false,vertexNode:vec4(positionGeometry.xy,0,1),fragmentNode:node})
     quad.material = material
     renderer.setRenderTarget(page)

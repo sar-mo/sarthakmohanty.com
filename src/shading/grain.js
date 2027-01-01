@@ -65,7 +65,9 @@ export const graining = kept(['grainMap'],slots => {
     const on = step(0,t).mul(step(t,1)).mul(sub(1,smoothstep(wide.sub(.02),wide.add(.012),abs(at.x)))).toVar()
     const luck = fract(at.z.mul(43)).toVar()
     const under = step(0,t).mul(step(t,1)).mul(sub(1,smoothstep(wide,wide.add(.12),abs(at.x.add(.05))))).toVar()
-    const tone = select(luck.lessThan(.3),vec3(.34,.16,.07),select(luck.lessThan(.55),vec3(.55,.25,.07),select(luck.lessThan(.8),vec3(.68,.38,.1),vec3(.42,.1,.05)))).toVar()
+    const tone = select(luck.lessThan(.3),vec3(.34,.16,.07),
+      select(luck.lessThan(.55),vec3(.55,.25,.07),
+        select(luck.lessThan(.8),vec3(.68,.38,.1),vec3(.42,.1,.05)))).toVar()
     tone.mulAssign(select(at.x.greaterThan(0),1.12,.86).mul(sub(1,mul(.3,sub(1,smoothstep(.008,.022,abs(at.x)))))).mul(add(.8,mul(.35,fract(at.z.mul(19))))))
     return mix(ground.mul(sub(1,mul(.4,under).mul(show))),tone,on.mul(show))
   },{ground: 'vec3',p: 'vec2',many: 'float',salt: 'float',often: 'float',show: 'float',return: 'vec3'})
