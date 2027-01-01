@@ -28,7 +28,11 @@ export function trails() {
   const heal = (w, seconds) => Math.max(0,Math.sqrt(w)-seconds/1800)**2
   const old = recall('trails72',[])
   const elapsed = Math.max(0,(Date.now()-recall('trailTime',Date.now()))/1000)
-  for (let i = 0; i+1 < old.length; i += 2) if (old[i] < worn.length) paths[old[i]] = 255*(worn[old[i]] = heal(Math.min(1,old[i+1]/99),elapsed))
+  for (let i = 0; i+1 < old.length; i += 2) if (old[i] < worn.length) {
+    const k = old[i], left = heal(Math.min(1,old[i+1]/99),elapsed)
+    worn[k] = left
+    paths[k] = 255*left
+  }
   wear.needsUpdate = true
   let healing = 0, saving = 0, trodden = false
   const spread = [[0,0,1],[1,0,.5],[-1,0,.5],[0,1,.5],[0,-1,.5]]
@@ -111,7 +115,11 @@ export function trails() {
       due += dt
       if ((healing += dt) > 2) {
         // Half an hour without a visitor and it has grown over.
-        for (let k = 0; k < worn.length; k++) if (worn[k] > 0) paths[k] = 255*(worn[k] = heal(worn[k],healing))
+        for (let k = 0; k < worn.length; k++) if (worn[k] > 0) {
+          const left = heal(worn[k],healing)
+          worn[k] = left
+          paths[k] = 255*left
+        }
         if (trodden && (saving += healing) > 30) {
           const list = []
           for (let k = 0; k < worn.length && list.length < 8000; k++) if (worn[k] > .2) list.push(k,Math.round(worn[k]*99))

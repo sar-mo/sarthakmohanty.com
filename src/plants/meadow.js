@@ -21,15 +21,20 @@ export function* meadow(scene, sky, burn) {
   const palette = ['#fbf0cf', '#f4b94e', '#e98468'], kinds = [tulip,susan,poppy]
   const pebbly = new THREE.MeshStandardMaterial({flatShading:true})
   const stones = new THREE.InstancedMesh(cobble(4,false),dampNodes(pebbly,sky,{dark:.64,gloss:.42}),290)
-  const slots = {...sky,...near}, green = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}, leafy = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
+  const slots = {...sky,...near}
+  const green = {color:'#6f943c',vertexColors:true,side:THREE.DoubleSide,...solid}
+  const leafy = {vertexColors:true,flatShading:true,side:THREE.DoubleSide,...solid}
   // The `fine` ones are those he stands among, better made. As many as there are in the thick of it.
-  const closely = (look, much, how) => skyward(look,much,slots,{...how,fine:true}), worn = (look, much, how) => inside.wears(eyes => skyward(look,much,slots,{...how,eyes}))
-  const stems = new THREE.InstancedMesh(stalk(),worn(green,1),2500), fineStems = new THREE.InstancedMesh(fineStalk(),closely(green,1),220)
+  const closely = (look, much, how) => skyward(look,much,slots,{...how,fine:true})
+  const worn = (look, much, how) => inside.wears(eyes => skyward(look,much,slots,{...how,eyes}))
+  const stems = new THREE.InstancedMesh(stalk(),worn(green,1),2500)
+  const fineStems = new THREE.InstancedMesh(fineStalk(),closely(green,1),220)
   // Petals hold a little of the day's light after dark.
   const petal = worn(leafy,.46,{glow:.13}), finePetal = closely(leafy,.46,{glow:.13})
   const blooms = kinds.map(kind => new THREE.InstancedMesh(kind.shape(),petal,1100))
   const picked = kinds.map(() => 0)
-  const fine = [fineStems,...kinds.map(kind => new THREE.InstancedMesh(kind.fine(),finePetal,120))], whole = [stems,...blooms]
+  const fine = [fineStems,...kinds.map(kind => new THREE.InstancedMesh(kind.fine(),finePetal,120))]
+  const whole = [stems,...blooms]
   for (const mesh of fine) {
     mesh.setColorAt(0,new THREE.Color())
     mesh.frustumCulled = mesh.visible = false
@@ -114,7 +119,8 @@ export function* meadow(scene, sky, burn) {
   // These keep their own dice, so nothing nearer in moves.
   const dice = diceOf(4177)
   // Not in the tree's shade, in water, in the sand, or in the garden.
-  const free = (x, z) => shade(x,z) < .3 && wet(x,z) > 1.25 && bank(x,z) > .3 && sand(x,z) < .15 && within(x,z) < -.15 && cropped(x,z) < .1 && Math.abs(x-path(z)) > 1.75 &&
+  const free = (x, z) => shade(x,z) < .3 && wet(x,z) > 1.25 && bank(x,z) > .3 && sand(x,z) < .15 &&
+    within(x,z) < -.15 && cropped(x,z) < .1 && Math.abs(x-path(z)) > 1.75 &&
     boulderSpots.every(([a,b,r]) => Math.hypot(x-a,z-b) > r*1.05)
   // Places the bushes and stones already fill. A flower thrown there is left out only after
   // its dice are spent, so that the stones thrown later stay where they are.
@@ -132,7 +138,8 @@ export function* meadow(scene, sky, burn) {
       if (!ok) continue
       taken.push([px,pz])
       // Tallest in the thick of it, and now and then a stray from next door.
-      const y = height(px,pz), edge = Math.min(1,Math.hypot(px-x,pz-z)/long), length = (.42+dice()*.34+.14*(1-edge))*(.62+.38*Math.min(1,Math.max(0,(bank(px,pz)-.3)/2.2)))
+      const y = height(px,pz), edge = Math.min(1,Math.hypot(px-x,pz-z)/long)
+      const length = (.42+dice()*.34+.14*(1-edge))*(.62+.38*Math.min(1,Math.max(0,(bank(px,pz)-.3)/2.2)))
       const kind = dice() < .07 ? (tone+1+Math.floor(dice()*2))%3 : tone, color = palette[kind], size = .92+.3*dice()
       if (filled.some(([a,b,r]) => Math.hypot(px-a,pz-b) < r)) continue
       place(stems,index,px,y+length*.5,pz,1,length,1,'#ffffff',0)
@@ -286,8 +293,11 @@ export function* meadow(scene, sky, burn) {
   // smaller, some with their feet in the water. Between them the bank is clear.
   for (const [x,side,big,count] of [[-16.2,-1,.4,5],[-14.2,1,.46,6],[-2.9,-1,.5,7],[-4,1,.36,5],[4.6,-1,.62,8],[7.4,1,.38,5],[10.9,-1,.5,6],[13,1,.42,6],[17.4,-1,.66,8],[20.4,1,.4,5],[24.6,-1,.5,6]]) {
     for (let i = 0; i < count; i++) {
-      const r = i ? i < 3 ? big*(.42+.2*dice()) : .08+.1*dice() : big, a = dice()*6.28, d = i ? big*(.75+.32*i) : 0
-      const px = x+Math.cos(a)*d*1.5, pz = run(px)+side*(breadth(px)+(i%3 === 2 ? -.22 : .16)+Math.abs(Math.sin(a))*d*.45)*1.05
+      let r = big
+      if (i) r = i < 3 ? big*(.42+.2*dice()) : .08+.1*dice()
+      const a = dice()*6.28, d = i ? big*(.75+.32*i) : 0
+      const px = x+Math.cos(a)*d*1.5
+      const pz = run(px)+side*(breadth(px)+(i%3 === 2 ? -.22 : .16)+Math.abs(Math.sin(a))*d*.45)*1.05
       boulder(px,pz,r,.6+.25*dice(),colors[(i+Math.round(x))%3 < 0 ? 0 : (i+Math.abs(Math.round(x)))%3])
     }
   }
@@ -296,7 +306,9 @@ export function* meadow(scene, sky, burn) {
   // The pebbles are only ever seen from above, through water: a few faces, and no shadow.
   const pebble = new THREE.CylinderGeometry(.62,1,1,5).toNonIndexed(), bed = []
   // Without the side it lies on.
-  for (const name of Object.keys(pebble.attributes)) pebble.setAttribute(name,new THREE.BufferAttribute(pebble.attributes[name].array.slice(0,45*pebble.attributes[name].itemSize),pebble.attributes[name].itemSize))
+  for (const [name,{array,itemSize}] of Object.entries(pebble.attributes)) {
+    pebble.setAttribute(name,new THREE.BufferAttribute(array.slice(0,45*itemSize),itemSize))
+  }
   for (const list of [small,sills]) for (const {x,z,r,flat,y,color} of list) {
     transform.position.set(x,y,z)
     transform.rotation.set(dice()*.4-.2,dice()*Math.PI*2,dice()*.4-.2)

@@ -19,7 +19,12 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
   him.position.set(stand.x,stand.y,stand.z)
   him.rotation.set(.03,.12,-.035)
   him.add(turning)
-  const hang = (geometry, x = 0, y = 0, z = 0, on = turning) => { const node = zoo.part(geometry); node.position.set(x,y,z); on.add(node); return node }
+  const hang = (geometry, x = 0, y = 0, z = 0, on = turning) => {
+    const node = zoo.part(geometry)
+    node.position.set(x,y,z)
+    on.add(node)
+    return node
+  }
   // A box with its corners taken off, as a ring at one height.
   const box = (x, y, w, d, trim = .22) => [[-w,-1],[-w*(1-trim),1],[w*(1-trim),1],[w,-1]].map(([u,edge]) => [x+u,y,edge > 0 ? d : d*(1-trim*2)])
     .concat([[w,-1],[w*(1-trim),1],[-w*(1-trim),1],[-w,-1]].map(([u,edge]) => [x+u,y,edge > 0 ? -d : -d*(1-trim*2)]))
@@ -55,7 +60,8 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
   }
   // The hem is loose, and torn along the bottom.
   const flap = (round, low) => {
-    const made = shape().paint(cloth,{vary:.06}), at = (k, f, y) => [round[k][0]*f,y,round[k][1]*f]
+    const made = shape().paint(cloth,{vary:.06})
+    const at = (k, f, y) => [round[k][0]*f,y,round[k][1]*f]
     for (let i = 0; i+1 < round.length; i++) made.quad(at(i,1,0),at(i+1,1,0),at(i+1,1.24,-low[i+1]),at(i,1.24,-low[i]),{both:true})
     return hang(made.done(),0,.81,0)
   }
@@ -76,10 +82,17 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
 
   // A seed among the straw. Come back often enough and it finds the light.
   if (age.visits > 2) {
-    const grown = min(1,(age.visits-2)/4), shoot = shape().paint('#8fb556').beam([[0,0,0],[.02,.12,.01],[-.01,.24,.03]],[.014,.012,.009],{sides:3})
-    for (const [y,angle] of [[.08,.5],[.13,3.4],[.18,1.9]]) { const at = spoke(angle); shoot.paint('#9cc25f',{vary:.08}).tri(at(0,y),at(.07,y+.05,-.035),at(.14,y+.03),{both:true}).tri(at(0,y),at(.14,y+.03),at(.07,y+.05,.035),{both:true}) }
+    const grown = min(1,(age.visits-2)/4)
+    const shoot = shape().paint('#8fb556').beam([[0,0,0],[.02,.12,.01],[-.01,.24,.03]],[.014,.012,.009],{sides:3})
+    for (const [y,angle] of [[.08,.5],[.13,3.4],[.18,1.9]]) {
+      const at = spoke(angle)
+      shoot.paint('#9cc25f',{vary:.08})
+        .tri(at(0,y),at(.07,y+.05,-.035),at(.14,y+.03),{both:true})
+        .tri(at(0,y),at(.14,y+.03),at(.07,y+.05,.035),{both:true})
+    }
     if (grown > .7) for (let k = 0; k < 8; k++) {
-      const p = a => [-.01+cos(a)*.075,.25+sin(a)*.065,.05+sin(a)*.03], a = k/8*2*PI
+      const p = a => [-.01+cos(a)*.075,.25+sin(a)*.065,.05+sin(a)*.03]
+      const a = k/8*2*PI
       shoot.paint('#f6d778',{vary:.05}).tri([-.01,.25,.04],p(a-.3),p(a+.3),{both:true})
     }
     hang(shoot.done(),.17,1.13,.2).scale.setScalar(.5+.6*grown)
@@ -139,7 +152,10 @@ export function strawman({zoo, wind, life, coarse}, stand, dice, age) {
           loads[i] = load
         }
         known = abs(spin) > .5 ? max(0,known-.05*thought) : min(1,known+thought/5000)
-        if (abs(known-saved) > .05) keep('scarecrow',saved = known)
+        if (abs(known-saved) > .05) {
+          saved = known
+          keep('scarecrow',known)
+        }
         thought = 0
       }
       // A stick gives when something lands on it.

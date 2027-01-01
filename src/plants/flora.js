@@ -30,7 +30,8 @@ export function flora(scene, burn, sky, trail) {
   const push = Array.from({length:pushers}, () => new THREE.Vector4(0,0,1,0))
   const slots = {...burn.uniforms,...sky,...near,trailMap:{value:trail.map},time,rest,leans:{value:leans},push:{value:push}}
   // `fine` ones are drawn one by one, and only for whoever stands beside them. See closeup() below.
-  const material = inside.wears(eyes => greenMaterial(slots,pushers,{eyes})), closely = greenMaterial(slots,pushers,{fine:true})
+  const material = inside.wears(eyes => greenMaterial(slots,pushers,{eyes}))
+  const closely = greenMaterial(slots,pushers,{fine:true})
   const spot = new THREE.Matrix4(), turn = new THREE.Matrix3(), quarter = new THREE.Quaternion(), angles = new THREE.Euler(0,0,0,'YXZ')
   const point = new THREE.Vector3(), scale = new THREE.Vector3()
   const stalks = []
@@ -58,7 +59,8 @@ export function flora(scene, burn, sky, trail) {
       update(dt, now, squall, wind) {
         this.health = burn.fresh ? 1-burn.at(x,z) : 1
         const swell = .07+.06*Math.sin(now*.31+x*.3)+.05*Math.sin(now*1.9-x*1.2+z*.45)
-        const gx = wind.x*(swell+squall*(.55+.12*Math.sin(now*14+x*2)))+this.load*.5, gz = wind.z*(swell+squall*.55)+this.load*.22
+        const gx = wind.x*(swell+squall*(.55+.12*Math.sin(now*14+x*2)))+this.load*.5
+        const gz = wind.z*(swell+squall*.55)+this.load*.22
         // Heavier with someone on it, so it swings more slowly.
         const stiff = 62/(1+2.2*this.load)
         vx += ((gx-lean.x)*stiff-vx*3.1)*dt
@@ -78,7 +80,8 @@ export function flora(scene, burn, sky, trail) {
     geometry.setAttribute('sway_',shape.attributes.sway)
     geometry.setIndex(shape.index)
     // Where each one is, and which stalk, if it moves by itself.
-    const place = new THREE.InstancedBufferAttribute(new Float32Array(crowd*16),16), which = new THREE.InstancedBufferAttribute(new Float32Array(crowd),1)
+    const place = new THREE.InstancedBufferAttribute(new Float32Array(crowd*16),16)
+    const which = new THREE.InstancedBufferAttribute(new Float32Array(crowd),1)
     geometry.setAttribute('place',place)
     geometry.setAttribute('which',which)
     geometry.instanceCount = 0
@@ -109,14 +112,18 @@ export function flora(scene, burn, sky, trail) {
     add(geometry, {x, z, y = height(x,z), size = 1, tall = 1, spin = 0, tilt = 0, tip}) {
       const key = Math.floor(x/side)+','+Math.floor(z/side)
       let square = squares.get(key)
-      if (!square) squares.set(key,square = {position:[],normal:[],color:[],root:[],shut:[],trait:[],index:[]})
+      if (!square) {
+        square = {position:[],normal:[],color:[],root:[],shut:[],trait:[],index:[]}
+        squares.set(key,square)
+      }
       spot.compose(point.set(x,y,z),quarter.setFromEuler(angles.set(tilt,spin,0)),scale.set(size,size*tall,size))
       turn.getNormalMatrix(spot)
       const {position,normal,color:own,sway,shut,thin} = geometry.attributes, first = square.position.length/3
       let live = 0, made
       if (tip && stalks.length < most) {
         live = stalks.length+1
-        stalks.push(made = stalk(x,y,z,new THREE.Vector3(...tip).applyMatrix4(spot),tip[3] ?? 1,live-1))
+        made = stalk(x,y,z,new THREE.Vector3(...tip).applyMatrix4(spot),tip[3] ?? 1,live-1)
+        stalks.push(made)
       }
       const m = spot.elements
       for (let i = 0; i < position.count; i++) {
@@ -143,7 +150,9 @@ export function flora(scene, burn, sky, trail) {
     settle() {
       for (const [key,square] of squares) {
         const geometry = new THREE.BufferGeometry()
-        for (const [name,wide] of [['position',3],['normal',3],['color',3],['root',4],['shut',3],['trait',2]]) geometry.setAttribute(name,new THREE.Float32BufferAttribute(square[name],wide))
+        for (const [name,wide] of [['position',3],['normal',3],['color',3],['root',4],['shut',3],['trait',2]]) {
+          geometry.setAttribute(name,new THREE.Float32BufferAttribute(square[name],wide))
+        }
         geometry.setIndex(square.index)
         squares.set(key,geometry)
       }
@@ -154,7 +163,10 @@ export function flora(scene, burn, sky, trail) {
       time.value = now
       const eye = near.lensAt.value
       if (!nearing.on) { if (looked.x < 1e8) { looked.x = 1e9; closeups.forEach(kind => kind.gather(eye)) } }
-      else if (Math.hypot(eye.x-looked.x,eye.z-looked.y) > .25) { looked.set(eye.x,eye.z); closeups.forEach(kind => kind.gather(eye)) }
+      else if (Math.hypot(eye.x-looked.x,eye.z-looked.y) > .25) {
+        looked.set(eye.x,eye.z)
+        closeups.forEach(kind => kind.gather(eye))
+      }
       // Flowers shut as it gets dark, and take their time about it.
       const dim = Math.min(1,sky.night.value*1.5+sky.dusk.value*.55+sky.dawn.value*.35)
       rest.value += THREE.MathUtils.clamp(dim-rest.value,-.12*dt,.12*dt)

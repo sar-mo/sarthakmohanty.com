@@ -39,7 +39,11 @@ export function rainbow(sky, weather, view, life) {
   return {
     light, way, at, stands, ends,
     /* 'none', 'coming' or 'fading' or, while it is at its best, 'standing'. */
-    get phase() { return strength > .5 ? 'standing' : strength < .02 && !due ? 'none' : due ? 'coming' : 'fading' },
+    get phase() {
+      if (strength > .5) return 'standing'
+      if (due) return 'coming'
+      return strength < .02 ? 'none' : 'fading'
+    },
     /* Worth going to: it will be there for a while yet. */
     get ready() { return strength > .55 && (pale > .5 ? bank < 55 : weather.fine > .5) },
     /* Whether there is still enough of it to stand in. */
@@ -57,9 +61,13 @@ export function rainbow(sky, weather, view, life) {
     end() { due = false; bank = -between(200,500) },
     update(dt, him) {
       time += dt
-      if (weather.count !== seen) { seen = weather.count; due = Math.random() < (weather.kind === 'sunshower' ? .65 : .35) }
+      if (weather.count !== seen) {
+        seen = weather.count
+        due = Math.random() < (weather.kind === 'sunshower' ? .65 : .35)
+      }
       // The light end of the rain, and what hangs in the air after it. Harder rain is only grey.
-      const {rain, cover, night, dawn} = sky, wet = smooth(weather.fine,.12,.7)*(1-smooth(rain.value,.18,.42))
+      const {rain, cover, night, dawn} = sky
+      const wet = smooth(weather.fine,.12,.7)*(1-smooth(rain.value,.18,.42))
       const sun = (1-smooth(cover.value,.25,.6))*(1-smooth(night.value,.2,.5))
       if (dawn.value > .45 || bank > 0) {
         if (bank < 0 && bank+dt >= 0) due = Math.random() < .4

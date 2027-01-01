@@ -106,7 +106,11 @@ export function flames(scene, sparks, sky) {
     // Never put out one that has taken hold just to make room.
     for (let i = 0; i < limit && pool[next%limit].burning && pool[next%limit].holds; i++) next++
     const flame = pool[next++%limit]
-    Object.assign(flame,{x, y:height(x,z), z, size, wait, holds, lasts:holds ? between(9,11) : between(1.1,2.4)+size*between(1,4.5), age:0, out:0, burning:true, due:0, seed:Math.random(), beaten:false, under:false})
+    Object.assign(flame,{
+      x, y:height(x,z), z, size, wait, holds,
+      lasts:holds ? between(9,11) : between(1.1,2.4)+size*between(1,4.5),
+      age:0, out:0, burning:true, due:0, seed:Math.random(), beaten:false, under:false
+    })
     return true
   }
 
@@ -173,7 +177,8 @@ export function flames(scene, sparks, sky) {
           flame.hiss = (flame.hiss ?? 0)-dt*this.rain
           if (flame.hiss < 0) {
             flame.hiss = between(.05,.2)
-            sparks.steam(flame.x+between(-.2,.2),flame.y+between(.1,.5)*flame.size,flame.z+between(-.2,.2),mist.setScalar(.35).add(sky.ambient.value).clone(),between(.08,.17))
+            const pale = mist.setScalar(.35).add(sky.ambient.value).clone()
+            sparks.steam(flame.x+between(-.2,.2),flame.y+between(.1,.5)*flame.size,flame.z+between(-.2,.2),pale,between(.08,.17))
             this.hissed?.(flame)
           }
         }
@@ -194,7 +199,8 @@ export function flames(scene, sparks, sky) {
             flame.burning = false
             flame.out = 0
             // Goes out with a puff, and a few sparks from under the sole.
-            const puffs = flame.holds ? stamped ? 7 : 3 : 1
+            let puffs = 1
+            if (flame.holds) puffs = stamped ? 7 : 3
             for (let i = 0; i < puffs; i++) sparks.smoke(flame.x+between(-.22,.22),flame.y+between(.08,.3),flame.z+between(-.22,.22),between(.14,.3),between(.5,1.3))
             if (stamped) for (let i = 0; i < 4+7*flame.size; i++) sparks.ember(flame.x,flame.y+.1,flame.z,between(-2.4,2.4),between(.8,2.6),between(-2.4,2.4))
           }
@@ -204,7 +210,10 @@ export function flames(scene, sparks, sky) {
         flame.due -= dt
         if (flame.due < 0 && flame.holds && (flame.burning || flame.out < 3.2)) {
           flame.due = flame.burning ? between(.16,.4) : .2+flame.out*.25
-          if (flame.burning && Math.random() < .6) sparks.ember(flame.x+between(-.15,.15),flame.y+between(.3,.8)*flame.size,flame.z,between(-.3,.4),between(.9,2),between(-.2,.2))
+          if (flame.burning && Math.random() < .6) {
+            sparks.ember(flame.x+between(-.15,.15),flame.y+between(.3,.8)*flame.size,flame.z,
+              between(-.3,.4),between(.9,2),between(-.2,.2))
+          }
           else if (Math.random() < .3) sparks.petal(flame.x,flame.y+.5*flame.size,flame.z,between(-.2,.5),between(.7,1.4),between(-.3,.3),ash,between(.025,.045))
           else sparks.smoke(flame.x+between(-.06,.06),flame.y+(flame.burning ? 1.05*flame.size : .1),flame.z,between(.09,.17),between(.8,1.2))
         }

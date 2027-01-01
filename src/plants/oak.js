@@ -10,20 +10,28 @@ import { clearOf, dithered } from '../shading/skyward.js'
 
 /* The oak and what grows under it, for tree.js. `tall` is where the crown is, up the trunk. */
 export function oakMaterials(slots, tall) {
-  const {night, cover, direct, toSun, cloudLight, gustAt} = skyLight(slots), {closeTo, aside} = nearness(slots)
-  const time = live(slots.time,'float'), stirring = live(slots.stirring,'float'), veil = live(slots.veil,'float'), rattle = live(slots.rattle,'float'), sway = live(slots.sway,'vec2'), lag = live(slots.lag,'vec2')
+  const {night, cover, direct, toSun, cloudLight, gustAt} = skyLight(slots)
+  const {closeTo, aside} = nearness(slots)
+  const time = live(slots.time,'float'), stirring = live(slots.stirring,'float')
+  const veil = live(slots.veil,'float'), rattle = live(slots.rattle,'float')
+  const sway = live(slots.sway,'vec2'), lag = live(slots.lag,'vec2')
 
   /* ---- Bark: long plates with deep furrows between them, broken across here and there ---- */
   function bark(eyes) {
-    const material = new MeshStandardNodeMaterial({flatShading:true,roughness:1,...solid}), at = varying(attribute('rough','vec2'),'barkAt')
+    const material = new MeshStandardNodeMaterial({flatShading:true,roughness:1,...solid})
+    const at = varying(attribute('rough','vec2'),'barkAt')
     // How high it is there, and which plate it is on.
     const furrowed = Fn(([p_]) => {
       const p = p_.toVar()
       // Two of them run together for a while and part again.
       p.x.addAssign(sin(p.y.mul(5.3).add(floor(p.x.add(.5)).mul(2.1))).mul(.32).add(sin(p.y.mul(11).add(p.x)).mul(.18)))
-      const column = floor(p.x).toVar(), row = p.y.mul(dice(vec2(column,3)).mul(.9).add(1.1)).add(dice(vec2(column,7)).mul(9)).toVar()
+      const column = floor(p.x).toVar()
+      const row = p.y.mul(dice(vec2(column,3)).mul(.9).add(1.1)).add(dice(vec2(column,7)).mul(9)).toVar()
       const off = vec2(abs(fract(p.x).sub(.5)),abs(fract(row).sub(.5))).toVar()
-      return vec2(min(smoothstep(.3,.5,off.x).oneMinus(),smoothstep(.465,.5,off.y.add(sin(p.x.mul(17)).mul(.03))).oneMinus().mul(.58).add(.42)),dice(vec2(column,floor(row))))
+      return vec2(
+        min(smoothstep(.3,.5,off.x).oneMinus(),smoothstep(.465,.5,off.y.add(sin(p.x.mul(17)).mul(.03))).oneMinus().mul(.58).add(.42)),
+        dice(vec2(column,floor(row)))
+      )
     },{p_:'vec2',return:'vec2'})
     // Rooted: the higher up, the further it goes.
     material.positionNode = Fn(() => {
@@ -55,20 +63,29 @@ export function oakMaterials(slots, tall) {
     const at = varying(attribute('lies','vec2'),'leafAt')
     material.colorNode = Fn(() => {
       clearOf(dithered())
-      const t = at.y, rim = select(t.lessThan(.42),t.div(.42),t.oneMinus().div(.58)).toVar(), close = closeTo(positionWorld,3,9).toVar()
+      const t = at.y
+      const rim = select(t.lessThan(.42),t.div(.42),t.oneMinus().div(.58)).toVar()
+      const close = closeTo(positionWorld,3,9).toVar()
       If(abs(at.x).div(max(rim,.02)).greaterThan(mix(1.2,cos(t.mul(27)).mul(.27).add(.72),close)),() => { Discard() })
-      const rib = smoothstep(.03,.09,abs(at.x)).oneMinus().toVar(), vein = smoothstep(.08,.22,abs(fract(t.mul(4.3).sub(abs(at.x).mul(.55))).sub(.5))).oneMinus()
+      const rib = smoothstep(.03,.09,abs(at.x)).oneMinus().toVar()
+      const vein = smoothstep(.08,.22,abs(fract(t.mul(4.3).sub(abs(at.x).mul(.55))).sub(.5))).oneMinus()
       return materialColor.mul(close.mul(rib.mul(.3).add(vein.mul(.1).mul(rib.oneMinus())).add(select(at.x.greaterThan(0),.07,-.07))).add(1))
     })()
     material.emissiveNode = Fn(() => {
-      const looking = normalize(positionWorld.sub(cameraPosition)).toVar(), sunny = max(0,dot(looking,toSun)).toVar(), lit = mix(.35,1,cloudLight(positionWorld)).mul(cover.mul(.6).oneMinus())
-      const through = diffuseColor.rgb.mul(direct).mul(lit).mul(smoothstep(-.1,.6,looking.y).mul(.32).add(sunny.mul(1.5).mul(sunny))).mul(closeTo(positionWorld,3,9).oneMinus().mul(.25).oneMinus())
+      const looking = normalize(positionWorld.sub(cameraPosition)).toVar()
+      const sunny = max(0,dot(looking,toSun)).toVar()
+      const lit = mix(.35,1,cloudLight(positionWorld)).mul(cover.mul(.6).oneMinus())
+      const through = diffuseColor.rgb.mul(direct).mul(lit)
+        .mul(smoothstep(-.1,.6,looking.y).mul(.32).add(sunny.mul(1.5).mul(sunny)))
+        .mul(closeTo(positionWorld,3,9).oneMinus().mul(.25).oneMinus())
       return still ? still.add(through) : through
     })()
     return material
   }
   function leaves(eyes) {
-    const material = new MeshStandardNodeMaterial({side:DoubleSide,roughness:.85,...solid}), outward = attribute('outward','vec4'), trait = attribute('trait','vec2'), luck = outward.w
+    const material = new MeshStandardNodeMaterial({side:DoubleSide,roughness:.85,...solid})
+    const outward = attribute('outward','vec4'), trait = attribute('trait','vec2')
+    const luck = outward.w
     const still = instanceMatrix.mul(vec4(positionGeometry.mul(smoothstep(luck.sub(.12),luck,veil).oneMinus()),1)).xyz
     // Every layer rides its own limb, further out swinging wider.
     const riding = () => {
@@ -88,7 +105,9 @@ export function oakMaterials(slots, tall) {
       // The speeds never change, only how far: a changing speed would make
       // the whole crown buzz.
       const tip = length(positionGeometry)
-      p.addAssign(outward.xyz.mul(.6).add(vec3(luck.sub(.5),.3,float(.5).sub(luck))).mul(tip).mul(sin(time.mul(luck.mul(2.3).add(2.1)).add(luck.mul(50))).mul(.05).add(squall.mul(.13).add(rattle.mul(.11)).mul(sin(time.mul(luck.mul(2.6).add(7)).add(luck.mul(91)))))))
+      p.addAssign(outward.xyz.mul(.6).add(vec3(luck.sub(.5),.3,float(.5).sub(luck))).mul(tip)
+        .mul(sin(time.mul(luck.mul(2.3).add(2.1)).add(luck.mul(50))).mul(.05)
+          .add(squall.mul(.13).add(rattle.mul(.11)).mul(sin(time.mul(luck.mul(2.6).add(7)).add(luck.mul(91)))))))
       return p
     })()
     // Only WebGPU asks for this one. The shade under it moves for whoever stands there, see tree.js.

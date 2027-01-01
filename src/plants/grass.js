@@ -16,7 +16,10 @@ const across = {x:Math.cos(facing), z:-Math.sin(facing)}, away = {x:Math.sin(fac
 const wide = 2.8, long = 6.5
 
 // Dice of its own: every tuft has long stood where these fell.
-const thrower = seed => () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0)/4294967296
+const thrower = seed => () => {
+  seed = (Math.imul(seed,1664525)+1013904223) >>> 0
+  return seed/4294967296
+}
 
 /* The same tuft for many places. */
 export function sown(tuft) {
@@ -114,8 +117,13 @@ export function* grass(scene, burn, sky, obstacles, trail, coarse) {
     const small = .5+.25*Math.sin(x*1.3+z)+.25*Math.cos(z*1.8-x)
     const lush = broad*.55+small*.45
     // Low beside the stream, and lowest on the near side, or it would hide it.
-    const e = bank(x,z), lowly = z > run(x) ? 1-.66*(1-THREE.MathUtils.smoothstep(e,.3,3)) : 1-.4*(1-THREE.MathUtils.smoothstep(e,.1,1.2))
-    const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)*(1-.45*short)*(1-.42*under)*(1-.35*dry)*(1-.42*THREE.MathUtils.smoothstep(within(x,z),-1.5,.2))*(1-.6*beforeWeb(x,z))*lowly*(1-.55*Math.exp(-(((x+6.6)/1.9)**2))*(z > run(x) ? 1-THREE.MathUtils.smoothstep(e,.8,2.4) : 0))*(1-.72*cropped(x,z))
+    const e = bank(x,z)
+    const lowly = z > run(x) ? 1-.66*(1-THREE.MathUtils.smoothstep(e,.3,3)) : 1-.4*(1-THREE.MathUtils.smoothstep(e,.1,1.2))
+    const size = (.27+.36*lush+.15*b)*THREE.MathUtils.clamp(.5+edge*.6,.3+.14*taken,1)
+      *(1-.45*short)*(1-.42*under)*(1-.35*dry)
+      *(1-.42*THREE.MathUtils.smoothstep(within(x,z),-1.5,.2))*(1-.6*beforeWeb(x,z))*lowly
+      *(1-.55*Math.exp(-(((x+6.6)/1.9)**2))*(z > run(x) ? 1-THREE.MathUtils.smoothstep(e,.8,2.4) : 0))
+      *(1-.72*cropped(x,z))
     // The old garden keeps some of its earth clear, and is thin between the rows.
     const garden = within(x,z), dug = garden > 0 ? tilled(x,z) : 0
     if (garden > .15 && a*7.3%1 < Math.max(.3,dug*.93)) continue
@@ -123,7 +131,10 @@ export function* grass(scene, burn, sky, obstacles, trail, coarse) {
     const column = Math.floor((x*across.x+z*across.z)/wide), row = Math.floor((x*away.x+z*away.z)/long)
     const key = column+','+row
     let plot = plots.get(key)
-    if (!plot) plots.set(key,plot = {spot:[],trait:[],low:99,high:-99,size:0,column,row})
+    if (!plot) {
+      plot = {spot:[],trait:[],low:99,high:-99,size:0,column,row}
+      plots.set(key,plot)
+    }
     plot.spot.push(x,y,z,size)
     plot.trait.push(a*2*Math.PI,THREE.MathUtils.clamp(1.05-broad*1.05+(b-.5)*.35+.6*dry,0,1),(height(x+.1,z)-y)*10,(height(x,z+.1)-y)*10)
     plot.low = Math.min(plot.low,y)
@@ -182,7 +193,8 @@ export function* grass(scene, burn, sky, obstacles, trail, coarse) {
     }
     let end = 0
     return [...sets.values()].filter(beds => beds.length > 1).map(beds => {
-      const geometry = sown(straight), first = end, bounds = geometry.boundingSphere = new THREE.Sphere()
+      const geometry = sown(straight), first = end, bounds = new THREE.Sphere()
+      geometry.boundingSphere = bounds
       const order = beds.flatMap(({plot,full}) => Array.from({length:full},(_,i) => ({at:plot.from+i*9,rank:i/full}))).sort((a,b) => a.rank-b.rank)
       for (const {at} of order) { list.array.set(all.array.subarray(at,at+9),end); end += 9 }
       placed(geometry,list,first)
@@ -235,7 +247,9 @@ export function* grass(scene, burn, sky, obstacles, trail, coarse) {
       for (const field of fields) {
         const {mesh,geometry,thicket} = field
         thicket.visible = false
-        if (!(mesh.visible = !mesh.frustumCulled || sees(horizontal,field) && sees(vertical,field) && sides.intersectsSphere(geometry.boundingSphere))) continue
+        mesh.visible = !mesh.frustumCulled ||
+          sees(horizontal,field) && sees(vertical,field) && sides.intersectsSphere(geometry.boundingSphere)
+        if (!mesh.visible) continue
         mesh.geometry = geometry
         draws(field,1)
       }
@@ -261,7 +275,8 @@ export function* grass(scene, burn, sky, obstacles, trail, coarse) {
       const dx = center.x-from.x, dz = center.z-from.z
       const off = field.off = Math.sqrt(dx*dx+dz*dz)-long/2-wide/2
       thicket.visible = false
-      if (!(mesh.visible = !mesh.frustumCulled || framed(sides,field) && sides.intersectsSphere(geometry.boundingSphere))) continue
+      mesh.visible = !mesh.frustumCulled || framed(sides,field) && sides.intersectsSphere(geometry.boundingSphere)
+      if (!mesh.visible) continue
       mesh.geometry = off > 15 ? distant : geometry
       draws(field,share(off))
       // Even in a reflection the fine blades fade by distance to his real eye.
@@ -275,7 +290,8 @@ export function* grass(scene, burn, sky, obstacles, trail, coarse) {
     for (const {mesh,beds,full} of clumps ??= clump()) {
       let many = 0, closest = Infinity
       for (const bed of beds) { if (bed.mesh.visible) many++; closest = Math.min(closest,bed.off) }
-      if (!(mesh.visible = many > 1 && closest > 15)) continue
+      mesh.visible = many > 1 && closest > 15
+      if (!mesh.visible) continue
       for (const bed of beds) bed.mesh.visible = false
       mesh.geometry.instanceCount = Math.min(full,count(full,share(closest))+beds.length)
     }

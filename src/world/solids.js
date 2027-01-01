@@ -27,7 +27,8 @@ export const post = (center, radius, crest) => ({center, radius, crest, gap(x, z
 export const wall = (a, b, radius, crest) => {
   const ex = b.x-a.x, ez = b.z-a.z, l = ex*ex+ez*ez
   return {center:new THREE.Vector3((a.x+b.x)/2,a.y,(a.z+b.z)/2), radius:radius+Math.sqrt(l)/2, crest, gap(x, z, normal) {
-    const t = Math.max(0,Math.min(1,((x-a.x)*ex+(z-a.z)*ez)/l)), dx = x-a.x-ex*t, dz = z-a.z-ez*t, d = Math.hypot(dx,dz) || .001
+    const t = Math.max(0,Math.min(1,((x-a.x)*ex+(z-a.z)*ez)/l))
+    const dx = x-a.x-ex*t, dz = z-a.z-ez*t, d = Math.hypot(dx,dz) || .001
     normal?.set(dx/d,0,dz/d)
     return d-radius
   }}

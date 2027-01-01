@@ -32,7 +32,10 @@ export function afar(land, lie, lawn, coarse) {
   const random = diceOf(5113)
   const span = (a, b) => a+(b-a)*random()
   // Somewhere around a spot, thickest in the middle of it.
-  const around = (x, z, wide) => { const a = random()*6.283, r = wide*Math.sqrt(random())*(.5+.5*random()); return [x+Math.cos(a)*r,z+Math.sin(a)*r] }
+  const around = (x, z, wide) => {
+    const a = random()*6.283, r = wide*Math.sqrt(random())*(.5+.5*random())
+    return [x+Math.cos(a)*r,z+Math.sin(a)*r]
+  }
 
   /* ---- Trees, stones and flowers: one list of flat faces ---- */
   const shapes = Array.from({length:slices}, () => ({position:[],color:[]}))
@@ -74,28 +77,39 @@ export function afar(land, lie, lawn, coarse) {
   const greens = ['#7f9440','#8c9c48','#6f8a3c','#99a052'], golds = ['#c79a45','#b9793a','#c3a550']
   function broad(x, y, z, size) {
     const tone = random() < .3 ? golds : greens, turn = random()*6.283, base = greens[Math.floor(random()*4)]
-    const lean = span(-.06,.06), at = (a, r, h) => [x+(Math.cos(a+turn)*r+lean*h)*size,y+h*size,z+Math.sin(a+turn)*r*size]
+    const lean = span(-.06,.06)
+    const at = (a, r, h) => [x+(Math.cos(a+turn)*r+lean*h)*size,y+h*size,z+Math.sin(a+turn)*r*size]
     limb(at(0,0,-.5),at(0,0,2.6),.3*size,.2*size,'#6d5548')
     for (let i = 0; i < 3; i++) limb(at(0,0,1.9),at(i*2.1,1.3,3.4),.15*size,.07*size,'#75594a')
     for (let i = 0; i < 6; i++) {
       const top = i > 4, a = i*1.257+span(-.2,.2)
-      cushion(at(a,top ? .1 : span(1.25,1.6),top ? 4.9 : span(3.3,4.1)),(top ? 1.5 : span(1.25,1.6))*size,span(.8,1)*size,i%2 ? tone[Math.floor(random()*3)] : tone === golds ? golds[0] : base,coarse ? 26 : 44)
+      const middle = top ? at(a,.1,4.9) : at(a,span(1.25,1.6),span(3.3,4.1))
+      const wide = (top ? 1.5 : span(1.25,1.6))*size, tall = span(.8,1)*size
+      let color = tone === golds ? golds[0] : base
+      if (i%2) color = tone[Math.floor(random()*3)]
+      cushion(middle,wide,tall,color,coarse ? 26 : 44)
     }
   }
   function slender(x, y, z, size) {
-    const lean = span(-.12,.12), at = (h, a = 0, r = 0) => [x+(lean*h+Math.cos(a)*r)*size,y+h*size,z+Math.sin(a)*r*size]
+    const lean = span(-.12,.12)
+    const at = (h, a = 0, r = 0) => [x+(lean*h+Math.cos(a)*r)*size,y+h*size,z+Math.sin(a)*r*size]
     limb(at(-.5),at(5.2),.13*size,.05*size,'#d5ccba')
     const tone = ['#a5ab4b','#b9ac4c','#94a347'][Math.floor(random()*3)]
     for (let i = 0; i < 4; i++) cushion(at([2.3,3.2,4.2,5.1][i],i*2.4,i > 2 ? 0 : .25),[.85,1.05,.85,.5][i]*size,[.8,.95,.95,.75][i]*size,tone,coarse ? 20 : 34)
   }
   function stone(x, y, z, size, color) {
-    const shape = cobble(1+Math.floor(random()*900)).attributes, turn = random()*6.283, c = Math.cos(turn), s = Math.sin(turn), tall = span(.75,1.35), at = shape.position
+    const shape = cobble(1+Math.floor(random()*900)).attributes
+    const turn = random()*6.283, c = Math.cos(turn), s = Math.sin(turn), tall = span(.75,1.35)
+    const at = shape.position
     light.set(color).multiplyScalar(1.2)
     dark.set('#7d9048')
     for (let i = 0; i < at.count; i += 3) {
       const high = Math.min(at.getY(i),at.getY(i+1),at.getY(i+2)) > .5
       tint.copy(light).lerp(dark,high && random() < .5 ? .6 : 0).multiplyScalar((1+.26*shape.edge.getX(i))*span(.94,1.04))
-      for (let k = i; k < i+3; k++) corner(x+(at.getX(k)*c-at.getZ(k)*s)*size,y+at.getY(k)*size*tall,z+(at.getX(k)*s+at.getZ(k)*c)*size,tint,.8+.2*smooth(at.getY(k),-.3,.6))
+      for (let k = i; k < i+3; k++) {
+        corner(x+(at.getX(k)*c-at.getZ(k)*s)*size,y+at.getY(k)*size*tall,z+(at.getX(k)*s+at.getZ(k)*c)*size,
+          tint,.8+.2*smooth(at.getY(k),-.3,.6))
+      }
     }
   }
   const place = (x, z) => { into = shapes[sliceOf(x,z)]; return lie(x,z) }
@@ -155,7 +169,12 @@ export function afar(land, lie, lawn, coarse) {
       if (dry > .02 && luck < dry*1.4 || e < .1 || side < -.1 || offshore(x,z) > -4) continue
       const broad = .5+.28*Math.sin(x*.55+z*.31+1.2)+.22*Math.sin(z*.73-x*.4), y = lie(x,z)
       const size = (.42+.3*broad+.2*random())*(1+.3*damp)*Math.min(1,.45+.5*Math.max(0,side))*(e < 3 ? .55+.15*e : 1)*(1-.4*under)*(1+.35*smooth(k,56,80))
-      beds[sliceOf(x,z)].push([x,y-.03,z,size,random()*6.283,Math.min(1,Math.max(0,1.05-broad*1.05+span(-.17,.17)+.6*dry-.45*Math.max(damp,under))),(lie(x+.2,z)-y)*5,(lie(x,z+.2)-y)*5,0])
+      beds[sliceOf(x,z)].push([
+        x,y-.03,z,size,
+        random()*6.283,Math.min(1,Math.max(0,1.05-broad*1.05+span(-.17,.17)+.6*dry-.45*Math.max(damp,under))),
+        (lie(x+.2,z)-y)*5,(lie(x,z+.2)-y)*5,
+        0
+      ])
     }
     // Every other tuft is in a list of its own, and is left out where there is less detail, as on any phone.
     const halves = (coarse ? [0] : [0,1]).map(half => {
@@ -167,7 +186,8 @@ export function afar(land, lie, lawn, coarse) {
         placed(shape,list,laid)
         laid += bed.length*9
         for (const [x,y,z] of bed) box.expandByPoint(p.set(x,y,z))
-        box.getBoundingSphere(shape.boundingSphere = new THREE.Sphere()).radius += 1.5
+        shape.boundingSphere = new THREE.Sphere()
+        box.getBoundingSphere(shape.boundingSphere).radius += 1.5
         const mesh = new THREE.Mesh(shape,lawn.material)
         mesh.matrixAutoUpdate = false
         land.add(mesh)

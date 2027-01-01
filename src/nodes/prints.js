@@ -19,7 +19,8 @@ export function printNodes(how, lasts) {
     const edge = max(max(abs(at.x),abs(at.y)),abs(at.x).add(abs(at.y)).mul(.7)).toVar()
     If(edge.greaterThan(1),() => { Discard() })
     // Pushed up a little all round, and lit on the side that faces the sun.
-    const way = at.add(.0001), sun = vec2(turned.y.mul(toSun.x).sub(turned.x.mul(toSun.z)),turned.x.mul(toSun.x).add(turned.y.mul(toSun.z)))
+    const way = at.add(.0001)
+    const sun = vec2(turned.y.mul(toSun.x).sub(turned.x.mul(toSun.z)),turned.x.mul(toSun.x).add(turned.y.mul(toSun.z)))
     const rim = step(.74,edge), lit = dot(normalize(way),normalize(sun.add(.0001)))
     const tone = mix(mix(.36,.45,brim),lit.mul(.1).add(.5),rim)
     return vec4(vec3(mix(.5,tone,deep)),1)

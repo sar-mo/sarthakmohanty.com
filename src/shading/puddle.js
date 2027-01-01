@@ -7,7 +7,9 @@ import { skyLight } from './sky.js'
 
 /* Where a puddle ends, for the ground it stands in and for the water in it. */
 export const puddling = slots => {
-  const {singed, burnAt, charred} = burning(slots), {grain} = graining(slots), {brim} = skyLight(slots)
+  const {singed, burnAt, charred} = burning(slots)
+  const {grain} = graining(slots)
+  const {brim} = skyLight(slots)
   /* From how far out it is by `poolAt`, ragged and with what the rain has added. The water ends at 1. */
   const edgeAt = Fn(([p,pool]) => {
     const q = pool.add(mul(.32,grain(p.mul(2.6)).sub(.5)).add(mul(.08,grain(p.mul(9)).sub(.5))).mul(step(pool,1.7))).toVar()
@@ -18,7 +20,12 @@ export const puddling = slots => {
   const soot = Fn(([p]) => {
     const f = burnAt(p).toVar()
     const lit = f.y.mul(step(0,f.x)).toVar()
-    return vec4(charred(f.x).mul(f.y),lit.mul(exp(f.x.negate().mul(1.5))),lit.mul(smoothstep(0,.25,f.x)).mul(sub(1,smoothstep(1.8,6.5,f.x))),lit.mul(sub(1,smoothstep(4,21,f.x))))
+    return vec4(
+      charred(f.x).mul(f.y),
+      lit.mul(exp(f.x.negate().mul(1.5))),
+      lit.mul(smoothstep(0,.25,f.x)).mul(sub(1,smoothstep(1.8,6.5,f.x))),
+      lit.mul(sub(1,smoothstep(4,21,f.x)))
+    )
   },{p:'vec2',return:'vec4'})
   // The map is coarse, so blend its four nearest cells.
   const smoothSoot = Fn(([p]) => {

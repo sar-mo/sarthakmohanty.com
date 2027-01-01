@@ -37,10 +37,12 @@ export function hours() {
     direct:1,
     at(hour, rise, set) {
       const through = (hour-rise)/(set-rise)
-      const high = this.height = Math.max(-40,58*Math.sin(Math.PI*clamp(through,-.4,1.4)))
+      const high = Math.max(-40,58*Math.sin(Math.PI*clamp(through,-.4,1.4)))
+      this.height = high
       // Up in the east, round by the south and into the sea, and past noon it stands where
       // it does for whoever looks from above.
-      const early = smoothstep(through,0,.56), round_ = lerp(lerp(-18,150,early),176,smoothstep(through,.5,1))*Math.PI/180
+      const early = smoothstep(through,0,.56)
+      const round_ = lerp(lerp(-18,150,early),176,smoothstep(through,.5,1))*Math.PI/180
       const up = high*Math.PI/180
       orb.set(Math.cos(round_)*Math.cos(up),Math.sin(up),Math.sin(round_)*Math.cos(up))
       const looks = through < .5 ? morning : evening

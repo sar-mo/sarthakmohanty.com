@@ -4,10 +4,13 @@ import { live, pixel } from '../shading/read.js'
 import { bare } from './kit.js'
 
 export function beamNodes(how) {
-  const {uniforms} = how, width = live(uniforms.width,'float'), clock = live(uniforms.clock,'float'), span = live(uniforms.span,'float'), sight = live(uniforms.sight,'float')
+  const {uniforms} = how
+  const width = live(uniforms.width,'float'), clock = live(uniforms.clock,'float')
+  const span = live(uniforms.span,'float'), sight = live(uniforms.sight,'float')
   const material = bare(how), at = varyingProperty('vec2','at')
   material.vertexNode = Fn(() => {
-    const p = modelViewMatrix.mul(vec4(0,positionGeometry.y,0,1)).toVar(), axis = normalize(modelViewMatrix.element(1).xy).toVar()
+    const p = modelViewMatrix.mul(vec4(0,positionGeometry.y,0,1)).toVar()
+    const axis = normalize(modelViewMatrix.element(1).xy).toVar()
     p.xy.addAssign(vec2(axis.y.negate(),axis.x).mul(positionGeometry.x).mul(3))
     at.assign(vec2(positionGeometry.x.mul(3),uv().y.mul(span)))
     return cameraProjectionMatrix.mul(p)
@@ -54,7 +57,8 @@ export function throughNodes(how) {
     const turn = atan(at.y,at.x).div(6.2832).add(.5).toVar(), far = log(at.z.add(.25)).toVar(), heat = float(0).toVar()
     Loop(2,({i}) => {
       const lanes = select(i.equal(0),34,19).toVar(), lane = floor(turn.mul(lanes)).toVar(), luck = dice(vec2(lane,float(i).add(3))).toVar()
-      const go = far.mul(luck.add(1.5)).sub(clock.mul(luck.mul(7).add(9))).add(luck.mul(20)).toVar(), bit = dice(vec2(lane,floor(go))).toVar()
+      const go = far.mul(luck.add(1.5)).sub(clock.mul(luck.mul(7).add(9))).add(luck.mul(20)).toVar()
+      const bit = dice(vec2(lane,floor(go))).toVar()
       const side = abs(fract(turn.mul(lanes)).sub(.5)).mul(2), along = fract(go).toVar()
       // Each is a long splinter, blunt behind and sharp in front.
       const thin = smoothstep(.75,1,side.div(max(.02,min(along.mul(7),along.oneMinus()).mul(luck.mul(.5).add(.5))))).oneMinus()

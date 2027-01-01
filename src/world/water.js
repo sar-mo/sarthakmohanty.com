@@ -93,8 +93,11 @@ export function water(sky, sparks, stones) {
       for (let i = 0; i < count; i++) {
         // Thrown out in tongues, not evenly: the longest reach furthest and are thinnest.
         const a = Math.random()*Math.PI*2, tongue = .55+.45*Math.sin(a*5+x)*Math.sin(a*3+z), k = Math.sqrt(Math.random())
-        const r = .4+.6*force+.3*Math.random(), out = (.6+1.1*force)*(.3+.7*k)*tongue, up = (1.7+5*force+1.7*force*force)*(.35+.65*k)*tongue
-        sparks.droplet(x+Math.cos(a)*r,y,z+Math.sin(a)*r,Math.cos(a)*out,up,Math.sin(a)*out,shade(1.05+.75*Math.random()),1.7,(.055+.09*Math.random()**2)*(.7+.5*force+.35*force*force)*(1.2-.5*k))
+        const r = .4+.6*force+.3*Math.random(), out = (.6+1.1*force)*(.3+.7*k)*tongue
+        const up = (1.7+5*force+1.7*force*force)*(.35+.65*k)*tongue
+        sparks.droplet(x+Math.cos(a)*r,y,z+Math.sin(a)*r,
+          Math.cos(a)*out,up,Math.sin(a)*out,
+          shade(1.05+.75*Math.random()),1.7,(.055+.09*Math.random()**2)*(.7+.5*force+.35*force*force)*(1.2-.5*k))
       }
       for (let i = 0; i < 6*force; i++) { const a = i*1.1; push(x+Math.cos(a)*.6,z+Math.sin(a)*.6,.16,1.6*force) }
     },
@@ -181,7 +184,10 @@ export function water(sky, sparks, stones) {
           leg.drips = .6+9*Math.min(.25,was)
         }
         leg.deep = wet ? deep : 0
-        if (leg.drips > 0 && !wet && (leg.drips -= dt) > 0 && Math.random() < dt*20*Math.min(1,leg.drips)) splash.drip(x,sole+.05,z,1)
+        if (leg.drips > 0 && !wet) {
+          leg.drips -= dt
+          if (leg.drips > 0 && Math.random() < dt*20*Math.min(1,leg.drips)) splash.drip(x,sole+.05,z,1)
+        }
       }
       splash.update(dt,push)
       for (const [stone,state] of rolling) {
@@ -214,7 +220,9 @@ export function water(sky, sparks, stones) {
         const fade = Math.min(1,Math.max(0,sheet.active)/1.2)
         const offset = sheet.index*count
         if (!steps && sheet.active > 0) continue
-        for (let j = 1; j < rows-1; j++) for (let k = j*columns+sheet.first[j], end = j*columns+sheet.last[j]; k <= end; k++) data[offset+k] = THREE.DataUtils.toHalfFloat(THREE.MathUtils.clamp(sheet.level[k]*fade,-1,1))
+        for (let j = 1; j < rows-1; j++) for (let k = j*columns+sheet.first[j], end = j*columns+sheet.last[j]; k <= end; k++) {
+          data[offset+k] = THREE.DataUtils.toHalfFloat(THREE.MathUtils.clamp(sheet.level[k]*fade,-1,1))
+        }
         changed = true
       }
       if (changed) map.needsUpdate = true

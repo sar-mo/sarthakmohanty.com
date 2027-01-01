@@ -11,7 +11,11 @@ const tone = name => {
   if (!known.has(name)) known.set(name,new THREE.Color(name).toArray())
   return known.get(name)
 }
-export const mix = (a, b, t) => { a = tone(a); b = tone(b); return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t] }
+export const mix = (a, b, t) => {
+  a = tone(a)
+  b = tone(b)
+  return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+}
 const add = (a, b, k = 1) => [a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k]
 export const unit = v => { const l = Math.hypot(v[0],v[1],v[2]) || 1; return [v[0]/l,v[1]/l,v[2]/l] }
 const cross = (a, b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
@@ -138,13 +142,19 @@ export function sprig() {
     },
     /* A leaf with a rib, folded a little along it, with a toothed edge if `teeth` is more than 0. */
     folded(p, v, wide, from, to, {lift = 0, rows = 5, teeth = 0, fold = .3, at = .42, droop = 0} = {}) {
-      const long = Math.hypot(v[0],v[1],v[2]) || 1, side = unit(cross(v,Math.abs(v[1]) > .9*long ? [.3,0,1] : [0,1,0])), up = unit(cross(side,v))
+      const long = Math.hypot(v[0],v[1],v[2]) || 1
+      const side = unit(cross(v,Math.abs(v[1]) > .9*long ? [.3,0,1] : [0,1,0]))
+      const up = unit(cross(side,v))
       if (up[1] < 0) for (let k = 0; k < 3; k++) up[k] *= -1
       let was
       for (let i = 0; i <= rows; i++) {
         const t = i/rows, m = add(p,v,t), bell = Math.sin(Math.PI*Math.pow(t,Math.log(.5)/Math.log(at)))
         m[1] += lift*bell-droop*long*t*t
-        const half = wide/2*(i && i < rows ? Math.max(.16,bell)*(1+teeth*(i%2 ? 1 : -1)) : i ? 0 : .12), c = mix(from,to,t), rib = mix(c,[1,1,.7],.12)
+        let full = 0
+        if (i === 0) full = .12
+        else if (i < rows) full = Math.max(.16,bell)*(1+teeth*(i%2 ? 1 : -1))
+        const half = wide/2*full
+        const c = mix(from,to,t), rib = mix(c,[1,1,.7],.12)
         const row = [-1,1].map(k => {
           const n = unit(add(add([0,.8,.15],up,.6),side,-k*.55)), edge = add(add(m,side,k*half),up,half*fold)
           return [api.put(m,rib,n),api.put(edge,mix(c,[0,.05,.01],k > 0 ? .1 : 0),n)]
@@ -204,7 +214,9 @@ export function sprig() {
       for (let i = 1; i < position.length; i += 3) top = Math.max(top,position[i])
       const shape = new THREE.BufferGeometry(), sway = []
       for (let i = 1; i < position.length; i += 3) sway.push(flex < 0 ? flex : flex*Math.max(0,position[i]/top))
-      for (const [name,list,wide] of [['position',position,3],['normal',normal,3],['color',color,3],['shut',shut,3],['sway',sway,1],['thin',thin,1]]) shape.setAttribute(name,new THREE.Float32BufferAttribute(list,wide))
+      for (const [name,list,wide] of [['position',position,3],['normal',normal,3],['color',color,3],['shut',shut,3],['sway',sway,1],['thin',thin,1]]) {
+        shape.setAttribute(name,new THREE.Float32BufferAttribute(list,wide))
+      }
       shape.setIndex(index)
       if (tip) shape.userData.tip = [...tip,flex*tip[1]/top]
       return shape
@@ -217,7 +229,10 @@ export function sprig() {
 export function slab(random, light, dark, flat = .3) {
   const s = sprig(), n = 6
   s.thin = 0
-  const rim = Array.from({length:n}, (_,i) => { const a = (i+random()*.5)/n*2*Math.PI, r = .8+random()*.35; return [Math.cos(a)*r,Math.sin(a)*r*.8] })
+  const rim = Array.from({length:n}, (_,i) => {
+    const a = (i+random()*.5)/n*2*Math.PI, r = .8+random()*.35
+    return [Math.cos(a)*r,Math.sin(a)*r*.8]
+  })
   const top = rim.map(([x,z]) => s.put([x*.78,flat*(.85+random()*.25),z*.78],light,[0,1,0]))
   for (let i = 2; i < n; i++) s.face(top[0],top[i],top[i-1])
   rim.forEach(([x,z],i) => {
@@ -244,7 +259,11 @@ export function planter(world, seed) {
     burrows.every(b => Math.hypot(x-b.x,(z-b.z)*.8) > 1.5) && bounds(x,z) > 1 && dry(x,z)
   function set(shapes, x, z, {size = [.85,1.15], tall = [.92,1.1], spin = .5, tilt = .05, y, tip, facing = 0} = {}) {
     const shape = pick(shapes)
-    return world.flora.add(shape,{x,z,y:y ?? height(x,z)-.02,size:span(...size),tall:span(...tall),spin:facing+span(-spin,spin),tilt:span(-tilt,tilt),tip:tip && shape.userData.tip})
+    return world.flora.add(shape,{
+      x, z, y:y ?? height(x,z)-.02,
+      size:span(...size), tall:span(...tall), spin:facing+span(-spin,spin), tilt:span(-tilt,tilt),
+      tip:tip && shape.userData.tip
+    })
   }
   return {
     random, span, dry, set,

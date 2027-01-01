@@ -76,7 +76,8 @@ function joined(...parts) {
   shape.setAttribute('plain',new THREE.Float32BufferAttribute(parts.flatMap(part => Array(part.position.length/3).fill(part.plain ? 1 : 0)),1))
   return shape.setIndex(index)
 }
-const plain = part => ({...part,plain:true}), turns = (n, make) => Array.from({length:n},(_,i) => make(i,i*2.4,Math.sqrt((i+.5)/n)))
+const plain = part => ({...part,plain:true})
+const turns = (n, make) => Array.from({length:n},(_,i) => make(i,i*2.4,Math.sqrt((i+.5)/n)))
 
 /* `wide` is how big it grows, `nod` how far it hangs over, and `bud` how many in ten are
    not open yet, and how narrow and tall those are. Whoever sits on one sits `sit` above the foot
@@ -89,7 +90,8 @@ export const poppy = {
   // Four of silk, two over two, creased like something that was folded up small.
   fine:() => joined(
     broad(4,6,5,(u,v,k) => {
-      const crease = .035*Math.sin(u*9+k*2)*v+.03*Math.sin(u*17+k)*v*v, half = .1+.68*Math.sin(Math.min(1,v*1.25)*1.35)*(1-.22*v*v)
+      const crease = .035*Math.sin(u*9+k*2)*v+.03*Math.sin(u*17+k)*v*v
+      const half = .1+.68*Math.sin(Math.min(1,v*1.25)*1.35)*(1-.22*v*v)
       return [.06+(.95-.16*u*u+.05*Math.sin(u*8+k*3))*v,-.18+.12*v+.5*v*v*(.8+.2*(k%2))+crease+.14*u*u*v-(k%2 ? .05 : 0),u*half]
     },(u,v,k) => {
       const dark = v < .28, own = (1-.09*(k%2))*(1+.06*Math.cos(u*22))*(.86+.3*v)
@@ -109,7 +111,10 @@ export const susan = {
     ...[0,.5].map(row => broad(row ? 6 : 8,4,4,(u,v,k) => {
       const luck = Math.sin(k*5.1+row*9), half = .06+.2*Math.sin(Math.min(1,v*1.18+.08)*2.55)
       return [.2+(.8+.08*luck-.07*Math.cos(u*6.28))*v-(row ? .02 : 0),.11+.08*v-(.3+.1*luck)*v*v-(row ? .035 : 0)+.022*Math.cos(u*6.28)*v,u*half]
-    },(u,v,k) => { const own = (.95-.08*(k%2)-(row ? .1 : 0))*(1+.06*Math.cos(u*6.28)); return v < .2 ? [.72*own,.42*own,.32*own] : [own*(1+.08*v),own*(.92+.14*v),own*(.9+.1*v)] },row/2)),
+    },(u,v,k) => {
+      const own = (.95-.08*(k%2)-(row ? .1 : 0))*(1+.06*Math.cos(u*6.28))
+      return v < .2 ? [.72*own,.42*own,.32*own] : [own*(1+.08*v),own*(.92+.14*v),own*(.9+.1*v)]
+    },row/2)),
     plain(heart(11,.31,.02,.4,[.1,.05,.045])),
     plain(pegs(turns(70,(i,a,q) => [a,[.3*q,.36-.36*q*q],[.33*q,.43-.36*q*q]]),.021,[.13,.06,.05],[.27,.13,.07])),
     plain(pegs(turns(22,(i,a) => [a,[.3,.06],[.345,.12+.03*(i%2)]]),.022,[.3,.16,.06],[.72,.44,.1])))
@@ -123,9 +128,13 @@ export const tulip = {
   // Three inside three, each with a rib and a tip that leans out.
   fine:() => joined(
     ...[0,.5].map(row => broad(3,6,6,(u,v,k) => {
-      const half = (row ? .55 : .6)*Math.pow(Math.sin(Math.min(1,.12+v*.88)*2.75),.75)*(v > .97 ? .12 : 1), round = 1-.3*u*u*Math.sin(v*3.1)
+      const half = (row ? .55 : .6)*Math.pow(Math.sin(Math.min(1,.12+v*.88)*2.75),.75)*(v > .97 ? .12 : 1)
+      const round = 1-.3*u*u*Math.sin(v*3.1)
       return [(.12+.56*Math.sin(Math.min(1,v*1.3)*1.57)+(row ? -.04 : .22*v*v*v))*round,-.4+(1.46+.06*Math.sin(k*4))*v-.03*Math.cos(u*3.14)*v,u*half]
-    },(u,v,k) => { const rib = Math.abs(u) < .2 ? .92 : 1, own = (row ? .94 : 1)*rib*(1-.05*k); return [own*(.8+.26*v),own*(.86+.2*v),own*(.55+.45*Math.min(1,v*1.8))] },row)),
+    },(u,v,k) => {
+      const rib = Math.abs(u) < .2 ? .92 : 1, own = (row ? .94 : 1)*rib*(1-.05*k)
+      return [own*(.8+.26*v),own*(.86+.2*v),own*(.55+.45*Math.min(1,v*1.8))]
+    },row)),
     plain(heart(6,.08,-.3,.38,[.5,.62,.24])),
     plain(pegs(turns(6,(i) => [i*1.047,[.08,-.3],[.24,.4]]),.045,[.75,.7,.35],[.62,.38,.1])))
 }
@@ -165,7 +174,9 @@ export function fineStalk() {
   for (const [a,up,out,high] of [[.7,.06,.2,.36],[3.6,.2,.17,.34],[5.4,.02,.2,.24],[2.2,.36,.12,.26]]) {
     const at = position.length/3, s = Math.sin(a), c = Math.cos(a), n = 6
     for (let j = 0; j <= n; j++) for (const k of [-1,0,1]) {
-      const t = j/n, half = .034*Math.sin(Math.PI*Math.min(1,.1+t*.9))*k*(j%2 ? 1.12 : .9), r = out*t, y = up+high*(1.5*t-.62*t*t)+Math.abs(k)*.012, own = k ? .82+.3*t+.1*k : 1.2
+      const t = j/n
+      const half = .034*Math.sin(Math.PI*Math.min(1,.1+t*.9))*k*(j%2 ? 1.12 : .9)
+      const r = out*t, y = up+high*(1.5*t-.62*t*t)+Math.abs(k)*.012, own = k ? .82+.3*t+.1*k : 1.2
       position.push(s*r+c*half,y-.5,c*r-s*half); color.push(own,own,own*.9)
       if (j && k > -1) { const d = at+j*3+k+1; index.push(d-4,d-3,d-1,d-1,d-3,d) }
     }

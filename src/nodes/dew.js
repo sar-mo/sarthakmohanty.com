@@ -7,7 +7,9 @@ import { skyLight } from '../shading/sky.js'
 import { bare } from './kit.js'
 
 export function dewNodes(how, box) {
-  const {uniforms} = how, {dawn, soaked, rain, cover, cloudMap, shadowAt, cloudLight} = skyLight(uniforms), {shakenAt} = trails(uniforms)
+  const {uniforms} = how
+  const {dawn, soaked, rain, cover, cloudMap, shadowAt, cloudLight} = skyLight(uniforms)
+  const {shakenAt} = trails(uniforms)
   const scale = live(uniforms.scale,'float'), time = live(uniforms.time,'float'), middle = live(uniforms.middle,'vec3')
   const material = bare(how), shine = varyingProperty('vec4','shine')
   material.vertexNode = Fn(() => {
@@ -18,7 +20,9 @@ export function dewNodes(how, box) {
     If(vergeAt(p).lessThan(.25).or(sandAt(p).greaterThan(.3)).or(poolAt(p).lessThan(1.25)).or(bankAt(p).lessThan(.1)).not(),() => {
       const stir = see(cloudMap,p.mul(.05).sub(vec2(time.mul(.045),time.mul(-.016)))).r
       const swing = time.mul(luck.x.mul(.7).add(.5)).add(luck.y.mul(44)).add(stir.mul(16)).toVar()
-      const bright = smoothstep(.84,1,sin(swing)).mul(max(dawn,soaked.mul(.9).mul(rain.mul(.7).oneMinus()).mul(cover.mul(.6).oneMinus()))).mul(shakenAt(p).oneMinus()).toVar()
+      const bright = smoothstep(.84,1,sin(swing))
+        .mul(max(dawn,soaked.mul(.9).mul(rain.mul(.7).oneMinus()).mul(cover.mul(.6).oneMinus())))
+        .mul(shakenAt(p).oneMinus()).toVar()
       const edge = abs(p.sub(middle.xz)).toVar()
       bright.mulAssign(smoothstep(box/2-3,box/2,max(edge.x,edge.y)).oneMinus())
       If(bright.greaterThanEqual(.02),() => {

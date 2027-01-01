@@ -24,7 +24,8 @@ const plain = float(.8)
 const seam = Fn(([p, blunt]) => {
   const home = floor(p).toVar(), near = float(9).toVar(), sum = float(0).toVar()
   Loop(9,({i}) => {
-    const spot = home.add(vec2(mod(float(i),3).sub(1),floor(float(i).div(3)).sub(1))).toVar(), luck = vec2(dice(spot),dice(spot.add(17))).toVar()
+    const spot = home.add(vec2(mod(float(i),3).sub(1),floor(float(i).div(3)).sub(1))).toVar()
+    const luck = vec2(dice(spot),dice(spot.add(17))).toVar()
     const d = length(p.sub(spot).sub(.5).sub(luck.sub(.5).mul(.85))).mul(luck.x.mul(.85).add(.6)).toVar()
     near.assign(min(near,d))
     sum.addAssign(exp(blunt.negate().mul(d)))
@@ -36,8 +37,10 @@ const seam = Fn(([p, blunt]) => {
 const boiling = Fn(([p, time]) => {
   const home = floor(p).toVar(), best = vec2(0).toVar()
   Loop(9,({i}) => {
-    const spot = home.add(vec2(mod(float(i),3).sub(1),floor(float(i).div(3)).sub(1))).toVar(), luck = vec2(dice(spot.add(3)),dice(spot.add(29))).toVar()
-    const d = p.sub(spot).sub(.5).sub(luck.sub(.5).mul(.95)).toVar(), wide = sin(time.mul(luck.x.mul(2.4).add(1.8)).add(luck.y.mul(40))).mul(.16).add(luck.y.mul(luck.y).mul(.62)).add(.36).toVar()
+    const spot = home.add(vec2(mod(float(i),3).sub(1),floor(float(i).div(3)).sub(1))).toVar()
+    const luck = vec2(dice(spot.add(3)),dice(spot.add(29))).toVar()
+    const d = p.sub(spot).sub(.5).sub(luck.sub(.5).mul(.95)).toVar()
+    const wide = sin(time.mul(luck.x.mul(2.4).add(1.8)).add(luck.y.mul(40))).mul(.16).add(luck.y.mul(luck.y).mul(.62)).add(.36).toVar()
     const up = wide.mul(wide).sub(dot(d,d)).toVar()
     If(up.greaterThan(best.x),() => { best.assign(vec2(up,dot(d,vec2(-.55,-.83)).div(wide))) })
   })
@@ -58,11 +61,14 @@ const threads = Fn(([at, amount, air, form, drawn, time, wide]) => {
   // Drawn out, it parts lengthways.
   web.subAssign(smoothstep(.42,.72,soft(vec2(p.x.mul(.4),p.y.mul(2.7)).add(90))).mul(drawn).mul(.5))
   // How much of a dot lies on this side of the edge. Across it the sums above change about so fast.
-  const cover = clamp(web.div(wide.mul(3.5).max(.001)).add(.5),0,1).toVar(), shade = select(web.greaterThan(-.16),worn.mul(.6).oneMinus().mul(.2),0)
+  const cover = clamp(web.div(wide.mul(3.5).max(.001)).add(.5),0,1).toVar()
+  const shade = select(web.greaterThan(-.16),worn.mul(.6).oneMinus().mul(.2),0)
   If(cover.lessThanEqual(0),() => { return vec3(0,0,shade) })
   // Where it is thick the holes have sides to them, and it is painted along the wave in long strokes.
-  const side = select(web.lessThan(.1).and(worn.lessThan(.55)),.4,0), stroke = soft(at.mul(vec2(3.4,.8)).add(20)).mul(.65).add(soft(at.mul(vec2(8,2.1)).add(50)).mul(.35)).sub(.5)
-  const light = form.sub(.26).sub(side).add(stroke.mul(.75)).toVar(), lively = smoothstep(.4,.8,air).mul(smoothstep(.35,.6,amount)).toVar()
+  const side = select(web.lessThan(.1).and(worn.lessThan(.55)),.4,0)
+  const stroke = soft(at.mul(vec2(3.4,.8)).add(20)).mul(.65).add(soft(at.mul(vec2(8,2.1)).add(50)).mul(.35)).sub(.5)
+  const light = form.sub(.26).sub(side).add(stroke.mul(.75)).toVar()
+  const lively = smoothstep(.4,.8,air).mul(smoothstep(.35,.6,amount)).toVar()
   If(lively.greaterThan(0),() => {
     const head = boiling(p.mul(vec2(2.1,1.7)),time).toVar()
     light.addAssign(head.y.mul(.42).mul(smoothstep(0,.08,head.x)).mul(lively))
@@ -101,13 +107,17 @@ const lip = Fn(([p, s, edge, amount, wide]) => {
 const spilt = Fn(([p, s, thick, wave, time]) => {
   If(s.lessThan(.8).or(s.greaterThan(9)),() => { return thick })
   const patchy = soft(vec2(p.y.mul(.42),s.mul(.1).add(time.mul(.04)))).toVar()
-  const spill = smoothstep(0,.05,wave.y).mul(exp(wave.y.mul(-1.25))).mul(smoothstep(.42,.8,wave.z.mul(.6).add(patchy.mul(.55)))).mul(smoothstep(4,9,s).oneMinus()).mul(smoothstep(.8,2,s)).toVar()
+  const spill = smoothstep(0,.05,wave.y).mul(exp(wave.y.mul(-1.25)))
+    .mul(smoothstep(.42,.8,wave.z.mul(.6).add(patchy.mul(.55)))).mul(smoothstep(4,9,s).oneMinus())
+    .mul(smoothstep(.8,2,s)).toVar()
   return max(thick,spill.mul(.9))
 },{p:'vec2',s:'float',thick:'float',wave:'vec3',time:'float',return:'float'})
 
 // What is about to be left on the sand crumbles where it lies. The rest of the pattern goes with the water,
 // and by now that has pulled it into stripes. `over` is how deep the water still is.
-const crumbled = (p, amount, over) => amount.mul(sub(1,smoothstep(.4,.56,soft(p.mul(5)).mul(.6).add(soft(p.mul(vec2(12,10)).add(40)).mul(.4))).mul(sub(1,smoothstep(.1,.55,over))).mul(sub(1,smoothstep(.3,.7,amount))).mul(.9)))
+const crumbled = (p, amount, over) => amount.mul(sub(1,
+  smoothstep(.4,.56,soft(p.mul(5)).mul(.6).add(soft(p.mul(vec2(12,10)).add(40)).mul(.4)))
+    .mul(sub(1,smoothstep(.1,.55,over))).mul(sub(1,smoothstep(.3,.7,amount))).mul(.9)))
 
 /* On the sea. p is the place and s how far out that is, edge how far up the sand the water has got, amount
    how thick the foam lies, air how fresh it is, and wave the breaker here (see shore.js). `ride` is the place
@@ -118,17 +128,25 @@ const crumbled = (p, amount, over) => amount.mul(sub(1,smoothstep(.4,.56,soft(p.
 export const foamOnSea = Fn(([p, s, edge, amount, air, wave, time, ride, form, drawn, wide]) => {
   const front = lip(p,s,edge,amount,wide).toVar()
   If(front.z.lessThanEqual(0),() => { return vec4(0) })
-  const laid = spilt(p,s,crumbled(p,amount,s.add(edge)),wave,time).toVar(), behind = threads(ride.mul(vec2(1.35,1.1)),laid,air,form,drawn,time,wide).toVar()
+  const laid = spilt(p,s,crumbled(p,amount,s.add(edge)),wave,time).toVar()
+  const behind = threads(ride.mul(vec2(1.35,1.1)),laid,air,form,drawn,time,wide).toVar()
   behind.x.mulAssign(front.z)
   return vec4(max(behind.x,front.x),mix(behind.y,front.y,front.x),behind.z.mul(front.z),laid)
 },{p:'vec2',s:'float',edge:'float',amount:'float',air:'float',wave:'vec3',time:'float',ride:'vec2',form:'float',drawn:'float',wide:'float',return:'vec4'})
 /* In the stream, where way is along it and across it. */
-export const foamOnBrook = Fn(([way, amount, time, wide]) => threads(vec2(way.x.add(time.mul(.4)),way.y).mul(vec2(2.4,3.4)),amount,.1,plain,0,time,wide.mul(2)),{way:'vec2',amount:'float',time:'float',wide:'float',return:'vec3'})
+export const foamOnBrook = Fn(([way, amount, time, wide]) => {
+  const at = vec2(way.x.add(time.mul(.4)),way.y).mul(vec2(2.4,3.4))
+  return threads(at,amount,.1,plain,0,time,wide.mul(2))
+},{way:'vec2',amount:'float',time:'float',wide:'float',return:'vec3'})
 /* Down a step of it: a torn sheet, with long holes in it that open as they fall. past is how far below the lip,
    and held how much water comes over it. */
 export const foamOverStep = Fn(([way, past, held, drop, time]) => {
-  const web = seam(vec2(way.y.mul(4.4).add(drop.mul(31)),past.mul(3.4).add(time.mul(1.7))),7).sub(mix(.98,.22,held.mul(drop.mul(.45).add(.55)))).sub(max(0,past).mul(.5)).toVar()
+  const web = seam(vec2(way.y.mul(4.4).add(drop.mul(31)),past.mul(3.4).add(time.mul(1.7))),7)
+    .sub(mix(.98,.22,held.mul(drop.mul(.45).add(.55)))).sub(max(0,past).mul(.5)).toVar()
   return select(web.greaterThan(0),vec2(1,select(web.lessThan(.14),.35,1)),vec2(0))
 },{way:'vec2',past:'float',held:'float',drop:'float',time:'float',return:'vec2'})
 /* What the last wave left lying on the sand. */
-export const foamOnSand = Fn(([p, ride, amount, drawn, wide]) => threads(ride.mul(vec2(1.35,1.1)),crumbled(p,amount,0),0,plain,drawn,0,wide).xy.mul(vec2(.55,1)),{p:'vec2',ride:'vec2',amount:'float',drawn:'float',wide:'float',return:'vec2'})
+export const foamOnSand = Fn(([p, ride, amount, drawn, wide]) => {
+  const white = threads(ride.mul(vec2(1.35,1.1)),crumbled(p,amount,0),0,plain,drawn,0,wide)
+  return white.xy.mul(vec2(.55,1))
+},{p:'vec2',ride:'vec2',amount:'float',drawn:'float',wide:'float',return:'vec2'})

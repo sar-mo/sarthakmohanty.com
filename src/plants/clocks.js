@@ -24,7 +24,9 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
     return lean
   }
   const bent = (root, luck, t, when, push, tall) => {
-    const lean = vec2(.94,-.34).mul(sin(when.mul(1.3).sub(root.x.mul(.7)).add(root.z.mul(.4))).mul(.06).add(.05).add(sin(when.mul(3.1).add(luck.mul(30))).mul(.03))).toVar()
+    const lean = vec2(.94,-.34)
+      .mul(sin(when.mul(1.3).sub(root.x.mul(.7)).add(root.z.mul(.4))).mul(.06).add(.05)
+        .add(sin(when.mul(3.1).add(luck.mul(30))).mul(.03))).toVar()
     lean.addAssign(vec2(luck,fract(luck.mul(7.3))).sub(.5).mul(.3).add(push))
     lean.mulAssign(tall.mul(t).mul(t))
     return vec3(root.x.add(lean.x),root.y.add(tall.mul(t)).sub(dot(lean,lean).mul(.45).div(max(tall,.05))),root.z.add(lean.y))
@@ -79,8 +81,10 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
   const rays = (r, turn, luck) => {
     const flower = vec4(0).toVar()
     for (let ring = 0; ring < 3; ring++) {
-      const cell = turn.div(6.2832).add(.5).mul(23-6*ring).toVar(), f = abs(fract(cell).sub(.5)).mul(2).toVar(), blunt = f.mul(f).mul(f).toVar()
-      const own = dice(vec2(floor(cell),luck.mul(9).add(ring))).toVar(), tip = own.mul(.16).add(.84).mul(.97-.29*ring).mul(blunt.mul(.13).oneMinus()).toVar()
+      const cell = turn.div(6.2832).add(.5).mul(23-6*ring).toVar()
+      const f = abs(fract(cell).sub(.5)).mul(2).toVar(), blunt = f.mul(f).mul(f).toVar()
+      const own = dice(vec2(floor(cell),luck.mul(9).add(ring))).toVar()
+      const tip = own.mul(.16).add(.84).mul(.97-.29*ring).mul(blunt.mul(.13).oneMinus()).toVar()
       If(r.lessThanEqual(tip),() => {
         const tone = mix(vec3(.93,.5,.03),vec3(1,.83,.16),smoothstep(.2,1,r.div(tip)).mul(.8).add(own.mul(.2)))
         flower.assign(vec4(tone.mul(own.mul(.2).add(.84)).mul(blunt.mul(.34).oneMinus()).mul(smoothstep(.9,1,r.div(tip)).mul(.1).oneMinus()),1))
@@ -92,9 +96,12 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
   const stars = (q, r, luck) => {
     const p = q.mul(asin(min(r,.98)).div(max(r,.01))).mul(3.1).add(luck.mul(7)).toVar(), sum = float(0).toVar()
     for (let k = 0; k < 2; k++) {
-      const s = p.add(k*.5).toVar(), cell = floor(s).toVar(), own = vec2(dice(cell.add(k*17)),dice(cell.add(5.3))).toVar(), v = fract(s).sub(.5).sub(own.sub(.5).mul(.3)).toVar()
+      const s = p.add(k*.5).toVar(), cell = floor(s).toVar()
+      const own = vec2(dice(cell.add(k*17)),dice(cell.add(5.3))).toVar()
+      const v = fract(s).sub(.5).sub(own.sub(.5).mul(.3)).toVar()
       const d = length(v).toVar(), hair = abs(fract(atan(v.y,v.x).div(6.2832).add(own.x).mul(8)).sub(.5)).mul(2)
-      sum.addAssign(smoothstep(.09,.24,hair.oneMinus().mul(d.add(.3))).oneMinus().mul(smoothstep(.38,.52,d).oneMinus()).add(smoothstep(.03,.07,d).oneMinus().mul(.8)))
+      sum.addAssign(smoothstep(.09,.24,hair.oneMinus().mul(d.add(.3))).oneMinus()
+        .mul(smoothstep(.38,.52,d).oneMinus()).add(smoothstep(.03,.07,d).oneMinus().mul(.8)))
     }
     return min(1,sum)
   }
@@ -112,7 +119,8 @@ export function clockMaterials(slots, {stages, landing, breeze}) {
       const middle = smoothstep(.17,.3,r).oneMinus().toVar(), down = vec3(1.1,1.08,1).mul(q.y.mul(.16).oneMinus()).toVar()
       color.assign(vec4(mix(down,vec3(.52,.44,.27),middle.mul(.75)),max(haze,middle.mul(.85))))
       if (eyes) If(beside.greaterThan(.01),() => {
-        const star = stars(q,r,state.w).toVar(), seeds = smoothstep(.05,.09,abs(r.sub(.32))).oneMinus().mul(step(.35,ray)).toVar()
+        const star = stars(q,r,state.w).toVar()
+        const seeds = smoothstep(.05,.09,abs(r.sub(.32))).oneMinus().mul(step(.35,ray)).toVar()
         color.a.assign(mix(color.a,max(haze.mul(star.mul(.75).add(.5)),max(middle,seeds.mul(.7)).mul(.9).mul(step(state.z,.99))),beside))
         color.rgb.assign(mix(color.rgb,mix(mix(down.mul(.86),down.mul(1.12),star),vec3(.42,.32,.18),max(middle.mul(.75),seeds.mul(.6))),beside))
       })

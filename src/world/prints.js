@@ -13,7 +13,8 @@ export function prints(scene, sky, sparks) {
   shape.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,-1, 1,0,-1, -1,0,1, 1,0,1],3))
   shape.setIndex([0,2,1,1,2,3])
   // Where, which way it points, and when; and how the ground tips there.
-  const where = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4), how = new THREE.InstancedBufferAttribute(new Float32Array(limit*4).fill(-999),4)
+  const where = new THREE.InstancedBufferAttribute(new Float32Array(limit*4),4)
+  const how = new THREE.InstancedBufferAttribute(new Float32Array(limit*4).fill(-999),4)
   shape.setAttribute('where',where)
   shape.setAttribute('how',how)
   shape.instanceCount = limit
@@ -39,7 +40,10 @@ export function prints(scene, sky, sparks) {
         // Wet grass gives some of it to whoever comes through.
         if (verge(x,z) > .1 && sand(x,z) < .2 && wet(x,z) > 1) for (let n = 0; n < 3; n++) {
           const a = Math.random()*2*Math.PI, k = .4+.7*Math.random()
-          sparks.droplet(x+Math.sin(a)*.2,y+.3,z+Math.cos(a)*.2,Math.sin(a)*k,.7+Math.random(),Math.cos(a)*k,tone.copy(sky.direct.value).multiplyScalar(.45).add(sky.ambient.value).clone(),1,.03+.02*Math.random())
+          const drop = tone.copy(sky.direct.value).multiplyScalar(.45).add(sky.ambient.value).clone()
+          sparks.droplet(x+Math.sin(a)*.2,y+.3,z+Math.cos(a)*.2,
+            Math.sin(a)*k,.7+Math.random(),Math.cos(a)*k,
+            drop,1,.03+.02*Math.random())
         }
         // Only bare earth takes one: not grass, sand, water or a bed of leaves.
         if (verge(x,z) > -.25 || wet(x,z) < 1.05 || sand(x,z) > .2 || shade(x,z) > .4) return

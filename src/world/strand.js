@@ -28,7 +28,8 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const over = s.add(edge).toVar(), move = select(rides,run.w,run.y).add(surge.z).toVar()
     const covered = over.greaterThan(0).toVar()
     // What goes over tumbles ahead of the wave in round lobes, further the nearer the beach.
-    const lobes = tongues(z.mul(1.15).add(mul(.35,sin(seaTime.mul(.8).add(z.mul(.8)))))).oneMinus(), fallen = sub(1,smoothstep(1.4,4.6,s))
+    const lobes = tongues(z.mul(1.15).add(mul(.35,sin(seaTime.mul(.8).add(z.mul(.8)))))).oneMinus()
+    const fallen = sub(1,smoothstep(1.4,4.6,s))
     const wave = wavesAt(s.add(lobes.mul(fallen).mul(.5)),place,seaTime).toVar()
     // Where a wave from a shot meets one from the sea the two heights add up,
     // and together they can go over where neither would alone.
@@ -36,7 +37,9 @@ function remembering(slots, {strip, cell, wide, tall}) {
     wave.x.addAssign(max(0,surge.x).mul(smoothstep(0,1,s)))
     // Running up it is drawn in from far out. Running back it moves little where the water is thin and
     // goes fastest a little way down, so what lies there is drawn out into streaks, more in some places.
-    const pull = s => select(move.greaterThan(0),smoothstep(-.4,5,s).oneMinus(),smoothstep(0,1.3,s.add(edge)).mul(.75).add(.25).mul(smoothstep(.2,3.2,s).oneMinus()).mul(channel))
+    const pull = s => select(move.greaterThan(0),
+      smoothstep(-.4,5,s).oneMinus(),
+      smoothstep(0,1.3,s.add(edge)).mul(.75).add(.25).mul(smoothstep(.2,3.2,s).oneMinus()).mul(channel))
     const channel = sin(z.mul(2.3).add(sin(z.mul(1.1)))).mul(.2).add(.6).toVar()
     const drag = move.mul(pull(s)).mul(select(covered,1,0)).toVar()
     // Where the water behind comes faster than the water ahead it closes up, and otherwise it opens.
@@ -48,7 +51,8 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const aside = float(0).toVar()
     If(covered.and(s.lessThan(6)),() => {
       const stirred = min(1,see(marks,at).z.add(abs(move).mul(.35))).toVar()
-      const a = z.mul(3.1).add(sin(x.mul(1.7).add(seaTime.mul(.3))).mul(.9)).toVar(), c = x.mul(3.4).add(sin(z.mul(1.3).sub(seaTime.mul(.23))).mul(1.1)).toVar()
+      const a = z.mul(3.1).add(sin(x.mul(1.7).add(seaTime.mul(.3))).mul(.9)).toVar()
+      const c = x.mul(3.4).add(sin(z.mul(1.3).sub(seaTime.mul(.23))).mul(1.1)).toVar()
       drag.subAssign(sin(a).mul(cos(c)).mul(stirred).mul(.45))
       aside.assign(cos(a).mul(sin(c)).mul(stirred).mul(.45).sub(clamp(surgeSlope(place).y,-.6,.6)))
       aside.addAssign(edge.sub(washAt(z.add(.3),seaTime).x.add(surgeAt(place.add(vec2(0,.3))).y)).mul(1.6).mul(sub(1,smoothstep(.4,1.8,s))))
@@ -56,7 +60,8 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const from = at.add(vec2(drag.mul(dt).div(span),aside.mul(dt).div(-2*strip.along))).toVar()
     const foam = see(was,from).z.toVar()
     // It spreads a little as it goes, more along the beach than across it.
-    const beside = see(was,from.add(across)).z.add(see(was,from.sub(across)).z).toVar(), along = see(was,from.add(along_)).z.add(see(was,from.sub(along_)).z).toVar()
+    const beside = see(was,from.add(across)).z.add(see(was,from.sub(across)).z).toVar()
+    const along = see(was,from.add(along_)).z.add(see(was,from.sub(along_)).z).toVar()
     // On bare sand a rim that is only a line soaks away at once.
     foam.addAssign(select(covered,min(.2,dt.mul(1.6)).mul(beside.mul(.3).add(along.mul(.7)).sub(foam.mul(2))),min(0,beside.mul(.5).sub(foam)).mul(min(1,dt.mul(9)))))
 
@@ -64,7 +69,8 @@ function remembering(slots, {strip, cell, wide, tall}) {
     const around = see(was,at.add(across)).x.add(see(was,at.sub(across)).x).add(see(was,at.add(along_)).x).add(see(was,at.sub(along_)).x).sub(mul(4,here.x)).toVar()
     const rise = here.y.toVar(), level = here.x.toVar(), beat = min(dt,.026).toVar()
     // Quick over deep water and slow in the shallows.
-    rise.assign(rise.add(around.mul(beat).mul(+(1.3/(cell*cell)).toFixed(2)).mul(mix(.22,1.3,smoothstep(0,.5,over)))).mul(exp(mul(2.4,exp(max(0,over).negate().mul(14))).add(1.2).negate().mul(dt))))
+    rise.assign(rise.add(around.mul(beat).mul(+(1.3/(cell*cell)).toFixed(2)).mul(mix(.22,1.3,smoothstep(0,.5,over))))
+      .mul(exp(mul(2.4,exp(max(0,over).negate().mul(14))).add(1.2).negate().mul(dt))))
     Loop(slots.hits.value.length,({i}) => {
       const hit = hits.element(i).toVar(), d = vec2(b.sub(hit.x),z.sub(hit.y)).div(hit.z).toVar(), q = dot(d,d).toVar()
       If(q.lessThan(7),() => { rise.subAssign(hit.w.mul(sub(1,q)).mul(exp(q.negate()))) })
@@ -122,7 +128,8 @@ function remembering(slots, {strip, cell, wide, tall}) {
       If(sole.w.lessThanEqual(0),() => { Continue() })
       const d = abs(turned(sole,vec2(x,z).sub(sole.xy))).sub(vec2(.13,.15)).toVar()
       const away = length(max(d,0)).add(min(max(d.x,d.y),0)).sub(.035).toVar()
-      const hollow = sub(1,smoothstep(-.05,.035,away)).negate(), lip = mul(.42,exp(away.sub(.055).negate().mul(away.sub(.055)).mul(420)))
+      const hollow = sub(1,smoothstep(-.05,.035,away)).negate()
+      const lip = mul(.42,exp(away.sub(.055).negate().mul(away.sub(.055)).mul(420)))
       print.assign(mix(print,min(print,0).mul(step(.03,away)).add(hollow).add(lip),sole.w.mul(sub(1,smoothstep(.09,.16,away)))))
     })
     // A gull's: three toes spread to the front, and the skin between them.
@@ -144,13 +151,20 @@ function remembering(slots, {strip, cell, wide, tall}) {
     come.x.assign(mix(come.x,travelled(from,beyond).x.add(travelled(from,beyond.negate()).x).mul(.5),select(covered,min(.6,dt.mul(24)),0)))
     // Evened out, or any pattern laid by it would swell and close into rings.
     const wide_ = across.mul(4), long = along_.mul(4)
-    come.assign(mix(come,travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),min(.2,dt.mul(6)).mul(smoothstep(.05,.5,over)).mul(vec2(1,.35))))
+    come.assign(mix(come,
+      travelled(at,long).add(travelled(at,long.negate())).add(travelled(at,wide_)).add(travelled(at,wide_.negate())).mul(.25),
+      min(.2,dt.mul(6)).mul(smoothstep(.05,.5,over)).mul(vec2(1,.35))))
     come.mulAssign(exp(dt.negate().mul(sub(1,smoothstep(0,.06,foam)).mul(2.5).add(.1).add(mul(.9,smoothstep(.8,1,foam)).mul(smoothstep(1,2,s))))))
     return [vec4(level,rise,foam,wet),vec4(print,come.x,air,come.y)]
   }
 }
 
-const ready = map => { map.type = HalfFloatType; map.minFilter = map.magFilter = LinearFilter; map.generateMipmaps = false; return map }
+const ready = map => {
+  map.type = HalfFloatType
+  map.minFilter = map.magFilter = LinearFilter
+  map.generateMipmaps = false
+  return map
+}
 
 /* Two pages of two maps that take turns. `step` works out so many rows from one on, and `maps`
    are the newest. */
