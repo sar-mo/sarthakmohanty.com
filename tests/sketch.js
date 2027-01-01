@@ -249,8 +249,8 @@ const site = await source(), before = `addEventListener('DOMContentLoaded',() =>
   if (!document.body.classList.contains('loading') && window.robot) robot.renderer.setAnimationLoop(null)
 }).observe(document.body,{attributes:true}))`
 for (const [shape,size] of Object.entries(shapes)) {
-  const page = await browser({size:'phone',before}), {w, h} = size
-  await page.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:true})
+  const phone = shape === 'tall', page = await browser({size:phone ? 'phone' : 'desk',before}), {w, h} = size
+  await page.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:phone})
   await page.goto(`${site.origin}/?webgl&hour=13`)
   if (!await page.until('window.robot && !document.body.classList.contains("loading")',90)) throw Error(`never opened: ${page.errors}`)
   const drawing = plan(await page.run(`return (${trace})(${JSON.stringify({w,h,kinds})})`),size)

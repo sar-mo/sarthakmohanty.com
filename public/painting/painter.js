@@ -8,9 +8,7 @@
 // How large the picture is. All there is was painted once, and each shape of screen has its piece of it.
 const [W,H] = self.name.split('x').map(Number)
 // The moments of all that, in seconds from the first wash on. The water takes its time while it runs out over the paper, and by `done` it is dry.
-const soaking = 4.4, done = .74, shading = [2.3,3.4], brushing = [3,6.05]
-// What comes before this is done when the page takes over, and it counts from here in its own measure.
-const late = 3.75, span = 3.6
+const soaking = 4.4, done = .74, shading = [2.2,3.2], brushing = [2.6,5.9]
 
 const shared = `#version 300 es
 precision highp float;precision highp int;
@@ -82,31 +80,36 @@ void main(){vec2 u=vec2(vAt.x,1.-vAt.y);vec3 sum=vec3(0);float all=0.;
   for(int i=0;i<121;i++){vec2 o=vec2(i%11-5,i/11-5);vec3 c=textureLod(uPicture,u+o*3.5/SIZE,0.).rgb;float w=.0004+pow(max(0.,leaf(c)),2.);sum+=c*w;all+=w;}}
  oColor=vec4(sum/all,1);}`
 /* A curve of two ends and a bend. It is laid by the brush, or if it is fine by a colored pencil. Or else it only tells when: when the shade
-   seeps in there, or when the brush got there. */
-const seep = 0, brush = 1, moments = 2
+   seeps in there, */
+const seep = 0, brush = 1
 const curve = shared+`layout(location=1) in vec4 aFrom;layout(location=2) in vec4 aTo;layout(location=3) in vec2 aWhen;
-uniform sampler2D uPicture;uniform vec4 uView;uniform vec2 uBetween;out vec2 vOn;out vec3 vColor;flat out vec4 vSelf;flat out vec2 vPart;
+uniform sampler2D uPicture,uParts;uniform vec4 uView;uniform vec2 uBetween;out vec2 vOn;out vec3 vColor;flat out vec4 vSelf;flat out vec2 vPart;flat out float vId,vThin;
 void main(){float s=float(gl_VertexID>>1)/10.,side=float(gl_VertexID&1)*2.-1.;vec2 a=aFrom.xy,b=aFrom.zw,c=aTo.xy;float w=aTo.z;
+ // A blade of grass is told apart by its width, and gets thinner towards its tip.
+ vThin=step(1024.,w);w-=vThin*1024.;
  vPart=clamp((uBetween-aWhen.x)/max(aWhen.y,1e-4),0.,1.);if(uBetween.x<aWhen.x)vPart.x=-1.;
  vec2 p=mix(mix(a,b,s),mix(b,c,s),s),d=mix(b-a,c-b,s);d=length(d)<1e-3?vec2(0,1):normalize(d);
+ // Each bit of it has the color that is there. What it belongs to is where its middle is.
+ float lod=max(0.,log2(w*mix(.5,.35,vThin)));vColor=textureLod(uPicture,p/SIZE,lod).rgb;
+ // and blades stand out a little more from what is around them.
+ vColor=clamp(vColor+(vColor-textureLod(uPicture,p/SIZE,lod+2.5).rgb)*.45*vThin,0.,1.);
+ vec2 mid=.25*a+.5*b+.25*c;vId=vThin>.5?0.:floor(texelFetch(uParts,ivec2(clamp(mid,vec2(0),SIZE-1.)),0).r*255./12.+.5);
  // a little past both ends, where it is round
- p+=d*(s-.5)*w*.9;p+=vec2(-d.y,d.x)*side*w*.5;
+ p+=d*(s-.5)*w*.9*(1.-vThin);p+=vec2(-d.y,d.x)*side*w*.5;
  vOn=vec2(s,side);vSelf=vec4(length(b-a)+length(c-b)+w,w,hash(a+c*.37),aWhen.x);
- vec2 mid=.25*a+.5*b+.25*c;vColor=textureLod(uPicture,mid/SIZE,max(0.,log2(w*.8))).rgb;
  vec2 q=(p-uView.xy)/uView.zw*2.-1.;gl_Position=vPart.y<=vPart.x?vec4(2,2,2,1):vec4(q.x,-q.y,0,1);}`
-const mark = shared+`const int SEEP=${seep},BRUSH=${brush},MOMENTS=${moments};uniform int uKind;uniform vec4 uView;uniform vec2 uScreen;uniform float uDure;in vec2 vOn;in vec3 vColor;flat in vec4 vSelf;flat in vec2 vPart;out vec4 oColor;
-void main(){float s=vOn.x,v=vOn.y,l=vSelf.x,w=vSelf.y,own=vSelf.z;if(uKind!=MOMENTS&&(s<=vPart.x||s>vPart.y))discard;
+const mark = shared+`const int SEEP=${seep};uniform int uKind;uniform sampler2D uParts;uniform vec4 uView;uniform vec2 uScreen;uniform float uDure;in vec2 vOn;in vec3 vColor;flat in vec4 vSelf;flat in vec2 vPart;flat in float vId,vThin;out vec4 oColor;
+// How much of a spot belongs to the same petal, leaf or side of a stone: no stroke goes over its edge.
+float mine(vec2 p){vec2 q=p-.5,f=fract(q);ivec2 i=ivec2(floor(q));float sum=0.;for(int n=0;n<4;n++){ivec2 o=ivec2(n&1,n>>1);float id=floor(texelFetch(uParts,clamp(i+o,ivec2(0),ivec2(SIZE)-1),0).r*255./12.+.5);sum+=step(abs(id-vId),.5)*(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y);}return smoothstep(.25,.75,sum);}
+void main(){float s=vOn.x,v=vOn.y,l=vSelf.x,w=vSelf.y,own=vSelf.z;if(s<=vPart.x||s>vPart.y)discard;
  vec2 p=uView.xy+vec2(gl_FragCoord.x,uScreen.y-gl_FragCoord.y)/uScreen*uView.zw;
- float e=min(s,1.-s)*l/w*2.,round=e<1.?sqrt(max(0.,1.-(1.-e)*(1.-e))):1.,out_=abs(v)/max(round,.001),soft=min(1.,uView.z/uScreen.x*2./w);
+ float e=min(s,1.-s)*l/w*2.,round=vThin>.5?1.-.9*pow(s,1.4):e<1.?sqrt(max(0.,1.-(1.-e)*(1.-e))):1.,out_=abs(v)/max(round,.001),soft=min(1.,uView.z/uScreen.x*2./w);
  if(uKind==SEEP){ // when the water gets there: later towards the sides, as it has to creep
   if(out_>1.)discard;float t=clamp(vSelf.w+s*uDure+out_*out_*.07,0.,1.);oColor=vec4(1,t,1,1);return;}
- float bristle=noise(vec2(v*w*.9+own*90.,s*l*.05+own*7.)),hair=noise(vec2(v*w*2.3+own*50.,s*l*.09));
- float edge=1.-smoothstep(1.-max(soft,.12)-.16*bristle,1.,out_),a=edge;vec3 c=vColor;
- if(uKind==BRUSH&&w<2.8){a=edge*.92*smoothstep(.66,.36,tooth(p*1.9)*(1.-.25*sin(3.14*s)));}
- else if(uKind==BRUSH){a=edge*mix(1.,smoothstep(.16,.42,hair+.34*(1.-s)),smoothstep(.45,1.,s))*.97;c*=1.+(bristle-.5)*.09;}
- if(uKind==MOMENTS){if(a<.35)discard;float t=clamp((vSelf.w*${(brushing[1]-brushing[0]).toFixed(2)}+${brushing[0].toFixed(2)}-${late.toFixed(2)})/${span.toFixed(2)}*250./255./.64,0.,1.);oColor=vec4(t,t,0,1);return;}
+ float bristle=noise(vec2(v*w*.9+own*90.,s*l*.05+own*7.));
+ float a=mine(p)*clamp((1.-out_)*round/soft+.5,0.,1.)*.97;vec3 c=vColor*(1.+(bristle-.5)*.07+(tooth(p*1.7)-.5)*.05);
  oColor=vec4(clamp(c,0.,1.)*a,a);}`
-const all = shared+`uniform sampler2D uPicture,uNear,uWhen,uWater,uInk,uStrokes,uHeld;uniform vec4 uView;uniform vec3 uInkColor;uniform float uT,uLine,uLines,uOver,uOther;in vec2 vAt;out vec4 oColor;
+const all = shared+`uniform sampler2D uPicture,uNear,uWhen,uWater,uInk,uStrokes;uniform vec4 uView;uniform vec3 uInkColor;uniform float uT,uLine,uLines,uOther;in vec2 vAt;out vec4 oColor;
 void main(){vec2 p=uView.xy+vAt*uView.zw,u=p/SIZE,here=vec2(vAt.x,1.-vAt.y);vec3 col=texture(uWater,here).rgb;
  // What lies in the shade, over it when it is dry, so with an edge that runs a little.
  if(uT>${shading[0].toFixed(2)}){float h=tooth(p),when=texture(uWhen,vec2(u.x,1.-u.y)+(vec2(noise(p*.05),noise(p*.05+40.))-.5)*.02).g;
@@ -115,16 +118,18 @@ void main(){vec2 p=uView.xy+vAt*uView.zw,u=p/SIZE,here=vec2(vAt.x,1.-vAt.y);vec3
   vec3 near=texture(uNear,u+(vec2(noise(p*.2),noise(p*.2+20.))-.5)*.0025).rgb,deep=clamp(near/max(col,.04),.3,1.);
   col*=mix(vec3(1),pow(deep,vec3(.8+(h-.5)*.4+.2*lip)),on*smoothstep(.02,.16,1.-luma(deep)));
   // By day the wash is right, or too light. In another light it may be too dark, too.
-  if(uOther>.5)col*=mix(vec3(1),clamp(near/max(col,.04),1.,1.5),on);}
+  if(uOther>.5)col*=mix(vec3(1),clamp(near/max(col,.04),1.,1.5),on);
+  // And a last thin wash, which brings all of it to the color that it has there.
+  float then=uT-when-.55,last=smoothstep(0.,.6,then);
+  col=mix(col,textureLod(uPicture,u,1.7).rgb*(1.+(h-.5)*.09),last*.88);}
  // The outline lies under the paint, and is gone where that covers it.
  vec4 i=texture(uInk,u);float line=(i.a<.02?0.:i.a*smoothstep(i.r/i.a-.004,i.r/i.a+.004,uLine))*uLines;
- if(uOver<.5)col=mix(col,uInkColor,line);
- vec4 s=texture(uStrokes,here);col=col*(1.-s.a)+s.rgb;if(uOver>.5)col=mix(col,uInkColor,line*(1.-texture(uHeld,here).a));
-
+ col=mix(col,uInkColor,line);
+ vec4 s=texture(uStrokes,here);col=col*(1.-s.a)+s.rgb;
  oColor=vec4(col,1);}`
 
-/* What is left of the outline: the more there is on top of it, the less one needs it. */
-const faded = t => { const s = Math.min(1,Math.max(0,(t-3.3)/2.4)); return 1-.75*s*s*(3-2*s) }
+/* What is left of the outline: the more there is on top of it, the less one needs it, and a finished painting has none. */
+const faded = t => { const s = Math.min(1,Math.max(0,(t-3.2)/2.6)); return 1-s*s*(3-2*s) }
 
 /* Packed by columns, which packs better: how many, then for each kind of number the low halves and the high ones. Two of them are the
    first corner, in so many parts of a pixel, four the way from there to the others, and then come width, moment and how long it takes. */
@@ -180,14 +185,14 @@ function painter(ink) {
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
   const lines = sheet(0,0,ink,{lucid:true})
-  let curves = null, own, times, base, glaze, fine, near, when, paint, held, soaked, dry, view, had, hour, leaves, noon, paper, tint
+  let curves = null, own, parts, times, base, glaze, fine, near, when, paint, soaked, dry, view, had, hour, leaves, noon, paper, tint
   function draw(which, kind, to, from, till) {
     const {array,buffer,many,longest,first} = curves[which], a = Math.max(0,first(from-longest)), b = till >= 1 ? many : first(till)
     if (b <= a) return
     const set = programs.curve
     gl.useProgram(set.made)
     onto(to)
-    give(set,{uPicture:own})
+    give(set,{uPicture:own,uParts:parts})
     gl.uniform4f(set.uView,...to === when ? [0,0,W,H] : view)
     gl.uniform2f(set.uScreen,to.width,to.height)
     gl.uniform2f(set.uBetween,from,till)
@@ -202,8 +207,8 @@ function painter(ink) {
   }
   const cover = () => { gl.disable(gl.BLEND); gl.bindVertexArray(corner); gl.drawArrays(gl.TRIANGLES,0,3) }
   function fresh() {
-    for (const one of [paint,held,soaked]) if (one) { gl.deleteTexture(one.texture); gl.deleteFramebuffer(one.frame) }
-    ;[paint,held,soaked] = [0,1,2].map(() => sheet(canvas.width,canvas.height))
+    for (const one of [paint,soaked]) if (one) { gl.deleteTexture(one.texture); gl.deleteFramebuffer(one.frame) }
+    ;[paint,soaked] = [0,1].map(() => sheet(canvas.width,canvas.height))
     dry = false
     had = -1
     onto(paint,[0,0,0,0])
@@ -212,10 +217,11 @@ function painter(ink) {
     canvas,
     /* Here is the paint. The lists are the curves of the shade and of the brush, each in the order of their moments. The water is mixed
        for the day: in any other light there has to be a small picture of that as well, to tell what is different. */
-    fill({picture, sheets, lists, day}) {
+    fill({picture, sheets, parts:plots, lists, day}) {
       for (const {made} of Object.values(programs)) if (!gl.getProgramParameter(made,gl.LINK_STATUS)) throw Error(gl.getAttachedShaders(made).map(shader => gl.getShaderInfoLog(shader)).join())
       own = sheet(W,H,picture,{coarser:true})
       ;[times,base,glaze,fine] = sheets.map(one => sheet(0,0,one))
+      parts = sheet(0,0,plots)
       near = sheet(W,H)
       when = sheet(W>>1,H>>1)
       curves = lists.map(list => {
@@ -262,7 +268,7 @@ function painter(ink) {
       if (curves) fresh()
     },
     /* As it is when so much of the outline is there, 0 to 1, and so many seconds of the painting are over. It never goes back. */
-    at(line, t, pencil = faded(t), over = false) {
+    at(line, t, pencil = faded(t)) {
       const now = Math.max(-1,(t-brushing[0])/(brushing[1]-brushing[0]))
       gl.enable(gl.BLEND)
       if (now > had) {
@@ -286,31 +292,14 @@ function painter(ink) {
       }
       gl.useProgram(programs.all.made)
       onto(null)
-      give(programs.all,{uPicture:own,uNear:near,uWhen:when,uWater:soaked,uInk:lines,uStrokes:paint,uHeld:held})
+      give(programs.all,{uPicture:own,uNear:near,uWhen:when,uWater:soaked,uInk:lines,uStrokes:paint})
       gl.uniform4f(programs.all.uView,...view)
       gl.uniform1f(programs.all.uT,t)
       gl.uniform1f(programs.all.uLine,line)
       gl.uniform1f(programs.all.uLines,pencil)
-      gl.uniform1f(programs.all.uOver,+over)
       gl.uniform1f(programs.all.uOther,+!!hour)
       gl.uniform3f(programs.all.uInkColor,...tint)
       cover()
-    },
-    /* Keeps in mind which lines are painted over by now. */
-    hold() {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,paint.frame)
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,held.frame)
-      gl.blitFramebuffer(0,0,canvas.width,canvas.height,0,0,canvas.width,canvas.height,gl.COLOR_BUFFER_BIT,gl.NEAREST)
-    },
-    /* Instead of its color, when the last stroke got to each spot. */
-    when() {
-      const all = sheet(canvas.width,canvas.height)
-      onto(all,[0,0,0,1])
-      gl.disable(gl.BLEND)
-      draw(1,moments,all,-1,9)
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,all.frame)
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
-      gl.blitFramebuffer(0,0,canvas.width,canvas.height,0,0,canvas.width,canvas.height,gl.COLOR_BUFFER_BIT,gl.NEAREST)
     }
   }
 }
@@ -336,16 +325,14 @@ function outlined(code, rows, color = '#000') {
 function practise() {
   const work = painter(new ImageData(8,8)), dot = new ImageData(8,8), stroke = new Float32Array(columns)
   work.size(8,8,[0,0,8,8],['#fff','#000'])
-  work.fill({picture:dot, sheets:[dot,dot,dot,dot], lists:[stroke,stroke], day:dot})
+  work.fill({picture:dot, sheets:[dot,dot,dot,dot], parts:dot, lists:[stroke,stroke], day:dot})
   work.at(1,brushing[1])
-  work.hold()
-  work.when()
   new OffscreenCanvas(8,8).getContext('2d').drawImage(work.canvas,0,0)
   postMessage('practised')
 }
 
 // How far the painting is when the page may have it, in its own seconds, and what it makes do with as long as there is no page.
-const hand = 4.25, enough = 3.85
+const hand = 6.15, enough = 3.85
 let size = null, on = null, work = null, outline = null, made = null, told = 0, asked = false, line = 0, t = 0, last = 0, since = 0, practised = false, over = false
 const seen = () => { const {width, height, scale, x, y} = size; return [-x/scale,-y/scale,width/scale,height/scale] }
 /* Whoever cannot have the painting, or only too late, has it coloured in from here on by the one who draws the other ones. */
@@ -383,19 +370,10 @@ function turn(now) {
     on.drawImage(outline.upTo(line),x*sharp,y*sharp,W*scale*sharp,H*scale*sharp)
   }
   if (!asked || t < hand || line < 1) return requestAnimationFrame(turn)
-  // As it is, as it will be with its last stroke, with and without the outline, and when each of those strokes comes.
-  const own = new OffscreenCanvas(on.canvas.width,on.canvas.height), copy = own.getContext('2d'), take = () => { copy.drawImage(work.canvas,0,0); return own.transferToImageBitmap() }
-  work.hold()
-  work.at(1,t,0)
-  const before = take()
-  work.at(1,30,0)
-  const bare = take()
-  work.at(1,30,faded(t),true)
-  const full = take()
-  work.when()
-  const when = take()
+  work.at(1,t)
+  const painting = work.canvas.transferToImageBitmap()
   over = true
-  postMessage({painting:{full,bare,now:before,when,at:(t-late)/span,pace:span,ink:size.colors[1]}},[full,bare,before,when])
+  postMessage({painting},[painting])
 }
 
 function fit() {
@@ -421,8 +399,8 @@ onmessage = async ({data}) => {
   }
   if (!data.paint) return
   const [picture,shade,strokes,...rest] = data.paint, image = blob => createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
-  // Five of them, if it is not day.
-  const [times,base,glaze,fine,day] = await Promise.all(rest.map(image))
-  const all = {picture:await image(picture), sheets:[times,base,glaze,fine], day, lists:[unpack(await shade.arrayBuffer(),[1,1,2,2048]),unpack(await strokes.arrayBuffer(),[4,4,8,256])]}
+  // Six of them, if it is not day.
+  const [times,base,glaze,fine,parts,day] = await Promise.all(rest.map(image))
+  const all = {picture:await image(picture), sheets:[times,base,glaze,fine], parts, day, lists:[unpack(await shade.arrayBuffer(),[1,1,2,2048]),unpack(await strokes.arrayBuffer(),[4,4,8,256])]}
   made = all
 }

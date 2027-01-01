@@ -60,7 +60,7 @@ export function finish(renderer, scene, camera, sky, sun, coarse) {
   const enlarge = pass(enlarging,{image:{value:focused.texture},size:{value:new THREE.Vector2()},screen:{value:new THREE.Vector2()},slide:{value:new THREE.Vector2()}})
 
   // Only until the painting that the page begins with has become all of this.
-  let cross = document.querySelector('#sight').ask ? crossing({shared,frame,focused,enlarge:enlarge.slots,target}) : null
+  let cross = document.querySelector('#sight').ask ? crossing({shared,focused,enlarge:enlarge.slots,target}) : null
 
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2),gather)
   quad.frustumCulled = false

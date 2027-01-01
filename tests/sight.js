@@ -36,13 +36,14 @@ const before = `addEventListener('DOMContentLoaded',() => new MutationObserver((
 if (process.env.CI) process.exit()
 // Whoever names some lights, or `all`, has them taken whether they are right or not.
 const asked = process.argv.slice(2), all = asked.includes('all'), telling = ['day','night','dawn3','dusk3']
-const site = await source(), page = await browser({size:'phone',before})
+// Upright it is a phone, which has fewer flowers and another grass, and wide a computer.
+const site = await source(), pages = {tall:await browser({size:'phone',before}), wide:await browser({before})}
 mkdirSync(folder,{recursive:true})
 const now = new Date(), season = Math.cos((now.getMonth()+now.getDate()/31+.35)/6*Math.PI), sun = {rise:6.4+.9*season, set:18.2-1.2*season}
-await page.goto(site.origin+'/robots.txt')
+for (const page of Object.values(pages)) await page.goto(site.origin+'/robots.txt')
 const changed = new Set(), order = [...telling,...Object.keys(lights).filter(light => !telling.includes(light))]
 /* Whether the page looks like the picture that there is of it. No part of it may be of another colour; the same meadow is off by 5 at most. */
-const fits = (name, {width, height}) => existsSync(new URL(`${name}.webp`,folder)) && page.run(`
+const fits = (page, name, {width, height}) => existsSync(new URL(`${name}.webp`,folder)) && page.run(`
   const canvas = new OffscreenCanvas(${width},${height}).getContext('2d'), part = 24
   canvas.drawImage(await createImageBitmap(await (await fetch('/sight/${name}.webp')).blob()),0,0)
   const [a,b] = [canvas,window.first].map(one => one.getImageData(0,0,${width},${height}).data)
@@ -53,14 +54,14 @@ const fits = (name, {width, height}) => existsSync(new URL(`${name}.webp`,folder
   }
   return true`)
 for (const light of order) if (!asked.length || all || asked.includes(light)) for (const [shape,size] of Object.entries(shapes)) {
-  const [from,later] = lights[light], shots = []
+  const [from,later] = lights[light], page = pages[shape], shots = []
   // These few would show it if anything was different.
   if (!asked.length && !changed.size && !telling.includes(light)) break
   for (let i = 0; i < visits; i++) {
-    await page.send('Emulation.setDeviceMetricsOverride',{...size,deviceScaleFactor:1,mobile:true})
+    await page.send('Emulation.setDeviceMetricsOverride',{...size,deviceScaleFactor:1,mobile:shape === 'tall'})
     await page.goto(`${site.origin}/?webgl&hour=${(sun[from] ?? from)+later}`)
     if (!await page.until('window.first',40)) throw Error(`never opened: ${page.errors}`)
-    if (!i && !asked.length && await fits(`${shape}-${light}`,size)) break
+    if (!i && !asked.length && await fits(page,`${shape}-${light}`,size)) break
     changed.add(light)
     shots.push(await page.run(`
       const {robot:him,first} = window, {head,renderer,post,focus} = him, {canvas} = first, urls = []
@@ -108,8 +109,8 @@ for (const light of order) if (!asked.length || all || asked.includes(light)) fo
     console.log(name,`${(bytes.length/1000).toFixed(1)} KB`)
   }
 }
-await page.close()
+for (const page of Object.values(pages)) await page.close()
 await site.close()
-if (changed.has('day')) for (const next of ['sketch.js','painting/index.js']) execFileSync(process.execPath,[fileURLToPath(new URL(next,import.meta.url))],{stdio:'inherit'})
+if (changed.has('day')) for (const [next,...shape] of [['sketch.js'],['painting/index.js','tall'],['painting/index.js','wide']]) execFileSync(process.execPath,[fileURLToPath(new URL(next,import.meta.url)),...shape],{stdio:'inherit'})
 console.log(changed.size ? 'The opening is made again. Commit public/sight and public/painting.' : 'The opening still shows the meadow as it is.')
 process.exit()

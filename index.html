@@ -216,7 +216,7 @@ const sheets=give();pencil.postMessage({sheets,drawing:rows,size,told:sight.much
 // The painting goes on in the meadow itself. `ask` has it as soon as it is good enough for that, or else nothing, and then the
 // pencil goes on from where it got to. Nobody waits for somebody who has not even begun. What it is painted with comes when nothing else has to come any more, see main.js.
 if(self.drawing&&painted)Object.assign(sight,{ask:()=>{asked=true;pencil?.postMessage({asked});setTimeout(()=>{if(!pencil)hand()},1200);return handed},taken:()=>{sheet.remove();ended()},
-colors:()=>drawing.then(()=>bring(`/sight/${dataset.shape}-${dataset.light}.webp`,...['shade.txt','strokes.txt',...[0,1,2,3].map(n=>`water-${n}.webp`),...dataset.light==='day'?[]:['day.webp']].map(file=>`/painting/${dataset.shape}/${file}`))).then(paint=>pencil?.postMessage({paint}),()=>{})})
+colors:()=>drawing.then(()=>bring(`/sight/${dataset.shape}-${dataset.light}.webp`,...['shade.txt','strokes.txt',...[0,1,2,3].map(n=>`water-${n}.webp`),'parts.webp',...dataset.light==='day'?[]:['day.webp']].map(file=>`/painting/${dataset.shape}/${file}`))).then(paint=>pencil?.postMessage({paint}),()=>{})})
 function paint(code,rows,painter){
 const own=pencil=new Worker(URL.createObjectURL(painter),{type:'module',name:size.picture}),[canvas]=give()
 instead=(rows,line)=>{instead=null;own.terminate();hand(null);const before=[...sheet.children];sheet.append(...before.map(()=>document.createElement('canvas')));sketch(code,rows,null,line*.46,before)}
