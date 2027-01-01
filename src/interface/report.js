@@ -10,7 +10,7 @@ const tries = +(store.getItem('report') ?? 0)+1
 store.setItem('report',tries)
 // Stops of the page longer than a tenth of a second: when they began, and how long they took.
 const stops = [], errors = []
-let last = page(), timing = true
+let last = page(), timing = true, away = 0
 const beat = () => {
   const now = page()
   if (now-last > 100 && !document.hidden) stops.push([last,now-last])
@@ -18,6 +18,17 @@ const beat = () => {
   if (timing) setTimeout(beat,8)
 }
 beat()
+// Nothing happens while somebody looks at something else, and that is no stop.
+document.addEventListener('visibilitychange',() => { last = page(); away += +document.hidden })
+// How often the screen asks for a picture, drawn or not: the ten that came the soonest after each other.
+const asks = []
+let rate = 0
+const ask = now => {
+  asks.push(now)
+  if (asks.length > 10) rate = Math.max(rate,10000/(now-asks.shift()))
+  if (timing) requestAnimationFrame(ask)
+}
+requestAnimationFrame(ask)
 addEventListener('error',event => errors.push(event.message))
 addEventListener('unhandledrejection',event => errors.push(String(event.reason)))
 const said = console.error
@@ -30,14 +41,14 @@ const listed = (from, to) => {
   return `${some.length}, longest ${seconds(longest)}, ${seconds(some.reduce((sum, [,ms]) => sum+ms,0))} in all (${some.slice(0,12).map(([at,ms]) => `${(at/1000).toFixed(1)}:${(ms/1000).toFixed(2)}`).join(' ')})`
 }
 
-/* How many pictures there are in each second, for that many seconds. */
+/* How many pictures are really drawn in each second, for that many seconds. */
 async function pictures(many) {
-  const counts = []
+  const game = await import('../main.js'), counts = []
   for (let i = 0; i < many; i++) {
-    const end = page()+1000
-    let count = 0
-    while (page() < end) { await new Promise(requestAnimationFrame); count++ }
-    counts.push(count)
+    const from = page(), before = game.shown
+    await wait(1000)
+    // It may have been longer than that.
+    counts.push(Math.round((game.shown-before)*1000/(page()-from)))
   }
   return counts
 }
@@ -84,7 +95,6 @@ export function report(drawn) {
     }
     const open = page()
     await wait(1200)
-    const inside = page()
     document.querySelector('#intro button').click()
     const counts = await pictures(16)
     timing = false
@@ -94,8 +104,10 @@ export function report(drawn) {
       `Drawn by ${drawn()}${store.getItem('lost') ? ', after WebGPU gave up' : ''}`,
       `Page there after ${seconds(way?.responseEnd ?? 0)}, first picture ${paint ? seconds(paint) : '?'}, open ${seconds(open)}`,
       `Stops while loading: ${listed(0,open)}`,
-      `Stops afterwards: ${listed(inside,1e9)}`,
-      `Pictures a second: ${counts.join(' ')}`,
+      `Stops afterwards: ${listed(open,1e9)}`,
+      `Pictures drawn a second: ${counts.join(' ')}`,
+      `The screen asks for up to ${Math.round(rate)} a second`,
+      `Left the page: ${away} times`,
       `Started over: ${tries-1} times`,
       `Errors: ${errors.slice(0,5).join(' | ') || 'none'}`
     ])

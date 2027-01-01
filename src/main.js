@@ -279,7 +279,9 @@ function stir(dt) {
 }
 
 let time = 0, last = performance.now()
-let driven = false, dark = null, hummed = false, shown = 0, drawn = null, coming = null, late = false, settled = false
+// How many pictures have been drawn. `?report` asks as well.
+export let shown = 0
+let driven = false, dark = null, hummed = false, drawn = null, coming = null, late = false, settled = false
 const lens = new THREE.Vector3(), ahead = new THREE.Vector3()
 const paint = () => post.render(time,focus,{eye:eyes.on && head ? eyes.camera : null})
 // While things are still coming in, whatever is not there yet is left out. WebGL does that by itself.
@@ -294,8 +296,9 @@ function coastNear() {
   return picture.meets(strand)
 }
 function frame(now) {
-  // Some phones ask for 120 pictures a second, and get hot in the hand making them.
-  if (coarse && now-last < 11) return
+  // Some phones ask for 120 pictures a second, and get hot in the hand making them. They get every second one.
+  // With 90 they get all of them: half would be too few, and two out of three would jerk.
+  if (coarse && now-last < 9.5) return
   panel.begin(now)
   const dt = think(now)
   apart(() => show(dt))
