@@ -67,6 +67,8 @@ export function intro({calm, enter}) {
     ready() {
       if (ready) return
       ready = true
+      // All of its files are good, so if one ever is not, index.html may see to that again.
+      try { sessionStorage.removeItem('mended') } catch {}
       sight.told(100)
       sight.settle()
       sight.classList.add('gone')

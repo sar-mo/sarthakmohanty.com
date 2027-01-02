@@ -16,4 +16,4 @@ if (!asked.has('seed')) await Promise.race([Promise.resolve(scene?.decode()).cat
 // fixed to it even later. Once the world is being made that would have to wait, and all of it hang too low.
 const intro = document.querySelector('#intro'), fits = () => innerHeight < screen.height && Math.abs(intro.getBoundingClientRect().height-innerHeight) < 1
 if (/iPhone/.test(navigator.userAgent) && !asked.has('seed')) for (const from = performance.now(); !fits() && performance.now()-from < 300;) await shown()
-if (going) import('./main.js')
+if (going) import('./main.js').catch(error => { self.mend(); throw error })

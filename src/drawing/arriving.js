@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import { inside } from './inside.js'
 
-/* Fetches something. If the connection is gone it asks again, less and less often. */
+/* Fetches something. If the connection is gone it asks again, less and less often, and past what the browser
+   has kept: that may be that there is no such file. */
 export async function persist(fetch, pause = 4) {
   try { return await fetch() } catch {
     await new Promise(done => setTimeout(done,pause*1000))
+    await self.freshen?.().catch(() => {})
     return persist(fetch,Math.min(60,pause*2))
   }
 }

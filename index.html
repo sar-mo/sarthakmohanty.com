@@ -20,6 +20,19 @@
 <meta property="og:image:alt" content="A small lavender robot waving from a flowery meadow by the sea.">
 <meta name="twitter:card" content="summary_large_image">
 <script>
+// While a new version goes up a file may be missing for a moment, and a browser can keep that answer. Then the site never
+// opens, however often it is asked to. So everything is fetched anew, past whatever was kept, and the page begins again. Once.
+{const root=document.documentElement,all=()=>new Set([...[...document.querySelectorAll('link[rel=modulepreload],script[src]')].map(({href,src})=>href||src),...performance.getEntriesByType('resource').map(({name})=>name).filter(name=>/\/assets\/.*\.js$/.test(name))])
+const fresh=async(file,times=5)=>{const got=await fetch(file,{cache:'reload'}).catch(()=>null);if(got?.ok)return got.arrayBuffer();if(!times)throw Error(file);await new Promise(done=>setTimeout(done,1500));return fresh(file,times-1)}
+const remember=(what,value)=>{try{const had=sessionStorage.getItem(what);value?sessionStorage.setItem(what,value):sessionStorage.removeItem(what);return had}catch{return value}}
+self.freshen=()=>Promise.all([...all()].map(file=>fresh(file)))
+let mending=false
+self.mend=async()=>{if(mending)return;mending=true
+if(!remember('mended',1))try{await freshen();remember('lost');return location.reload()}catch{}
+// It does not help. Whoever tries again gets all of this again.
+remember('mended');remember('lost')
+document.body.classList.add('failed');const button=document.querySelector('#intro button');button.lastChild.textContent='Try again';button.addEventListener('click',()=>location.reload())}
+addEventListener('error',({target})=>{if(target.type==='module')mend()},true)}
 // Until the world is there the page shows a picture of it, in the light there is out there by now: the hours of
 // world/sky.js. Which pictures there are is in tests/sight.js. It is asked for before anything else.
 {const root=document.documentElement,now=new Date,q=new URLSearchParams(location.search).get('hour'),h=q&&q>=0&&q<=24?+q:now.getHours()+now.getMinutes()/60
