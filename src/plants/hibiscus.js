@@ -261,7 +261,8 @@ export function hibiscus(world) {
 
   /* ---- Time ---- */
   const today = new Date()
-  let day = Math.floor((today-today.getTimezoneOffset()*6e4)/864e5), hour = life.now.hour, clock = day*24+hour
+  // Every visit begins on the same day of the three, or the painting that the page opens with would show other flowers.
+  let day = 2, hour = life.now.hour, clock = day*24+hour
   // Sunrise and sunset move with the seasons; see sky.js.
   const season = Math.cos((today.getMonth()+today.getDate()/31+.35)/12*tau)
   const dawn = 6.4+.9*season, dusk = 18.2-1.2*season

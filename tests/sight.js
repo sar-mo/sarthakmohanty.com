@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { browser } from './browser.js'
-import { first } from './first.js'
+import { date, first } from './first.js'
 import { source } from './server.js'
 
 const folder = new URL('../public/sight/',import.meta.url), visits = 3
@@ -35,7 +35,7 @@ const site = await source()
 // Upright it is a phone, which has fewer flowers and another grass, and wide a computer.
 const pages = {tall:await browser({size:'phone',before:first}), wide:await browser({before:first})}
 mkdirSync(folder,{recursive:true})
-const now = new Date(), season = Math.cos((now.getMonth()+now.getDate()/31+.35)/6*Math.PI)
+const season = Math.cos((date.getMonth()+date.getDate()/31+.35)/6*Math.PI)
 const sun = {rise:6.4+.9*season, set:18.2-1.2*season}
 for (const page of Object.values(pages)) await page.goto(site.origin+'/robots.txt')
 const changed = new Set()
