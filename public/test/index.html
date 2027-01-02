@@ -10,8 +10,8 @@ li b{display:block;font-size:18px}.bad b{color:#ff9d7a}.good b{color:#a9dc8c}sma
 </style>
 <div id="now"></div><div id="end" hidden></div>
 <script>
-const tests = [['K','The site as it is',''],['L','Drawing after all shaders','&after'],['M','Without the painting','&plain'],['N','Shaders as Bruno builds them','&sync']]
-const key = 'phone-test-3', now = document.querySelector('#now'), end = document.querySelector('#end'), seconds = 1000
+const tests = [['O','Smaller copies without bundles','&direct'],['P','No smaller copies','&nomip'],['Q','No empty passes','&noempty'],['R','Both','&direct&noempty']]
+const key = 'phone-test-4', now = document.querySelector('#now'), end = document.querySelector('#end'), seconds = 1000
 let state = null
 try { state = JSON.parse(localStorage.getItem(key)) } catch {}
 // Whoever comes back later begins anew.

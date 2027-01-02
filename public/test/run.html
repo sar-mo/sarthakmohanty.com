@@ -20,18 +20,33 @@ if (window.GPUAdapter) {
     kind.prototype[name] = function (...all) { const at = performance.now(), got = value.apply(this,all), took = performance.now()-at; if (took > 60) note(`WAITED ${Math.round(took)} in ${name}`); return got }
   }
   // What each piece of work is made of.
-  const inside = new WeakMap(), {createCommandEncoder} = GPUDevice.prototype, {beginRenderPass, beginComputePass, finish} = GPUCommandEncoder.prototype, {setPipeline} = GPURenderPassEncoder.prototype, names = new WeakMap()
-  GPUDevice.prototype.createCommandEncoder = function (what) { const made = createCommandEncoder.call(this,what); inside.set(made,[]); return made }
+  const inside = new WeakMap(), {createCommandEncoder} = GPUDevice.prototype, {beginRenderPass, beginComputePass, finish} = GPUCommandEncoder.prototype, {setPipeline} = GPURenderPassEncoder.prototype, names = new WeakMap(), labels = new WeakMap()
+  GPUDevice.prototype.createCommandEncoder = function (what) { const made = createCommandEncoder.call(this,what); inside.set(made,[]); labels.set(made,what?.label ?? ''); return made }
+  // Three makes the smaller copies of a picture with bundles, and nothing else. `direct` draws what is in them as usual.
+  const {createRenderBundleEncoder} = GPUDevice.prototype, {executeBundles} = GPURenderPassEncoder.prototype
+  GPUDevice.prototype.createRenderBundleEncoder = function (what) {
+    if (!way.has('direct')) return createRenderBundleEncoder.call(this,what)
+    const calls = []
+    return {setPipeline(...all) { calls.push(['setPipeline',all]) },setBindGroup(...all) { calls.push(['setBindGroup',all]) },draw(...all) { calls.push(['draw',all]) },finish:() => ({calls})}
+  }
+  GPURenderPassEncoder.prototype.executeBundles = function (all) {
+    inside.get(this)?.push('bundle')
+    if (!way.has('direct')) return executeBundles.call(this,all)
+    for (const {calls} of all) for (const [name,given] of calls) this[name](...given)
+  }
   GPUCommandEncoder.prototype.beginRenderPass = function (what) { const pass = beginRenderPass.call(this,what); inside.set(pass,inside.get(this)); return pass }
   GPUCommandEncoder.prototype.beginComputePass = function (what) { inside.get(this)?.push('compute'); return beginComputePass.call(this,what) }
-  GPUCommandEncoder.prototype.finish = function (what) { const made = finish.call(this,what); inside.set(made,inside.get(this)); return made }
+  GPUCommandEncoder.prototype.finish = function (what) { const made = finish.call(this,what); inside.set(made,inside.get(this)); labels.set(made,labels.get(this)); return made }
   GPURenderPassEncoder.prototype.setPipeline = function (one) { inside.get(this)?.push(names.get(one) ?? one.label.replace('renderPipeline_','')); return setPipeline.call(this,one) }
   const held = []
   let quiet = 0
   const calm = () => { if (seen.busy.length) quiet = 0; else quiet ||= performance.now(); return !seen.busy.length && performance.now()-quiet > 250 }
   const hand = (queue, list) => {
+    // Without the smaller copies, or without passes that draw nothing.
+    if (way.has('nomip') && list.every(one => /mipmap/.test(labels.get(one)))) { note('left out '+labels.get(list[0])); list = [] }
+    if (way.has('noempty') && list.length && list.every(one => !inside.get(one)?.length)) list = []
     submit.call(queue,list)
-    const what = list.flatMap(one => inside.get(one) ?? ['?']), one = [ms(),-1,`${what.length}: ${[...new Set(what)].slice(0,5).join(' ')}`.slice(0,110)]
+    const what = list.flatMap(one => inside.get(one) ?? ['?']), one = [ms(),-1,`${labels.get(list[0]) ?? 'nothing'} ${what.length}: ${[...new Set(what)].slice(0,5).join(' ')}`.slice(0,110)]
     seen.works.push(one)
     // The first ones, the last ones, and whatever is not done.
     if (seen.works.length > 26) { const at = seen.works.findIndex((work, i) => i > 11 && work[1] >= 0 && work[1] < 300); if (at > 0 && at < 20) seen.works.splice(at,1); else if (seen.works.length > 40) seen.works.splice(14,1) }
