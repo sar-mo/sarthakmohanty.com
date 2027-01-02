@@ -8,7 +8,7 @@ export async function POST(request) {
   const text = await request.text()
   let run
   try { ({run} = JSON.parse(text)) } catch {}
-  if (text.length > 12000 || !/^[a-z0-9]{4,12}$/.test(run ?? '')) return new Response(null,{status:400})
+  if (text.length > 60000 || !/^[a-z0-9]{4,12}$/.test(run ?? '')) return new Response(null,{status:400})
   told.delete(run)
   told.set(run,{at:Date.now(),text})
   if (told.size > 30) told.delete(told.keys().next().value)

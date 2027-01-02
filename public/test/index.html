@@ -10,12 +10,12 @@ li b{display:block;font-size:18px}.bad b{color:#ff9d7a}.good b{color:#a9dc8c}sma
 </style>
 <div id="now"></div><div id="end" hidden></div>
 <script>
-const tests = [['G','The site as it is',''],['H','One shader at a time','&single'],['I','Shaders without drawing','&still'],['J','One shader at a time, without the painting','&single&plain']]
-const key = 'phone-test-2', now = document.querySelector('#now'), end = document.querySelector('#end'), seconds = 1000
+const tests = [['K','The site as it is',''],['L','Drawing after all shaders','&after'],['M','Without the painting','&plain'],['N','Shaders as Bruno builds them','&sync']]
+const key = 'phone-test-3', now = document.querySelector('#now'), end = document.querySelector('#end'), seconds = 1000
 let state = null
 try { state = JSON.parse(localStorage.getItem(key)) } catch {}
 // Whoever comes back later begins anew.
-if (!state || Date.now()-state.at > 4*60*seconds || location.search.includes('new')) state = {at:Date.now(),done:[],open:null,run:Math.random().toString(36).slice(2,6)}
+if (!state || Date.now()-state.at > 8*60*seconds || location.search.includes('new')) state = {at:Date.now(),done:[],open:null,run:Math.random().toString(36).slice(2,6)}
 // No name and nothing of what else is on the phone. It goes out again and again: the next test may be the end of the page.
 const send = () => { if (state.allowed) fetch('/api/told',{method:'POST',body:JSON.stringify({run:state.run,phone:phone(),open:state.open,done:state.done}),keepalive:true}).catch(() => {}) }
 const keep = () => { state.at = Date.now(); localStorage.setItem(key,JSON.stringify(state)) }
@@ -25,7 +25,7 @@ keep()
 if (location.search) history.replaceState(null,'',location.pathname)
 const phone = () => `iOS ${/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? '?'} · ${screen.width}x${screen.height}@${devicePixelRatio} · ${/CriOS/.test(navigator.userAgent) ? 'Chrome' : /FxiOS/.test(navigator.userAgent) ? 'Firefox' : /Instagram|FBAN|Line/.test(navigator.userAgent) ? 'inside an app' : 'Safari'} · WebGPU ${navigator.gpu ? 'yes' : 'no'}`
 const line = one => `${one.id} ${one.how}${one.how === 'OK' ? '' : ` at ${one.much}%`} · open ${one.opened ? (one.opened/seconds).toFixed(1)+'s' : 'never'} · ${(one.at/seconds).toFixed(1)}s`
-const more = one => `${one.gpu}, shaders ${one.built}/${one.asked}, programs ${one.shaders}, pictures ${one.pictures} MB, longest stop ${(one.stop/seconds).toFixed(1)}s, longest graphics wait ${(one.wait/seconds).toFixed(1)}s, painting ${one.painted ?? '-'}${one.lost ? ', lost: '+one.lost : ''}${one.busy?.length ? ' | building '+one.busy.join(', ') : ''}${one.log?.length ? ' | '+one.log.join(' | ') : ''}`
+const more = one => `${one.gpu}, shaders ${one.built}/${one.asked}, programs ${one.shaders}, pictures ${one.pictures} MB, longest stop ${(one.stop/seconds).toFixed(1)}s, longest graphics wait ${(one.wait/seconds).toFixed(1)}s, painting ${one.painted ?? '-'}${one.lost ? ', lost: '+one.lost : ''}${one.busy?.length ? ' | building '+one.busy.join(', ') : ''}${one.log?.length ? ' | '+one.log.join(' | ') : ''}${one.works?.length ? ' | '+one.works.filter(([,took]) => took < 0 || took > 500).map(work => work.join(' ')).join(' | ') : ''}`
 function results() {
   // Or the site would go on as if it had failed in this tab.
   sessionStorage.clear()
@@ -72,7 +72,7 @@ function run([id, name, how]) {
   document.body.append(frame)
   const finish = how => { clearInterval(watching); one.how = how; state.done.push(one); state.open = null; keep(); send(); frame.remove(); gl?.getExtension('WEBGL_lose_context')?.loseContext(); setTimeout(() => location.reload(),700) }
   let was = performance.now(), hidden = 0
-  const take = () => { const {seen} = window; Object.assign(one,{gpu:seen.gpu ? "WebGPU" : "WebGL",asked:seen.asked,built:seen.built,shaders:seen.shaders,pictures:Math.round(seen.pictures),stop:Math.round(seen.stop),wait:Math.round(Math.max(seen.wait,seen.waiting?.() ?? 0)),painted:seen.painted,lost:seen.lost,said:seen.said,log:seen.log,busy:seen.busy.slice(0,12),last:seen.last,text:seen.text,submits:seen.n}) }
+  const take = () => { const {seen} = window; Object.assign(one,{gpu:seen.gpu ? "WebGPU" : "WebGL",asked:seen.asked,built:seen.built,shaders:seen.shaders,pictures:Math.round(seen.pictures),stop:Math.round(seen.stop),wait:Math.round(Math.max(seen.wait,seen.waiting?.() ?? 0)),painted:seen.painted,lost:seen.lost,said:seen.said,log:seen.log,busy:seen.busy.slice(0,12),last:seen.last,text:seen.text,submits:seen.n,works:seen.works}) }
   window.write = () => { if (state.open !== one) return; take(); keep() }
   const watching = setInterval(() => {
     const t = performance.now()
@@ -92,15 +92,26 @@ function run([id, name, how]) {
     // It starts itself over when it notices.
     if (loads > 1 && !page?.querySelector('#intro')) return finish('STARTED OVER')
     if (one.opened && at > one.opened+11*seconds) return finish('OK')
-    if (at > 40*seconds) finish('STUCK')
+    if (at > 75*seconds) finish('STUCK')
   },50)
 }
 if (state.done.length >= tests.length) { results() }
-else if (state.allowed) setTimeout(() => run(tests[state.done.length]),500)
+else if (state.allowed) {
+  const until = state.done.length ? (state.rest ??= Date.now()+(location.hostname === '127.0.0.1' ? 1 : 35)*seconds) : 0
+  keep()
+  const pause = setInterval(() => {
+    const left = Math.ceil((until-Date.now())/1000)
+    now.textContent = `Test ${state.done.length+1} of ${tests.length} begins in ${left} s · keep this open`
+    if (left > 0) return
+    clearInterval(pause)
+    state.rest = null
+    run(tests[state.done.length])
+  },250)
+}
 else {
   now.hidden = true
   end.hidden = false
-  end.innerHTML = '<h1>Help fix this site</h1><p>It opens the site four times by itself, in about a minute. Please keep this page open. If it goes blank or shows an error, open the same link again and it goes on.</p><p>What happened in each test goes to Sarthak, along with your browser, iOS version and screen size. No name, no photos, nothing else.</p><button>Allow and start</button>'
+  end.innerHTML = '<h1>Help fix this site</h1><p>It opens the site four times by itself, with a pause of half a minute after each. That is about four minutes. Please keep this page open. If it goes blank or shows an error, open the same link again and it goes on.</p><p>What happened in each test goes to Sarthak, along with your browser, iOS version and screen size. No name, no photos, nothing else.</p><button>Allow and start</button>'
   end.querySelector('button').onclick = () => { state.allowed = true; keep(); end.hidden = true; now.hidden = false; send(); run(tests[0]) }
   if (location.hostname === '127.0.0.1') end.querySelector('button').click()
 }
