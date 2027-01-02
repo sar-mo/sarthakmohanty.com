@@ -109,6 +109,14 @@ function patient(backend) {
   }
 }
 
+/* Three keeps the many samples of a smooth edge only in the card, where the browser can do that. Safari before
+   27.3 may copy into such a texture all the same, and an iPhone then takes the card away. So three hears that
+   there are none. */
+if (window.GPUTextureUsage) {
+  const {COPY_SRC, COPY_DST, TEXTURE_BINDING, STORAGE_BINDING, RENDER_ATTACHMENT} = GPUTextureUsage
+  window.GPUTextureUsage = {COPY_SRC,COPY_DST,TEXTURE_BINDING,STORAGE_BINDING,RENDER_ATTACHMENT}
+}
+
 export async function webgpu(forceWebGL = false) {
   const renderer = new WebGPURenderer({antialias:false,depth:false,forceWebGL})
   // Our own last pass turns the colors into what a screen wants.
