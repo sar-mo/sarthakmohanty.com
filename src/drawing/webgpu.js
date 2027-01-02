@@ -6,6 +6,7 @@ import { casting } from '../shading/read.js'
 import { byHand } from './shadows.js'
 import { quicken } from './quick.js'
 import { mend } from './mend.js'
+import { beside } from './beside.js'
 import { finished } from './ready.js'
 
 /*
@@ -125,6 +126,7 @@ export async function webgpu(forceWebGL = false) {
   const wrong = window.wrong = []
   await renderer.init()
   const real = renderer.real = !!renderer.backend.isWebGPUBackend
+  if (real) beside(renderer.backend.device)
   // The graphics card can be taken away, run full, or not take a shader of ours. The page then starts
   // over with WebGL, and stays with it for this visit.
   let leaving = false

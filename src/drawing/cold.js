@@ -13,9 +13,7 @@ gl.shaderSource = function (shader, text) {
 }
 if (window.GPUDevice) {
   const {createShaderModule} = GPUDevice.prototype
-  GPUDevice.prototype.createShaderModule = function (what) {
-    const code = what.code.replace('return varyings;',`varyings.builtinClipSpace.x += ${odd}*varyings.builtinClipSpace.w;\n\treturn varyings;`)
-      .replace(/output\.color = .*;/,`$&\n\toutput.color += output.color*${odd};`)
-    return createShaderModule.call(this,{...what,code})
-  }
+  self.worded = code => code.replace('return varyings;',`varyings.builtinClipSpace.x += ${odd}*varyings.builtinClipSpace.w;\n\treturn varyings;`)
+    .replace(/output\.color = .*;/,`$&\n\toutput.color += output.color*${odd};`)
+  GPUDevice.prototype.createShaderModule = function (what) { return createShaderModule.call(this,{...what,code:self.worded(what.code)}) }
 }
