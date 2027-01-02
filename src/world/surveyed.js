@@ -25,6 +25,9 @@ async function alone() {
 }
 try {
   const worker = new Worker(new URL('./surveyor.js',import.meta.url),{type:'module'})
-  worker.onmessage = ({data}) => hear(data)
-  worker.onerror = () => alone().catch(error => console.error(error))
+  const instead = () => alone().catch(error => console.error(error))
+  // It may also never say a word.
+  const silent = setTimeout(instead,6000)
+  worker.onmessage = ({data}) => { clearTimeout(silent); hear(data) }
+  worker.onerror = () => { clearTimeout(silent); instead() }
 } catch { alone().catch(error => console.error(error)) }

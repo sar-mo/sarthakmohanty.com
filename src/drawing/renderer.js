@@ -11,5 +11,8 @@ export async function renderers() {
   // Somebody may insist, or the graphics card was taken away before. Some browsers let nobody look in there.
   let without = new URLSearchParams(location.search).has('webgl')
   try { without ||= !!sessionStorage.getItem('lost') } catch {}
-  return who = await webgpu(without)
+  // A graphics process that has died before may never answer. The other way asks somebody else.
+  const quiet = new Promise(done => setTimeout(done,10000))
+  who = await (without ? webgpu(true) : Promise.race([webgpu(),quiet]))
+  return who ??= await webgpu(true)
 }

@@ -56,7 +56,12 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const door = intro({calm, enter() { listen.enter(); mind?.poke() }})
 door.loaded('code')
 const scene = inside.world = new THREE.Scene()
-const renderer = await renderers()
+// No graphics at all. What was remembered of an earlier loss is forgotten, so that trying again does begin anew.
+const renderer = await renderers().catch(error => {
+  try { sessionStorage.removeItem('lost') } catch {}
+  door.failed()
+  throw error
+})
 // Asking each shader whether it is all right makes the page wait for the answer.
 renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = true
