@@ -10,8 +10,8 @@ li b{display:block;font-size:18px}.bad b{color:#ff9d7a}.good b{color:#a9dc8c}sma
 </style>
 <div id="now"></div><div id="end" hidden></div>
 <script>
-const tests = [['S','No textures that are only in the card','&solid'],['T','The same once more','&solid'],['U','The site as it is','']]
-const key = 'phone-test-5', now = document.querySelector('#now'), end = document.querySelector('#end'), seconds = 1000
+const tests = [['V','With both fixes','&fixed'],['W','With both fixes, again','&fixed']]
+const key = 'phone-test-6', now = document.querySelector('#now'), end = document.querySelector('#end'), seconds = 1000
 let state = null
 try { state = JSON.parse(localStorage.getItem(key)) } catch {}
 // Whoever comes back later begins anew.
@@ -72,7 +72,7 @@ function run([id, name, how]) {
   document.body.append(frame)
   const finish = how => { clearInterval(watching); one.how = how; state.done.push(one); state.open = null; keep(); send(); frame.remove(); gl?.getExtension('WEBGL_lose_context')?.loseContext(); setTimeout(() => location.reload(),700) }
   let was = performance.now(), hidden = 0
-  const take = () => { const {seen} = window; Object.assign(one,{gpu:seen.gpu ? "WebGPU" : "WebGL",asked:seen.asked,built:seen.built,shaders:seen.shaders,pictures:Math.round(seen.pictures),stop:Math.round(seen.stop),wait:Math.round(Math.max(seen.wait,seen.waiting?.() ?? 0)),painted:seen.painted,lost:seen.lost,said:seen.said,log:seen.log,busy:seen.busy.slice(0,12),last:seen.last,text:seen.text,submits:seen.n,inside:seen.inside,works:seen.works}) }
+  const take = () => { const {seen} = window; Object.assign(one,{gpu:seen.gpu ? "WebGPU" : "WebGL",asked:seen.asked,built:seen.built,shaders:seen.shaders,pictures:Math.round(seen.pictures),stop:Math.round(seen.stop),wait:Math.round(Math.max(seen.wait,seen.waiting?.() ?? 0)),painted:seen.painted,lost:seen.lost,said:seen.said,log:seen.log,busy:seen.busy.slice(0,12),last:seen.last,text:seen.text,submits:seen.n,each:seen.each,inside:seen.inside,works:seen.works}) }
   window.write = () => { if (state.open !== one) return; take(); keep() }
   const watching = setInterval(() => {
     const t = performance.now()
@@ -111,7 +111,7 @@ else if (state.allowed) {
 else {
   now.hidden = true
   end.hidden = false
-  end.innerHTML = '<h1>Help fix this site</h1><p>It opens the site three times by itself, with a pause of half a minute after each. That is about two minutes. Please keep this page open. If it goes blank or shows an error, open the same link again and it goes on.</p><p>What happened in each test goes to Sarthak, along with your browser, iOS version and screen size. No name, no photos, nothing else.</p><button>Allow and start</button>'
+  end.innerHTML = '<h1>Help fix this site</h1><p>It opens the site twice by itself, with a pause of half a minute after each. That is about two minutes. Please keep this page open. If it goes blank or shows an error, open the same link again and it goes on.</p><p>What happened in each test goes to Sarthak, along with your browser, iOS version and screen size. No name, no photos, nothing else.</p><button>Allow and start</button>'
   end.querySelector('button').onclick = () => { state.allowed = true; keep(); end.hidden = true; now.hidden = false; send(); run(tests[0]) }
   if (location.hostname === '127.0.0.1') end.querySelector('button').click()
 }

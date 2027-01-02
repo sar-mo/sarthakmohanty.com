@@ -140,7 +140,6 @@ function unpack(buffer, fine) {
 
 function painter(ink) {
   const canvas = new OffscreenCanvas(2,2), gl = canvas.getContext('webgl2',{antialias:false,preserveDrawingBuffer:true,premultipliedAlpha:false})
-  canvas.addEventListener('webglcontextlost',() => stop('was taken away'))
   const program = (vertex, fragment) => {
     const made = gl.createProgram()
     for (const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
@@ -319,8 +318,7 @@ function painter(ink) {
 /* The live pencil itself draws the outline: as it is when so much of it is there, 0 to 1, which never goes back, and
    `all` of it at once with the moment of each bit as its color. */
 function outlined(code, rows, color = '#000') {
-  const drafts = []
-  const list = rows.trim().split('\n').map(row => row.split(',').map(Number)), draft = () => { const one = new OffscreenCanvas(W*2,H*2); drafts.push(one); return one.getContext('2d') }
+  const list = rows.trim().split('\n').map(row => row.split(',').map(Number)), draft = () => new OffscreenCanvas(W*2,H*2).getContext('2d')
   const begin = (on, color) => new Function('i','p','r','colors',`let onmessage;${code};ink=i;paper=p;rows=r;lay({width:${W},height:${H},sharp:2,x:0,y:0,scale:1,colors});return {strokes,draw,to:much=>{shown=much;step(1)}}`)(on,draft(),list,['#fff',color])
   const on = draft(), {strokes, draw} = begin(on,color), lines = strokes.filter(stroke => !stroke.brush), last = Math.max(...lines.map(({till}) => till)), steps = 8
   for (const stroke of lines) for (let i = 1; i <= steps; i++) {
@@ -328,8 +326,7 @@ function outlined(code, rows, color = '#000') {
     draw(stroke,stroke.long*i/steps)
   }
   const sheet = draft(), pencil = begin(sheet,color)
-  // They are large, and a phone has little room for them. So they go as soon as nobody needs them.
-  return {all:on.canvas, upTo(line) { pencil.to(line*last); return sheet.canvas }, clear() { for (const one of drafts.splice(0)) one.width = one.height = 0 }}
+  return {all:on.canvas, upTo(line) { pencil.to(line*last); return sheet.canvas }}
 }
 
 /* Paints a picture of nothing, which nobody looks at. Every shader has to be built before it can be used, and who draws with
@@ -370,13 +367,11 @@ function turn(now) {
       work = painter(outline.all)
       fit()
       work.fill(made)
-      for (const one of [made.picture,...made.sheets,made.day]) one?.close()
     } catch (why) { return stop(why) }
   }
   // The water may start while the last corners are still being drawn. Without a page to go on with it takes its time.
   else if (line > .86) t += dt*(asked ? 1 : Math.min(1,Math.max(t < enough ? .12 : 0,(enough+.4-t)*1.1/Math.max(.6,(now-since)/1000*(1/Math.max(told,.1)-1)))))
   if (t) {
-    outline.clear()
     work.at(line,t)
     on.drawImage(work.canvas,0,0)
   } else {

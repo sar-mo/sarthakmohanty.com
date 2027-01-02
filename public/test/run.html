@@ -74,7 +74,7 @@ if (window.GPUAdapter) {
       // Three uses the same list again for the next one.
       const name = (what.label ?? '').replace('renderPipeline_','')+'#'+(++seen.asked), copy = {...what,vertex:{...what.vertex},fragment:what.fragment && {...what.fragment},primitive:{...what.primitive},multisample:{...what.multisample}}
       if (!copy.depthStencil) delete copy.depthStencil
-      const begin = () => { seen.busy.push(name); parent.write?.(); const made = createRenderPipelineAsync.call(this,copy); made.then(one => { names.set(one,name); seen.built++; seen.busy.splice(seen.busy.indexOf(name),1); seen.last = name },error => say(name+' '+error.message)); return made }
+      const begin = () => { seen.busy.push(name); parent.write?.(); const made = createRenderPipelineAsync.call(this,copy); made.then(one => { names.set(one,name); seen.built++; (seen.each ??= []).push(`${name} ${ms()}`); seen.busy.splice(seen.busy.indexOf(name),1); seen.last = name },error => say(name+' '+error.message)); return made }
       if (!way.has('single')) return begin()
       const made = before.then(begin,begin)
       before = made.catch(() => {})
