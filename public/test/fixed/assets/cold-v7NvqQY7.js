@@ -1,0 +1,3 @@
+var e=`${(Math.random()*.9+.1).toFixed(7)}e-9`,t=WebGL2RenderingContext.prototype,n=t.shaderSource;if(t.shaderSource=function(t,r){let i=r.match(/\bout\s+(?:highp\s+|mediump\s+|lowp\s+)?vec4\s+(\w+)\s*;/)?.[1],a=/gl_Position/.test(r)?`gl_Position.x += ${e}*gl_Position.w;`:i?`${i}.r += ${e};`:``,o=r.lastIndexOf(`}`);n.call(this,t,r.slice(0,o)+a+r.slice(o))},window.GPUDevice){let{createShaderModule:t}=GPUDevice.prototype;GPUDevice.prototype.createShaderModule=function(n){let r=n.code.replace(`return varyings;`,`varyings.builtinClipSpace.x += ${e}*varyings.builtinClipSpace.w;
+	return varyings;`).replace(/output\.color = .*;/,`$&
+	output.color += output.color*${e};`);return t.call(this,{...n,code:r})}}

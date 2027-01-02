@@ -1,0 +1,1 @@
+var e=(e,t)=>e+Math.random()*(t-e),t=(e,t,n)=>{let r=Math.max(0,Math.min(1,(n-e)/(t-e)));return r*r*(3-2*r)},n=e=>Math.atan2(Math.sin(e),Math.cos(e)),r=(e,t)=>Math.hypot(e.x-t.x,e.z-t.z);export{n as i,r as n,t as r,e as t};

@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Phone test</title>
+<!-- For a phone on which the site does not open: opens it a few times, each with something changed, and says what happened. What
+     happened is sent to api/told.js, if they allow it. All of it is written down at once, so when the browser starts the page over it goes on from there. -->
+<style>
+body{margin:0;background:#15170f;color:#fff9e8;font:16px/1.45 system-ui;-webkit-text-size-adjust:none}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+#now{position:fixed;left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;background:#15170fee;font-weight:600;z-index:2}
+#end{padding:calc(24px + env(safe-area-inset-top)) 18px 60px}h1{font-size:24px;margin:0 0 4px}ol{padding:0;list-style:none}li{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#2a2d22}
+li b{display:block;font-size:18px}.bad b{color:#ff9d7a}.good b{color:#a9dc8c}small{opacity:.75;overflow-wrap:anywhere;display:block}button{width:100%;padding:14px;border:0;border-radius:12px;background:#fff9e8;color:#15170f;font:600 17px system-ui;margin:0 0 10px}
+</style>
+<div id="now"></div><div id="end" hidden></div>
+<script>
+const tests = [['A','The site as it is',''],['B','Without the painting','&plain'],['C','Older graphics','&webgl'],['D','Older graphics, without the painting','&webgl&plain'],['E','With the fix','&fixed'],['F','The site as it is, again','']]
+const key = 'phone-test', now = document.querySelector('#now'), end = document.querySelector('#end'), seconds = 1000
+let state = null
+try { state = JSON.parse(localStorage.getItem(key)) } catch {}
+// Whoever comes back later begins anew.
+if (!state || Date.now()-state.at > 4*60*seconds || location.search.includes('new')) state = {at:Date.now(),done:[],open:null,run:Math.random().toString(36).slice(2,6)}
+// No name and nothing of what else is on the phone. It goes out again and again: the next test may be the end of the page.
+const send = () => { if (state.allowed) fetch('/api/told',{method:'POST',body:JSON.stringify({run:state.run,phone:phone(),open:state.open,done:state.done}),keepalive:true}).catch(() => {}) }
+const keep = () => { state.at = Date.now(); localStorage.setItem(key,JSON.stringify(state)) }
+// It was in the middle of one when the page went away.
+if (state.open) { state.done.push({...state.open,how:'PAGE KILLED'}); state.open = null }
+keep()
+if (location.search) history.replaceState(null,'',location.pathname)
+const phone = () => `iOS ${/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? '?'} · ${screen.width}x${screen.height}@${devicePixelRatio} · ${/CriOS/.test(navigator.userAgent) ? 'Chrome' : /FxiOS/.test(navigator.userAgent) ? 'Firefox' : /Instagram|FBAN|Line/.test(navigator.userAgent) ? 'inside an app' : 'Safari'} · WebGPU ${navigator.gpu ? 'yes' : 'no'}`
+const line = one => `${one.id} ${one.how}${one.how === 'OK' ? '' : ` at ${one.much}%`} · open ${one.opened ? (one.opened/seconds).toFixed(1)+'s' : 'never'} · ${(one.at/seconds).toFixed(1)}s`
+const more = one => `${one.gpu}, shaders ${one.built}/${one.asked}, programs ${one.shaders}, pictures ${one.pictures} MB, longest stop ${(one.stop/seconds).toFixed(1)}s, longest graphics wait ${(one.wait/seconds).toFixed(1)}s, painting ${one.painted ?? '-'}${one.lost ? ', lost: '+one.lost : ''}${one.said?.length ? ' | '+one.said.join(' | ') : ''}`
+function results() {
+  now.hidden = true
+  send()
+  let many = 0
+  const again = setInterval(() => { send(); if (++many > 60) clearInterval(again) },4000)
+  end.hidden = false
+  const text = [phone(),...state.done.map(line)].join('\n'), all = [phone(),...state.done.flatMap(one => [line(one),'  '+more(one)])].join('\n')
+  end.innerHTML = '<h1>Done, thank you!</h1><p>The results are sent. That was all.</p><button></button>'
+  const share = end.querySelector('button')
+  share.textContent = 'Share them as well'
+  share.onclick = async () => { try { await (navigator.share ? navigator.share({text:all}) : navigator.clipboard.writeText(all)); if (!navigator.share) share.textContent = 'Copied' } catch (error) { if (error.name !== 'AbortError') share.textContent = 'Please take a screenshot' } }
+  const list = document.createElement('ol'), about = document.createElement('small')
+  about.textContent = phone()
+  for (const one of state.done) {
+    const item = document.createElement('li'), name = document.createElement('span'), what = document.createElement('b'), rest = document.createElement('small')
+    item.className = one.how === 'OK' ? 'good' : 'bad'
+    name.textContent = `${one.id}. ${tests.find(([id]) => id === one.id)[1]}`
+    what.textContent = line(one).slice(2)
+    rest.textContent = more(one)
+    item.append(name,what,rest)
+    list.append(item)
+  }
+  const another = document.createElement('button')
+  another.textContent = 'Test again'
+  another.onclick = () => { location.href = '/test/?new' }
+  end.append(about,list,another)
+  return text
+}
+function run([id, name, how]) {
+  // What the site remembers of an earlier failure would change what it does.
+  sessionStorage.clear()
+  const begun = performance.now(), one = state.open = {id,how:'',much:0,at:0}, frame = document.createElement('iframe')
+  keep()
+  // It dies together with everything else that is drawn, and says so.
+  let gone = 0
+  const canvas = document.createElement('canvas')
+  canvas.addEventListener('webglcontextlost',() => { gone ||= performance.now() })
+  const gl = canvas.getContext('webgl')
+  frame.src = `/test/run.html?cold${how}`
+  let loads = 0, written = 0, sent = 0
+  frame.onload = () => { loads++ }
+  document.body.append(frame)
+  const finish = how => { clearInterval(watching); one.how = how; state.done.push(one); state.open = null; keep(); send(); frame.remove(); gl?.getExtension('WEBGL_lose_context')?.loseContext(); setTimeout(() => location.reload(),700) }
+  let was = performance.now(), hidden = 0
+  const watching = setInterval(() => {
+    const t = performance.now()
+    // While somebody looks at something else nothing goes on.
+    if (document.hidden) { hidden += t-was; was = t; return }
+    was = t
+    const at = t-begun-hidden, {seen, document:page} = frame.contentWindow ?? {}, body = page?.body
+    one.at = Math.round(at)
+    if (seen) Object.assign(one,{gpu:seen.gpu ? "WebGPU" : "WebGL",asked:seen.asked,built:seen.built,shaders:seen.shaders,pictures:Math.round(seen.pictures),stop:Math.round(seen.stop),wait:Math.round(Math.max(seen.wait,seen.waiting?.() ?? 0)),painted:seen.painted,lost:seen.lost,said:seen.said})
+    const much = parseInt(page?.querySelector('#intro small')?.textContent.split(' ').pop())
+    if (much) one.much = Math.max(one.much,much)
+    if (!one.opened && page?.querySelector('canvas') && page.querySelector('#intro') && !body.classList.contains('loading')) { one.opened = Math.round(at); one.much = 100 }
+    now.textContent = `Test ${state.done.length+1} of ${tests.length}: ${name} · ${one.opened ? 'open' : one.much+'%'} · keep this open`
+    if (t-written > 200) { written = t; keep() }
+    if (t-sent > 2500) { sent = t; send() }
+    if (gone && t-gone > 400) return finish('GRAPHICS KILLED')
+    // It starts itself over when it notices.
+    if (loads > 1 && !page?.querySelector('#intro')) return finish('STARTED OVER')
+    if (one.opened && at > one.opened+11*seconds) return finish('OK')
+    if (at > 40*seconds) finish('STUCK')
+  },50)
+}
+if (state.done.length >= tests.length) { results() }
+else if (state.allowed) setTimeout(() => run(tests[state.done.length]),500)
+else {
+  now.hidden = true
+  end.hidden = false
+  end.innerHTML = '<h1>Help fix this site</h1><p>It opens the site six times by itself, in about two minutes. Please keep this page open. If it goes blank or shows an error, open the same link again and it goes on.</p><p>What happened in each test goes to Sarthak, along with your browser, iOS version and screen size. No name, no photos, nothing else.</p><button>Allow and start</button>'
+  end.querySelector('button').onclick = () => { state.allowed = true; keep(); end.hidden = true; now.hidden = false; send(); run(tests[0]) }
+  if (location.hostname === '127.0.0.1') end.querySelector('button').click()
+}
+</script></html>
