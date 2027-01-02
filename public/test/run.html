@@ -10,6 +10,9 @@ addEventListener('error',({message}) => message && say(message))
 addEventListener('unhandledrejection',({reason}) => say(reason?.message ?? reason))
 const was = console.error; console.error = (...all) => { say(all.join(' ')); was(...all) }
 if (window.GPUAdapter) {
+  // Three uses textures that are only ever inside the card, where the browser has them. `solid` has it believe there are none.
+  note('only in the card: '+GPUTextureUsage.TRANSIENT_ATTACHMENT)
+  if (way.has('solid')) { delete GPUTextureUsage.TRANSIENT_ATTACHMENT; if (GPUTextureUsage.TRANSIENT_ATTACHMENT !== undefined) window.GPUTextureUsage = Object.fromEntries(['COPY_SRC','COPY_DST','TEXTURE_BINDING','STORAGE_BINDING','RENDER_ATTACHMENT'].map(name => [name,GPUTextureUsage[name]])); note('now '+GPUTextureUsage.TRANSIENT_ATTACHMENT) }
   const {requestDevice} = GPUAdapter.prototype
   GPUAdapter.prototype.requestDevice = async function (...all) { const device = await requestDevice.apply(this,all); seen.gpu = true; note(`device ${this.info?.vendor} ${this.info?.architecture}`); device.addEventListener('uncapturederror',({error}) => note(error.constructor.name+' '+error.message)); device.lost.then(({reason, message}) => { seen.lost = `${reason} ${message}`.trim(); note('LOST '+seen.lost) }); return device }
   const queue = GPUQueue.prototype, {submit} = queue
@@ -78,7 +81,7 @@ if (window.GPUAdapter) {
       return made
     },
     createRenderPipeline(what) { note('at once: '+what.label); return createRenderPipeline.call(this,what) },
-    createTexture(what) { const [w, h = 1, d = 1] = Array.isArray(what.size) ? what.size : [what.size.width,what.size.height,what.size.depthOrArrayLayers]; seen.pictures += w*h*d*(/16f/.test(what.format) ? 8 : 4)*(what.sampleCount ?? 1)/1048576; return createTexture.call(this,what) }
+    createTexture(what) { if (what.usage & 32) seen.inside = (seen.inside ?? 0)+1; const [w, h = 1, d = 1] = Array.isArray(what.size) ? what.size : [what.size.width,what.size.height,what.size.depthOrArrayLayers]; seen.pictures += w*h*d*(/16f/.test(what.format) ? 8 : 4)*(what.sampleCount ?? 1)/1048576; return createTexture.call(this,what) }
   })
 }
 const Own = window.Worker
