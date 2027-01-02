@@ -307,8 +307,10 @@ function painter(ink) {
 /* The live pencil itself draws the outline: as it is when so much of it is there, 0 to 1, which never goes back, and
    `all` of it at once with the moment of each bit as its color. */
 function outlined(code, rows, color = '#000') {
-  const list = rows.trim().split('\n').map(row => row.split(',').map(Number)), draft = () => new OffscreenCanvas(W*2,H*2).getContext('2d')
-  const begin = (on, color) => new Function('i','p','r','colors',`let onmessage;${code};ink=i;paper=p;rows=r;lay({width:${W},height:${H},sharp:2,x:0,y:0,scale:1,colors});return {strokes,draw,to:much=>{shown=much;step(1)}}`)(on,draft(),list,['#fff',color])
+  const list = rows.trim().split('\n').map(row => row.split(',').map(Number)), papers = []
+  const draft = () => new OffscreenCanvas(W*2,H*2).getContext('2d')
+  const paper = () => { const one = draft(); papers.push(one); return one }
+  const begin = (on, color) => new Function('i','p','r','colors',`let onmessage;${code};ink=i;paper=p;rows=r;lay({width:${W},height:${H},sharp:2,x:0,y:0,scale:1,colors});return {strokes,draw,to:much=>{shown=much;step(1)}}`)(on,paper(),list,['#fff',color])
   const on = draft(), {strokes, draw} = begin(on,color), lines = strokes.filter(stroke => !stroke.brush), last = Math.max(...lines.map(({till}) => till)), steps = 8
   for (const stroke of lines) for (let i = 1; i <= steps; i++) {
     on.strokeStyle = `rgb(${(stroke.from+(stroke.till-stroke.from)*i/steps)/last*255|0},0,0)`
@@ -317,7 +319,11 @@ function outlined(code, rows, color = '#000') {
   const sheet = draft(), pencil = begin(sheet,color)
   // What it rubs away is on a sheet that nobody sees here.
   for (const {brush, line} of pencil.strokes) if (brush) line.length = 0
-  return {all:on.canvas, upTo(line) { pencil.to(line*last); return sheet.canvas }}
+  return {
+    all:on.canvas,
+    upTo(line) { pencil.to(line*last); return sheet.canvas },
+    clear() { for (const {canvas} of [on,sheet,...papers]) canvas.width = canvas.height = 0 }
+  }
 }
 
 /* Paints a picture of nothing, which nobody looks at. Every shader has to be built before it can be used, and who draws with
@@ -357,6 +363,10 @@ function turn(now) {
       work = painter(outline.all)
       fit()
       work.fill(made)
+      // The card has all of it now, and a phone has no memory to spare.
+      for (const image of [made.picture,...made.sheets,made.parts,made.day]) image?.close()
+      made = {}
+      outline.all.width = outline.all.height = 0
     } catch (why) { return stop(why) }
   }
   // The water may start while the last corners are still being drawn. Without a page to go on with it takes its time.
@@ -364,6 +374,8 @@ function turn(now) {
   if (t) {
     work.at(line,t)
     on.drawImage(work.canvas,0,0)
+    // Nor does anybody need the sheets of the outline any more.
+    outline = outline?.clear()
   } else {
     const {sharp, scale, x, y, colors} = size
     on.fillStyle = colors[0]
@@ -385,7 +397,7 @@ onmessage = async ({data}) => {
   if (data.practise) return practise()
   if (data.told) told = Math.max(told,data.told)
   if (data.asked) asked = true
-  if (data.size) { size = data.size; if (outline) fit() }
+  if (data.size) { size = data.size; if (on) fit() }
   if (data.canvas) {
     since = performance.now()
     on = data.canvas.getContext('2d')

@@ -280,7 +280,9 @@ export async function webgpu(forceWebGL = false) {
   // each time. There are only so many: they go by their text.
   pipelines._releasePipeline = pipelines._releaseProgram = () => {}
   let coming = null
-  pipelines.getForRender = function (thing, promises = coming) { return get.call(this,thing,promises) }
+  // A shadow may be new long after that, when what casts it first comes near. Nobody misses it for a moment, but
+  // the page would stand still for it.
+  pipelines.getForRender = function (thing, promises = coming) { return get.call(this,thing,promises ?? (real && casting.on ? [] : null)) }
   const whole = () => { for (const one of pipelines.caches.values()) if (backend.get(one).error) leave() }
   renderer.ahead = (draw, told) => {
     const waiting = coming = []
