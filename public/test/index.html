@@ -8,7 +8,7 @@ h1{font-size:24px;margin:0 0 4px}button{width:100%;padding:14px;border:0;border-
 <p>The times go to Sarthak, along with your browser, iOS version and screen size. No name, no photos, nothing else.</p><button>Allow and start</button><p id="now"></p><small></small>
 <script type="module">
 import {build} from '/test/line.js'
-// phone-test-9
+// phone-test-10
 const button = document.querySelector('button'), now = document.querySelector('#now'), rest = document.querySelector('small'), run = Math.random().toString(36).slice(2,8)
 const phone = `iOS ${/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? '?'} · ${screen.width}x${screen.height}@${devicePixelRatio} · WebGPU ${navigator.gpu ? 'yes' : 'no'} · cores ${navigator.hardwareConcurrency}`
 const done = []
@@ -28,7 +28,7 @@ function share({texts, list}, many) {
   return lines.map(({list}) => ({texts,list}))
 }
 /* The site as it is, in this very tab, with what the tab remembers. Each line says when something changed. */
-async function site() {
+async function site(name, limit) {
   const began = performance.now(), notes = [], frame = document.createElement('iframe')
   const note = text => { if (notes.length < 120) notes.push(`${Math.round(performance.now()-began)} ${text}`) }
   let was = ''
@@ -61,7 +61,7 @@ async function site() {
     const body = inside?.body, now = `${inside?.querySelector('#intro small')?.textContent} ${inside?.querySelector('#intro button')?.innerText} ${body?.className} ${inside?.querySelectorAll('canvas').length}`
     if (now !== was) { was = now; note(now); open = {site:notes}; if (notes.length%3 === 0) send() }
     if (!opened && body && inside.querySelector('#intro') && !body.classList.contains('loading')) opened = at
-    if (opened && at > opened+4000 || at > 60000 || body?.classList.contains('failed')) break
+    if (opened && at > opened+4000 || at > limit || body?.classList.contains('failed')) break
   }
   if (!opened) {
     note(`scripts ${frame.contentWindow.performance.getEntriesByType('resource').filter(({name}) => /\.js$/.test(name)).map(({name, responseEnd, transferSize}) => `${name.split('/').pop()} ${Math.round(responseEnd)} ${transferSize}`).join(', ')}`)
@@ -71,14 +71,38 @@ async function site() {
     note(`adapter here ${await Promise.race([navigator.gpu?.requestAdapter().then(got => !!got),pause(5000).then(() => 'no answer')])}`)
   }
   frame.remove()
-  done.push({name:'the site',took:Math.round(opened),site:notes,lines:[]})
+  done.push({name,took:Math.round(opened),site:notes,lines:[]})
   open = null
+}
+/* Each file of the site as the phone has kept it, next to how it should be. Afterwards the phone has the right ones. */
+async function files() {
+  const page = await (await fetch('/',{cache:'no-store'})).text(), notes = []
+  const names = [...new Set([...page.matchAll(/\/assets\/[\w.-]+/g)].map(([name]) => name))]
+  const look = async (name, cache) => {
+    try {
+      const got = await fetch(name,{cache}), text = await got.text()
+      return `${got.status} ${got.headers.get('content-type')} ${text.length} ${got.headers.get('date')}`
+    } catch (error) { return String(error) }
+  }
+  await Promise.all(names.map(async name => {
+    const kept = await look(name,'force-cache'), right = await look(name,'reload')
+    const plain = text => text.split(' ').slice(0,4).join(' ')
+    if (plain(kept) !== plain(right)) notes.push(`${name} KEPT ${kept} RIGHT ${right}`)
+  }))
+  notes.push(`${names.length} files, ${notes.length} wrong`)
+  done.push({name:'the files',took:1,site:notes,lines:[]})
 }
 async function start() {
   button.hidden = true
   now.textContent = 'The site'
   await send()
-  await site()
+  await site('the site',20000)
+  await send()
+  now.textContent = 'Its files'
+  await files()
+  await send()
+  now.textContent = 'The site again'
+  await site('the site again',90000)
   await send()
   await pause(location.hostname === '127.0.0.1' ? 300 : 5000)
   const all = await (await fetch('/test/shaders.json')).json()
