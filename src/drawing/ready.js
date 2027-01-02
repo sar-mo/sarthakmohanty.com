@@ -48,8 +48,13 @@ export function readying({renderer, scene, camera, post, aside}) {
       // nothing for as long as they take, and the percent would stand still.
       for (const {material} of things) if (material.map) renderer.initTexture(material.map)
       pause().then(() => aside.built(renderer)).catch(() => {})
-      const seconds = 10
-      await within(renderer.piecemeal(() => post.render(0,focus),told,new Set(things.map(kindOf)).size,seconds),seconds)
+      // An iPhone may need half a minute for all of them, and drawing in between has the page stand still behind
+      // the rest. So it only goes on without them once none has come for ten seconds.
+      let heard = performance.now()
+      const quiet = () => performance.now()-heard > 10000
+      const hear = much => { heard = performance.now(); told(much) }
+      const stuck = new Promise(done => { const look = setInterval(() => { if (!quiet()) return; clearInterval(look); done() },200) })
+      await Promise.race([renderer.piecemeal(() => post.render(0,focus),hear,new Set(things.map(kindOf)).size,quiet),stuck])
     },
     /* Draws everything once, to be painted over in the same frame. */
     rehearse,
