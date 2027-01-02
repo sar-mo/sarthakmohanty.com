@@ -1,14 +1,14 @@
 <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Phone test</title>
-<!-- How long a phone takes to build the shaders of the site, alone and several at a time. It draws nothing. What it measures is sent to api/told.js, if they allow it. -->
+<!-- How long a phone takes to build the shaders of the site, alone and several at a time. First it opens the site as it is and notes where that stops. What it measures is sent to api/told.js, if they allow it. -->
 <style>
 body{margin:0;background:#15170f;color:#fff9e8;font:16px/1.45 system-ui;-webkit-text-size-adjust:none;padding:calc(24px + env(safe-area-inset-top)) 18px 60px}
 h1{font-size:24px;margin:0 0 4px}button{width:100%;padding:14px;border:0;border-radius:12px;background:#fff9e8;color:#15170f;font:600 17px system-ui}small{opacity:.75;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
-<h1>Help make this site faster</h1><p>This measures how fast your phone gets the site ready. It takes about two minutes and shows no pictures. Please keep this page open.</p>
+<h1>Help make this site faster</h1><p>This measures how fast your phone gets the site ready. It opens the site once and then measures for about two minutes. Please keep this page open.</p>
 <p>The times go to Sarthak, along with your browser, iOS version and screen size. No name, no photos, nothing else.</p><button>Allow and start</button><p id="now"></p><small></small>
 <script type="module">
 import {build} from './line.js'
-// phone-test-7
+// phone-test-8
 const button = document.querySelector('button'), now = document.querySelector('#now'), rest = document.querySelector('small'), run = Math.random().toString(36).slice(2,8)
 const phone = `iOS ${/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? '?'} · ${screen.width}x${screen.height}@${devicePixelRatio} · WebGPU ${navigator.gpu ? 'yes' : 'no'} · cores ${navigator.hardwareConcurrency}`
 const done = []
@@ -27,8 +27,60 @@ function share({texts, list}, many) {
   for (const one of [...list].sort((a,b) => size(b)-size(a))) { const line = lines.reduce((a,b) => b.size < a.size ? b : a); line.size += size(one); line.list.push(one) }
   return lines.map(({list}) => ({texts,list}))
 }
+/* The site as it is, in this very tab, with what the tab remembers. Each line says when something changed. */
+async function site() {
+  const began = performance.now(), notes = [], frame = document.createElement('iframe')
+  const note = text => { if (notes.length < 120) notes.push(`${Math.round(performance.now()-began)} ${text}`) }
+  let was = ''
+  try { note(`lost ${sessionStorage.getItem('lost')}`) } catch { note('no storage') }
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0'
+  frame.src = '/'
+  document.body.append(frame)
+  let inside = null, opened = 0
+  for (;;) {
+    await pause(50)
+    const at = performance.now()-began, own = frame.contentWindow
+    if (own.location.href !== 'about:blank' && own.document !== inside) {
+      inside = own.document
+      note('page')
+      own.addEventListener('error',({message}) => note(`error ${message}`))
+      own.addEventListener('unhandledrejection',({reason}) => note(`rejected ${reason}`))
+      if (own.GPU && !own.heard) {
+        own.heard = true
+        const ask = own.GPU.prototype.requestAdapter, take = own.GPUAdapter.prototype.requestDevice
+        own.GPU.prototype.requestAdapter = async function (how) { note('asks for adapter'); const got = await ask.call(this,how); note(`adapter ${!!got}`); return got }
+        own.GPUAdapter.prototype.requestDevice = async function (how) {
+          note('asks for device')
+          const got = await take.call(this,how)
+          note('device')
+          got.lost.then(({reason, message}) => note(`lost ${reason} ${message}`))
+          return got
+        }
+      }
+    }
+    const body = inside?.body, now = `${inside?.querySelector('#intro small')?.textContent} ${inside?.querySelector('#intro button')?.innerText} ${body?.className} ${inside?.querySelectorAll('canvas').length}`
+    if (now !== was) { was = now; note(now); open = {site:notes}; if (notes.length%3 === 0) send() }
+    if (!opened && body && inside.querySelector('#intro') && !body.classList.contains('loading')) opened = at
+    if (opened && at > opened+4000 || at > 60000 || body?.classList.contains('failed')) break
+  }
+  if (!opened) {
+    note(`scripts ${frame.contentWindow.performance.getEntriesByType('resource').filter(({name}) => /\.js$/.test(name)).map(({name, responseEnd, transferSize}) => `${name.split('/').pop()} ${Math.round(responseEnd)} ${transferSize}`).join(', ')}`)
+    const gl = document.createElement('canvas').getContext('webgl2')
+    note(`WebGL ${!!gl}`)
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    note(`adapter here ${await Promise.race([navigator.gpu?.requestAdapter().then(got => !!got),pause(5000).then(() => 'no answer')])}`)
+  }
+  frame.remove()
+  done.push({name:'the site',took:Math.round(opened),site:notes,lines:[]})
+  open = null
+}
 async function start() {
   button.hidden = true
+  now.textContent = 'The site'
+  await send()
+  await site()
+  await send()
+  await pause(location.hostname === '127.0.0.1' ? 300 : 5000)
   const all = await (await fetch('./shaders.json')).json()
   const spread = many => odd => Promise.all(share(all,many).map((part, at) => aside(at,part,odd)))
   const here = less => odd => build(all,odd,less).then(one => [one])
@@ -43,14 +95,14 @@ async function start() {
   ]
   for (const [name, work, same] of tests) {
     open = name
-    now.textContent = `${done.length+1} of ${tests.length}: ${name}`
+    now.textContent = `${done.length} of ${tests.length}: ${name}`
     await send()
     const odd = last = same ? last : number(), t = performance.now()
     let lines
     try { lines = await work(odd) } catch (error) { lines = [{wrong:[String(error)],each:[]}] }
     done.push({name,took:Math.round(performance.now()-t),lines})
     open = null
-    rest.textContent = done.map(one => `${one.name}: ${(one.took/1000).toFixed(1)} s`).join('\n')
+    rest.textContent = done.map(one => `${one.name}: ${one.took ? (one.took/1000).toFixed(1)+' s' : 'never'}`).join('\n')
     await send()
     await pause(location.hostname === '127.0.0.1' ? 300 : 4000)
   }
