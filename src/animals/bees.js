@@ -29,8 +29,18 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
   for (let i = 0; i < (coarse ? 3 : 4); i++) {
     const root = new THREE.Group(), body = zoo.part(parts.body)
     root.add(body,zoo.part(parts.legs))
-    const wings = [1,-1].map(s => { const wing = zoo.part(parts.frame[s > 0 ? 0 : 1]); wing.position.set(.014*s,.044,-.066); root.add(wing); return wing })
-    const loads = [1,-1].map(s => { const load = zoo.part(parts.load,'#5a4020'); load.position.set(.056*s,-.05,.006); root.add(load); return load })
+    const wings = [1,-1].map(s => {
+      const wing = zoo.part(parts.frame[s > 0 ? 0 : 1])
+      wing.position.set(.014*s,.044,-.066)
+      root.add(wing)
+      return wing
+    })
+    const loads = [1,-1].map(s => {
+      const load = zoo.part(parts.load,'#5a4020')
+      load.position.set(.056*s,-.05,.006)
+      root.add(load)
+      return load
+    })
     root.scale.setScalar(between(1.08,1.24))
     root.visible = false
     zoo.add(root)
@@ -50,7 +60,11 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
   }
 
   const openTo = goal => goal.good ? goal.good() : goal.open > .72 && goal.health >= 1
-  const facing = (goal, into) => goal.turn ? into.set(0,1,0).applyQuaternion(goal.turn) : goal.lie ? into.copy(goal.lie) : into.set(0,1,0)
+  const facing = (goal, into) => {
+    if (goal.turn) return into.set(0,1,0).applyQuaternion(goal.turn)
+    if (goal.lie) return into.copy(goal.lie)
+    return into.set(0,1,0)
+  }
   function release(bee) {
     if (bee.goal?.bee === bee) bee.goal.bee = null
     bee.goal = null; bee.weight = 0; bee.asleep = bee.dozy = false
@@ -168,7 +182,8 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
       if (shut) {
         // Goes round and round a bud, bumps it, and thinks better of it.
         bee.doing = 'puzzle'
-        goal.addScaledVector(axis,.1+.07*Math.sin(time*2.7+bee.seed)); goal.x += .13*Math.cos(time*3.1); goal.z += .13*Math.sin(time*3.1)
+        goal.addScaledVector(axis,.1+.07*Math.sin(time*2.7+bee.seed))
+        goal.x += .13*Math.cos(time*3.1); goal.z += .13*Math.sin(time*3.1)
         if (far < .6) {
           bee.effort += dt
           bee.yaw += wrap(Math.atan2(bee.at.x-place.at.x,bee.at.z-place.at.z)-bee.yaw)*(1-Math.exp(-8*dt))
@@ -181,7 +196,9 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
       if (far < .07) {
         // Down the column for the nectar, then back out through the pollen.
         // A spire is worked from the bottom up.
-        const plan = bee.dozy ? [[.72,1]] : place.climb ? [[.35,between(1,3)],[.7,between(1,3)],[1,between(1,2)]] : place.meadow ? [[1,between(4,10)]]
+        const plan = bee.dozy ? [[.72,1]]
+          : place.climb ? [[.35,between(1,3)],[.7,between(1,3)],[1,between(1,2)]]
+          : place.meadow ? [[1,between(4,10)]]
           : [[.1,between(3,7)],[.5,between(1,2)],[.85,between(1,3)]]
         Object.assign(bee,{state:'feed',doing:'feed',plan,timer:0,weight:place.climb ? .5 : 1,h:place.climb ? 0 : .78})
         // The last bit is a touchdown and not a jump.
@@ -210,14 +227,23 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
         else {
           bee.plan.shift()
           bee.timer = bee.plan[0]?.[1] ?? 0
-          if (!bee.plan.length) { facing(place,bee.speed).multiplyScalar(.6).setY(.6); bee.tired += .04; next(bee); return }
+          if (!bee.plan.length) {
+            facing(place,bee.speed).multiplyScalar(.6).setY(.6)
+            bee.tired += .04
+            next(bee)
+            return
+          }
         }
       }
       // Every trip through the anthers leaves it yellower.
       if (bee.h > .4 && !bee.asleep) bee.load = Math.min(1,bee.load+dt*.035*bee.haste)
       place.seat(bee.h,bee.at).add(bee.slip.multiplyScalar(Math.exp(-12*dt)))
       if (place.climb) along(step.set(.12*Math.cos(bee.seed),1,.12*Math.sin(bee.seed)).normalize(),up.set(.35,0,.94))
-      else if (place.meadow) along(step.set(Math.cos(bee.seed+time*.5),0,Math.sin(bee.seed+time*.5)).addScaledVector(place.lie,-step.dot(place.lie)).normalize(),place.lie)
+      else if (place.meadow) {
+        step.set(Math.cos(bee.seed+time*.5),0,Math.sin(bee.seed+time*.5))
+        step.addScaledVector(place.lie,-step.dot(place.lie)).normalize()
+        along(step,place.lie)
+      }
       // Head first down the throat, and round again to come out.
       else along(facing(place,step).multiplyScalar(bee.dozy ? -1 : bee.nose),up.set(0,0,1).applyQuaternion(place.turn))
       aim(bee,dt,walking ? 5 : 8)
@@ -232,7 +258,7 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
   // Arriving at night, one is already in bed.
   const bed = (hour > dusk+.4 || hour < dawn+.4) && sites.filter(site => site.wilt > .5).sort((a,b) => b.at.z-a.at.z)[0]
   if (bed) {
-    const [bee] = bees
+    const bee = bees[0]
     head(bee,bed)
     Object.assign(bee,{dozy:true,asleep:true,state:'feed',doing:'sleep',plan:[[.72,1]],h:.72,weight:.8})
     bee.root.visible = true
@@ -249,7 +275,8 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
         bee.fooled = Math.max(0,bee.fooled-dt)
         bee.tired = clamp(bee.tired+dt*(bee.state === 'nest' || bee.asleep ? -.01 : .0025),0,1)
         // Late in the day a tired one looks for a flower to sleep in.
-        if (!bee.dozy && bee.state === 'fly' && hour > dusk-1 && hour < dusk && bee.goal.fresh && openTo(bee.goal) && bee.tired > .25 && !bees.some(other => other.dozy)) bee.dozy = true
+        if (!bee.dozy && bee.state === 'fly' && hour > dusk-1 && hour < dusk &&
+          bee.goal.fresh && openTo(bee.goal) && bee.tired > .25 && !bees.some(other => other.dozy)) bee.dozy = true
         states[bee.state](bee,dt,time)
         if (!bee.root.visible) continue
         bee.root.quaternion.copy(bee.way)
@@ -258,7 +285,10 @@ export function bumblebees(world, {at, radius, sites, dawn, dusk}) {
         bee.body.scale.z = bee.asleep ? 1+.03*Math.sin(time*1.1) : bee.state === 'feed' ? 1+.05*Math.sin(time*9) : 1
         if (Math.abs(bee.dusted-bee.load) < .04) continue
         bee.dusted = bee.load
-        for (const basket of bee.loads) { basket.scale.setScalar(.25+.95*bee.load); basket.tint(dusty.copy(brown).lerp(pollen,smooth(bee.load,0,.4))) }
+        for (const basket of bee.loads) {
+          basket.scale.setScalar(.25+.95*bee.load)
+          basket.tint(dusty.copy(brown).lerp(pollen,smooth(bee.load,0,.4)))
+        }
       }
     }
   }

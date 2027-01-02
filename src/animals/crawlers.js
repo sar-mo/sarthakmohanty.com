@@ -67,9 +67,16 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
     leaf:sheer(patterned(new THREE.CircleGeometry(.17,6).scale(.62,1.25,1).rotateX(-Math.PI/2),x => x > 0 ? '#c9a24e' : '#b98a3c'))
   }
   // Cupped, so it stands off the ground.
-  for (const shape of Object.values(bits)) { const at = shape.attributes.position; for (let i = 0; i < at.count; i++) at.setY(i,.018+Math.hypot(at.getX(i),at.getZ(i))**2*1.9); shape.computeVertexNormals() }
+  for (const shape of Object.values(bits)) {
+    const at = shape.attributes.position
+    for (let i = 0; i < at.count; i++) at.setY(i,.018+Math.hypot(at.getX(i),at.getZ(i))**2*1.9)
+    shape.computeVertexNormals()
+  }
   const prize = {root:new THREE.Group(), looks:{}, phase:'none', left:0, wait:4, x:0, z:0, fall:0, turn:0, s:1}
-  for (const [name,shape] of Object.entries(bits)) prize.root.add(prize.looks[name] = zoo.part(shape))
+  for (const [name,shape] of Object.entries(bits)) {
+    prize.looks[name] = zoo.part(shape)
+    prize.root.add(prize.looks[name])
+  }
   prize.root.visible = false
   zoo.add(prize.root)
   let known = 0, bother = 0, near = true, thinking = 0
@@ -77,7 +84,11 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
 
   // Whether there is anything to see of one, and what it does when it is spoken to.
   const about = ant => near && !ant.home && flat(ant,nest.x,nest.z) > .12
-  const wonder = ant => ant.home || ant.lost > 0 ? 0 : ant.look = 1.7
+  const wonder = ant => {
+    if (ant.home || ant.lost > 0) return 0
+    ant.look = 1.7
+    return ant.look
+  }
 
   function drop() {
     const kind = Math.random() < .6 ? 'petal' : 'leaf'
@@ -154,7 +165,11 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       }
       // Somebody large is there. It stops, turns, and holds its feelers up to it.
       ant.feel += ((ant.look > 0 ? 1 : ant.greet > 0 ? .4 : 0)-ant.feel)*(1-Math.exp(-9*dt))
-      if ((ant.look -= dt) > 0) { ant.turn += wrap(Math.atan2(ant.x-robot.at.x,ant.z-robot.at.z)-ant.turn)*(1-Math.exp(-4*dt)); ant.beat += dt*7; continue }
+      if ((ant.look -= dt) > 0) {
+        ant.turn += wrap(Math.atan2(ant.x-robot.at.x,ant.z-robot.at.z)-ant.turn)*(1-Math.exp(-4*dt))
+        ant.beat += dt*7
+        continue
+      }
       if (ant.greet > 0) { ant.greet -= dt; ant.beat += dt*4; continue }
       let tx, tz, quick = ant.pace*(1+.12*Math.sin(ant.beat*.13+ant.i))
       const mate = team && known > 0 && ant.i < 6 && !hidden
@@ -170,9 +185,19 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
         const a = ant.i/6*2*Math.PI+prize.turn, r = .125
         tx = prize.x+Math.sin(a)*r; tz = prize.z+Math.cos(a)*r
         const d = flat(ant,tx,tz)
-        if (d < .04) { hands++; ant.beat += dt*13; ant.turn += wrap(Math.atan2(ant.x-prize.x,ant.z-prize.z)-ant.turn)*Math.min(1,9*dt); ant.x = tx; ant.z = tz; continue }
-        if (d > .4 && prize.phase === 'lifting') { ant.way = 1; ant.s = Math.min(1,ant.s+quick*dt/long); const p = onLine(ant.s+.04,ant.lane); tx = p.x; tz = p.z }
-        else quick *= 1.6
+        if (d < .04) {
+          hands++
+          ant.beat += dt*13
+          ant.turn += wrap(Math.atan2(ant.x-prize.x,ant.z-prize.z)-ant.turn)*Math.min(1,9*dt)
+          ant.x = tx; ant.z = tz
+          continue
+        }
+        if (d > .4 && prize.phase === 'lifting') {
+          ant.way = 1
+          ant.s = Math.min(1,ant.s+quick*dt/long)
+          const p = onLine(ant.s+.04,ant.lane)
+          tx = p.x; tz = p.z
+        } else quick *= 1.6
       } else if (known <= 0 && ant.scout && !hidden && ant.way > 0) {
         // Nobody knows anything yet: it casts about, this way and that.
         ant.out += dt
@@ -180,8 +205,13 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
         const pull = smoothstep(flat(ant,larder.x,larder.z),.35,2.6)
         ant.roam += wrap(Math.atan2(larder.x-ant.x,larder.z-ant.z)-ant.roam)*pull*1.1*dt
         tx = ant.x+Math.sin(ant.roam); tz = ant.z+Math.cos(ant.roam)
-        if (prize.phase === 'lying' && flat(ant,prize.x,prize.z) < .22) { ant.way = -1; ant.s = nearest(ant); ant.news = true; ant.load = 1; ant.shy = 9 }
-        else if (ant.out > 26) { ant.way = -1; ant.s = nearest(ant) }
+        if (prize.phase === 'lying' && flat(ant,prize.x,prize.z) < .22) {
+          ant.way = -1
+          ant.s = nearest(ant)
+          ant.news = true
+          ant.load = 1
+          ant.shy = 9
+        } else if (ant.out > 26) { ant.way = -1; ant.s = nearest(ant) }
       } else {
         if (hidden || known <= 0 && ant.way > 0) ant.way = -1
         // A scout with news runs.
@@ -211,7 +241,11 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       }
       if (ant.way < 0 && flat(ant,nest.x,nest.z) < .05) {
         ant.home = true
-        if (ant.news) { ant.news = false; known = prize.phase === 'lying' ? 60 : 0; if (known) crew.forEach((other,i) => { if (other.home) other.wait = i*.3+between(0,.25) }) }
+        if (ant.news) {
+          ant.news = false
+          known = prize.phase === 'lying' ? 60 : 0
+          if (known) crew.forEach((other,i) => { if (other.home) other.wait = i*.3+between(0,.25) })
+        }
         ant.wait = known > 0 ? between(.1,2) : between(1,5)
       }
     }
@@ -239,7 +273,13 @@ function ants({scene, zoo, flora, life, robot, coarse, trail}) {
       prize.root.rotation.set(up*3*Math.sin(prize.s*130),prize.turn,up*3*Math.cos(prize.s*110))
       // Smaller by every bite; the last of it goes down the hole.
       prize.root.scale.setScalar(Math.max(.01,prize.phase === 'hauled' ? Math.min(1,prize.left/.34)*.74 : .55+.45*prize.left))
-      if (prize.left <= 0) { prize.phase = 'none'; prize.root.visible = false; known = 0; prize.wait = between(6,14); for (const ant of crew) if (!ant.home) { ant.way = -1; ant.s = nearest(ant) } }
+      if (prize.left <= 0) {
+        prize.phase = 'none'
+        prize.root.visible = false
+        known = 0
+        prize.wait = between(6,14)
+        for (const ant of crew) if (!ant.home) { ant.way = -1; ant.s = nearest(ant) }
+      }
       if (hidden && prize.phase === 'hauled' && gone > many-3) prize.phase = 'lying'
     }
   }
@@ -331,13 +371,28 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
   const all = Array.from({length:coarse ? 3 : 4},(_,n) => {
     const root = new THREE.Group()
     root.add(zoo.part(shapes.body))
-    const cases = [0,1].map(i => { const hinge = zoo.part(shapes.shells[i]); hinge.position.set(i ? -hx : hx,hy,hz); root.add(hinge); return hinge })
-    const wings = [0,1].map(i => { const hinge = zoo.part(shapes.frame[i]); hinge.position.set(i ? -.012 : .012,.041,-.02); root.add(hinge); return hinge })
+    const cases = [0,1].map(i => {
+      const hinge = zoo.part(shapes.shells[i])
+      hinge.position.set(i ? -hx : hx,hy,hz)
+      root.add(hinge)
+      return hinge
+    })
+    const wings = [0,1].map(i => {
+      const hinge = zoo.part(shapes.frame[i])
+      hinge.position.set(i ? -.012 : .012,.041,-.02)
+      root.add(hinge)
+      return hinge
+    })
     root.scale.setScalar(big)
     zoo.add(root)
     wings.forEach((hinge,i) => gauze.hang(root,hinge,shapes.clear[i],'#e6dcd0'))
     const flower = pick({x:n*5-4,z:4},0,9) ?? tall[n]
-    const bug = {root,cases,wings,flower,state:n%2 ? 'climb' : 'top',up:n%2 ? .5 : 1,round:between(0,6),open:0,spread:0,timer:between(6,14),hop:0,rise:0,velocity:new THREE.Vector3(),slip:new THREE.Vector3(),next:null,at:root.position,seed:between(0,9)}
+    const bug = {
+      root,cases,wings,at:root.position,
+      flower,next:null,state:n%2 ? 'climb' : 'top',up:n%2 ? .5 : 1,round:between(0,6),
+      open:0,spread:0,timer:between(6,14),hop:0,rise:0,
+      velocity:new THREE.Vector3(),slip:new THREE.Vector3(),seed:between(0,9)
+    }
     life.claim(flower,bug)
     life.add({kind:'ladybird',at:root.position,size:.16,get doing() { return bug.state },
       get shown() { return root.visible },
@@ -370,7 +425,18 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
         root.visible = seen
         // Left behind, it turns up again near by, out of sight.
         if (!seen) {
-          if (flat(at,robot.at.x,robot.at.z) > 13 && Math.random() < dt*.2) { const f = pick(robot.at,9.5,12.5); if (f && !picture.sees(f)) { life.leave(bug.state === 'fly' ? bug.next : flower,bug); life.claim(f,bug); bug.flower = f; bug.state = 'climb'; bug.up = .3; bug.rise = 0; f.top(at) } }
+          if (flat(at,robot.at.x,robot.at.z) > 13 && Math.random() < dt*.2) {
+            const f = pick(robot.at,9.5,12.5)
+            if (f && !picture.sees(f)) {
+              life.leave(bug.state === 'fly' ? bug.next : flower,bug)
+              life.claim(f,bug)
+              bug.flower = f
+              bug.state = 'climb'
+              bug.up = .3
+              bug.rise = 0
+              f.top(at)
+            }
+          }
           continue
         }
         bug.timer -= dt
@@ -380,11 +446,20 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
           bug.next.seat(push,up).sub(at)
           push.y += Math.min(.7,Math.hypot(push.x,push.z)*.35)
           const d = push.length()
-          if (d < .1) { bug.slip.copy(push).negate(); bug.flower = bug.next; bug.state = 'top'; bug.up = 1; bug.round = Math.atan2(-bug.velocity.x,-bug.velocity.z); bug.timer = between(8,18); bug.flower.nudge(bug.velocity.x*1.2,bug.velocity.z*1.2) }
-          else {
+          if (d < .1) {
+            bug.slip.copy(push).negate()
+            bug.flower = bug.next
+            bug.state = 'top'
+            bug.up = 1
+            bug.round = Math.atan2(-bug.velocity.x,-bug.velocity.z)
+            bug.timer = between(8,18)
+            bug.flower.nudge(bug.velocity.x*1.2,bug.velocity.z*1.2)
+          } else {
             // Heavy for its wings: it wallows.
             push.multiplyScalar(Math.min(1.5,.5+d*1.4)/d)
-            push.x += .45*Math.sin(time*3.1+bug.seed); push.y += .3*Math.sin(time*4.7+bug.seed); push.z += .45*Math.cos(time*2.7+bug.seed)
+            push.x += .45*Math.sin(time*3.1+bug.seed)
+            push.y += .3*Math.sin(time*4.7+bug.seed)
+            push.z += .45*Math.cos(time*2.7+bug.seed)
             push.addScaledVector(wind.direction,wind.at(at)*3)
             bug.velocity.lerp(push,1-Math.exp(-4*dt))
             at.addScaledVector(bug.velocity,dt)
@@ -445,7 +520,12 @@ function ladybirds({zoo, gauze, life, robot, flowers, wind, obstacles, coarse}) 
         bug.spread += (spread-bug.spread)*(1-Math.exp(-11*dt))
         bug.cases.forEach((hinge,i) => { const s = i ? 1 : -1; hinge.rotation.set(.75*bug.open,s*-.95*bug.open,s*.35*bug.open) })
         const beat = bug.state === 'fly' || bug.rise > .004 ? Math.sin(time*82+bug.seed)*.85 : 0
-        bug.wings.forEach((hinge,i) => { const s = i ? -1 : 1; hinge.rotation.set(0,s*(-1.25+1.25*bug.spread),s*(.15*bug.spread+beat)); hinge.visible = bug.open > .25; hinge.scale.setScalar(.35+.65*bug.spread) })
+        bug.wings.forEach((hinge,i) => {
+          const s = i ? -1 : 1
+          hinge.rotation.set(0,s*(-1.25+1.25*bug.spread),s*(.15*bug.spread+beat))
+          hinge.visible = bug.open > .25
+          hinge.scale.setScalar(.35+.65*bug.spread)
+        })
       }
     }
   }
@@ -466,14 +546,20 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
   const {gap,girth,...shapes} = pillbugShapes(plates,long)
   const axis = new THREE.Vector3(), turn = new THREE.Quaternion(), upright = new THREE.Quaternion()
   const all = Array.from({length:3},(_,n) => {
-    const root = new THREE.Group(), ball = new THREE.Group(), legs = shapes.legs.map(shape => zoo.part(shape)), horns = zoo.part(shapes.feelers)
+    const root = new THREE.Group(), ball = new THREE.Group()
+    const legs = shapes.legs.map(shape => zoo.part(shape)), horns = zoo.part(shapes.feelers)
     const segments = shapes.segments.map(shape => { const part = zoo.part(shape); ball.add(part); return part })
     const ends = [zoo.part(shapes.head),zoo.part(shapes.tail)]
     ball.add(...ends)
     root.add(ball,...legs,horns)
     root.scale.setScalar(big)
     zoo.add(root)
-    const a = n*2.1, bug = {root,ball,legs,horns,segments,ends,at:root.position,turn:between(-3,3),curl:0,shut:0,vx:0,vz:0,beat:between(0,9),home:(n-1)*.95+between(-.2,.2),goal:{x:stone.x,z:stone.z},timer:0,pace:between(.1,.14)}
+    const bug = {
+      root,ball,legs,horns,segments,ends,at:root.position,
+      turn:between(-3,3),curl:0,shut:0,vx:0,vz:0,beat:between(0,9),
+      home:(n-1)*.95+between(-.2,.2),goal:{x:stone.x,z:stone.z},timer:0,pace:between(.1,.14)
+    }
+    const a = n*2.1
     bug.at.set(stone.x+Math.sin(a)*.55,0,stone.z+Math.cos(a)*.55)
     life.add({kind:'pillbug',at:bug.at,size:.22,
       get shown() { return root.visible },
@@ -535,7 +621,10 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
             // Round the stone, not through it, and round each other.
             const crowd = smoothstep(stone.r+.22-r,0,.16)*1.3, hand = Math.sign(rx*dz-rz*dx) || 1
             dx = dx/d+(rx/r-rz/r*hand)*crowd; dz = dz/d+(rz/r+rx/r*hand)*crowd
-            for (const other of all) if (other !== bug) { const q = flat(at,other.at.x,other.at.z); if (q < .34) { dx += (at.x-other.at.x)/q*1.6; dz += (at.z-other.at.z)/q*1.6 } }
+            for (const other of all) if (other !== bug) {
+              const q = flat(at,other.at.x,other.at.z)
+              if (q < .34) { dx += (at.x-other.at.x)/q*1.6; dz += (at.z-other.at.z)/q*1.6 }
+            }
             bug.turn += clamp(wrap(Math.atan2(-dx,-dz)-bug.turn),-2.6*dt,2.6*dt)
             speed = bug.pace*(Math.sin(time*.8+bug.home*9) > -.7 ? 1 : .1)
             at.x -= Math.sin(bug.turn)*speed*dt; at.z -= Math.cos(bug.turn)*speed*dt
@@ -551,8 +640,16 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
         // Shut, the plates draw together inside and fan out to meet outside.
         const drawn = 1-.6*c, bend = Math.max(.001,c*2*Math.PI*1.03/(long*drawn)), radius = 1/bend
         bug.ball.position.y = lerp(.012,.055,c)
-        const place = (part, s) => { const a = s*drawn*bend; part.position.set(0,-(1-Math.cos(a))*radius+radius*smoothstep(c,.3,1),Math.sin(a)*radius); part.rotation.x = a }
-        bug.segments.forEach((part,i) => { place(part,(i-(plates-1)/2)*gap); const full = lerp(1,.054/girth[i],c); part.scale.set(full,full,1+c) })
+        const place = (part, s) => {
+          const a = s*drawn*bend
+          part.position.set(0,-(1-Math.cos(a))*radius+radius*smoothstep(c,.3,1),Math.sin(a)*radius)
+          part.rotation.x = a
+        }
+        bug.segments.forEach((part,i) => {
+          place(part,(i-(plates-1)/2)*gap)
+          const full = lerp(1,.054/girth[i],c)
+          part.scale.set(full,full,1+c)
+        })
         bug.ends.forEach((part,i) => {
           // Head and tail tuck in, close the sides and fill the middle.
           const s = i ? 1 : -1
@@ -562,7 +659,11 @@ function pillbugs({zoo, flora, life, robot, sky, trail}) {
           part.scale.set(1+.5*c,1+.7*c,1+1.2*c)
         })
         bug.beat += speed*dt*170
-        bug.legs.forEach((part,i) => { part.visible = c < .5; part.rotation.y = .1*Math.sin(bug.beat+i*Math.PI); part.position.y = .004*Math.max(0,Math.cos(bug.beat+i*Math.PI)) })
+        bug.legs.forEach((part,i) => {
+          part.visible = c < .5
+          part.rotation.y = .1*Math.sin(bug.beat+i*Math.PI)
+          part.position.y = .004*Math.max(0,Math.cos(bug.beat+i*Math.PI))
+        })
         bug.horns.visible = c < .5
         bug.horns.rotation.y = .16*Math.sin(time*5+bug.home*9)
       }

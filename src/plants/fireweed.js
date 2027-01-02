@@ -21,7 +21,14 @@ const low = .44
 function stem() {
   const position = [], along = [], kind = [], color = [], index = []
   const tone = new THREE.Color()
-  const vertex = (x, y, z, h, part, tint) => { position.push(x,y,z); along.push(h); kind.push(part); tone.set(tint); color.push(tone.r,tone.g,tone.b); return along.length-1 }
+  const vertex = (x, y, z, h, part, tint) => {
+    position.push(x,y,z)
+    along.push(h)
+    kind.push(part)
+    tone.set(tint)
+    color.push(tone.r,tone.g,tone.b)
+    return along.length-1
+  }
   let last = null
   for (const [h,r] of [[0,.026],[.3,.022],[.6,.017],[.85,.011],[1,.004]]) {
     const ring = [0,1,2].map(i => vertex(Math.cos(i/3*tau)*r,0,Math.sin(i/3*tau)*r,h,0,h < .4 ? '#7d5a3e' : '#8d4a4c'))
@@ -32,7 +39,10 @@ function stem() {
   for (let i = 0; i < 28; i++) {
     const h = .06+.46*i/27, a = i*2.4, c = Math.cos(a), s = Math.sin(a), long = .33*(1-.5*i/27), wide = .017
     const tint = i%3 ? '#5e8a48' : '#6f9a50'
-    const [p,q,r,t] = [vertex(0,0,0,h,1,tint),vertex(c*long*.45-s*wide,long*.3,s*long*.45+c*wide,h,1,tint),vertex(c*long*.45+s*wide,long*.3,s*long*.45-c*wide,h,1,'#86a86a'),vertex(c*long,long*.16,s*long,h,1,tint)]
+    const p = vertex(0,0,0,h,1,tint)
+    const q = vertex(c*long*.45-s*wide,long*.3,s*long*.45+c*wide,h,1,tint)
+    const r = vertex(c*long*.45+s*wide,long*.3,s*long*.45-c*wide,h,1,'#86a86a')
+    const t = vertex(c*long,long*.16,s*long,h,1,tint)
     index.push(p,q,t,p,t,r)
   }
   // Flowers: four notched petals facing out, on the long thin pod to be.
@@ -40,13 +50,19 @@ function stem() {
     const f = i/25, h = low+.03+(.97-low)*f, a = i*2.4+.7, c = Math.cos(a), s = Math.sin(a), size = .13*(1-.6*f), out = .14*(1-.66*f)
     const heart = vertex(c*out,.02,s*out,h,2,'#b8407f')
     for (let k = 0; k < 4; k++) {
-      const b = k/4*tau+.785, point = (turn, r) => { const u = Math.cos(b+turn)*size*r, v = Math.sin(b+turn)*size*r; return vertex(c*(out+.012)-s*u,.02+v,s*(out+.012)+c*u,h,2,k%2 ? '#ec96c6' : '#e07db5') }
+      const b = k/4*tau+.785
+      const point = (turn, r) => {
+        const u = Math.cos(b+turn)*size*r, v = Math.sin(b+turn)*size*r
+        return vertex(c*(out+.012)-s*u,.02+v,s*(out+.012)+c*u,h,2,k%2 ? '#ec96c6' : '#e07db5')
+      }
       index.push(heart,point(-.55,1),point(.55,1))
     }
     index.push(vertex(-s*.007,0,c*.007,h,3,'#94506a'),vertex(s*.007,0,-c*.007,h,3,'#94506a'),vertex(c*out*1.35,.075,s*out*1.35,h,3,'#a05a68'))
   }
   const geometry = new THREE.InstancedBufferGeometry()
-  for (const [name,list,wide] of [['position',position,3],['along',along,1],['kind',kind,1],['color',color,3]]) geometry.setAttribute(name,new THREE.Float32BufferAttribute(list,wide))
+  for (const [name,list,wide] of [['position',position,3],['along',along,1],['kind',kind,1],['color',color,3]]) {
+    geometry.setAttribute(name,new THREE.Float32BufferAttribute(list,wide))
+  }
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(position.map((_,i) => i%3 === 1 ? 1 : 0),3))
   geometry.setIndex(index)
   return geometry
@@ -122,7 +138,10 @@ export function fireweed(world) {
 
   /* ---- Silk ---- */
   const blades = new THREE.BufferGeometry()
-  blades.setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:7}, (_,i) => { const a = i/7*tau, c = Math.cos(a), s = Math.sin(a); return [0,0,0,c*.06-s*.007,.05,s*.06+c*.007,c*.06+s*.007,.05,s*.06-c*.007] }).flat(),3))
+  blades.setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:7}, (_,i) => {
+    const a = i/7*tau, c = Math.cos(a), s = Math.sin(a)
+    return [0,0,0,c*.06-s*.007,.05,s*.06+c*.007,c*.06+s*.007,.05,s*.06-c*.007]
+  }).flat(),3))
   const drifting = Array.from({length:5}, () => {
     const group = new THREE.Group(); group.add(zoo.part(blades,'#f6f0e4')); group.visible = false; zoo.add(group)
     return {group,at:group.position,speed:new THREE.Vector3(),age:0,fertile:false,seed:between(0,9)}
@@ -153,14 +172,26 @@ export function fireweed(world) {
 
   for (const [x,z,tall,age,child] of recall('fireweed',[])) sow({x,z,tall,age,child:Boolean(child)})
   let saving = 0, visit = 20, trouble = false
-  const save = () => keep('fireweed',plants.filter(plant => plant.health && plant.age < life.dry).map(plant => [+plant.x.toFixed(2),+plant.z.toFixed(2),+plant.tall.toFixed(2),Math.round(plant.age),plant.child ? 1 : 0]))
+  const save = () => keep('fireweed',plants
+    .filter(plant => plant.health && plant.age < life.dry)
+    .map(({x,z,tall,age,child}) => [+x.toFixed(2),+z.toFixed(2),+tall.toFixed(2),Math.round(age),child ? 1 : 0]))
   return {
     spires,
     update(dt, time) {
       calm -= dt
       // It takes a moment until all of it has burnt.
-      if (burn.scar !== scar && burn.uniforms.clock.value-burn.scar.at > 1.3) follow((scar = burn.scar).beam)
-      for (let i = coming.length-1; i >= 0; i--) if ((coming[i].wait -= dt) < 0) { sow(coming[i]); coming.splice(i,1); trouble = true }
+      if (burn.scar !== scar && burn.uniforms.clock.value-burn.scar.at > 1.3) {
+        scar = burn.scar
+        follow(scar.beam)
+      }
+      for (let i = coming.length-1; i >= 0; i--) {
+        coming[i].wait -= dt
+        if (coming[i].wait < 0) {
+          sow(coming[i])
+          coming.splice(i,1)
+          trouble = true
+        }
+      }
       for (const bit of drifting) if (bit.group.visible) drift(bit,dt,time)
       spires.length = 0
       for (let i = plants.length-1; i >= 0; i--) {
@@ -171,7 +202,12 @@ export function fireweed(world) {
       }
       geometry.instanceCount = plants.length
       mesh.visible = plants.length > 0
-      if ((saving += dt) > 25 || trouble) { if (plants.length || trouble) save(); saving = 0; trouble = false }
+      saving += dt
+      if (saving > 25 || trouble) {
+        if (plants.length || trouble) save()
+        saving = 0
+        trouble = false
+      }
       if (!plants.length) return
       for (let i = 0; i < plants.length; i++) {
         const plant = plants[i], {age,lean,speed,x,z} = plant
@@ -181,7 +217,8 @@ export function fireweed(world) {
         if (seed > .5 && age < life.dry && (plant.silk -= dt) < 0) { plant.silk = between(7,20); loosen(plant) }
         // A spring in the wind, pushed over by feet, and by a bee that lands.
         const gust = wind.at(plant)
-        let gx = plant.rest.x+.05+.05*Math.sin(time*1.1+x+plant.spin)*Math.sin(time*.43+z)+gust*.4+(plant.bee?.weight ?? 0)*.08, gz = plant.rest.y+.02*Math.sin(time*.9+z*2+plant.spin)-gust*.15
+        let gx = plant.rest.x+.05+.05*Math.sin(time*1.1+x+plant.spin)*Math.sin(time*.43+z)+gust*.4+(plant.bee?.weight ?? 0)*.08
+        let gz = plant.rest.y+.02*Math.sin(time*.9+z*2+plant.spin)-gust*.15
         for (const foot of robot.feet) {
           const dx = x-foot.x, dz = z-foot.z, d = Math.hypot(dx,dz)
           if (d < .5) { gx += dx/(d+.01)*(1-d/.5)*1.1; gz += dz/(d+.01)*(1-d/.5)*1.1 }

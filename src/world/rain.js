@@ -12,7 +12,10 @@ const box = {x:38, z:44}, high = 9, pace = 27, fall = high/pace, spray = .3
  */
 export function rainfall(scene, sky, clock, gusts, pads, coarse) {
   const amount = coarse ? 2200 : 4600
-  const luck = Float32Array.from({length:amount*4},(_,i) => { const s = Math.sin(i*12.9898+4)*43758.5453; return s-Math.floor(s) })
+  const luck = Float32Array.from({length:amount*4},(_,i) => {
+    const s = Math.sin(i*12.9898+4)*43758.5453
+    return s-Math.floor(s)
+  })
   // The few that come down when it is hardly raining should not all be neighbours.
   for (let i = 0; i < amount; i++) luck[i*4+3] = (i+.5)/amount
   const attribute = new THREE.InstancedBufferAttribute(luck,4)
@@ -21,7 +24,11 @@ export function rainfall(scene, sky, clock, gusts, pads, coarse) {
   const base = height(grove.x,grove.z)
   const over = {uniforms, side:THREE.DoubleSide, ...veiling}
   const n = x => +x.toFixed(3)
-  const made = rainNodes(uniforms,{pads:pads.map(([x,y,z,r]) => [n(grove.x+x),n(base+y+.25),n(grove.z+z),n(r*.95)]),grove:{x:n(grove.x),z:n(grove.z)},box,high,pace,fall:n(fall),spray,tide:n(tide)})
+  const made = rainNodes(uniforms,{
+    pads:pads.map(([x,y,z,r]) => [n(grove.x+x),n(base+y+.25),n(grove.z+z),n(r*.95)]),
+    grove:{x:n(grove.x),z:n(grove.z)},
+    box, high, pace, fall:n(fall), spray, tide:n(tide)
+  })
   const make = (corners, material) => {
     const shape = new THREE.InstancedBufferGeometry()
     shape.setAttribute('position',new THREE.Float32BufferAttribute(corners,3))

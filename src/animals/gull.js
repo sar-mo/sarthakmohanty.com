@@ -25,19 +25,31 @@ function shapes() {
   // strip behind is white; ahead of it grey, or black toward the tip.
   const rib = (x, z0, z1, thick, y = 0) => [[x,y,z0],[x,y+thick,lerp(z0,z1,.28)],[x,y+thick*.45,lerp(z0,z1,.84)],[x,y,z1],[x,y-thick*.25,lerp(z0,z1,.4)]]
   const vane = (ribs, top) => {
-    const paint = (i, j, m, n) => j > 2 ? (top(i,j,true) ?? white) : top(i,j,false) ?? (j === 2 ? white : j ? grey : light)
+    const paint = (i, j) => {
+      if (j > 2) return top(i,j,true) ?? white
+      return top(i,j,false) ?? (j === 2 ? white : j ? grey : light)
+    }
     return [skin(ribs,paint),skin(mirrored(ribs),paint)]
   }
   const arm = vane([rib(0,.07,-.115,.022),rib(.13,.1,-.122,.024,.004),rib(.27,.105,-.1,.018)],() => null)
   const hand = vane([rib(-.012,.088,-.115,.018),rib(.12,.08,-.115,.014),rib(.25,.044,-.106,.011)],() => null)
   const tip = vane([rib(-.012,.07,-.07,.011),rib(.07,.052,-.075,.01),rib(.17,.008,-.088,.008),rib(.205,-.014,-.094,.007),rib(.25,-.05,-.102,.006),rib(.275,-.08,-.1,.003)],
-    (i, j, below) => i === 0 ? (j === 0 ? black : below ? shaded : grey) : i === 2 && !below && j < 2 ? white : i === 4 ? white : black)
+    (i, j, below) => {
+      if (i === 0) return j === 0 ? black : below ? shaded : grey
+      return i === 4 || i === 2 && !below && j < 2 ? white : black
+    })
   // The wing put away: a smooth shell along the side that the rest slides under.
   const cover = vane([
     [[.05,.055,.15],[.07,.06,.15],[.075,.03,.155],[.06,.01,.15]], [[.02,.092,.09],[.085,.075,.09],[.118,.02,.085],[.09,-.035,.08]],
     [[.012,.1,-.03],[.085,.082,-.03],[.122,.018,-.04],[.09,-.045,-.04]], [[.01,.092,-.15],[.07,.078,-.15],[.1,.022,-.16],[.075,-.03,-.15]],
     [[.012,.074,-.235],[.045,.066,-.24],[.066,.03,-.24],[.05,0,-.22]], [[.018,.05,-.285],[.028,.048,-.29],[.034,.036,-.29],[.03,.03,-.28]]
-  ],(i, j) => j > 2 ? grey : i > 3 ? white : j === 0 ? (i%2 ? light : grey) : j === 1 ? grey : i ? '#98a3b2' : light)
+  ],(i, j) => {
+    if (j > 2) return grey
+    if (i > 3) return white
+    if (j === 0) return i%2 ? light : grey
+    if (j === 1) return grey
+    return i ? '#98a3b2' : light
+  })
   const pink = '#e2a396'
   const web = skin([[[0,.012,-.02],[.006,.012,-.02],[-.006,.012,-.02]],[[0,.012,.01],[.022,.003,.012],[-.022,.003,.012]],[[0,.004,.085],[.048,.003,.066],[-.048,.003,.066]]],pink)
   return {torso,tail,skull,upper,lower,eyes:[eye,mirrored(eye)].map(rings => skin(rings,'#2a2622')),
@@ -101,7 +113,9 @@ export function gull(zoo, size = 1) {
     face(x, y, z, yaw, pitch, roll = 0) {
       head.position.set(x,y,z)
       head.rotation.set(pitch,yaw,roll)
-      const lean = torso.rotation.x, bx = 0, by = torso.position.y+.035*Math.cos(lean)-.12*Math.sin(lean), bz = torso.position.z+.12*Math.cos(lean)+.035*Math.sin(lean)
+      const lean = torso.rotation.x, bx = 0
+      const by = torso.position.y+.035*Math.cos(lean)-.12*Math.sin(lean)
+      const bz = torso.position.z+.12*Math.cos(lean)+.035*Math.sin(lean)
       const dx = x-bx, dy = y-.012-by, dz = z-bz, long = Math.hypot(dx,dy,dz)
       neck.position.set(bx,by,bz)
       neck.rotation.set(-Math.asin(dy/(long || 1)),Math.atan2(dx,dz),0)

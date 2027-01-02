@@ -10,8 +10,12 @@ export function stream(scene, sky, clock, stones, sparks) {
   const position = [], course = [], index = [], rows = 9
   let count = 0
   const steep = x => falls.some(({x:at}) => x > at-.12 && x < at+.3)
+  const stride = x => {
+    if (x > 52) return 1.7
+    return steep(x+.06) ? .05 : .34
+  }
   // Past the edge it goes on up its valley, see beyond.js.
-  for (let x = -28; x < 118; x += x > 52 ? 1.7 : steep(x+.06) ? .05 : .34, count++) {
+  for (let x = -28; x < 118; x += stride(x), count++) {
     const half = breadth(x)+.35
     for (let j = 0; j < rows; j++) {
       const side = (j/(rows-1)*2-1)*half, at = off(x,side)
@@ -53,14 +57,19 @@ export function stream(scene, sky, clock, stones, sparks) {
       bore.x += dt*(.55+1.5*Math.exp(-age*.45))
       bore.y = force*Math.min(1,age*4)*Math.exp(-age*.42)*(1-THREE.MathUtils.smoothstep(age,4.5,6))
       const wide = breadth(bore.x)*.8
-      if (bore.y > .05) for (let n = 0; n < 3; n++) { const at = off(bore.x+.1*Math.random(),(n-1+Math.random()*.6-.3)*wide); ripples.push(at.x,at.z,.2,-22*bore.y*dt) }
+      if (bore.y > .05) for (let n = 0; n < 3; n++) {
+        const at = off(bore.x+.1*Math.random(),(n-1+Math.random()*.6-.3)*wide)
+        ripples.push(at.x,at.z,.2,-22*bore.y*dt)
+      }
     })
   }
   return {uniforms, update(dt, focus, sea, ripples) {
     if (focus.x < -4 && dt > 0) swell(dt,sea,ripples)
     if (Math.abs(focus.x-middle.x) > 12 || Math.abs(focus.z-run(middle.x)) > 12) return
     for (due += dt*46; due > 1; due--) {
-      const {x,drop} = big[Math.floor(Math.random()*big.length)], way = x-.05-.18*Math.random(), at = off(way,(Math.random()*2-1)*breadth(x)*.85)
+      const {x,drop} = big[Math.floor(Math.random()*big.length)]
+      const way = x-.05-.18*Math.random()
+      const at = off(way,(Math.random()*2-1)*breadth(x)*.85)
       if (Math.random() > drop*1.3) continue
       const tone = sky.direct.value.clone().multiplyScalar(.3).add(sky.ambient.value)
       sparks.droplet(at.x,level(way)+.05,at.z,(Math.random()-.7)*.7,(.6+1.1*Math.random())*(.6+drop),(Math.random()-.2)*.7,tone,.6,.022+.02*Math.random())

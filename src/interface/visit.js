@@ -23,14 +23,18 @@ export function visit({canvas, camera, player, head, mind, eyes, calm, coarse, a
   // `wanted` is where the visitor wants to be, and `asked` whether his lids have been told.
   let wanted = false, asked = false, near = 0, glancing = 0, over = false, waited = 0, shown = false, seen = 0
 
-  const onPage = point => { point.project(camera); return point.set((1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2,0) }
+  const onPage = point => {
+    point.project(camera)
+    point.set((1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2,0)
+  }
   /* Whether that spot of the page is on him, from his feet up to his head. */
   function on(x, y, touch) {
     if (!head() || away() || eyes.on || wanted) return false
     const metre = innerHeight/2*camera.projectionMatrix.elements[5]
     onPage(low.copy(player).setY(player.y+.35))
     onPage(head().localToWorld(high.set(0,.35,0)))
-    const dx = high.x-low.x, dy = high.y-low.y, t = clamp(((x-low.x)*dx+(y-low.y)*dy)/(dx*dx+dy*dy || 1),0,1)
+    const dx = high.x-low.x, dy = high.y-low.y
+    const t = clamp(((x-low.x)*dx+(y-low.y)*dy)/(dx*dx+dy*dy || 1),0,1)
     return Math.hypot(low.x+dx*t-x,low.y+dy*t-y) < Math.max(touch ? finger : 0,.72*metre)
   }
   /* With the mouse in hand he looks about at once, without a click first. Not everybody lets go of it. */
@@ -75,13 +79,17 @@ export function visit({canvas, camera, player, head, mind, eyes, calm, coarse, a
     get coming() { return !eyes.on && (wanted || near > .35) },
     /* For the camera: where his eye is, how near to it, and how many times larger that makes everything. */
     get near() { return calm.matches ? 0 : near*near*(3-2*near) },
-    get zoom() { return Math.exp(this.near*Math.log(clamp(.3*Math.min(innerWidth,innerHeight)*camera.top/(.25*innerHeight),3,6.5))) },
+    get zoom() {
+      const most = clamp(.3*Math.min(innerWidth,innerHeight)*camera.top/(.25*innerHeight),3,6.5)
+      return Math.exp(this.near*Math.log(most))
+    },
     get eye() { return head()?.localToWorld(eye.set(0,.39,-.86)) },
     update(dt) {
       const inside = eyes.on || eyes.waiting
       if (inside !== shown) {
         // The button turns into the other one while his lids are closed.
-        body.classList.toggle('inside',shown = inside)
+        shown = inside
+        body.classList.toggle('inside',shown)
         name()
         // #debug goes in and out by itself. Whoever has asked to come in again meanwhile still does.
         if (shown && eyes.wanted) wanted = asked = true
@@ -98,7 +106,11 @@ export function visit({canvas, camera, player, head, mind, eyes, calm, coarse, a
       }
       glancing = Math.max(0,glancing-dt)
       const him = mind()
-      if (him) { him.called = this.coming ? 'up' : eyes.on && seen < first && 'out'; him.glances = glancing > 0 }
+      if (him) {
+        const out = eyes.on && seen < first ? 'out' : false
+        him.called = this.coming ? 'up' : out
+        him.glances = glancing > 0
+      }
       if (waited > settling || away() || !ready()) return
       waited += dt
       if (waited <= settling) return

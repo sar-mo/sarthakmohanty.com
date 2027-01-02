@@ -17,12 +17,16 @@ const site = await source()
 mkdirSync(folder,{recursive:true})
 let wrong = 0
 await Promise.all(lives.map(async life => {
-  const file = new URL(`${life.seed}.json`,folder), name = `seed ${life.seed} at ${life.hour}${life.driven ? ', driven' : ''}`
+  const file = new URL(`${life.seed}.json`,folder)
+  const name = `seed ${life.seed} at ${life.hour}${life.driven ? ', driven' : ''}`
   const {seconds, errors} = await replay(site.origin,life)
   if (saving) writeFileSync(file,JSON.stringify(seconds))
   const other = differ(JSON.parse(readFileSync(file,'utf8')),seconds)
   if (other || errors.length) wrong++
-  console.log(name,saving ? 'saved' : other ? `differs at ${other.second} s\n  was ${other.before}\n  now ${other.after}` : 'the same',...errors.slice(0,2))
+  let verdict = 'the same'
+  if (saving) verdict = 'saved'
+  else if (other) verdict = `differs at ${other.second} s\n  was ${other.before}\n  now ${other.after}`
+  console.log(name,verdict,...errors.slice(0,2))
 }))
 await site.close()
 process.exit(wrong ? 1 : 0)

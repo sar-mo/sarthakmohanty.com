@@ -37,7 +37,10 @@ export function garden(world) {
     for (let i = 0; i < position.count; i += 3) {
       const away = normal.getX(i)*.75-normal.getZ(i)*.6+normal.getY(i)*.25
       const thick = much*smooth(.1,.75,away+between(-.2,.2))*(1-.6*smooth(.25,.95,position.getY(i)))
-      for (let k = i; k < i+3; k++) { was.fromBufferAttribute(color,k).lerp(green,thick*.8); color.setXYZ(k,was.r,was.g,was.b) }
+      for (let k = i; k < i+3; k++) {
+        was.fromBufferAttribute(color,k).lerp(green,thick*.8)
+        color.setXYZ(k,was.r,was.g,was.b)
+      }
     }
     return geometry
   }
@@ -78,7 +81,10 @@ export function garden(world) {
     const made = shape().paint('#aaa69c',{sway:-1,vary:.1}), wide = 1.16
     for (const y of [.2,.72]) made.beam([[0,y,0],[wide,y-.035,0]],[.036],{rough:.2,flat:1.5})
     made.beam([[.05,.2,.03],[wide-.05,.68,.03]],[.03],{rough:.2})
-    for (let k = 0; k < 5; k++) { const x = .06+(wide-.12)*k/4; made.beam([[x,.08,-.05],[x+between(-.02,.02),.92+.06*sin(k*2),-.05]],[.042,.036],{rough:.2,flat:.5}) }
+    for (let k = 0; k < 5; k++) {
+      const x = .06+(wide-.12)*k/4
+      made.beam([[x,.08,-.05],[x+between(-.02,.02),.92+.06*sin(k*2),-.05]],[.042,.036],{rough:.2,flat:.5})
+    }
     return mossy(made.done(),.6)
   }
   const hinge = posts[8], leafing = new THREE.Group()
@@ -94,7 +100,9 @@ export function garden(world) {
   const until = row => row === 3 ? dugTo : 3.3
   const crest = (row, u) => .12*smooth(3.25,2.7,-u)*smooth(until(row),until(row)-.45,u)*(.74+.26*sin(u*2.3+row*1.7))
   for (let row = 0; row < 4; row++) {
-    const o = inRow(row,0), earth = shape().paint('#6b4a31',{sway:-1,up:.35,vary:.13}), across = [], steps = row === 3 ? 12 : 17
+    const o = inRow(row,0)
+    const earth = shape().paint('#6b4a31',{sway:-1,up:.35,vary:.13})
+    const across = [], steps = row === 3 ? 12 : 17
     for (let i = 0; i <= steps; i++) {
       const u = -3.25+(until(row)+3.2)*i/steps, h = crest(row,u)
       across.push([-.34,-.13,.12,.33].map((off,k) => {
@@ -109,11 +117,15 @@ export function garden(world) {
 
   // Where the digging stopped: a few clods, and the spade.
   const clod = shape().paint('#5f4029',{sway:-1,up:.2,vary:.14}).turned([[.1,-.03],[.12,.05],[.05,.11]],5,{wave:k => 1+.25*sin(k*2.6),caps:[false,true]}).done()
-  for (const [u,off,size] of [[.98,.16,1],[1.16,-.14,.8],[1.3,.1,.65],[.86,-.34,.7],[1.42,-.05,.45]]) { const p = inRow(3,u,off); flora.add(clod,{x:p.x,z:p.z,size,spin:u*20}) }
+  for (const [u,off,size] of [[.98,.16,1],[1.16,-.14,.8],[1.3,.1,.65],[.86,-.34,.7],[1.42,-.05,.45]]) {
+    const p = inRow(3,u,off)
+    flora.add(clod,{x:p.x,z:p.z,size,spin:u*20})
+  }
   const spadeAt = inRow(3,1.12,.02)
   const spade = shape().paint('#a08d72',{vary:.07}).beam([[0,.3,0],[0,1.08,.01]],[.027,.024],{sides:5}).beam([[-.095,1.12,.01],[.095,1.12,.01]],[.026],{sides:5})
     .beam([[0,1.0,.01],[-.075,1.12,.01]],[.017],{sides:3}).beam([[0,1.0,.01],[.075,1.12,.01]],[.017],{sides:3})
-    .paint('#7d6a60',{vary:.1}).skin([[-.05,-.28,.14],[.31,-.03,.03]].map(([y,z0]) => [[-.105,y,z0*.1+.012],[.105,y,z0*.1+.012],[.105,y,z0*.1-.012],[-.105,y,z0*.1-.012]]))
+    .paint('#7d6a60',{vary:.1})
+    .skin([[-.05,-.28,.14],[.31,-.03,.03]].map(([y,z0]) => [[-.105,y,z0*.1+.012],[.105,y,z0*.1+.012],[.105,y,z0*.1-.012],[-.105,y,z0*.1-.012]]))
     .paint('#8a5a40').skin([[.3],[.42]].map(([y]) => [[-.035,y,.035],[.035,y,.035],[.035,y,-.03],[-.035,y,-.03]])).done()
   const digging = new THREE.Group()
   digging.position.set(spadeAt.x,spadeAt.y,spadeAt.z)
@@ -152,16 +164,24 @@ export function garden(world) {
   const creep = [[2.05,1.5],[2.3,1.85],[2.5,2.3],[2.62,2.7],[2.95,3],[3.35,3.25],[3.8,3.3],[4.25,3.12],[4.6,3.2]].map(([u,v]) => inPlot(u,v))
   for (let i = 0; i+1 < creep.length; i++) {
     const a = creep[i], b = creep[i+1]
-    flora.add(shape().paint('#7f9a55',{sway:0,up:.4}).beam([[0,.05,0],[(b.x-a.x)/2,(b.y-a.y)/2+.1,(b.z-a.z)/2],[b.x-a.x,b.y-a.y+.05,b.z-a.z]],[.024],{sides:3,caps:[false,false]}).done(),{x:a.x,z:a.z})
+    const runner = shape().paint('#7f9a55',{sway:0,up:.4})
+      .beam([[0,.05,0],[(b.x-a.x)/2,(b.y-a.y)/2+.1,(b.z-a.z)/2],[b.x-a.x,b.y-a.y+.05,b.z-a.z]],[.024],{sides:3,caps:[false,false]})
+      .done()
+    flora.add(runner,{x:a.x,z:a.z})
     for (let k = 0; k < (coarse ? 1 : 2+(i > 2 && i < 6)); k++) {
       const t = dice(), off = between(.08,.24)*(k%2 ? 1 : -1)
       pad(a.x+(b.x-a.x)*t+off,a.z+(b.z-a.z)*t+off*.8,between(.24,.35)*(i > 6 ? .75 : 1),between(.2,.32)+(i > 1 ? .2 : 0),i+k)
     }
   }
-  for (const [u,v] of [[1.5,1.32],[2.95,1.95],[2.5,1.02],[2.3,1.72]]) { const p = inPlot(u,v); pad(p.x,p.z,between(.24,.33),between(.2,.32),u*10|0) }
+  for (const [u,v] of [[1.5,1.32],[2.95,1.95],[2.5,1.02],[2.3,1.72]]) {
+    const p = inPlot(u,v)
+    pad(p.x,p.z,between(.24,.33),between(.2,.32),u*10|0)
+  }
 
   // They swell and colour from one visit to the next, each in its own time.
-  const gourd = shape().paint('#ffffff',{vary:.05}).turned([[.12,.02],[.31,.08],[.38,.21],[.31,.35],[.15,.4],[.05,.36]],16,{wave:(k,i) => k%2 ? (i > 3 ? .8 : .85) : 1.02,caps:[false,true]}).done()
+  const gourd = shape().paint('#ffffff',{vary:.05})
+    .turned([[.12,.02],[.31,.08],[.38,.21],[.31,.35],[.15,.4],[.05,.36]],16,{wave:(k,i) => k%2 ? (i > 3 ? .8 : .85) : 1.02,caps:[false,true]})
+    .done()
   const stub = shape().paint('#8b8a55').beam([[0,.33,0],[.02,.46,.01],[.08,.5,.02]],[.045,.03,.035],{sides:4}).done()
   const skins = ['#7f9a52','#c2ae4c','#dd9a42','#d8803a'].map(c => new THREE.Color(c)), skin = new THREE.Color()
   const pumpkins = [[2.02,1.22,.66,1.3],[2.86,1.5,.38,1.05],[3.5,3.02,.12,.95]].map(([u,v,start,most],i) => {
@@ -180,7 +200,11 @@ export function garden(world) {
   const petal = shape().paint('#f0ab45',{vary:.07})
   for (let k = 0; k < 5; k++) {
     const a = spoke(k/5*2*PI), b = spoke((k+1)/5*2*PI), m = spoke((k+.5)/5*2*PI)
-    petal.tri(a(.03,0),b(.03,0),m(.11,.12),{both:true}).tri(a(.03,0),m(.11,.12),a(.09,.11),{both:true}).tri(b(.03,0),b(.09,.11),m(.11,.12),{both:true}).tri(a(.09,.11),m(.11,.12),spoke((k+.18)/5*2*PI)(.17,.15),{both:true})
+    petal
+      .tri(a(.03,0),b(.03,0),m(.11,.12),{both:true})
+      .tri(a(.03,0),m(.11,.12),a(.09,.11),{both:true})
+      .tri(b(.03,0),b(.09,.11),m(.11,.12),{both:true})
+      .tri(a(.09,.11),m(.11,.12),spoke((k+.18)/5*2*PI)(.17,.15),{both:true})
   }
   const trumpet = petal.done()
   const blossoms = [[2.42,2.12],[3.1,2.85],[3.95,3.0]].map(([u,v],i) => {
@@ -211,12 +235,16 @@ export function garden(world) {
         const one = spoke(q*2.1+kind*.7+turn), c = at(r,y), l = turn ? .15 : .19, w = .06
         const on = (d, up, s) => { const p = one(d,up,s); return [c[0]+p[0],c[1]+p[1],c[2]+p[2]] }
         const root = on(.01,.01,0), end = on(l,-.1,0)
-        made.paint(['#5f9147','#76a552','#528443'][(q+kind)%3],{vary:.1}).tri(root,on(l*.45,-.005,-w),end,{from:[0,-.4,0]}).tri(root,on(l*.45,-.005,w),end,{from:[0,-.4,0]})
+        made.paint(['#5f9147','#76a552','#528443'][(q+kind)%3],{vary:.1})
+          .tri(root,on(l*.45,-.005,-w),end,{from:[0,-.4,0]})
+          .tri(root,on(l*.45,-.005,w),end,{from:[0,-.4,0]})
       }
     }
     if (kind === 1) for (let q = 0; q < 4; q++) {
       const at = spoke(1.1), y = -.03+.055*q, s = .036
-      made.paint(q%2 ? '#ea8f74' : '#dc7259').tri(at(.2,y-s,-s),at(.2,y-s,s),at(.23,y+s,0),{both:true}).tri(at(.19,y+s,-s),at(.19,y+s,s),at(.24,y-s*.3,0),{both:true})
+      made.paint(q%2 ? '#ea8f74' : '#dc7259')
+        .tri(at(.2,y-s,-s),at(.2,y-s,s),at(.23,y+s,0),{both:true})
+        .tri(at(.19,y+s,-s),at(.19,y+s,s),at(.24,y-s*.3,0),{both:true})
     }
     if (kind === 2) for (const s of [-.03,.045]) made.paint('#9dbd62').tri(spoke(1)(.15,-.02,s),spoke(1)(.16,-.03,s+.03),spoke(1)(.18,-.29,s+.01),{both:true})
     return made.done()
@@ -251,7 +279,9 @@ export function garden(world) {
     stalk.beam([[0,0,0],[.03,tall*.5,.02],[0,tall*.9,.02],[0,tall,.07]],[.038,.034,.028,.024],{sides:4,caps:[false,false]})
     for (const [t,turn] of [[.34,.4],[.5,3.3],[.68,1.9]]) {
       const at = spoke(turn), y = tall*t, both = true
-      stalk.paint(turn > 3 ? '#8f8a4a' : '#a48f58',{vary:.08}).tri(at(.02,y),at(.17,y+.02,-.1),at(.2,y-.03),{both}).tri(at(.02,y),at(.2,y-.03),at(.17,y+.02,.1),{both})
+      stalk.paint(turn > 3 ? '#8f8a4a' : '#a48f58',{vary:.08})
+        .tri(at(.02,y),at(.17,y+.02,-.1),at(.2,y-.03),{both})
+        .tri(at(.02,y),at(.2,y-.03),at(.17,y+.02,.1),{both})
         .tri(at(.17,y+.02,-.1),at(.34,y-.24),at(.2,y-.03),{both}).tri(at(.17,y+.02,.1),at(.2,y-.03),at(.34,y-.24),{both})
     }
     // The face looks out and down, on a neck that has bent under it.
@@ -272,9 +302,18 @@ export function garden(world) {
     }
     for (let i = 0; i < 46; i++) {
       const a = i*2.39996, r = .023*Math.sqrt(i+.4), d = .073-.05*r/.17, w = .0085+.003*r/.17
-      rich.paint(i%8 < 3 ? '#3a271f' : i > 34 ? '#8a6238' : '#6d4c34')
+      let brown = '#6d4c34'
+      if (i%8 < 3) brown = '#3a271f'
+      else if (i > 34) brown = '#8a6238'
+      rich.paint(brown)
       const top = on(r,a,d+.012)
-      ;[0,1,2].forEach(k => { const p = n => { const t = n/3*2*PI+a, x = cos(a)*r+cos(t)*w, y = sin(a)*r+sin(t)*w; return on(Math.hypot(x,y),Math.atan2(y,x),d) }; rich.tri(p(k),p(k+1),top,{from:on(0,0,-.3)}) })
+      ;[0,1,2].forEach(k => {
+        const p = n => {
+          const t = n/3*2*PI+a, x = cos(a)*r+cos(t)*w, y = sin(a)*r+sin(t)*w
+          return on(Math.hypot(x,y),Math.atan2(y,x),d)
+        }
+        rich.tri(p(k),p(k+1),top,{from:on(0,0,-.3)})
+      })
     }
     const whole = zoo.part(rich.done())
     whole.visible = false
@@ -290,13 +329,18 @@ export function garden(world) {
   /* ---- A pot and a can somebody meant to come back for ---- */
   const eight = (r, y) => Array.from({length:8},(_,k) => [cos(k*PI/4)*r,y,sin(k*PI/4)*r])
   const pot = shape().paint('#b9694a',{sway:-1,vary:.06}).turned([[.12,0],[.17,.25],[.205,.25],[.205,.32]],8,{caps:[true,false]})
-    .paint('#7d4433').turned([[.17,.32],[.11,.05]],8,{caps:[false,true],both:true}).paint('#c07050').skin([eight(.205,.32),eight(.17,.321)],{caps:[false,false],both:true}).done()
+    .paint('#7d4433').turned([[.17,.32],[.11,.05]],8,{caps:[false,true],both:true})
+    .paint('#c07050').skin([eight(.205,.32),eight(.17,.321)],{caps:[false,false],both:true})
+    .done()
   let p = inPlot(-2.8,.02)
   flora.add(pot,{x:p.x,z:p.z,y:p.y+.17,spin:.5,tilt:1.45,size:1.15})
   const can = shape().paint('#8f9c9f',{sway:-1,vary:.05}).turned([[.17,0],[.165,.27],[.12,.31]],9,{caps:[true,false]})
     .paint('#55605f').turned([[.12,.3],[.02,.29]],9,{caps:[false,true]})
     .paint('#a2aeb0').beam([[.14,.06,0],[.3,.24,0],[.42,.38,0]],[.04,.03,.024],{sides:4}).beam([[.4,.35,0],[.47,.42,0]],[.03,.065],{sides:6})
-    .paint('#7f8b8d').beam([[-.1,.29,0],[-.12,.44,0],[0,.5,0],[.1,.42,0],[.11,.3,0]],[.018],{sides:3}).beam([[-.16,.24,0],[-.28,.2,0],[-.27,.08,0],[-.16,.04,0]],[.018],{sides:3}).done()
+    .paint('#7f8b8d')
+    .beam([[-.1,.29,0],[-.12,.44,0],[0,.5,0],[.1,.42,0],[.11,.3,0]],[.018],{sides:3})
+    .beam([[-.16,.24,0],[-.28,.2,0],[-.27,.08,0],[-.16,.04,0]],[.018],{sides:3})
+    .done()
   p = inPlot(1.5,1.98)
   flora.add(can,{x:p.x,z:p.z,y:p.y+.03,spin:2.7,tilt:.16,size:1.15})
 
@@ -345,7 +389,9 @@ export function garden(world) {
       }
     }
     gate.open += gate.turning*dt
-    const stop = gate.open < -1.45 ? -1.45 : gate.open > 2.7 ? 2.7 : null
+    let stop = null
+    if (gate.open < -1.45) stop = -1.45
+    else if (gate.open > 2.7) stop = 2.7
     if (stop !== null) {
       if (abs(gate.turning) > 1.2) life.startle(gate.at,4,gate,.4)
       gate.open = stop
@@ -360,9 +406,17 @@ export function garden(world) {
   let slow = 1, black = 0, ready = false
   const tone = new THREE.Color(), pale = new THREE.Color('#ffffff')
   function think(dt) {
-    crops.forEach((crop,i) => crop.grow(dt,heat[i] = burnt(crop.at)))
+    crops.forEach((crop,i) => {
+      heat[i] = burnt(crop.at)
+      crop.grow(dt,heat[i])
+    })
     scarecrow.burn(burnt(scarecrow.at))
-    for (const one of pumpkins) { const now = burnt(one.at); if (now !== one.black) one.burn(one.black = now) }
+    for (const one of pumpkins) {
+      const now = burnt(one.at)
+      if (now === one.black) continue
+      one.black = now
+      one.burn(now)
+    }
     const hour = life.now.hour, singed = burnt(tepee)
     for (const flower of blossoms) {
       const open = smooth(5.4+flower.luck,7+flower.luck,hour)*(1-smooth(10.5+flower.luck,12.5+flower.luck,hour))*(1-burnt(flower.at))
@@ -375,7 +429,13 @@ export function garden(world) {
       if (singed > .3) vine.up = min(vine.up,max(0,1-singed*2)*vine.reach)
       else vine.up = min(1,vine.up+dt*(vine.up < vine.reach ? .006 : .00006))
     }
-    if (singed !== black) { black = singed; for (const {turns,end} of beans) for (const node of [end,...turns.map(turn => turn.node)]) node.tint(tone.copy(pale).lerp(soot,min(1,singed*1.3))) }
+    if (singed !== black) {
+      black = singed
+      const sooty = min(1,singed*1.3)
+      for (const {turns,end} of beans) {
+        for (const node of [end,...turns.map(turn => turn.node)]) node.tint(tone.copy(pale).lerp(soot,sooty))
+      }
+    }
     for (const flower of seedheads) flower.load = life.near(flower.at,.35,['bird']) ? 1 : 0
   }
 

@@ -4,7 +4,8 @@ import { skyLight } from '../shading/sky.js'
 import { bare } from './kit.js'
 
 export function silkNodes(how) {
-  const {uniforms} = how, {ambient, direct, dawn, toSun, shadowAt, cloudLight, lampLight, fireLight} = skyLight(uniforms)
+  const {uniforms} = how
+  const {ambient, direct, dawn, toSun, shadowAt, cloudLight, lampLight, fireLight} = skyLight(uniforms)
   const grain = live(uniforms.grain,'float'), clock = live(uniforms.clock,'float'), eye = live(uniforms.eye,'vec3')
   const material = bare(how), tint = varyingProperty('vec4','tint'), spot = varyingProperty('vec3','spot')
   material.vertexNode = Fn(() => {
@@ -23,7 +24,8 @@ export function silkNodes(how) {
           out.assign(cameraProjectionMatrix.mul(p))
           // A thread shines only while it lies square between the eye and the sun,
           // so single ones light up and go out as the web turns in the air.
-          const slant = dot(along.div(l),normalize(normalize(eye).add(toSun))).toVar(), glint = exp(slant.negate().mul(slant).mul(90)).mul(lit).toVar()
+          const slant = dot(along.div(l),normalize(normalize(eye).add(toSun))).toVar()
+          const glint = exp(slant.negate().mul(slant).mul(90)).mul(lit).toVar()
           const color = vec3(.86,.85,.82).mul(ambient.mul(1.05).add(direct.mul(lit).mul(.85))).toVar()
           color.addAssign(direct.mul(glint).mul(trait.z.mul(.5).add(.6)))
           color.addAssign(vec3(.5,.56,.6).mul(trait.y).mul(dawn).mul(.5))

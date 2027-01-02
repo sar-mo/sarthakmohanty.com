@@ -71,7 +71,11 @@ const hen = {
 const chick = {
   tall:.075, sat:.043, draft:.024, wide:.05, hip:[.022,-.022,-.004], neck:[0,.018,.05], head:[0,.045,.006], shoulder:[.042,.016,.03], foot:.48,
   body:loft([[-.1,.022,0,0],[-.078,.016,.03,.026],[-.025,0,.052,.046],[.035,0,.049,.044],[.075,.014,.026,.024],[.08,.014,0,0]],6,
-    (i,round) => round === 0 ? i === 1 ? '#8a6636' : '#77562f' : round === 1 ? i === 1 || i > 2 ? '#f0c950' : '#c79a45' : '#ffe48a'),
+    (i,round) => {
+      if (round === 0) return i === 1 ? '#8a6636' : '#77562f'
+      if (round === 1) return i === 1 || i > 2 ? '#f0c950' : '#c79a45'
+      return '#ffe48a'
+    }),
   throat:loft([[-.012,0,.03,.03],[.045,0,.025,.026]],5,(i,round) => round > 1 ? '#ffdc74' : '#d2a449').rotateX(-Math.PI/2),
   skull:faced([[-.034,.004,0,0],[-.026,.005,.02,.021],[.001,.009,.034,.034],[.026,.001,.02,.02],[.032,-.003,.013,.009],[.057,-.008,.012,.004],[.058,-.008,0,0]],
     (i,round) => i > 2 ? '#a3744c' : ['#77542e','#ffd55e','#3a2a1e','#ffe48a'][Math.min(3,round)],[.0275,.010,.013,.0075]),
@@ -244,7 +248,12 @@ export function ducks(world) {
     seed:Math.random()*9, afloat:0, drop:0, odo:0, paddle:Math.random()*6, tilt:0, on:null, slope:0, lean:0, mode:'near', wait:0, rush:0, gust:0, best:Infinity, stuck:0, turn:0
   })
   const mother = bird(false)
-  Object.assign(mother,{hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,lured:-99,pause:0,passed:-99,drunk:-999,drifted:-65,waitIn:0,before:new THREE.Vector3()})
+  Object.assign(mother,{
+    hunger:.6,weary:.1,grubby:.3,chill:0,restless:.2,
+    doing:'swimming',queue:[],step:null,mood:'calm',moodFor:0,
+    lured:-99,passed:-99,drunk:-999,drifted:-65,
+    pause:0,waitIn:0,before:new THREE.Vector3()
+  })
   const brood = natures.map((nature,i) => Object.assign(bird(true),nature,{i,s:0,space:.27,hush:0,tired:Math.random()*.5,rides:between(120,400)}))
   const late = brood.at(-1), family = [mother,...brood]
 
@@ -277,7 +286,10 @@ export function ducks(world) {
   }
 
   // ---- getting about ----
-  const round = [...steps.map(s => ({x:s.x,z:s.z,r:s.r,slab:s})),...boulders.filter(s => s.r > .08).map(s => ({x:s.x,z:s.z,r:s.r*.95}))].filter(s => s.x < 6)
+  const round = [
+    ...steps.map(s => ({x:s.x,z:s.z,r:s.r,slab:s})),
+    ...boulders.filter(s => s.r > .08).map(s => ({x:s.x,z:s.z,r:s.r*.95}))
+  ].filter(s => s.x < 6)
   const legs = Array.from({length:4},() => ({x:0,z:0,r:.27}))
   function around(b, solid) {
     if (solid.slab && (solid.slab === b.on || b.mode === 'slip')) return
@@ -294,9 +306,13 @@ export function ducks(world) {
       if (solid.slab && solid.slab === b.on) return
       const dx = solid.x-b.at.x, dz = solid.z-b.at.z, d = Math.hypot(dx,dz)
       if (d > solid.r+.55 || d > far+solid.r*.5) return
-      const off = wrap(Math.atan2(dx,dz)-way-(b.turn && turn)), wide = Math.asin(Math.min(1,(solid.r+b.kind.wide*1.15)/Math.max(d,.01)))
+      const off = wrap(Math.atan2(dx,dz)-way-(b.turn && turn))
+      const wide = Math.asin(Math.min(1,(solid.r+b.kind.wide*1.15)/Math.max(d,.01)))
       if (b.turn) { if (Math.abs(off) < wide-.001) turn += off+b.turn*wide }
-      else if (Math.abs(off) < wide) { const t = (off > 0 ? -1 : 1)*(wide-Math.abs(off)); if (Math.abs(t) > Math.abs(turn)) turn = t }
+      else if (Math.abs(off) < wide) {
+        const t = (off > 0 ? -1 : 1)*(wide-Math.abs(off))
+        if (Math.abs(t) > Math.abs(turn)) turn = t
+      }
     }
     for (let n = b.turn ? 4 : 1; n > 0; n--) { round.forEach(look); legs.forEach(look) }
     return way+turn
@@ -320,7 +336,13 @@ export function ducks(world) {
     if (past > 1.3 || past < -.9) b.dared = 0
     if (b.sliding) {
       at.x -= 1.15*dt
-      if (past < -.12) { b.sliding = false; b.over = false; spray(b,young ? 6 : 14,.6,1.3); ripple(b,young ? .12 : .18,young ? 2 : 3); b.bend = .16*b.side }
+      if (past < -.12) {
+        b.sliding = false
+        b.over = false
+        spray(b,young ? 6 : 14,.6,1.3)
+        ripple(b,young ? .12 : .18,young ? 2 : 3)
+        b.bend = .16*b.side
+      }
       return 1
     }
     if (b.leaping) {
@@ -329,7 +351,10 @@ export function ducks(world) {
       b.leaping = false
       act(b,past > .1 ? 'wag' : 'idle',.6)
     }
-    if (!b.speed || b.mode === 'slip' || Math.abs(past) > 1.8 || Math.abs(bank(at.x,at.z)) > 1.4 || bank(b.tx,b.tz) > .9) { b.round = false; return 1 }
+    if (!b.speed || b.mode === 'slip' || Math.abs(past) > 1.8 || Math.abs(bank(at.x,at.z)) > 1.4 || bank(b.tx,b.tz) > .9) {
+      b.round = false
+      return 1
+    }
     if (b.tx < at.x-.05) {
       b.round = false
       if (!wet || past > .62 || past < .02) return 1
@@ -341,7 +366,13 @@ export function ducks(world) {
     }
     if (b.tx < sill+.12 || past > .5) { if (past > .5) b.round = false; return 1 }
     if (!young) {
-      if (wet && past > -.62 && past < .15 && !(b.hop > 0)) { b.leaping = true; act(b,'flap',2); jump(b,2.3); spray(b,14,.7,1.7); ripple(b,.18,3) }
+      if (wet && past > -.62 && past < .15 && !(b.hop > 0)) {
+        b.leaping = true
+        act(b,'flap',2)
+        jump(b,2.3)
+        spray(b,14,.7,1.7)
+        ripple(b,.18,3)
+      }
       return 1
     }
     b.round ||= past > -1.25
@@ -355,7 +386,8 @@ export function ducks(world) {
 
   function move(b, dt) {
     const nerve = weir(b,dt)
-    const {at,kind,young} = b, wet = b.afloat > .5, turnRate = (young ? 6 : 3.2)*(wet ? .75 : 1)*(b.dash > 0 ? 4 : b.rush ? 1.6 : 1)
+    const {at,kind,young} = b, wet = b.afloat > .5
+    const turnRate = (young ? 6 : 3.2)*(wet ? .75 : 1)*(b.dash > 0 ? 4 : b.rush ? 1.6 : 1)
     const dx = way.x-at.x, dz = way.z-at.z, dist = Math.hypot(dx,dz)
     let v = 0, err = b.face === null ? 0 : wrap(b.face-b.yaw)
     if (b.speed && dist > .02) {
@@ -423,7 +455,10 @@ export function ducks(world) {
     puddles.push(b.at.x-sin*.2,b.at.z-cos*.2,.14,Math.min(3.5,.6+4*b.v))
     for (const side of [1,-1]) {
       const w = swells[next = (next+1)%swells.length], out = b.v*.42
-      w.x = b.at.x+cos*side*k+sin*.08; w.z = b.at.z-sin*side*k+cos*.08; w.dx = cos*side*out; w.dz = -sin*side*out; w.left = 1.3; w.force = Math.min(.75,b.v*1.3)
+      w.x = b.at.x+cos*side*k+sin*.08; w.z = b.at.z-sin*side*k+cos*.08
+      w.dx = cos*side*out; w.dz = -sin*side*out
+      w.left = 1.3
+      w.force = Math.min(.75,b.v*1.3)
     }
   }
   let swellIn = 0
@@ -463,7 +498,11 @@ export function ducks(world) {
       const hxw = leg.side*hx*1.15, ox = at.x+cos*hxw+sin*hz, oz = at.z-sin*hxw+cos*hz
       if (b.wasWet) {
         // Out of the water the feet reach down for the ground, one and then the other.
-        leg.t = 0; leg.fx = leg.at.x; leg.fy = leg.at.y; leg.fz = leg.at.z; leg.fyaw = leg.yaw; leg.turn = 0; leg.hang = leg.tilt
+        leg.t = 0
+        leg.fx = leg.at.x; leg.fy = leg.at.y; leg.fz = leg.at.z
+        leg.fyaw = leg.yaw
+        leg.turn = 0
+        leg.hang = leg.tilt
         leg.dur = young ? .08+i*.05 : .14+i*.1
         leg.tx = ox+sin*b.v*leg.dur; leg.tz = oz+cos*b.v*leg.dur
         leg.ty = ground(b,leg.tx,leg.tz)
@@ -485,7 +524,9 @@ export function ducks(world) {
         continue
       }
       const rx = leg.at.x-ox, rz = leg.at.z-oz, off = rx*rx+rz*rz, other = b.legs[1-i]
-      const due = b.v > .04 ? -(rx*sin+rz*cos) > long*.5 || off > long*long*.64 : off > long*long*.04 || Math.abs(wrap(leg.yaw-b.yaw)) > .5
+      const due = b.v > .04
+        ? -(rx*sin+rz*cos) > long*.5 || off > long*long*.64
+        : off > long*long*.04 || Math.abs(wrap(leg.yaw-b.yaw)) > .5
       if (due && other.t >= 1) {
         leg.t = 0; leg.fx = leg.at.x; leg.fz = leg.at.z; leg.fy = leg.at.y; leg.fyaw = leg.yaw
         leg.dur = b.v > .04 ? clamp(long/(2*b.v)*.85,.06,young ? .13 : .24) : young ? .11 : .2
@@ -515,7 +556,12 @@ export function ducks(world) {
     const now = b.rush && b.act === 'idle' ? 'rush' : b.act
     poses[now](b,b.t,w)
     // Feathers lift in a gust, and everyone sits lower.
-    if (b.gust > .15) { w.puff += .07*b.gust*(1+Math.sin(clock*31+b.seed)); w.roll += .05*Math.sin(clock*17+b.seed); w.fan += .3*b.gust; w.crane *= .85 }
+    if (b.gust > .15) {
+      w.puff += .07*b.gust*(1+Math.sin(clock*31+b.seed))
+      w.roll += .05*Math.sin(clock*17+b.seed)
+      w.fan += .3*b.gust
+      w.crane *= .85
+    }
     if (b === mother && b.chill > .2) w.puff += .05
     w.roll += b.tilt*(b.young ? .19 : .16)
     w.rise += Math.abs(b.tilt)*b.kind.tall*.06
@@ -533,7 +579,11 @@ export function ducks(world) {
   // ---- the way she went ----
   const crumbs = new Float32Array(2*160)
   let laid = 0
-  const crumb = (s, out) => { const k = Math.max(0,Math.min(laid-1,Math.max(laid-160,Math.floor(s))))%160; out.x = crumbs[k*2]; out.z = crumbs[k*2+1]; return out }
+  const crumb = (s, out) => {
+    const k = Math.max(0,Math.min(laid-1,Math.max(laid-160,Math.floor(s))))%160
+    out.x = crumbs[k*2]; out.z = crumbs[k*2+1]
+    return out
+  }
   const spot = {x:0,z:0}
   function lay() {
     crumb(laid-1,spot)
@@ -559,8 +609,18 @@ export function ducks(world) {
   }
   const scares = []
   const uneasy = (x, z) => scares.some(s => clock-s.when < 150 && Math.hypot(s.x-x,s.z-z) < 3)
-  const safe = list => { const ok = list.filter(s => !uneasy(s.x,s.z) && flat(s,robot.at) > 1.4+2*(1-tame)); return ok.length ? pick(ok) : null }
-  const open = (from = -12.7, to = -9.2) => { let x, z, n = 0; do { x = between(from,to); z = lane(x,between(-.65,.25)) } while (n++ < 12 && (uneasy(x,z) || flat({x,z},robot.at) < 1.6 || round.some(s => Math.hypot(s.x-x,s.z-z) < s.r+.3))); return {x,z} }
+  const safe = list => {
+    const ok = list.filter(s => !uneasy(s.x,s.z) && flat(s,robot.at) > 1.4+2*(1-tame))
+    return ok.length ? pick(ok) : null
+  }
+  const open = (from = -12.7, to = -9.2) => {
+    let x, z, n = 0
+    do {
+      x = between(from,to)
+      z = lane(x,between(-.65,.25))
+    } while (n++ < 12 && (uneasy(x,z) || flat({x,z},robot.at) < 1.6 || round.some(s => Math.hypot(s.x-x,s.z-z) < s.r+.3)))
+    return {x,z}
+  }
 
   // Along the water if it is any distance, and through the gates at the ford.
   const aim = {x:0,z:0}
@@ -604,12 +664,15 @@ export function ducks(world) {
     rest:() => Math.max(mother.weary,mother.chill*1.2)*(1-.5*life.weather.rain.value),
     preen:() => mother.grubby*.9,
     roam:() => mother.restless*(1-life.now.night)*(1-mother.chill*.5),
-    visit:() => tame > .5 && still > 12 && robot.at.x > -16 && robot.at.x < 4.5 && Math.abs(bank(robot.at.x,robot.at.z)) < 2.4 ? .35+.5*mother.restless : 0,
+    visit:() => tame > .5 && still > 12 &&
+      robot.at.x > -16 && robot.at.x < 4.5 && Math.abs(bank(robot.at.x,robot.at.z)) < 2.4 ? .35+.5*mother.restless : 0,
     // Somebody stands quietly by the pond. She will not come up to him yet, but past him she might.
-    past:() => tame <= .5 && still > 5 && !land() && clock-mother.passed > 60 && robot.at.x > -15.5 && robot.at.x < -7 && Math.abs(bank(robot.at.x,robot.at.z)) < 3 && flat(mother.at,robot.at) < 9 ? 1.6 : 0,
+    past:() => tame <= .5 && still > 5 && !land() && clock-mother.passed > 60 &&
+      robot.at.x > -15.5 && robot.at.x < -7 && Math.abs(bank(robot.at.x,robot.at.z)) < 3 && flat(mother.at,robot.at) < 9 ? 1.6 : 0,
     drink:() => life.now.dawn > .3 && life.now.hour < 10 && clock-mother.drunk > 240 ? 2 : 0,
     // Something better a little further along, and she forgets for a moment that she has five.
-    drift:() => clock-mother.drifted > (flat(mother.at,robot.at) < 8 ? 45 : 95) && life.now.night < .3 && life.weather.rain.value < .1 && brood.every(b => b.mode === 'near') ? 4 : 0,
+    drift:() => clock-mother.drifted > (flat(mother.at,robot.at) < 8 ? 45 : 95) &&
+      life.now.night < .3 && life.weather.rain.value < .1 && brood.every(b => b.mode === 'near') ? 4 : 0,
     sleep:() => life.now.night > .55 ? 3 : 0
   }
   const plans = {
@@ -635,7 +698,13 @@ export function ducks(world) {
       mother.drifted = clock
       mother.waitIn = clock+24
       const x = mother.at.x > -11.8 ? between(-16.2,-15.4) : between(-8.4,-7.6)
-      for (const b of brood) { b.mode = 'stray'; b.thing = distraction(b); b.wait = between(15,22); b.rush = 0; act(b,'idle',9) }
+      for (const b of brood) {
+        b.mode = 'stray'
+        b.thing = distraction(b)
+        b.wait = between(15,22)
+        b.rush = 0
+        act(b,'idle',9)
+      }
       plan(goTo({x,z:lane(x,between(-.5,.2))},.5),...forage(3))
     },
     // Close by whoever has kept quiet for long enough.
@@ -684,14 +753,20 @@ export function ducks(world) {
       mother.step = s
       s.age = 0
       afresh(mother)
-      if (s.act) { act(mother,s.act,s.left); stop(mother,['preen','flap','rest','shake','upend','dabble','drink'].includes(s.act) ? sideOn() : null) } else act(mother,'idle',9)
+      if (s.act) {
+        act(mother,s.act,s.left)
+        stop(mother,['preen','flap','rest','shake','upend','dabble','drink'].includes(s.act) ? sideOn() : null)
+      } else act(mother,'idle',9)
       if (s.act === 'flap') copy('flap',1.2,.5)
       if (s.act === 'drink') copy('drink',3.2,.95)
     }
     s.age += dt
     if (s.act) {
       if (s.count) watch(mother,brood[Math.floor(s.age*1.1)%brood.length].at,.2)
-      if (s.act === 'flap' && mother.afloat > .5 && s.age > .4 && s.age < 1.1 && Math.random() < dt*20) { spray(mother,2,.7,1); ripple(mother,.16,1) }
+      if (s.act === 'flap' && mother.afloat > .5 && s.age > .4 && s.age < 1.1 && Math.random() < dt*20) {
+        spray(mother,2,.7,1)
+        ripple(mother,.16,1)
+      }
       if (s.age > s.left) over()
       return
     }
@@ -706,7 +781,8 @@ export function ducks(world) {
       if (mother.pause <= 0) { act(mother,'idle',9); mother.waitIn = clock+between(7,14) }
       return
     }
-    if (mother.away && (mother.at.x < -8 || mother.at.x > -2) && late.mode !== 'line' && flat(late.at,mother.at) > 1.9 && clock > mother.waitIn && Math.random() < dt*1.2) mother.pause = between(3,5)
+    if (mother.away && (mother.at.x < -8 || mother.at.x > -2) && late.mode !== 'line' &&
+      flat(late.at,mother.at) > 1.9 && clock > mother.waitIn && Math.random() < dt*1.2) mother.pause = between(3,5)
     const to = route(mother,s.x,s.z,-.8)
     // The narrow part lies behind tall grass, where there is nothing to stop for.
     go(mother,to.x,to.z,s.speed*(land() ? .8 : mother.at.x > -8 && mother.at.x < -2.2 ? 1.6 : 1))
@@ -714,7 +790,13 @@ export function ducks(world) {
     if (d < .14 || stuck(mother,d,dt) > 5) { over(); stop(mother) }
   }
   // Whatever she does, some of them have to try too.
-  function copy(name, left, chance) { for (const b of brood) if (b.mode === 'near' && Math.random() < chance) { b.mimic = name; b.mimicFor = left; b.wait = between(.2,1.6) } }
+  function copy(name, left, chance) {
+    for (const b of brood) if (b.mode === 'near' && Math.random() < chance) {
+      b.mimic = name
+      b.mimicFor = left
+      b.wait = between(.2,1.6)
+    }
+  }
 
   // ---- somebody else's mother ----
   // Whoever has been left behind, and finds him right there, takes him for the one to follow.
@@ -723,11 +805,17 @@ export function ducks(world) {
   const troop = {on:false, staged:false, list:[], beside:0, last:-99, t:0, until:0, lost:0, middle:new THREE.Vector3()}
   const heels = new Float32Array(2*240)
   let trod = 0
-  const heel = (s, out) => { const k = Math.max(0,Math.min(trod-1,Math.max(trod-240,Math.floor(s))))%240; out.x = heels[k*2]; out.z = heels[k*2+1]; return out }
-  const left = () => mother.mood !== 'calm' || life.now.night > .5 ? [] : brood.filter(b => ['near','line','stray','realise','come'].includes(b.mode) && flat(b.at,mother.at) > 2.2)
+  const heel = (s, out) => {
+    const k = Math.max(0,Math.min(trod-1,Math.max(trod-240,Math.floor(s))))%240
+    out.x = heels[k*2]; out.z = heels[k*2+1]
+    return out
+  }
+  const left = () => mother.mood !== 'calm' || life.now.night > .5 ? []
+    : brood.filter(b => ['near','line','stray','realise','come'].includes(b.mode) && flat(b.at,mother.at) > 2.2)
   // `staged` is when he plays along.
   function adopt(staged) {
-    const alone = left().sort((a,b) => flat(a.at,robot.at)-flat(b.at,robot.at)), list = alone.filter(b => flat(b.at,robot.at) < (staged ? 3.6 : 3))
+    const alone = left().sort((a,b) => flat(a.at,robot.at)-flat(b.at,robot.at))
+    const list = alone.filter(b => flat(b.at,robot.at) < (staged ? 3.6 : 3))
     if (!list.length) return false
     // Where one goes, the ones beside it go too.
     for (const one of list) for (const b of alone) if (!list.includes(b) && flat(b.at,one.at) < 2.2) list.push(b)
@@ -752,7 +840,12 @@ export function ducks(world) {
     // Evenly spaced, however fast he goes.
     if (trod) heel(trod-1,spot); else { spot.x = robot.at.x; spot.z = robot.at.z }
     const gone = Math.hypot(spot.x-robot.at.x,spot.z-robot.at.z), {x,z} = spot
-    for (let i = trod ? 1 : 0; i <= gone/.08; i++) { const k = trod%240, t = gone ? i*.08/gone : 0; heels[k*2] = x+(robot.at.x-x)*t; heels[k*2+1] = z+(robot.at.z-z)*t; trod++ }
+    for (let i = trod ? 1 : 0; i <= gone/.08; i++) {
+      const k = trod%240, t = gone ? i*.08/gone : 0
+      heels[k*2] = x+(robot.at.x-x)*t
+      heels[k*2+1] = z+(robot.at.z-z)*t
+      trod++
+    }
     // Nobody with legs that short keeps up with a gallop.
     const far = flat(troop.list[0].at,robot.at)
     // She notices sooner the further off they are.
@@ -777,7 +870,13 @@ export function ducks(world) {
       const d = flat(at,robot.at), a = Math.atan2(at.x-robot.at.x,at.z-robot.at.z)+(b.rank%2 ? .3 : -.3)*(d > 1.5 ? 1 : 0)
       x = robot.at.x+Math.sin(a)*behind; z = robot.at.z+Math.cos(a)*behind; gap = Math.max(0,d-behind)
     } else {
-      if (b.s < trod-230 || flat(heel(b.s,spot),at) > 1.6) { let best = 99; for (let s = Math.max(0,trod-230); s < limit; s += 2) { const d = flat(heel(s,spot),at)-(s-trod)*.012; if (d < best) { best = d; b.s = s } } }
+      if (b.s < trod-230 || flat(heel(b.s,spot),at) > 1.6) {
+        let best = 99
+        for (let s = Math.max(0,trod-230); s < limit; s += 2) {
+          const d = flat(heel(s,spot),at)-(s-trod)*.012
+          if (d < best) { best = d; b.s = s }
+        }
+      }
       // They look a little way ahead, further the faster they go, and never turn back for a
       // footprint they have run past.
       const ahead = .24+.1*b.v
@@ -870,7 +969,9 @@ export function ducks(world) {
     mother.rush = 1; mother.rushFor = between(1.3,2.1); act(mother,'idle',9)
     life.startle(mother.at,4,mother.life,.45)
   }
-  const calling = () => brood.forEach(b => { if (b.mode !== 'ride') { b.mode = 'come'; b.wait = b.hush = between(0,b === late ? 1.8 : .6); b.on = null } })
+  const calling = () => brood.forEach(b => {
+    if (b.mode !== 'ride') { b.mode = 'come'; b.wait = b.hush = between(0,b === late ? 1.8 : .6); b.on = null }
+  })
 
   function sense() {
     if (troop.on) return
@@ -884,7 +985,10 @@ export function ducks(world) {
     const heedless = clock-mother.drifted < 25
     near = 99
     closest = null
-    for (const b of family) { const d = alone.includes(b) || heedless && flat(b.at,mother.at) > .9 ? 99 : flat(b.at,robot.at); if (d < near) { near = d; closest = b } }
+    for (const b of family) {
+      const d = alone.includes(b) || heedless && flat(b.at,mother.at) > .9 ? 99 : flat(b.at,robot.at)
+      if (d < near) { near = d; closest = b }
+    }
     const pace = robot.pace
     // The faster he comes the sooner they go, tame or not.
     const bolt = 1.5+.4*Math.min(pace,6.5)
@@ -933,12 +1037,21 @@ export function ducks(world) {
     switch (mother.mood) {
       case 'alarm':
         stop(mother)
-        if (mother.act !== 'alarm') { act(mother,'alarm',9); for (const b of brood) if (b.mode !== 'ride') { b.hush = between(.4,1); act(b,'alarm',2) } }
+        if (mother.act !== 'alarm') {
+          act(mother,'alarm',9)
+          for (const b of brood) if (b.mode !== 'ride') { b.hush = between(.4,1); act(b,'alarm',2) }
+        }
         watch(mother,danger,.2)
         if (t < mother.alarmFor) return
         if (mother.safe) { mood('calm'); act(mother,'idle',1); return }
         // Too near the little ones, and it has not gone away: play hurt.
-        if (closest !== mother && near < 2.3 && tame < .75 && clock-mother.lured > 50) { mood('lure'); mother.lured = clock; act(mother,'lure',9); for (const b of brood) { b.mode = 'hide'; b.wait = 5 }; return }
+        if (closest !== mother && near < 2.3 && tame < .75 && clock-mother.lured > 50) {
+          mood('lure')
+          mother.lured = clock
+          act(mother,'lure',9)
+          for (const b of brood) { b.mode = 'hide'; b.wait = 5 }
+          return
+        }
         refuge(); calling(); mood('lead'); act(mother,'call',9)
         return
       case 'lead': {
@@ -948,7 +1061,8 @@ export function ducks(world) {
         const d = Math.hypot(danger.x-x,danger.z-z) || 1
         x += (danger.x-x)/d*.5; z += (danger.z-z)/d*.5
         if (Math.random() < dt*.7) refuge()
-        const gathered = brood.every(b => flat(b.at,at) < 1.3), to = gathered || t > 5 ? route(mother,haven.x,haven.z) : route(mother,x,z)
+        const gathered = brood.every(b => flat(b.at,at) < 1.3)
+        const to = gathered || t > 5 ? route(mother,haven.x,haven.z) : route(mother,x,z)
         if (mother.act !== 'idle' && t > .8) act(mother,'idle',9)
         go(mother,to.x,to.z,near < 1.6 ? .8 : .55)
         watch(mother,danger,.2)
@@ -966,7 +1080,11 @@ export function ducks(world) {
         mother.side = Math.sin(mother.yaw) > 0 ? -1 : 1
         if (mother.afloat > .5 && Math.random() < dt*14*surge) { spray(mother,2,.7,1); ripple(mother,.13,1.4) }
         watch(mother,danger,.2)
-        if (t > 8 || flat(at,danger) > 5 || t > 3 && Math.abs(x-at.x) < .3) { act(mother,'shake',.9); stop(mother); mood('recover') }
+        if (t > 8 || flat(at,danger) > 5 || t > 3 && Math.abs(x-at.x) < .3) {
+          act(mother,'shake',.9)
+          stop(mother)
+          mood('recover')
+        }
         return
       }
       case 'recover':
@@ -977,26 +1095,47 @@ export function ducks(world) {
         const to = route(mother,haven.x,haven.z)
         go(mother,to.x,to.z,1.9)
         if (mother.afloat > .5 && Math.random() < dt*26) { spray(mother,3,.8,1.3); ripple(mother,.13,1.6) }
-        if (t > mother.rushFor || Math.hypot(haven.x-at.x,haven.z-at.z) < .4) { mother.rush = 0; stop(mother); mood('gather'); act(mother,'call',9) }
+        if (t > mother.rushFor || Math.hypot(haven.x-at.x,haven.z-at.z) < .4) {
+          mother.rush = 0
+          stop(mother)
+          mood('gather')
+          act(mother,'call',9)
+        }
         return
       }
       case 'gather':
         stop(mother,t > .5 ? toward(mother,late.at.x,late.at.z) : null)
         watch(mother,brood[Math.floor(t*1.4)%brood.length].at,.2)
         if (t > 1.1 && !mother.called) { calling(); mother.called = true }
-        if (t > 2 && brood.every(b => flat(b.at,at) < .9) || t > 14) { mood('calm'); plan(doIt('idle',1,2),doIt('flap',1.5),doIt('wag',.8),doIt('preen',2,5)) }
+        if (t > 2 && brood.every(b => flat(b.at,at) < .9) || t > 14) {
+          mood('calm')
+          plan(doIt('idle',1,2),doIt('flap',1.5),doIt('wag',.8),doIt('preen',2,5))
+        }
         return
       case 'chase':
-        if (!foe || t > 5 || flat(foe.at,at) > 3.2) { mood('calm'); act(mother,'idle',1); plan(doIt('alarm',.8,1.4),doIt('shake',.9),doIt('wag',.8)); return }
+        if (!foe || t > 5 || flat(foe.at,at) > 3.2) {
+          mood('calm')
+          act(mother,'idle',1)
+          plan(doIt('alarm',.8,1.4),doIt('shake',.9),doIt('wag',.8))
+          return
+        }
         if (mother.act !== 'hiss') act(mother,'hiss',9)
         go(mother,foe.at.x,foe.at.z,.85)
         if (flat(foe.at,at) < .75) { life.startle(at,1.4,mother.life,1.2); mother.moodFor = Math.max(t,4) }
         return
       // Head down, tail up, and none the wiser.
       case 'blind':
-        if (mother.bound && flat(mother.bound,at) > .3 && stuck(mother,flat(mother.bound,at),dt) < 5) { const to = route(mother,mother.bound.x,mother.bound.z); act(mother,'idle',.1); go(mother,to.x,to.z,.5); return }
+        if (mother.bound && flat(mother.bound,at) > .3 && stuck(mother,flat(mother.bound,at),dt) < 5) {
+          const to = route(mother,mother.bound.x,mother.bound.z)
+          act(mother,'idle',.1)
+          go(mother,to.x,to.z,.5)
+          return
+        }
         stop(mother,sideOn())
-        if (mother.left < 0 || !['upend','dabble','peck'].includes(mother.act)) act(mother,land() ? 'peck' : mother.act === 'upend' ? 'dabble' : 'upend',between(1.6,2.6))
+        if (mother.left < 0 || !['upend','dabble','peck'].includes(mother.act)) {
+          const next = land() ? 'peck' : mother.act === 'upend' ? 'dabble' : 'upend'
+          act(mother,next,between(1.6,2.6))
+        }
         if (troop.t > troop.until) { mood('miss'); act(mother,'alarm',2) }
         return
       // Where are they? And where are they?!
@@ -1011,7 +1150,11 @@ export function ducks(world) {
         go(mother,to.x,to.z,clamp(d*1.3,.6,2.1))
         if (mother.afloat > .5 && Math.random() < dt*20) spray(mother,2,.8,1.2)
         // He may be too fast for her. From far off she only calls.
-        if (d < 1.45 || stuck(mother,d,dt) > 5) { mother.rush = 0; mood('scold'); act(mother,d < 2 ? 'hiss' : 'call',9) }
+        if (d < 1.45 || stuck(mother,d,dt) > 5) {
+          mother.rush = 0
+          mood('scold')
+          act(mother,d < 2 ? 'hiss' : 'call',9)
+        }
         return
       }
       case 'scold':
@@ -1024,14 +1167,26 @@ export function ducks(world) {
           mood('home')
           act(mother,'idle',9)
           haven.x = clamp(at.x,-13,2.2); haven.z = lane(haven.x,0)
-          brood.forEach(b => { b.mode = 'line'; rejoin(b); b.rush = 0; b.strayIn = clock+40; act(b,'idle',9); b.hush = b === late ? 2.6 : .15+.2*b.i; if (b === late) { act(b,'peer',9); stop(b,toward(b,robot.at.x,robot.at.z)) } })
+          brood.forEach(b => {
+            b.mode = 'line'
+            rejoin(b)
+            b.rush = 0
+            b.strayIn = clock+40
+            act(b,'idle',9)
+            b.hush = b === late ? 2.6 : .15+.2*b.i
+            if (b === late) { act(b,'peer',9); stop(b,toward(b,robot.at.x,robot.at.z)) }
+          })
         }
         return
       case 'home': {
         const d = flat(haven,at)
         go(mother,haven.x,haven.z,.62)
         for (const b of brood) if (b.mode === 'line' && b.s < laid-140) rejoin(b)
-        if (d < .3 || stuck(mother,d,dt) > 5) { troop.on = false; mood('calm'); plan(doIt('idle',1),doIt('flap',1.4),doIt('wag',.8),doIt('preen',2,4)) }
+        if (d < .3 || stuck(mother,d,dt) > 5) {
+          troop.on = false
+          mood('calm')
+          plan(doIt('idle',1),doIt('flap',1.4),doIt('wag',.8),doIt('preen',2,4))
+        }
         return
       }
       default: carryOn(dt)
@@ -1078,10 +1233,16 @@ export function ducks(world) {
     if (b.mimic) { act(b,b.mimic,b.mimicFor); stop(b); b.wait = b.mimicFor; b.mimic = null; return }
     const wet = b.afloat > .5, fly = b.brave > .5 && flock.flock.find(fly => flutter(fly,b))
     if (fly && Math.random() < .5) { b.mode = 'catch'; b.thing = fly; b.wait = between(2,4); act(b,'idle',9); return }
-    if (b.brave > .8 && mother.doing === 'visit' && near < 2.4 && Math.random() < .5) { b.mode = 'inspect'; b.wait = between(5,8); act(b,'idle',9); return }
+    if (b.brave > .8 && mother.doing === 'visit' && near < 2.4 && Math.random() < .5) {
+      b.mode = 'inspect'
+      b.wait = between(5,8)
+      act(b,'idle',9)
+      return
+    }
     if (away < reach && Math.random() < .62) {
       stop(b)
-      const name = b.tired > .8 && !wet ? 'rest' : pick(wet ? ['dabble','dabble','upend','idle','preen','drink'] : ['peck','peck','idle','preen','rest','flap'])
+      const name = b.tired > .8 && !wet ? 'rest'
+        : pick(wet ? ['dabble','dabble','upend','idle','preen','drink'] : ['peck','peck','idle','preen','rest','flap'])
       b.wait = name === 'flap' ? 1.2 : between(.9,2.2)
       if (name === 'rest') b.tired = 0
       act(b,name,b.wait)
@@ -1105,9 +1266,21 @@ export function ducks(world) {
     const travelling = mother.away && (mother.mood === 'calm' || mother.mood === 'lead')
     if (b.mode === 'near') {
       // They notice at different times that she has gone.
-      if (travelling && flat(at,mother.at) > .45) { if ((b.notice = (b.notice ?? between(.1,b === late ? 1.6 : .7))-dt) < 0) { b.notice = undefined; b.mode = 'line'; b.strayIn = clock+(b === late ? between(.4,2.5) : between(2,9)); act(b,'idle',9); rejoin(b) } }
-      else if (mother.brooding && mother.t > .5+b.i*.7) { b.mode = 'tuck'; act(b,'idle',9) }
-      else if (b.cling > .9 && mother.afloat > .5 && !mother.away && mother.mood === 'calm' && mother.act === 'idle' && clock > b.rides && b.afloat > .5) { b.mode = 'board'; b.wait = 6 }
+      if (travelling && flat(at,mother.at) > .45) {
+        b.notice = (b.notice ?? between(.1,b === late ? 1.6 : .7))-dt
+        if (b.notice < 0) {
+          b.notice = undefined
+          b.mode = 'line'
+          b.strayIn = clock+(b === late ? between(.4,2.5) : between(2,9))
+          act(b,'idle',9)
+          rejoin(b)
+        }
+      } else if (mother.brooding && mother.t > .5+b.i*.7) { b.mode = 'tuck'; act(b,'idle',9) }
+      else if (b.cling > .9 && mother.afloat > .5 && !mother.away && mother.mood === 'calm' && mother.act === 'idle' &&
+        clock > b.rides && b.afloat > .5) {
+        b.mode = 'board'
+        b.wait = 6
+      }
     }
     switch (b.mode) {
       case 'near': return loose(b,dt)
@@ -1116,7 +1289,14 @@ export function ducks(world) {
         if (!mother.away) { b.mode = flat(at,mother.at) < 2.5 ? 'near' : 'come'; b.wait = 0; b.rush = 0; return }
         if (mother.mood === 'calm' && clock > b.strayIn && flat(at,mother.at) < 2) {
           b.strayIn = clock+(b === late ? between(6,14) : between(12,30))
-          if (b === late) { b.thing = distraction(b); b.mode = 'stray'; b.wait = between(2.4,4); b.rush = 0; act(b,'idle',9); return }
+          if (b === late) {
+            b.thing = distraction(b)
+            b.mode = 'stray'
+            b.wait = between(2.4,4)
+            b.rush = 0
+            act(b,'idle',9)
+            return
+          }
           const slab = b.brave > .5 && b.afloat > .5 && steps.find(s => flat(s,at) < 1)
           if (slab) { b.mode = 'slab'; b.slab = slab; b.wait = 5; return }
         }
@@ -1126,8 +1306,11 @@ export function ducks(world) {
         const {fly,flower,r = 0} = b.thing
         if (fly) { b.thing.x = fly.position.x; b.thing.z = fly.position.z }
         const {x,z} = b.thing, d = flat(b.thing,at), arrived = d < .13+r || stuck(b,d,dt) > 1
-        if (arrived || b.speed === 0) { stop(b,toward(b,x,z)); if (b.act === 'idle') act(b,fly ? 'peer' : dry(at.x,at.z) ? 'peck' : 'dabble',9); if (flower && Math.random() < dt*1.6) flower.nudge(between(-.5,.5),between(-.5,.5)) }
-        else if (bank(x,z) < .9) go(b,x,z,.3)
+        if (arrived || b.speed === 0) {
+          stop(b,toward(b,x,z))
+          if (b.act === 'idle') act(b,fly ? 'peer' : dry(at.x,at.z) ? 'peck' : 'dabble',9)
+          if (flower && Math.random() < dt*1.6) flower.nudge(between(-.5,.5),between(-.5,.5))
+        } else if (bank(x,z) < .9) go(b,x,z,.3)
         else stop(b)
         b.wait -= dt
         // There is always something else.
@@ -1145,7 +1328,8 @@ export function ducks(world) {
       case 'come':
       case 'cling': {
         // Straight to her, by water if it is far. Each keeps to its own side, but there may be a stone there, so in the end to her.
-        const d = flat(at,mother.at), beside = d > 1 ? .34 : 0, to = route(b,mother.at.x+Math.sin(b.seed)*beside,mother.at.z+Math.cos(b.seed)*beside)
+        const d = flat(at,mother.at), beside = d > 1 ? .34 : 0
+        const to = route(b,mother.at.x+Math.sin(b.seed)*beside,mother.at.z+Math.cos(b.seed)*beside)
         b.rush = d > .8 ? 1 : 0
         // What she has gone herself does not count, either way. And round the step is no nearer at first.
         b.best += d-flat(at,mother.before)
@@ -1154,7 +1338,13 @@ export function ducks(world) {
         b.turn = held < 1 ? 0 : held%8 < 4 ? 1 : -1
         if (b.rush && b.afloat > .5 && Math.random() < dt*12) spray(b,1,.5,.9)
         go(b,to.x,to.z,clamp(d*1.3,.3,b.mode === 'cling' ? 1.4 : 1.15))
-        if (d < (held > 2 ? 1.3 : .5) && mother.mood !== 'rush') { b.rush = 0; stop(b); b.wait = .3; b.mode = travelling ? 'line' : 'near'; if (travelling) rejoin(b) }
+        if (d < (held > 2 ? 1.3 : .5) && mother.mood !== 'rush') {
+          b.rush = 0
+          stop(b)
+          b.wait = .3
+          b.mode = travelling ? 'line' : 'near'
+          if (travelling) rejoin(b)
+        }
         return
       }
       case 'scatter':
@@ -1168,7 +1358,10 @@ export function ducks(world) {
         return
       case 'catch': {
         const fly = b.thing, d = flat(fly.position,at)
-        if ((b.wait -= dt) < 0 || d > 2 || flat(at,mother.at) > 2.4 || bank(fly.position.x,fly.position.z) > .9) { b.mode = 'come'; return }
+        if ((b.wait -= dt) < 0 || d > 2 || flat(at,mother.at) > 2.4 || bank(fly.position.x,fly.position.z) > .9) {
+          b.mode = 'come'
+          return
+        }
         go(b,fly.position.x,fly.position.z,.75)
         watch(b,fly.position,.2)
         if (d < .22 && !(b.hop > 0)) { jump(b,1.15); flock.shoo(fly,at); b.mode = 'come' }
@@ -1180,7 +1373,11 @@ export function ducks(world) {
         for (const f of robot.feet) if (!toe || flat(f,at) < flat(toe,at)) toe = f
         if (!toe || (b.wait -= dt) < 0 || robot.pace > .25) { b.mode = 'come'; act(b,'idle',9); return }
         if (flat(toe,at) > .34) { const a = toward(b,toe.x,toe.z); go(b,toe.x-Math.sin(a)*.28,toe.z-Math.cos(a)*.28,.26) }
-        else { stop(b,toward(b,toe.x,toe.z)); if (b.act === 'idle') act(b,'peer',9); if (b.wait < 1.6 && b.act === 'peer') act(b,'peck',3) }
+        else {
+          stop(b,toward(b,toe.x,toe.z))
+          if (b.act === 'idle') act(b,'peer',9)
+          if (b.wait < 1.6 && b.act === 'peer') act(b,'peck',3)
+        }
         return
       }
       case 'slab':
@@ -1209,20 +1406,43 @@ export function ducks(world) {
         if (!mother.brooding) { b.mode = 'near'; b.wait = between(0,2.5); act(b,'idle',9); return }
         const [x,z] = beds[b.i], sin = Math.sin(mother.yaw), cos = Math.cos(mother.yaw), wet = mother.afloat > .5 ? 1.5 : 1
         const hx = mother.at.x+(cos*x+sin*z)*wet, hz = mother.at.z+(cos*z-sin*x)*wet, d = Math.hypot(hx-at.x,hz-at.z)
-        if (d > .05 && b.act === 'idle' || d > .2) { if (b.act !== 'idle') act(b,'idle',9); go(b,hx,hz,clamp(d*1.6,.16,.5)); return }
+        if (d > .05 && b.act === 'idle' || d > .2) {
+          if (b.act !== 'idle') act(b,'idle',9)
+          go(b,hx,hz,clamp(d*1.6,.16,.5))
+          return
+        }
         stop(b,mother.yaw+Math.sign(x)*.7)
-        if (b.act === 'idle') { act(b,'rest',between(1.5,4)); if (b === late) for (const o of brood) if (o !== b && o.mode === 'tuck' && Math.random() < .6) act(o,'wag',.7) }
-        else if (b.left < 0) act(b,life.now.night > .5 ? pick(['sleep','sleep','rest']) : pick(['rest','preen','peer','flap','wag']),life.now.night > .5 ? between(5,14) : between(1,2.6))
+        if (b.act === 'idle') {
+          act(b,'rest',between(1.5,4))
+          if (b === late) for (const o of brood) if (o !== b && o.mode === 'tuck' && Math.random() < .6) act(o,'wag',.7)
+        } else if (b.left < 0) {
+          if (life.now.night > .5) act(b,pick(['sleep','sleep','rest']),between(5,14))
+          else act(b,pick(['rest','preen','peer','flap','wag']),between(1,2.6))
+        }
         return
       }
       case 'board':
         go(b,mother.at.x,mother.at.z,.4)
         if ((b.wait -= dt) < 0 || mother.away) { b.mode = 'near'; b.rides = clock+60; return }
-        if (flat(at,mother.at) < .25) { b.mode = 'ride'; b.wait = between(20,45); b.up = 0; b.from = at.clone(); act(b,'rest',99) }
+        if (flat(at,mother.at) < .25) {
+          b.mode = 'ride'
+          b.wait = between(20,45)
+          b.up = 0
+          b.from = at.clone()
+          act(b,'rest',99)
+        }
         return
       case 'ride': {
         const fair = mother.afloat > .5 && ['idle','dabble','call','alarm','preen'].includes(mother.act) && !mother.rush
-        if ((b.wait -= dt) < 0 || !fair) { b.mode = 'near'; b.wait = 1; b.rides = clock+between(200,500); jump(b,.7); act(b,'idle',2); b.yaw = wrap(mother.yaw+1.4*b.side); b.v = .5 }
+        if ((b.wait -= dt) < 0 || !fair) {
+          b.mode = 'near'
+          b.wait = 1
+          b.rides = clock+between(200,500)
+          jump(b,.7)
+          act(b,'idle',2)
+          b.yaw = wrap(mother.yaw+1.4*b.side)
+          b.v = .5
+        }
       }
     }
   }
@@ -1235,7 +1455,12 @@ export function ducks(world) {
     b.at.y += Math.sin(b.up*Math.PI)*.09
     b.yaw += wrap(mother.yaw-b.yaw)*ease(6,dt)
     b.v = b.speed = 0; b.slope = mother.pose.pitch; b.lean = mother.pose.roll; b.afloat = 0; b.gust = mother.gust
-    for (const leg of b.legs) { leg.t = 1; leg.at.set(leg.side*.02,-.035,0).applyEuler(b.body.rotation).add(b.at); leg.yaw = b.yaw; leg.tilt = 0 }
+    for (const leg of b.legs) {
+      leg.t = 1
+      leg.at.set(leg.side*.02,-.035,0).applyEuler(b.body.rotation).add(b.at)
+      leg.yaw = b.yaw
+      leg.tilt = 0
+    }
   }
 
   // Nobody stands on anybody.
@@ -1257,17 +1482,28 @@ export function ducks(world) {
     b.at.set(home.x+(b.young ? between(-.6,.6) : 0),0,home.z+(b.young ? between(-.5,.5) : 0))
     b.at.y = support(b,b.at.x,b.at.z,b.kind.tall)
     for (const leg of b.legs) leg.at.set(b.at.x,ground(b,b.at.x,b.at.z),b.at.z)
-    b.life = life.add({mind:family,kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,startled,noticed,bears,visited,reply,dodge:(way, room) => dodge(b,way,room),
+    b.life = life.add({
+      mind:family,kind:b.young ? 'duckling' : 'duck',at:b.at,size:b.young ? .17 : .44,
+      startled,noticed,bears,visited,reply,dodge:(way, room) => dodge(b,way,room),
       get game() { return game() && (!b.young || b.mode === 'near') },
       get free() { return this.game && !this.asleep && (b.young || !['roam','past','rest','sleep'].includes(mother.doing)) },
-      get doing() { return b.young ? b.mode : mother.doing }, get asleep() { return b.act === 'sleep' }})
+      get doing() { return b.young ? b.mode : mother.doing },
+      get asleep() { return b.act === 'sleep' }
+    })
   }
 
   /* The game of following him. */
   const outing = {
     /* They have been left to themselves, not far from him, and she is further off than they are. */
-    get ready() { const near = Math.min(12,flat(mother.at,robot.at)), lost = left().filter(b => b.mode === 'stray'); return lost.length > 2 && lost.some(b => flat(b.at,robot.at) < near) },
-    get on() { return troop.on }, get left() { return left() }, get tail() { return troop.list.at(-1) }, get middle() { return troop.middle }, get mood() { return mother.mood },
+    get ready() {
+      const near = Math.min(12,flat(mother.at,robot.at)), lost = left().filter(b => b.mode === 'stray')
+      return lost.length > 2 && lost.some(b => flat(b.at,robot.at) < near)
+    },
+    get on() { return troop.on },
+    get left() { return left() },
+    get tail() { return troop.list.at(-1) },
+    get middle() { return troop.middle },
+    get mood() { return mother.mood },
     begin:() => adopt(true),
     /* They are busy, and she goes on ahead. */
     wait() { for (const b of left()) b.wait = Math.max(b.wait,1.5) },
@@ -1276,7 +1512,9 @@ export function ducks(world) {
     /* Round him, on whichever side they are. */
     gather() { troop.round = Math.atan2(troop.middle.x-robot.at.x,troop.middle.z-robot.at.z) },
     /* What he does, they do. */
-    copy(name, left) { for (const b of brood) if (b.mode === 'adopt') { b.mimic = name; b.mimicFor = left; b.wait = .1+b.rank*.13 } }
+    copy(name, left) {
+      for (const b of brood) if (b.mode === 'adopt') { b.mimic = name; b.mimicFor = left; b.wait = .1+b.rank*.13 }
+    }
   }
   let since = 0, senseIn = 0
   return {
@@ -1295,8 +1533,14 @@ export function ducks(world) {
         senseIn = .2
         needs(.2)
         // Some of them may be a long way from her, and right behind him.
-        if (family.some(b => flat(b.at,robot.at) < 9)) tame = clamp(tame+(still > 1 ? .2/110 : robot.pace > 2 && near < 3 ? -.01 : 0),0,1)
-        if (Math.abs(tame-told) > .05) keep('ducks',told = tame)
+        if (family.some(b => flat(b.at,robot.at) < 9)) {
+          const trust = still > 1 ? .2/110 : robot.pace > 2 && near < 3 ? -.01 : 0
+          tame = clamp(tame+trust,0,1)
+        }
+        if (Math.abs(tame-told) > .05) {
+          told = tame
+          keep('ducks',told)
+        }
         sense()
       }
       if (troop.on) parade(dt)
@@ -1307,7 +1551,11 @@ export function ducks(world) {
       mother.before.copy(mother.at)
       for (const b of family) {
         // Ashore, the water has to go somewhere.
-        if (b.drop > 0 && b.afloat < .5 && (b.drop -= dt) <= 0 && b.act === 'idle' && !b.rush) { act(b,'shake',.85); spray(b,b.young ? 3 : 8,.8,.9); b.hush = b.young ? .85 : 0 }
+        if (b.drop > 0 && b.afloat < .5 && (b.drop -= dt) <= 0 && b.act === 'idle' && !b.rush) {
+          act(b,'shake',.85)
+          spray(b,b.young ? 3 : 8,.8,.9)
+          b.hush = b.young ? .85 : 0
+        }
         if (b.act === 'shake' && b.left < 0 || b.young && b.act === 'wag' && b.left < 0) act(b,'idle',9)
         if (b.mode === 'ride') carried(b,dt)
         else move(b,dt)

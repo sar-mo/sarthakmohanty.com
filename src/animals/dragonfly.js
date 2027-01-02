@@ -31,14 +31,27 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     root.scale.setScalar(1.25)
     zoo.add(root)
     for (const {joint,clear} of wings) gauze.hang(root,joint,clear,n ? '#ffe9c4' : '#d9f0f4')
-    const fly = {root, head, wings, own, at:root.position, velocity:new THREE.Vector3(), slip:new THREE.Vector3(), aim:new THREE.Vector3(), state:'perch', perch:null, timer:between(3,8), darts:0, yaw:between(-3,3), turn:0, low:0, flutter:0, dip:false, seed:n*4+1}
+    const fly = {
+      root, head, wings, own, at:root.position,
+      velocity:new THREE.Vector3(), slip:new THREE.Vector3(), aim:new THREE.Vector3(),
+      state:'perch', perch:null, timer:between(3,8), darts:0,
+      yaw:between(-3,3), turn:0, low:0, flutter:0, dip:false, seed:n*4+1
+    }
     rest(fly)
     if (fly.perch) { fly.at.copy(fly.perch.at); fly.state = 'perch' }
     else { fly.at.copy(own[0].at); fly.aim.copy(fly.at); fly.aim.y += .3 }
     life.add({kind:'dragonfly', at:root.position, size:.45, get doing() { return fly.state },
       get shown() { return root.visible && fly.low < .5 },
       // Up off the reed and round to face him, and it stays there in the air for a moment.
-      reply() { if (!root.visible || poor()) return 0; up(fly); fly.state = 'look'; fly.timer = 1.8; fly.aim.copy(fly.at); fly.aim.y += .3; return 1.8 },
+      reply() {
+        if (!root.visible || poor()) return 0
+        up(fly)
+        fly.state = 'look'
+        fly.timer = 1.8
+        fly.aim.copy(fly.at)
+        fly.aim.y += .3
+        return 1.8
+      },
       startled(from, force) {
         if (force < .3 || fly.low > .5) return
         up(fly)
@@ -97,7 +110,10 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
   }
   function flying(fly, dt, time) {
     const {at,velocity,state} = fly
-    if (state === 'land') { if (fly.perch.free) goal.copy(fly.perch.at).y += .045; else { up(fly); rest(fly); return } }
+    if (state === 'land') {
+      if (!fly.perch.free) { up(fly); rest(fly); return }
+      goal.copy(fly.perch.at).y += .045
+    }
     else goal.copy(fly.aim)
     const far = push.subVectors(goal,at).length(), still = state === 'hover' || state === 'look'
     if (still) goal.y += .03*Math.sin(time*5+fly.seed)
@@ -108,14 +124,22 @@ export function dragonflies({zoo, gauze, life, robot, banks, wind, puddles}) {
     at.addScaledVector(velocity,dt)
     at.y = Math.max(at.y,surface(at.x,at.z)+.08)
     const fast = Math.hypot(velocity.x,velocity.z)
-    const want = state === 'look' ? Math.atan2(at.x-robot.at.x,at.z-robot.at.z) : fast > .5 ? Math.atan2(-velocity.x,-velocity.z) : fly.yaw
+    const want = state === 'look' ? Math.atan2(at.x-robot.at.x,at.z-robot.at.z)
+      : fast > .5 ? Math.atan2(-velocity.x,-velocity.z)
+      : fly.yaw
     const off = wrap(want-fly.yaw)
     fly.yaw += off*(1-Math.exp(-13*dt))
     fly.turn = clamp(off,-.6,.6)
     fly.low = 0
     way.setFromEuler(euler.set(clamp(-fast*.07,-.35,0),fly.yaw,clamp(off*.5,-.5,.5)))
     if (state === 'land') {
-      if (far < .04) { fly.state = 'perch'; fly.timer = between(5,12); velocity.set(0,0,0); fly.slip.subVectors(at,goal); fly.perch.sit(1) }
+      if (far < .04) {
+        fly.state = 'perch'
+        fly.timer = between(5,12)
+        velocity.set(0,0,0)
+        fly.slip.subVectors(at,goal)
+        fly.perch.sit(1)
+      }
     } else if (still) {
       if ((fly.timer -= dt) > 0) return
       if (state === 'look' || fly.darts-- <= 0 || poor()) rest(fly)

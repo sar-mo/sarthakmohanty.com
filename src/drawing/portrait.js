@@ -14,7 +14,11 @@ const flash = 1.35
 export function portraits({renderer, scene, post, scales, night}) {
   const {shared, compose, through, bloom, run} = post.parts
   const target = (part, options = {}) => new THREE.WebGLRenderTarget(across/part,down/part,{type:THREE.HalfFloatType,depthBuffer:false,...options})
-  const frame = target(1,{depthBuffer:true,stencilBuffer:true,samples:post.frame.samples,storeMultisampledDepthBuffer:post.frame.storeMultisampledDepthBuffer,storeMultisampledColorBuffer:false,storeMultisampledStencilBuffer:false}), finished = target(1), glows = [target(2),target(2)]
+  const frame = target(1,{
+    depthBuffer:true, stencilBuffer:true, samples:post.frame.samples,
+    storeMultisampledDepthBuffer:post.frame.storeMultisampledDepthBuffer, storeMultisampledColorBuffer:false, storeMultisampledStencilBuffer:false
+  })
+  const finished = target(1), glows = [target(2),target(2)]
   frame.depthTexture = new THREE.DepthTexture(across,down,THREE.UnsignedInt248Type)
   frame.depthTexture.format = THREE.DepthStencilFormat
   const paper = target(1,{type:THREE.UnsignedByteType})
@@ -28,9 +32,15 @@ export function portraits({renderer, scene, post, scales, night}) {
     const finer = across/wide*innerWidth/(post.frame.width-2)
     camera.setViewOffset(innerWidth,innerHeight,x,y,wide,tall)
     camera.updateMatrixWorld()
-    const swapped = [[shared.image,frame.texture],[shared.depth,frame.depthTexture],[compose.slots.glow,glows[0].texture],
+    const meanwhile = [
+      [shared.image,frame.texture], [shared.depth,frame.depthTexture], [compose.slots.glow,glows[0].texture],
       // The shafts are worked out for the whole of the page.
-      [shared.simple,1],[post.own.shown.ownPart,new THREE.Vector4(x/innerWidth,1-(y+tall)/innerHeight,wide/innerWidth,tall/innerHeight)],...scales.map(scale => [scale,scale.value*finer]),...threads.map(thread => [thread,thread.value/finer])].map(([slot,value]) => {
+      [shared.simple,1],
+      [post.own.shown.ownPart,new THREE.Vector4(x/innerWidth,1-(y+tall)/innerHeight,wide/innerWidth,tall/innerHeight)],
+      ...scales.map(scale => [scale,scale.value*finer]),
+      ...threads.map(thread => [thread,thread.value/finer])
+    ]
+    const swapped = meanwhile.map(([slot,value]) => {
       const was = slot.value
       slot.value = value
       return () => { slot.value = was }
@@ -56,7 +66,11 @@ export function portraits({renderer, scene, post, scales, night}) {
     print.height = down
     return drawn.then(() => {
       const picture = pen.createImageData(across,down)
-      for (let row = 0; row < down; row++) picture.data.set(dots.subarray((down-1-row)*across*4,(down-row)*across*4),row*across*4)
+      const long = across*4
+      for (let row = 0; row < down; row++) {
+        const from = (down-1-row)*long
+        picture.data.set(dots.subarray(from,from+long),row*long)
+      }
       pen.putImageData(picture,0,0)
       return print
     })

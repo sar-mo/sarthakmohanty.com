@@ -1,9 +1,11 @@
 /*
  * What a painter sees in the meadow: every thing, every flat side of it, and its colour. The picture is the first one a
  * visitor gets at one in the afternoon, and everything else is asked of the world itself. So whatever is moved, added or
- * taken away there is painted where it is.
+ * taken away there is painted where it is. A phone has fewer flowers and another grass than a computer. So the upright
+ * painting shows the meadow of the one, and the wide one the meadow of the other.
  */
 import { browser } from '../browser.js'
+import { first } from '../first.js'
 import { source } from '../server.js'
 
 // The painting holds what an upright and a wide window see of the meadow. Its height is the one's and its width the other's.
@@ -19,16 +21,25 @@ async function gather(w, h) {
   large.drawImage(window.first.canvas,0,0,W,H)
   // The bush grows in a way of its own: one piece of it is leaves, the other flowers.
   const kindOf = (kind, {geometry}) => geometry.attributes.joint ? 20 : geometry.attributes.holder ? 21 : kind
+  const which = [(_,thing) => look.one(thing),(_,thing,i) => i%255+1]
   const all = {
     picture:large.getImageData(0,0,W,H).data,
-    id:await look.numbered(kindOf,(_,thing) => look.one(thing),(_,thing,i) => i%255+1),
+    id:await look.numbered([kindOf,...which]),
     normal:await look.facing(),
     own:await look.seen((_,thing) => look.plain(thing)),
+    blade:await look.blades(),
     // From the middle of each pixel. Water is the stream, the puddles and the sea, and what is worn bare is the trail and the beach.
     land:new Uint8Array(look.ground(1,w,h,(x,z) => {
       const sea = land.offshore(x,z), beach = land.sand(x,z)-.5
       return [Math.max(look.water(x,z),sea),Math.max(look.path(x,z),beach),Math.max(sea,beach)].map(signed)
     },.5).flat())
+  }
+  // He is in the puddle as well, wherever nothing stands in front of it.
+  const twin = {id:await look.numbered([() => 22,...which],{twin:true}), normal:await look.facing({twin:true})}
+  for (let i = 0; i < W*H; i++) {
+    const spot = (i/W>>1)*w+(i%W>>1)
+    if (!twin.id[i*4] || all.id[i*4] > 1 || all.land[spot*3] <= 128) continue
+    for (const map of ['id','normal']) all[map].set(twin[map].subarray(i*4,i*4+3),i*4)
   }
   return Object.fromEntries(Object.entries(all).map(([name,bytes]) => {
     let text = ''
@@ -37,35 +48,26 @@ async function gather(w, h) {
   }))
 }
 
-// The first picture that is shown is kept, and then everything stands still.
-const before = `addEventListener('DOMContentLoaded',() => new MutationObserver(() => {
-  if (document.body.classList.contains('loading') || !window.robot || window.first) return
-  robot.renderer.setAnimationLoop(null)
-  const {width, height} = robot.renderer.domElement
-  window.first = new OffscreenCanvas(width,height).getContext('2d')
-  window.first.drawImage(robot.renderer.domElement,0,0)
-}).observe(document.body,{attributes:true}))`
-
 /*
- * Gives `picture`, four bytes for each spot, `kind`, one for each, `side`, the number of the region that it is in, and for every other spot
+ * Gives `picture`, four bytes for each spot, `maps` for strokes.js, `kind`, one for each, `side`, the number of the region that it is in, and for every other spot
  * each way whether it is `coast`, the sea or the beach. A region is one flat side of a rock or of him, one head of a flower, one clump of green, or one patch of
  * water or trail, and all of the grass is one: {kind, many, x, y, box:[left, right, top, bottom], lit and own (its mean colours), normal}.
  */
-export async function world() {
-  const site = await source(), page = await browser({size:'phone',before})
-  await page.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:true})
+export async function world(shape) {
+  const site = await source(), phone = shape === 'tall', page = await browser({size:phone ? 'phone' : 'desk',before:first})
+  await page.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:phone})
   await page.goto(`${site.origin}/?webgl&hour=13&whole`)
   if (!await page.until('window.first',90)) throw Error(`never opened: ${page.errors}`)
   const all = Object.entries(await page.run(`return (${gather})(${w},${h})`)).map(([name,text]) => [name,new Uint8Array(Buffer.from(text,'base64'))])
   await page.close()
   await site.close()
-  const {picture, id, normal, own, land} = Object.fromEntries(all), kind = new Uint8Array(N)
+  const {picture, id, normal, own, blade, land} = Object.fromEntries(all), kind = new Uint8Array(N)
   for (let i = 0; i < N; i++) {
     const what = id[i*4], spot = ((i/W|0)>>1)*w+((i%W)>>1), [r,g,b] = own.subarray(i*4,i*4+3), most = Math.max(r,g,b), least = Math.min(r,g,b)
     // What has no colour of its own to tell has the one it has in the picture.
     if (what >= 20) own.set(picture.subarray(i*4,i*4+3),i*4)
     kind[i] = what <= 1 ? land[spot*3] > 128 ? kinds.water : land[spot*3+1] > 128 ? kinds.trail : kinds.grass
-      : what === 2 ? kinds.robot : what === 3 ? kinds.rock : what === 5 ? kinds.leaf : what === 20 ? kinds.green : what === 21 ? kinds.flower
+      : what === 2 ? kinds.robot : what === 3 ? kinds.rock : what === 5 ? kinds.leaf : what === 22 ? kinds.water : what === 20 ? kinds.green : what === 21 ? kinds.flower
       : g >= r && g >= b && most < 150 ? kinds.green : least > 120 || most-least > 70 ? kinds.flower : kinds.other
   }
 
@@ -90,5 +92,5 @@ export async function world() {
     const many = all.length, mean = from => sum.slice(from,from+3).map(sum => sum/many)
     regions.push({kind:of, many, x:across/many, y:down/many, box, lit:mean(0).map(Math.floor), own:mean(3).map(Math.floor), normal:mean(6).map(part => part/127.5-1)})
   }
-  return {picture, kind, side, regions, coast:Uint8Array.from({length:w*h},(_,i) => +(land[i*3+2] > 128))}
+  return {picture, kind, side, regions, maps:{id,normal,plain:own,blade}, coast:Uint8Array.from({length:w*h},(_,i) => +(land[i*3+2] > 128))}
 }

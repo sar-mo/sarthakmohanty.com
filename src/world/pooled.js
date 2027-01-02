@@ -8,7 +8,9 @@ import { risen } from './terrain.js'
 
 /* The tops of the puddles, for puddles.js. */
 export function pooledMaterial(options, slots, scene) {
-  const {brim, ambient, direct, shadowAt, cloudLight, lampLight, fireLight} = skyLight(slots), {edgeAt, sootAt, filled} = puddling(slots), {fogDepth, fogged} = fogging(scene)
+  const {brim, ambient, direct, shadowAt, cloudLight, lampLight, fireLight} = skyLight(slots)
+  const {edgeAt, sootAt, filled} = puddling(slots)
+  const {fogDepth, fogged} = fogging(scene)
   const field = varyingProperty('vec3','field'), material = new NodeMaterial()
   Object.assign(material,options,{fog:false})
   material.vertexNode = Fn(() => {
@@ -20,7 +22,8 @@ export function pooledMaterial(options, slots, scene) {
   material.fragmentNode = Fn(() => {
     const p = field.xz.toVar()
     const q = edgeAt(p,poolAt(p)).toVar()
-    const deep = smoothstep(.42,1,q).oneMinus().toVar(), solid = deep.mul(.66).add(.2).mul(smoothstep(.93,1,q).oneMinus()).toVar()
+    const deep = smoothstep(.42,1,q).oneMinus().toVar()
+    const solid = deep.mul(.66).add(.2).mul(smoothstep(.93,1,q).oneMinus()).toVar()
     solid.mulAssign(filled(p,sootAt(p).z))
     Discard(solid.lessThan(.01))
     const color = mix(vec3(.21,.15,.08),vec3(.03,.05,.05),deep).toVar()

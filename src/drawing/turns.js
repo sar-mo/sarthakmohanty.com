@@ -73,7 +73,11 @@ export function turns({renderer, scene, camera, draw}) {
     /* Everything that is not in the picture. */
     rest() {
       const {here, aside, away} = sorted(), needed = new Set(here.map(kindOf))
-      for (const [things,line] of [[aside,soon],[away,later]]) for (const thing of things) if (!needed.has(kindOf(thing))) this.hold(thing,line)
+      const wait = (things, line) => {
+        for (const thing of things) if (!needed.has(kindOf(thing))) this.hold(thing,line)
+      }
+      wait(aside,soon)
+      wait(away,later)
     },
     /* Something else that takes a turn. */
     job(act) { soon.push({act}) },

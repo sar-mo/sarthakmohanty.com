@@ -13,7 +13,9 @@ export const kindOf = ({material, type, instanceColor, receiveShadow, geometry})
 export function drawing({renderer, scene, camera, post}) {
   /* `shaded` draws the shadow it throws as well. Then all of the shadows have to be drawn again after it. */
   const draw = (thing, into = post.frame, shaded = false) => {
-    const {visible, frustumCulled, count, geometry} = thing, {instanceCount} = geometry, {autoUpdate} = renderer.shadowMap, seen = camera.layers.mask, parents = [], lit = []
+    const {visible, frustumCulled, count, geometry} = thing, {instanceCount} = geometry
+    const {autoUpdate} = renderer.shadowMap, seen = camera.layers.mask
+    const parents = [], lit = []
     scene.traverse(one => { if (one.isLight) lit.push(one) })
     for (let up = thing.parent; up; up = up.parent) { parents.push([up,up.visible]); up.visible = true }
     for (const one of [thing,...lit]) one.layers.enable(own)

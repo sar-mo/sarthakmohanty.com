@@ -23,7 +23,8 @@ export function dampNodes(plain, slots, {dark = .7, gloss = .4, eyes = false} = 
       If(close.greaterThan(.01),() => {
         const p = at.add(20).toVar(), rough = rockGrain(p.mul(vec3(5,8,5))).toVar(), speck = rockGrain(p.mul(41)).toVar(), wander = rockGrain(p.mul(7)).toVar()
         const crack = abs(rockGrain(p.mul(vec3(1.5,1.1,1.5)).add(wander.mul(.3))).sub(.5)).toVar()
-        const marks = smoothstep(.44,.5,rough).sub(.5).mul(.13).add(smoothstep(.62,.66,rough).sub(.3).mul(.06)).add(smoothstep(.72,.78,speck).mul(.2)).sub(smoothstep(.21,.27,speck).oneMinus().mul(.22)).toVar()
+        const marks = smoothstep(.44,.5,rough).sub(.5).mul(.13).add(smoothstep(.62,.66,rough).sub(.3).mul(.06))
+          .add(smoothstep(.72,.78,speck).mul(.2)).sub(smoothstep(.21,.27,speck).oneMinus().mul(.22)).toVar()
         marks.subAssign(smoothstep(.003,.012,crack).oneMinus().mul(.34).mul(smoothstep(.5,.6,rockGrain(p.mul(.9).add(4)))))
         color.mulAssign(close.mul(marks).add(1))
       })
@@ -31,7 +32,8 @@ export function dampNodes(plain, slots, {dark = .7, gloss = .4, eyes = false} = 
     const up = dot(cameraViewMatrix.element(1).xyz,normalView).toVar(), wet = float(0).toVar()
     If(soaked.greaterThan(.001),() => {
       // Drops first, each its own dark dab, round whichever way the face is turned, and then all of it.
-      const on = at.mul(6).toVar(), cell = floor(on).toVar(), aside = vec3(dice(cell.add(3.1)),dice(cell.add(7.3)),dice(cell.add(5.9))).sub(.5)
+      const on = at.mul(6).toVar(), cell = floor(on).toVar()
+      const aside = vec3(dice(cell.add(3.1)),dice(cell.add(7.3)),dice(cell.add(5.9))).sub(.5)
       const dab = dice(cell).mul(.65).add(.25).add(smoothstep(.12,.62,length(on.sub(cell).sub(.5).sub(aside.mul(.55)))).mul(.75))
       const slow = sin(at.x.mul(3.1).add(at.y.mul(4.3))).mul(.5).mul(sin(at.z.mul(2.7).sub(at.y.mul(2.1)))).add(.5)
       const spots = mix(dab,slow,max(smoothstep(0,.02,rain).oneMinus(),smoothstep(.45,.8,soaked)))

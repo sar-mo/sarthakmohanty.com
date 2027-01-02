@@ -47,10 +47,13 @@ function extent(mesh, spots, u, v, w, most) {
     const x = m[0]*a+m[4]*b+m[8]*c+m[12], y = m[1]*a+m[5]*b+m[9]*c+m[13], z = m[2]*a+m[6]*b+m[10]*c+m[14]
     flat[i*3] = x*u.x+y*u.y+z*u.z; flat[i*3+1] = x*v.x+y*v.y+z*v.z; flat[i*3+2] = x*w.x+y*w.y+z*w.z
   }
-  const from = spots.map(p => [p.x*u.x+p.y*u.y+p.z*u.z,p.x*v.x+p.y*v.y+p.z*v.z]), far = spots.map(() => -Infinity)
+  const from = spots.map(p => [p.x*u.x+p.y*u.y+p.z*u.z,p.x*v.x+p.y*v.y+p.z*v.z])
+  const far = spots.map(() => -Infinity)
   const count = index ? index.count : at.count
   for (let i = 0; i < count; i += 3) {
-    const a = (index ? index.getX(i) : i)*3, b = (index ? index.getX(i+1) : i+1)*3, c = (index ? index.getX(i+2) : i+2)*3
+    const a = (index ? index.getX(i) : i)*3
+    const b = (index ? index.getX(i+1) : i+1)*3
+    const c = (index ? index.getX(i+2) : i+2)*3
     const ax = flat[a], ay = flat[a+1], bx = flat[b], by = flat[b+1], cx = flat[c], cy = flat[c+1]
     const low = Math.min(ax,bx,cx), high = Math.max(ax,bx,cx), near = Math.min(ay,by,cy), off = Math.max(ay,by,cy)
     for (let k = 0; k < from.length; k++) {
@@ -134,12 +137,19 @@ export function songbirds(world) {
   const rimmed = () => {
     const side = front+1.9+between(-.3,.3)
     // Further out once there is somebody in there to bump into.
-    return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at(out) { const far = young.hatched ? .53 : .45; return out.copy(home.at).add(sway.set(Math.sin(side)*far,home.rim-.015,Math.cos(side)*far)) }}
+    return {key:'rim', kind:'rim', high:true, face:side+Math.PI, at(out) {
+      const far = young.hatched ? .53 : .45
+      return out.copy(home.at).add(sway.set(Math.sin(side)*far,home.rim-.015,Math.cos(side)*far))
+    }}
   }
   // Bulrush heads. A stalk dips when someone settles.
   for (const [i,one] of (world.banks?.perches ?? []).entries()) places.push({key:one.kind+i, kind:one.kind, sit:one.sit, at:out => out.copy(one.at)})
   places.push({key:'swing', kind:'swing', at:out => out.copy(plank.seat).setY(plank.seat.y+.045)})
-  const crown = {key:'robot', kind:'robot', at:out => { const {head} = robot; head.updateWorldMatrix(true,false); return out.set(.24,.925,.12).applyMatrix4(head.matrixWorld) }}
+  const crown = {key:'robot', kind:'robot', at:out => {
+    const {head} = robot
+    head.updateWorldMatrix(true,false)
+    return out.set(.24,.925,.12).applyMatrix4(head.matrixWorld)
+  }}
   for (const [i,at] of (world.garden?.perches ?? []).entries()) places.push({key:'post'+i, kind:'post', at:out => out.copy(at)})
   // The scarecrow's arms and hat turn with him, and it takes a while to trust him.
   const him = world.garden?.scarecrow
@@ -168,7 +178,10 @@ export function songbirds(world) {
     if (!rocks) return
     const still = places.filter(p => !p.high && p.kind !== 'swing')
     const right = new THREE.Vector3().crossVectors(up,view).normalize(), above = new THREE.Vector3().crossVectors(view,right)
-    const seen = still.flatMap(p => { const at = p.at(new THREE.Vector3()); return [[0,.05],[-.16,.2],[.16,.2]].map(([x,y]) => at.clone().addScaledVector(right,x).addScaledVector(up,y)) })
+    const seen = still.flatMap(p => {
+      const at = p.at(new THREE.Vector3())
+      return [[0,.05],[-.16,.2],[.16,.2]].map(([x,y]) => at.clone().addScaledVector(right,x).addScaledVector(up,y))
+    })
     const nearest = extent(rocks,seen,right,above,view)
     still.forEach((p, i) => { p.hidden = [0,1,2].some(k => nearest[i*3+k] > seen[i*3+k].dot(view)+.25) })
   }
@@ -187,8 +200,13 @@ export function songbirds(world) {
   const clear = (x, z, size = .16) => roomAt(obstacles,x,z,size)
   // Ground low enough to see and be seen on: the path, the litter under the tree,
   // the garden, the lawn the rabbits keep, and sand the tide does not reach.
-  const bare = (x, z) => wet(x,z) > 1.02 && !life.hot(x,z) && clear(x,z) && (sand(x,z) > .7 ? sand(x,z) > .94 && height(x,z) > tide+flood.value+.5
-    : verge(x,z) < -.3 && reclaimed(x,z) < .55 || shade(x,z) > .5 && Math.abs(Math.hypot(x-grove.x,z-grove.z)-2) < .6 || within(x,z) > .4 || cropped(x,z) > .7)
+  const bare = (x, z) => {
+    if (wet(x,z) <= 1.02 || life.hot(x,z) || !clear(x,z)) return false
+    if (sand(x,z) > .7) return sand(x,z) > .94 && height(x,z) > tide+flood.value+.5
+    return verge(x,z) < -.3 && reclaimed(x,z) < .55 ||
+      shade(x,z) > .5 && Math.abs(Math.hypot(x-grove.x,z-grove.z)-2) < .6 ||
+      within(x,z) > .4 || cropped(x,z) > .7
+  }
   /* A patch of ground around somewhere, or null. */
   function patch(around, reach, test = bare, tries = 40) {
     for (let i = 0; i < tries; i++) {
@@ -208,8 +226,16 @@ export function songbirds(world) {
     if (!best) return null
     for (let i = 0; i < 20; i++) {
       let x, z
-      if (best.stream) { x = between(-2.2,1.9); const s = chance(.5) ? 1 : -1; z = run(x)+s*1.35; for (let k = 0; k < 30 && bank(x,z) > (inside ? -.12 : .05); k++) z -= s*.03 }
-      else { const a = between(0,6.3), q = inside ? between(.44,.62) : 1.03; x = best.x+Math.cos(a)*best.rx*q; z = best.z+Math.sin(a)*best.rz*q }
+      if (best.stream) {
+        x = between(-2.2,1.9)
+        const s = chance(.5) ? 1 : -1
+        z = run(x)+s*1.35
+        for (let k = 0; k < 30 && bank(x,z) > (inside ? -.12 : .05); k++) z -= s*.03
+      } else {
+        const a = between(0,6.3), q = inside ? between(.44,.62) : 1.03
+        x = best.x+Math.cos(a)*best.rx*q
+        z = best.z+Math.sin(a)*best.rz*q
+      }
       if (!clear(x,z) || Math.hypot(x-robot.at.x,z-robot.at.z) < 2.2-trust*.8) continue
       // Leave space for both wings, with the breast turned partly into view.
       if (inside && !best.stream && i < 14) {
@@ -235,22 +261,34 @@ export function songbirds(world) {
       // She is the builder and the careful one; he is bold and likes to be heard.
       bold:sex === 'he' ? 1 : .65
     }
-    b.life = life.add({kind:'bird', at:b.at, size:.18, doing:'', asleep:false, get game() { return !(b.flying || b.flee || b.asleep || !idling(b)) }, get free() { return this.game && !occupied.has(this.doing) }, reply() {
+    b.life = life.add({kind:'bird', at:b.at, size:.18, doing:'', asleep:false,
+    get game() { return !(b.flying || b.flee || b.asleep || !idling(b)) },
+    get free() { return this.game && !occupied.has(this.doing) },
+    reply() {
       if (!b.life.game) return 0
       // From the ground, up onto something first, to be seen. Then it stays put
       // for a while, in case there is more.
-      const to = b.plan === 'answer' ? null : lookout(b), up = to ? airtime(b.at.distanceTo(to.at(spot))) : 0
+      const to = b.plan === 'answer' ? null : lookout(b)
+      const up = to ? airtime(b.at.distanceTo(to.at(spot))) : 0
       call(b,'answer',[...(to ? [fly(to)] : []),{act:'sing',n:1,soon:true},wait(5,6.5,upright)])
       return up+2.4
     },
     // From below he may come nearer.
-    bears:pace => (.85+(nearing.on ? .7 : 0)+(pace > .25 ? 1+pace*.5 : 0)-trust*.45)*(b.at.y-height(robot.at.x,robot.at.z) > 2.2 ? .35 : 1)/Math.sqrt(b.bold),
+    bears:pace => {
+      const wary = .85+(nearing.on ? .7 : 0)+(pace > .25 ? 1+pace*.5 : 0)-trust*.45
+      const above = b.at.y-height(robot.at.x,robot.at.z) > 2.2
+      return wary*(above ? .35 : 1)/Math.sqrt(b.bold)
+    },
     noticed() { b.alert = Math.max(b.alert,1.2) },
     visited() { b.alert = Math.max(b.alert,1.2) },
     startled(from, force, by) {
       if (by === b.life || by === b.mate?.life && force < .3 && b.flying) return
       b.alert = Math.max(b.alert,1.2)
-      if (force > .16/b.bold && !b.flying && !b.flee) { b.flee = between(.04,.3); b.threat = {x:from.x,z:from.z}; b.nerve = Math.min(1,b.nerve+force) }
+      if (force > .16/b.bold && !b.flying && !b.flee) {
+        b.flee = between(.04,.3)
+        b.threat = {x:from.x,z:from.z}
+        b.nerve = Math.min(1,b.nerve+force)
+      }
     }})
     // A gull that wants the place gets it.
     b.crowded = gull => { if (!b.flying && !b.flee) { b.flee = .1; b.threat = gull.at } }
@@ -299,7 +337,10 @@ export function songbirds(world) {
       for (let u = .15; u < .9 && ok; u += .12) {
         curve(b,u,ahead)
         if (ahead.y < over(ahead.x,ahead.z)) { b.lift += .3; ok = false }
-        else if (Math.hypot(ahead.x-oak.base.x,ahead.z-oak.base.z) < .7 && ahead.y < oak.base.y+2.6) { b.side += (b.side < 0 ? -1 : 1)*.5; ok = false }
+        else if (Math.hypot(ahead.x-oak.base.x,ahead.z-oak.base.z) < .7 && ahead.y < oak.base.y+2.6) {
+          b.side += (b.side < 0 ? -1 : 1)*.5
+          ok = false
+        }
       }
       if (ok) break
     }
@@ -413,14 +454,25 @@ export function songbirds(world) {
           b.body.ask(down)
           b.body.goal.beak = b.t < .05 ? 1 : .2
           b.body.goal.turn = b.turn*.25
-          if (b.t < 0) { b.phase = 0; b.t = chance(.55) ? between(.07,.16) : between(.35,1.3); b.need.food -= s.dry ? 0 : .018; if (--b.n <= 0) return true }
+          if (b.t < 0) {
+            b.phase = 0
+            b.t = chance(.55) ? between(.07,.16) : between(.35,1.3)
+            b.need.food -= s.dry ? 0 : .018
+            if (--b.n <= 0) return true
+          }
         } else { idle(b,dt,low); if (b.t < 0) { b.phase = 1; b.t = between(.1,.17); b.turn = between(-.5,.5) } }
         return false
       }
     },
     /* Listening for it with the head on one side, then the tug of war. */
     tug:{
-      start(b, s) { b.phase = 0; b.t = between(.5,1.1); b.n = 2+Math.floor(between(0,3)); b.wins = chance(.74); b.bow = 0 },
+      start(b, s) {
+        b.phase = 0
+        b.t = between(.5,1.1)
+        b.n = 2+Math.floor(between(0,3))
+        b.wins = chance(.74)
+        b.bow = 0
+      },
       tick(b, dt, s) {
         const {body} = b, {worm} = s
         b.t -= dt
@@ -459,7 +511,10 @@ export function songbirds(world) {
           // One or the other gives, and it sits back on its tail.
           body.ask(b.wins ? upright : flared); body.goal.crouch = .3; body.goal.fan = .8
           if (b.t > .25) body.wings(.5,1,66)
-          if (b.t < 0) { if (!b.wins) { b.steps.unshift({act:'peck',n:2,dry:true},{act:'wait',time:.8,pose:low}); b.need.food += .05 } return true }
+          if (b.t < 0) {
+            if (!b.wins) { b.steps.unshift({act:'peck',n:2,dry:true},{act:'wait',time:.8,pose:low}); b.need.food += .05 }
+            return true
+          }
         }
         return false
       },
@@ -470,7 +525,14 @@ export function songbirds(world) {
       tick(b, dt) {
         b.t -= dt
         if (!b.worm) return true
-        if (!b.phase) { b.body.ask(low); b.body.goal.nod = .3; b.body.goal.turn = .4*Math.sin(b.age*26); b.worm.swing = 1; if (b.t < 0) { b.phase = 1; b.t = .55; bugs.eat(b.worm) } return false }
+        if (!b.phase) {
+          b.body.ask(low)
+          b.body.goal.nod = .3
+          b.body.goal.turn = .4*Math.sin(b.age*26)
+          b.worm.swing = 1
+          if (b.t < 0) { b.phase = 1; b.t = .55; bugs.eat(b.worm) }
+          return false
+        }
         b.body.ask(swallow)
         b.body.goal.beak = .5+.5*Math.sin(b.age*20)
         if (b.t > 0) return false
@@ -489,7 +551,11 @@ export function songbirds(world) {
         b.face = Math.atan2(mate.at.x-b.at.x,mate.at.z-b.at.z)
         b.body.ask(offer)
         if (b.t < .55) { b.body.goal.pitch = -.05; b.body.goal.nod = mate.sit > .4 ? .7 : .25 }
-        if (b.t < .3 && !b.phase) { b.phase = 1; if (b.worm) { bugs.eat(b.worm); mate.worm = b.worm; b.worm = null } mate.need.food -= .5 }
+        if (b.t < .3 && !b.phase) {
+          b.phase = 1
+          if (b.worm) { bugs.eat(b.worm); mate.worm = b.worm; b.worm = null }
+          mate.need.food -= .5
+        }
         if (b.t > -.25) return false
         mate.worm = null
         return true
@@ -525,18 +591,32 @@ export function songbirds(world) {
         if (b.phase === 0) { idle(b,dt,low); if (b.t < 0) { b.phase = 1; b.t = .42 } }
         else if (b.phase === 1) {
           b.body.ask(dip)
-          if (b.t < .28 && !b.wetted) { b.wetted = true; b.body.tip(beak); puddles.push(beak.x+Math.sin(b.yaw)*.05,beak.z+Math.cos(b.yaw)*.05,.05,.3) }
+          if (b.t < .28 && !b.wetted) {
+            b.wetted = true
+            b.body.tip(beak)
+            puddles.push(beak.x+Math.sin(b.yaw)*.05,beak.z+Math.cos(b.yaw)*.05,.05,.3)
+          }
           if (b.t < 0) { b.phase = 2; b.t = between(.55,.85); b.wetted = false }
         } else {
           // It has to tip its head back to get it down.
           b.body.ask(swallow)
-          if (b.t < 0) { b.need.drink -= .3; b.phase = 0; b.t = between(.2,.9); if (--b.n <= 0) { b.need.drink = Math.min(0,b.need.drink); return true } }
+          if (b.t < 0) {
+            b.need.drink -= .3
+            b.phase = 0
+            b.t = between(.2,.9)
+            if (--b.n <= 0) { b.need.drink = Math.min(0,b.need.drink); return true }
+          }
         }
         return false
       }
     },
     bathe:{
-      start(b, s) { b.t = between(.4,.8); b.phase = 0; b.n = 4+Math.floor(between(0,4)); water.copy(sky.direct.value).multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(1.1) },
+      start(b, s) {
+        b.t = between(.4,.8)
+        b.phase = 0
+        b.n = 4+Math.floor(between(0,4))
+        water.copy(sky.direct.value).multiplyScalar(.28).add(sky.ambient.value).multiplyScalar(1.1)
+      },
       tick(b, dt) {
         b.t -= dt
         if (b.phase) {
@@ -560,7 +640,11 @@ export function songbirds(world) {
             if (chance(.6)) puddles.push(b.at.x,b.at.z,.16,.72)
           }
           if (b.t < 0) { b.phase = 0; b.t = between(.25,1.1); if (--b.n <= 0) return true }
-        } else { idle(b,dt,low); b.body.goal.fluff = .06; if (b.t < 0) { b.phase = 1; b.due = 0; b.t = between(.5,1.2) } }
+        } else {
+          idle(b,dt,low)
+          b.body.goal.fluff = .06
+          if (b.t < 0) { b.phase = 1; b.due = 0; b.t = between(.5,1.2) }
+        }
         return false
       },
       end(b) { b.need.wash = 0; b.damp = 1; b.mate.need.wash += .22 }
@@ -574,7 +658,10 @@ export function songbirds(world) {
         b.body.goal.tilt = .6*Math.sin(b.age*58+1)
         b.body.goal.tail = .3*Math.sin(b.age*50)
         b.body.wings(.22,.5,80)
-        if (b.damp && chance(dt*36)) { const a = between(0,6.3); sparks.droplet(b.at.x,b.at.y+.14,b.at.z,Math.sin(a),between(.4,1.1),Math.cos(a),water,.6,.04) }
+        if (b.damp && chance(dt*36)) {
+          const a = between(0,6.3)
+          sparks.droplet(b.at.x,b.at.y+.14,b.at.z,Math.sin(a),between(.4,1.1),Math.cos(a),water,.6,.04)
+        }
       }
       return b.age > 1.5
     }, end(b) { b.damp = 0 }},
@@ -589,14 +676,31 @@ export function songbirds(world) {
         body.goal.fluff = .07
         if (b.phase === 1) { body.goal.nod = 1.05+.09*nibble; body.goal.turn = .25; body.goal.pitch = .75 }
         else if (b.phase === 2) { body.goal.turn = 2.1; body.goal.nod = .62+.08*nibble; body.wings(.14) }
-        else if (b.phase === 3) { body.goal.turn = -2.2; body.goal.nod = .5+.08*nibble; body.goal.fan = .8; body.goal.tail = .3 }
-        else idle(b,dt,stand)
+        else if (b.phase === 3) {
+          body.goal.turn = -2.2
+          body.goal.nod = .5+.08*nibble
+          body.goal.fan = .8
+          body.goal.tail = .3
+        } else idle(b,dt,stand)
         return false
       }
     },
     /* One wing and one leg out behind it, slowly. */
-    stretch:{tick(b) { b.body.ask(flat); b.body.goal.pitch = .15; b.body.goal.fan = .9; b.body.goal.nod = -.1; b.body.wings(smoothstep(b.age,.1,.7)*(1-smoothstep(b.age,1.3,1.9))*.75); return b.age > 2 }},
-    wipe:{tick(b) { b.body.ask(down); b.body.goal.pitch = -.1; b.body.goal.turn = .7*Math.sin(b.age*15); b.body.goal.roll = .2*Math.sin(b.age*15); return b.age > .85 }},
+    stretch:{tick(b) {
+      b.body.ask(flat)
+      b.body.goal.pitch = .15
+      b.body.goal.fan = .9
+      b.body.goal.nod = -.1
+      b.body.wings(smoothstep(b.age,.1,.7)*(1-smoothstep(b.age,1.3,1.9))*.75)
+      return b.age > 2
+    }},
+    wipe:{tick(b) {
+      b.body.ask(down)
+      b.body.goal.pitch = -.1
+      b.body.goal.turn = .7*Math.sin(b.age*15)
+      b.body.goal.roll = .2*Math.sin(b.age*15)
+      return b.age > .85
+    }},
     /* Flat out in the sun with everything open, too warm to care. */
     sun:{tick(b, dt, s) {
       b.body.ask(sunny)
@@ -640,7 +744,13 @@ export function songbirds(world) {
         idle(b,dt,upright)
         b.t -= dt
         if (b.t < .1) { b.body.goal.beak = 1; b.body.goal.nod = -.2 }
-        if (b.t < 0) { b.flick = 1.3; b.spring = .5; b.t = between(.45,1.1); life.startle(b.at,7,b.life,.15); if (--b.n <= 0) return true }
+        if (b.t < 0) {
+          b.flick = 1.3
+          b.spring = .5
+          b.t = between(.45,1.1)
+          life.startle(b.at,7,b.life,.15)
+          if (--b.n <= 0) return true
+        }
         return false
       }
     },
@@ -694,7 +804,14 @@ export function songbirds(world) {
       start(b, s) { b.n = s.n ?? 7; b.t = 0; b.way = chance(.5) ? 1 : -1 },
       tick(b, dt) {
         b.t -= dt
-        if (b.t < 0) { if (--b.n < 0) return true; b.t = between(.35,.7); b.face += b.way*between(.4,.9); home.press(.5); b.spring = .8; if (chance(.15)) b.way *= -1 }
+        if (b.t < 0) {
+          if (--b.n < 0) return true
+          b.t = between(.35,.7)
+          b.face += b.way*between(.4,.9)
+          home.press(.5)
+          b.spring = .8
+          if (chance(.15)) b.way *= -1
+        }
         b.body.ask(sat)
         b.body.goal.pitch = -.08+.08*Math.sin(b.age*19)
         b.body.goal.tail = .5
@@ -706,7 +823,11 @@ export function songbirds(world) {
       start(b, s) { b.t = between(3,6) },
       tick(b, dt, s) {
         idle(b,dt,sat)
-        if ((b.t -= dt) < 0 && !young.hatched) { b.t = 9; b.steps.unshift({act:'mould',n:1+Math.floor(between(0,3))},{...s,time:s.time-b.age}); return true }
+        if ((b.t -= dt) < 0 && !young.hatched) {
+          b.t = 9
+          b.steps.unshift({act:'mould',n:1+Math.floor(between(0,3))},{...s,time:s.time-b.age})
+          return true
+        }
         return b.age > s.time || guests > 0
       }
     },
@@ -739,7 +860,9 @@ export function songbirds(world) {
     if (to.kind === 'swing') plank.nudge(.42)
     if (to.kind === 'rim' || to.kind === 'nest') home.press(.5)
     // Side on is how a bird is best seen, and how it likes to sit.
-    if (to.face !== undefined || to.high || to.kind === 'post' || to.kind === 'rock') b.face = to.face !== undefined ? to.face : to === cup && young.hatched ? front+(chance(.5) ? 1.45 : -1.6) : front+(chance(.5) ? 1 : -1)*between(.5,1.9)
+    if (to.face !== undefined) b.face = to.face
+    else if (to === cup && young.hatched) b.face = front+(chance(.5) ? 1.45 : -1.6)
+    else if (to.high || to.kind === 'post' || to.kind === 'rock') b.face = front+(chance(.5) ? 1 : -1)*between(.5,1.9)
   }
 
   /* Eyes and head: quick glances, held for a moment, at whatever matters. */
@@ -749,11 +872,17 @@ export function songbirds(world) {
       b.look = .2+between(0,1.05)**2
       b.tilt = chance(.28) ? between(-.6,.6) : 0
       b.nod = between(-.15,.18)
-      const other = chance(.5) ? null : chance(.45) ? b.mate.life : chance(.5) ? {at:robot.at} : life.near(b.at,7,null,b.life)
+      const other = chance(.5) ? null
+        : chance(.45) ? b.mate.life
+        : chance(.5) ? {at:robot.at}
+        : life.near(b.at,7,null,b.life)
       const want = other ? wrap(Math.atan2(other.at.x-b.at.x,other.at.z-b.at.z)-b.yaw) : between(-1.5,1.5)
       b.turn = clamp(want,-1.45,1.45)
       // To look further round it turns with a little hop.
-      if (Math.abs(want) > 1.5 && chance(.4) && b.sit < .3 && b.place?.kind !== 'rim') { b.face = b.yaw+want*.7; b.bounce = Math.max(b.bounce,.5) }
+      if (Math.abs(want) > 1.5 && chance(.4) && b.sit < .3 && b.place?.kind !== 'rim') {
+        b.face = b.yaw+want*.7
+        b.bounce = Math.max(b.bounce,.5)
+      }
       if (chance(.16)) b.flick = 1
     }
     b.body.ask(pose)
@@ -812,10 +941,19 @@ export function songbirds(world) {
     return t
   }
   // They keep each other in sight, and are drawn a little to the robot.
-  const about = b => Math.hypot(b.at.x-b.mate.at.x,b.at.z-b.mate.at.z) > 6 && chance(.7) ? b.mate.at : chance(.55) && Math.hypot(robot.at.x-grove.x,robot.at.z-grove.z) < 17 ? robot.at : b.at
+  const about = b => {
+    if (Math.hypot(b.at.x-b.mate.at.x,b.at.z-b.mate.at.z) > 6 && chance(.7)) return b.mate.at
+    if (chance(.55) && Math.hypot(robot.at.x-grove.x,robot.at.z-grove.z) < 17) return robot.at
+    return b.at
+  }
   // Across the view, so that what is between two things can be seen.
   const sideOn = (at, x, z) => Math.abs(Math.sin(Math.atan2(x-at.x,z-at.z)-front)) > .8
-  const small = b => chance(.28) ? [{act:'preen'}] : chance(.4) ? [{act:'wipe'},wait(.6,2)] : chance(.35) ? [{act:'stretch'},wait(.5,2)] : []
+  const small = b => {
+    if (chance(.28)) return [{act:'preen'}]
+    if (chance(.4)) return [{act:'wipe'},wait(.6,2)]
+    if (chance(.35)) return [{act:'stretch'},wait(.5,2)]
+    return []
+  }
 
   const plans = {
     forage(b) {
@@ -843,17 +981,35 @@ export function songbirds(world) {
       if (!to) return null
       const look = perch(b.mate,p => p.kind !== 'nest' && p.kind !== 'robot',to,9)
       if (look && !b.mate.flying && !busy(b.mate)) call(b.mate,'guard',[wait(.2,.9),fly(look),{act:'guard'}])
-      return [fly(to),wait(.5,1.2,low),{act:'bathe'},{act:'fly',pick:() => perch(b,p => ['rock','post','twig'].includes(p.kind),b.at,12) ?? beside[0]},{act:'shake'},{act:'preen'},{act:'shake'}]
+      return [
+        fly(to),wait(.5,1.2,low),{act:'bathe'},
+        {act:'fly',pick:() => perch(b,p => ['rock','post','twig'].includes(p.kind),b.at,12) ?? beside[0]},
+        {act:'shake'},{act:'preen'},{act:'shake'}
+      ]
     },
-    perch(b) { const to = perch(b,p => p.kind !== 'bough',about(b)); return to && [fly(to),wait(.7,1.8),...small(b),wait(.6,2),...(chance(.4) ? small(b) : [])] },
-    ride(b) { return still > 25 && !life.holder('robot') ? [fly(crown),wait(1,2.5),{act:'preen'},wait(1,2.5),{act:'peck',n:2,dry:true},...small(b),{act:'sing',n:1}] : null },
-    sun(b) { const to = perch(b,p => p.kind === 'rock',about(b),12) ?? patch(about(b),5); return to && [fly(to),wait(.6,1.5),{act:'sun',time:between(5,8)},{act:'shake'},wait(.5,2)] },
+    perch(b) {
+      const to = perch(b,p => p.kind !== 'bough',about(b))
+      return to && [fly(to),wait(.7,1.8),...small(b),wait(.6,2),...(chance(.4) ? small(b) : [])]
+    },
+    ride(b) {
+      if (still <= 25 || life.holder('robot')) return null
+      return [fly(crown),wait(1,2.5),{act:'preen'},wait(1,2.5),{act:'peck',n:2,dry:true},...small(b),{act:'sing',n:1}]
+    },
+    sun(b) {
+      const to = perch(b,p => p.kind === 'rock',about(b),12) ?? patch(about(b),5)
+      return to && [fly(to),wait(.6,1.5),{act:'sun',time:between(5,8)},{act:'shake'},wait(.5,2)]
+    },
     // Where he can be seen as well as heard, or else from the very top of the tree.
-    sing(b) { return [fly(perch(b,(p,at) => p.kind !== 'bough' && inView(at),robot.at,10) ?? places[0]),wait(.6,1.6),{act:'sing',n:life.now.dawn > .3 ? 4 : 2},wait(.5,2)] },
+    sing(b) {
+      const to = perch(b,(p,at) => p.kind !== 'bough' && inView(at),robot.at,10) ?? places[0]
+      return [fly(to),wait(.6,1.6),{act:'sing',n:life.now.dawn > .3 ? 4 : 2},wait(.5,2)]
+    },
     build(b) {
       const straw = chance(.7), hay = places.find(p => p.kind === 'scarecrow')
+      const strewn = (x, z) => wet(x,z) > 1.02 && clear(x,z) && Math.abs(verge(x,z)+.25) < .2
       const from = straw && hay && him.straws && chance(.4) && Math.hypot(hay.at(spot).x-robot.at.x,spot.z-robot.at.z) > 2 ? hay
-        : patch(straw ? about(b) : grove,straw ? 7 : 4,straw ? (x,z) => wet(x,z) > 1.02 && clear(x,z) && Math.abs(verge(x,z)+.25) < .2 : bare)
+        : straw ? patch(about(b),7,strewn)
+        : patch(grove,4,bare)
       if (!from) return null
       const list = [fly(from),wait(.4,1.1,low)]
       if (from.kind === 'ground') list.push({act:'hop',x:from.x+between(-.4,.4),z:from.z+between(-.4,.4)})
@@ -867,7 +1023,11 @@ export function songbirds(world) {
     // Something small in the beak, for somebody with a big one.
     feed(b) {
       const to = patch(Math.hypot(robot.at.x-grove.x,robot.at.z-grove.z) < 9 ? grove : about(b),6)
-      return to && [fly(to),wait(.3,.9,low),{act:'peck',n:2},{act:'hop',x:to.x+between(-.6,.6),z:to.z+between(-.6,.6)},{act:'peck',n:2},{act:'fly',pick:rimmed},wait(.15,.4),{act:'feed'},wait(.8,2)]
+      return to && [
+        fly(to),wait(.3,.9,low),{act:'peck',n:2},
+        {act:'hop',x:to.x+between(-.6,.6),z:to.z+between(-.6,.6)},{act:'peck',n:2},
+        {act:'fly',pick:rimmed},wait(.15,.4),{act:'feed'},wait(.8,2)
+      ]
     },
     roost(b) { return [fly(b === she ? cup : beside[0]),wait(1,4),{act:'preen'},{act:'sleep'}] }
   }
@@ -879,7 +1039,12 @@ export function songbirds(world) {
     if (b === he && !mate.flying && (brooding || chance(.5)) && (brooding || on?.kind === 'ground')) {
       const a = front+(chance(.5) ? 1 : -1)*between(1.2,1.9)
       const to = brooding ? rimmed() : ground(mate.at.x+Math.sin(a)*.36,mate.at.z+Math.cos(a)*.36)
-      if (brooding || clear(to.x,to.z) && wet(to.x,to.z) > 1) { b.plan = 'court'; if (!brooding) call(mate,'waiting',[wait(6,8)]); b.steps.push(fly(to),{act:'give'},wait(.5,1.5)); return }
+      if (brooding || clear(to.x,to.z) && wet(to.x,to.z) > 1) {
+        b.plan = 'court'
+        if (!brooding) call(mate,'waiting',[wait(6,8)])
+        b.steps.push(fly(to),{act:'give'},wait(.5,1.5))
+        return
+      }
     }
     b.steps.push({act:'gulp'},{act:'wipe'},wait(.3,1.5))
   }
@@ -888,7 +1053,11 @@ export function songbirds(world) {
     const {mate} = b
     if (home.done || busy(mate) || !chance(.45)) return
     b.steps = [fly(beside[0]),wait(1.5,2.5),{act:'preen'},wait(1,3)]
-    call(mate,'mend',[wait(.6,1.2),{act:'fly',pick:rimmed},wait(.5,1),{act:'pluck'},wait(.7,1.3),{act:'hop',x:0,z:0,max:0},{act:'weave'},fly(cup),{act:'mould',n:4},wait(.5,2,sat)])
+    call(mate,'mend',[
+      wait(.6,1.2),{act:'fly',pick:rimmed},wait(.5,1),{act:'pluck'},
+      wait(.7,1.3),{act:'hop',x:0,z:0,max:0},{act:'weave'},
+      fly(cup),{act:'mould',n:4},wait(.5,2,sat)
+    ])
   }
   const busy = b => ['answer','attend','bathe','court','fed','mend','flee','mob','worm'].includes(b.plan) || Boolean(b.worm) || Boolean(b.body.holding)
 
@@ -913,7 +1082,9 @@ export function songbirds(world) {
     if (night > .5 || rain > .4) {
       b.plan = 'roost'
       // Under the leaves, and whoever is there already stays there.
-      b.steps = night > .5 ? plans.roost(b) : b.place?.high ? [wait(6,12,sat)] : [fly(perch(b,p => p.kind === 'bough') ?? cup),wait(10,20,sat)]
+      b.steps = night > .5 ? plans.roost(b)
+        : b.place?.high ? [wait(6,12,sat)]
+        : [fly(perch(b,p => p.kind === 'bough') ?? cup),wait(10,20,sat)]
       return
     }
     // Rain brings the worms up, and leaves a bath in every hollow.
@@ -973,17 +1144,26 @@ export function songbirds(world) {
       const score = Math.min(9,Math.hypot(spot.x-threat.x,spot.z-threat.z))-.45*spot.distanceTo(b.at)+(place.high ? 2 : 0)+between(0,2)-(roomy(b,place) ? 0 : 9)
       if (score > most) { most = score; best = place }
     }
-    b.steps = [fly(best,{hurry:true}),...(chance(.6*b.bold) ? [{act:'alarm',n:3+Math.floor(between(0,4))}] : []),wait(1.5,3.5,upright),{act:'alarm',n:2},wait(.8,2,upright)]
+    b.steps = [
+      fly(best,{hurry:true}),
+      ...(chance(.6*b.bold) ? [{act:'alarm',n:3+Math.floor(between(0,4))}] : []),
+      wait(1.5,3.5,upright),{act:'alarm',n:2},wait(.8,2,upright)
+    ]
     if (b.body.holding && chance(.5)) b.body.hold(null)
     // The clap of wings is a warning too.
     life.startle(b.at,5,b.life,.14)
   }
   /* A gull has no business near a nest. They go at it in turns from above. */
   function mob(b) {
-    const {at} = gull, pass = side => ({kind:'air', at:out => out.set(at.x+side*1.3,Math.max(at.y+.7,over(at.x,at.z)-.1),at.z+.5*side)})
+    const {at} = gull
+    const pass = side => ({kind:'air', at:out => out.set(at.x+side*1.3,Math.max(at.y+.7,over(at.x,at.z)-.1),at.z+.5*side)})
     const above = {kind:'air', at:out => out.set(at.x,at.y+.42,at.z)}
     call(b,'mob',[])
-    for (let i = 0; i < 3; i++) b.steps.push(fly(pass(i%2 ? 1 : -1),{air:true,hurry:true}),fly(above,{air:true,hurry:true}),{act:'call',run:() => gull?.startled?.(b.at,.35,b.life)})
+    for (let i = 0; i < 3; i++) b.steps.push(
+      fly(pass(i%2 ? 1 : -1),{air:true,hurry:true}),
+      fly(above,{air:true,hurry:true}),
+      {act:'call',run:() => gull?.startled?.(b.at,.35,b.life)}
+    )
     b.steps.push({act:'fly',pick:() => perch(b,p => p.high)},{act:'alarm',n:4},wait(2,4,upright))
   }
 
@@ -997,12 +1177,17 @@ export function songbirds(world) {
       b.face = b.yaw = front+(b === he ? 1.1 : -1.2)
       b.steps = life.now.night > .5 ? plans.roost(b).slice(-1) : [wait(b === he ? 5 : 1.5,b === he ? 9 : 3)]
     }
-    if (life.now.night <= .5 && !home.done) she.plan = 'perch', she.need.nest = 1.5
+    if (life.now.night <= .5 && !home.done) { she.plan = 'perch'; she.need.nest = 1.5 }
   }
   function sense(b) {
     const {at, need} = b, d = Math.hypot(at.x-robot.at.x,at.z-robot.at.z), {pace} = robot
     const every = .2
-    need.food += every/110; need.drink += every/150; need.wash += every/230; need.nest += every/(home.done ? 60 : 45); need.sun += every/260; need.young += every/40
+    need.food += every/110
+    need.drink += every/150
+    need.wash += every/230
+    need.nest += every/(home.done ? 60 : 45)
+    need.sun += every/260
+    need.young += every/40
     b.nerve = Math.max(0,b.nerve-every/22)
     // It gets used to a robot that means no harm.
     if (d < 5 && pace < 1 && !b.nerve) { trust = Math.min(1,trust+every*.0009); if (chance(.01)) keep('trust',+trust.toFixed(3)) }
@@ -1016,7 +1201,12 @@ export function songbirds(world) {
       if (b.place?.kind === 'ground' && pace < 2.9 && b.hop < 0 && !b.worm && clock > (b.aside ?? 0) && ['wait','peck','hop'].includes(b.step?.act)) {
         b.aside = clock+1.6
         const a = Math.atan2(at.x-robot.at.x,at.z-robot.at.z)
-        const way = [.9,-.9].map(t => ({act:'hop',x:at.x+Math.sin(a+t)*.8,z:at.z+Math.cos(a+t)*.8,max:4})).filter(({x,z}) => bare(x,z)).sort((p,q) => Math.abs(wrap(Math.atan2(p.x-at.x,p.z-at.z)-b.yaw))-Math.abs(wrap(Math.atan2(q.x-at.x,q.z-at.z)-b.yaw)))[0]
+        // To whichever side it has to turn less for.
+        const turning = ({x, z}) => Math.abs(wrap(Math.atan2(x-at.x,z-at.z)-b.yaw))
+        const way = [.9,-.9]
+          .map(t => ({act:'hop',x:at.x+Math.sin(a+t)*.8,z:at.z+Math.cos(a+t)*.8,max:4}))
+          .filter(({x,z}) => bare(x,z))
+          .sort((p,q) => turning(p)-turning(q))[0]
         if (way) { b.alert = Math.min(b.alert,.8); b.steps.unshift(way); leaveOff(b) }
       }
     }
@@ -1024,9 +1214,16 @@ export function songbirds(world) {
     // Room for others on the ground.
     if (b.place?.kind === 'ground' && b.hop < 0 && (b.step?.act === 'wait' || b.step?.act === 'peck')) {
       const other = life.near(at,.55,null,b.life,one => one.size > .12 && one !== b.mate.life && one.kind !== 'butterfly' && one.kind !== 'firefly')
-      if (other) { b.face = Math.atan2(at.x-other.at.x,at.z-other.at.z); b.steps.unshift({act:'hop',x:at.x+Math.sin(b.face)*.7,z:at.z+Math.cos(b.face)*.7}); leaveOff(b) }
+      if (other) {
+        b.face = Math.atan2(at.x-other.at.x,at.z-other.at.z)
+        b.steps.unshift({act:'hop',x:at.x+Math.sin(b.face)*.7,z:at.z+Math.cos(b.face)*.7})
+        leaveOff(b)
+      }
     }
-    if (gull && robot.mind.beside !== at && b.plan !== 'mob' && b.plan !== 'roost' && !b.worm && !b.body.holding && clock > (b.mobbed ?? 0)) { b.mobbed = clock+between(40,70); mob(b) }
+    if (gull && robot.mind.beside !== at && b.plan !== 'mob' && b.plan !== 'roost' && !b.worm && !b.body.holding && clock > (b.mobbed ?? 0)) {
+      b.mobbed = clock+between(40,70)
+      mob(b)
+    }
   }
   // Break off one step and go on with the next.
   const leaveOff = b => { acts[b.step.act].end?.(b,b.step); b.step = null }
@@ -1071,7 +1268,10 @@ export function songbirds(world) {
     body.root.rotation.y = b.yaw
     body.goal.crouch += b.spring*.55
     body.goal.tail += b.flick*.55*Math.sin(b.age*30)
-    if (!b.flying && !inCup) { const gust = wind.at(b.at); if (gust > .15) { body.goal.crouch += gust*.4; body.goal.pitch -= gust*.3 } }
+    if (!b.flying && !inCup) {
+      const gust = wind.at(b.at)
+      if (gust > .15) { body.goal.crouch += gust*.4; body.goal.pitch -= gust*.3 }
+    }
     body.sit = b.sit
     body.pose(dt)
     b.lifted = Math.sin(Math.min(1,b.bounce)*Math.PI)*.045
@@ -1089,8 +1289,12 @@ export function songbirds(world) {
     /* Someone wants to look into the nest for a while. Whoever is on it moves over. */
     part(seconds) {
       guests = Math.max(guests,seconds)
-      for (const b of pair) if (['nest','rim','near'].includes(b.place?.key) && !b.flying) call(b,'room',[fly(b === she ? places[0] : places[1]),wait(3,5)])
-      for (const b of pair) if (b.step?.act === 'fly' && ['nest','rim'].includes(b.step.to?.key) || b.steps.some(step => step.act === 'weave' || step.act === 'feed')) call(b,'room',[fly(b === she ? places[0] : places[1]),wait(3,5)])
+      const aside = b => call(b,'room',[fly(b === she ? places[0] : places[1]),wait(3,5)])
+      for (const b of pair) if (['nest','rim','near'].includes(b.place?.key) && !b.flying) aside(b)
+      for (const b of pair) {
+        const coming = b.step?.act === 'fly' && ['nest','rim'].includes(b.step.to?.key)
+        if (coming || b.steps.some(step => step.act === 'weave' || step.act === 'feed')) aside(b)
+      }
     },
     /* It is out, or it is where it should not be: they come at once. */
     fetch() {

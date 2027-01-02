@@ -28,11 +28,13 @@ export function watcher({scene, renderer, calm}) {
     get grain() { return grain },
     /* Fits the window. `rough` is for a phone that cannot keep up. */
     resize(post, rough) {
-      const {wide} = this, half = wide * (whole ? 11.5 : Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth)))
+      const {wide} = this
+      const half = wide * (whole ? 11.5 : Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth)))
       // A phone fits more of the field on a smaller screen, so its pixels are finer
       // and the robot is drawn with as many as it gets anywhere else.
       // Where it cannot keep up they get coarser, but never so much that it looks broken.
-      const block = whole ? 1 : Math.min(innerWidth,innerHeight) < 600 ? [1,1.4,1.75][rough] : 2
+      const small = Math.min(innerWidth,innerHeight) < 600
+      const block = whole ? 1 : small ? [1,1.4,1.75][rough] : 2
       const width = Math.ceil(innerWidth / block)
       const tall = Math.ceil(innerHeight / block)
       // Square pixels, plus one spare around the edge.

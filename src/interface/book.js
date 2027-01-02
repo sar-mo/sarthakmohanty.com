@@ -45,11 +45,15 @@ export function book({calm}) {
   // Earlier books had other prints in them.
   for (const old of ['spotted','prints']) if (recall(old)) keep(old,undefined)
   // And then all of them were kept as one.
-  const together = recall('fieldbook',{}), found = {}, shots = {}
+  const together = recall('fieldbook',{})
+  const found = {}, shots = {}
   keep('fieldbook',undefined)
   for (const kind in together) keep('photo.'+kind,together[kind])
   // For a while some were stored before there was anything on them.
-  for (const kind in pages) { const shot = recall('photo.'+kind); if (shot?.print?.length > 2000) found[kind] = shot }
+  for (const kind in pages) {
+    const shot = recall('photo.'+kind)
+    if (shot?.print?.length > 2000) found[kind] = shot
+  }
   const make = (name, look = '', inside = '') => Object.assign(document.createElement(name),{className:look,innerHTML:inside})
   let wide = 0, tall = 0, latest = null, blank = null, chart = null
 
@@ -58,8 +62,17 @@ export function book({calm}) {
     const made = make('canvas')
     made.width = across*coarse
     made.height = down*coarse
-    const pen = made.getContext('2d'), draw = image => { pen.imageSmoothingEnabled = false; pen.drawImage(image,0,0,made.width,made.height) }
-    shots[kind] ??= new Promise((done, failed) => { const image = new Image(); image.onload = () => done(image); image.onerror = failed; image.src = found[kind].print })
+    const pen = made.getContext('2d')
+    const draw = image => {
+      pen.imageSmoothingEnabled = false
+      pen.drawImage(image,0,0,made.width,made.height)
+    }
+    shots[kind] ??= new Promise((done, failed) => {
+      const image = new Image()
+      image.onload = () => done(image)
+      image.onerror = failed
+      image.src = found[kind].print
+    })
     shots[kind].then(draw,() => {})
     return made
   }
@@ -95,7 +108,8 @@ export function book({calm}) {
   // Who lives where, and where those in the book were met.
   function marks(wide, tall) {
     const spots = around.map(kind => {
-      const {u,v} = onMap(...found[kind] ? [found[kind].x,found[kind].z] : homes[kind],tall/wide)
+      const [x,z] = found[kind] ? [found[kind].x,found[kind].z] : homes[kind]
+      const {u,v} = onMap(x,z,tall/wide)
       return {kind, x:Math.max(.05,Math.min(.95,u)), y:Math.max(.08,Math.min(.92,v))}
     })
     // They would sit on top of each other at the pond.
@@ -117,19 +131,27 @@ export function book({calm}) {
   }
   // Which picture belongs to which place: both of them stir.
   function show(kind) {
-    for (const one of page.querySelectorAll(`[data-kind=${kind}]`)) one.animate([{scale:1},{scale:1.22,rotate:'-5deg',offset:.3},{scale:1.14,rotate:'4deg',offset:.6},{scale:1}],{duration:calm.matches ? 0 : 620,easing:'ease-in-out'})
+    const stirring = [{scale:1},{scale:1.22,rotate:'-5deg',offset:.3},{scale:1.14,rotate:'4deg',offset:.6},{scale:1}]
+    const how = {duration:calm.matches ? 0 : 620,easing:'ease-in-out'}
+    for (const one of page.querySelectorAll(`[data-kind=${kind}]`)) one.animate(stirring,how)
   }
   function measure() {
-    const upright = innerWidth < innerHeight*1.15, room = upright ? [innerWidth-16,innerHeight-96] : [innerWidth-150,innerHeight-40]
-    const high = Math.round(Math.min(room[1],upright ? room[0]*1.9 : 1000)), broad = Math.round(Math.min(room[0],high*(upright ? .8 : 1.5)))
+    const upright = innerWidth < innerHeight*1.15
+    const room = upright ? [innerWidth-16,innerHeight-96] : [innerWidth-150,innerHeight-40]
+    const high = Math.round(Math.min(room[1],upright ? room[0]*1.9 : 1000))
+    const broad = Math.round(Math.min(room[0],high*(upright ? .8 : 1.5)))
     if (broad === wide && high === tall) return
     wide = broad
     tall = high
     sheet.classList.toggle('upright',upright)
     // The map has three rows of five with the same of the columns, or the whole width of a narrow page.
-    const edge = Math.min(wide,tall)*.02, inner = [wide-edge*2,tall-edge*2], land = upright ? [inner[0],Math.min(inner[0]*.66,inner[1]*.36)] : inner.map(side => side*.6)
-    const cell = upright ? [inner[0]/4,(inner[1]-land[1])/4] : inner.map(side => side/5), name = Math.max(14,Math.min(30,cell[1]*.17))
-    for (const [key,value] of Object.entries({wide, tall, edge, land:land[1], name, shot:Math.min(cell[0]*.88,(cell[1]*.9-name*1.15)*4/3)})) sheet.style.setProperty(`--${key}`,`${value.toFixed(1)}px`)
+    const edge = Math.min(wide,tall)*.02, inner = [wide-edge*2,tall-edge*2]
+    const land = upright ? [inner[0],Math.min(inner[0]*.66,inner[1]*.36)] : inner.map(side => side*.6)
+    const cell = upright ? [inner[0]/4,(inner[1]-land[1])/4] : inner.map(side => side/5)
+    const name = Math.max(14,Math.min(30,cell[1]*.17))
+    const shot = Math.min(cell[0]*.88,(cell[1]*.9-name*1.15)*4/3)
+    const sizes = {wide, tall, edge, land:land[1], name, shot}
+    for (const [key,value] of Object.entries(sizes)) sheet.style.setProperty(`--${key}`,`${value.toFixed(1)}px`)
     blank = paper(wide,tall)
     chart = map(...land)
     chart.land = land
@@ -145,7 +167,8 @@ export function book({calm}) {
   /* ---- One of them, held up ---- */
   let from = null
   function hold(kind, made) {
-    const card = make('button','print'), size = Math.min(innerWidth-36,(innerHeight-170)*across/down,760)
+    const card = make('button','print')
+    const size = Math.min(innerWidth-36,(innerHeight-170)*across/down,760)
     card.type = 'button'
     card.setAttribute('aria-label',`${pages[kind][0]}, put it back`)
     card.style.width = `${size}px`
@@ -160,12 +183,13 @@ export function book({calm}) {
   function move(card, made, home) {
     if (calm.matches) return Promise.resolve()
     const a = made.getBoundingClientRect(), b = card.getBoundingClientRect()
-    const there = {transform:`translate(${a.x+a.width/2-b.x-b.width/2}px,${a.y+a.height/2-b.y-b.height/2}px) scale(${made.offsetWidth/card.offsetWidth}) rotate(var(--from))`}, here = {transform:'rotate(-.8deg)'}
+    const there = {transform:`translate(${a.x+a.width/2-b.x-b.width/2}px,${a.y+a.height/2-b.y-b.height/2}px) scale(${made.offsetWidth/card.offsetWidth}) rotate(var(--from))`}
+    const here = {transform:'rotate(-.8deg)'}
     card.style.setProperty('--from',getComputedStyle(made.parentElement).getPropertyValue('--turn'))
     return card.animate(home ? [here,there] : [there,here],{duration:home ? 260 : 380,easing:'cubic-bezier(.3,.7,.2,1)',fill:home ? 'forwards' : 'none'}).finished.catch(() => {})
   }
   async function putBack() {
-    const [card] = held.children, made = from
+    const card = held.firstElementChild, made = from
     if (!card || !made) return
     from = null
     sheet.classList.remove('looking')
@@ -206,28 +230,47 @@ export function book({calm}) {
     const page = found[kind] = {x:+x.toFixed(1), z:+z.toFixed(1)}
     shots[kind] = image
     // Only what can be seen on it is worth keeping.
-    image.then(print => { page.print = print.toDataURL('image/png'); keep('photo.'+kind,page) },() => { delete found[kind] })
+    image.then(print => {
+      page.print = print.toDataURL('image/png')
+      keep('photo.'+kind,page)
+    },() => { delete found[kind] })
     arriving?.()
     if (sheet.open) return
     latest = kind
-    const holder = make('div','arriving print'), size = Math.round(Math.min(270,innerWidth*.56,innerHeight*.5)), upright = innerWidth < innerHeight*1.15
+    const holder = make('div','arriving print')
+    const size = Math.round(Math.min(270,innerWidth*.56,innerHeight*.5))
     // Out of the way of whoever it is a picture of.
-    const middle = {x:piece.x+piece.wide/2, y:piece.y+piece.tall/2}, side = !upright && middle.x > innerWidth*.55 ? -1 : 1
-    holder.style.cssText = `--wide:${size}px;${side < 0 ? 'right:auto;left:22px;' : ''}${upright ? middle.y > innerHeight/2 ? 'top:84px' : 'top:auto;bottom:84px' : `top:calc(50% - ${Math.round(size*.45)}px)`}`
+    const middle = {x:piece.x+piece.wide/2, y:piece.y+piece.tall/2}
+    let place = `top:calc(50% - ${Math.round(size*.45)}px)`
+    if (innerWidth < innerHeight*1.15) place = middle.y > innerHeight/2 ? 'top:84px' : 'top:auto;bottom:84px'
+    else if (middle.x > innerWidth*.55) place = `right:auto;left:22px;${place}`
+    holder.style.cssText = `--wide:${size}px;${place}`
     holder.setAttribute('aria-hidden','true')
     const photo = photograph(kind)
     holder.append(photo,make('span','name',written(pages[kind][0])))
     document.body.append(holder)
     const box = holder.getBoundingClientRect(), to = button.getBoundingClientRect()
     let over = false
-    const end = () => { if (over) return; over = true; arriving = null; holder.remove(); button.classList.remove('taking') }
+    const end = () => {
+      if (over) return
+      over = true
+      arriving = null
+      holder.remove()
+      button.classList.remove('taking')
+    }
     arriving = end
     const lasts = 3600
     if (calm.matches) return holder.animate([{opacity:0},{opacity:1,offset:.06},{opacity:1,offset:.94},{opacity:0}],{duration:lasts,fill:'forwards'}).finished.catch(() => {}).then(end)
     holder.classList.add('writing')
     const from = (a, b) => `translate(${a-box.x-box.width/2}px,${b-box.y-box.height/2}px)`
-    holder.animate([{transform:`${from(middle.x,middle.y)} scale(${piece.wide/box.width})`,opacity:0,easing:'cubic-bezier(.2,.8,.3,1)'},{opacity:1,offset:.06},{transform:'rotate(-1.6deg)',offset:.2},
-      {transform:'rotate(-.8deg)',offset:.87,easing:'cubic-bezier(.6,0,.5,1)'},{transform:`${from(to.x+to.width/2,to.y+to.height/2)} rotate(8deg) scale(.08)`,opacity:.9}],{duration:lasts,fill:'both'}).finished.catch(() => {}).then(end)
+    const flight = [
+      {transform:`${from(middle.x,middle.y)} scale(${piece.wide/box.width})`,opacity:0,easing:'cubic-bezier(.2,.8,.3,1)'},
+      {opacity:1,offset:.06},
+      {transform:'rotate(-1.6deg)',offset:.2},
+      {transform:'rotate(-.8deg)',offset:.87,easing:'cubic-bezier(.6,0,.5,1)'},
+      {transform:`${from(to.x+to.width/2,to.y+to.height/2)} rotate(8deg) scale(.08)`,opacity:.9}
+    ]
+    holder.animate(flight,{duration:lasts,fill:'both'}).finished.catch(() => {}).then(end)
     // It comes up out of the pale the way they do.
     photo.animate([{filter:'brightness(1.5) saturate(.15) contrast(.45)',opacity:.15},{filter:'brightness(1.12) saturate(.6) contrast(.8)',opacity:.8,offset:.5},{filter:'none',opacity:1}],{duration:1050,delay:150,fill:'backwards',easing:'ease-out'})
     setTimeout(() => { if (!over) button.classList.add('taking') },lasts-120)

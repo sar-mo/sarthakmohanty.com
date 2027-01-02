@@ -33,7 +33,8 @@ export const rows = beds.map(v => ({from:inPlot(-3,v),to:inPlot(3,v)}))
 // lawn in front of it nibbled down to nothing. 1 in the middle, 0 outside.
 export const lawn = {x:21.3, z:3.5, wide:3.7, deep:2.1}
 export const cropped = (x, z) => {
-  const a = Math.atan2(z-lawn.z,x-lawn.x), d = Math.hypot((x-lawn.x)/lawn.wide,(z-lawn.z)/lawn.deep)/(1+.09*Math.sin(a*3+1)+.06*Math.sin(a*5))
+  const a = Math.atan2(z-lawn.z,x-lawn.x)
+  const d = Math.hypot((x-lawn.x)/lawn.wide,(z-lawn.z)/lawn.deep)/(1+.09*Math.sin(a*3+1)+.06*Math.sin(a*5))
   return 1-smooth(.62,1.05,d)
 }
 // Ways into the warren, under the ledge.

@@ -7,7 +7,9 @@ const odd = `${(Math.random()*.9+.1).toFixed(7)}e-9`
 const gl = WebGL2RenderingContext.prototype, give = gl.shaderSource
 gl.shaderSource = function (shader, text) {
   const color = text.match(/\bout\s+(?:highp\s+|mediump\s+|lowp\s+)?vec4\s+(\w+)\s*;/)?.[1]
-  const more = /gl_Position/.test(text) ? `gl_Position.x += ${odd}*gl_Position.w;` : color ? `${color}.r += ${odd};` : ''
+  let more = ''
+  if (/gl_Position/.test(text)) more = `gl_Position.x += ${odd}*gl_Position.w;`
+  else if (color) more = `${color}.r += ${odd};`
   const end = text.lastIndexOf('}')
   give.call(this,shader,text.slice(0,end)+more+text.slice(end))
 }

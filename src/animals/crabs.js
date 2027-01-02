@@ -14,7 +14,8 @@ const away = (a, x, z) => Math.hypot(a.x-x,a.z-z)
 
 function shapes() {
   const lump = (x, y, z, r, turn) => {
-    const at = i => { const a = turn+i/4*2*Math.PI; return [x+Math.cos(a)*r,y-r*.35,z+Math.sin(a)*r] }, top = [x+r*.12,y+r*.62,z]
+    const at = i => { const a = turn+i/4*2*Math.PI; return [x+Math.cos(a)*r,y-r*.35,z+Math.sin(a)*r] }
+    const top = [x+r*.12,y+r*.62,z]
     return Array.from({length:4}, (_, i) => [at(i),top,at((i+1)%4),0,i])
   }
   const mouth = skin([[1,.55],[.94,1],[.6,.9],[.5,.1]].map(([r,h]) => Array.from({length:9}, (_, i) => {
@@ -98,7 +99,8 @@ export function crabs(world, beach) {
     const strong = Math.random() < .5 ? 0 : 1, weak = 1-strong
     const figure = crab(zoo,size,strong), {root,body,legs,claws} = figure
     const at = root.position, home = den()
-    const feet = legs.map(leg => Object.assign(foothold(leg.group),{leg,y:0})), gait = {span:.1,last:-1}
+    const feet = legs.map(leg => Object.assign(foothold(leg.group),{leg,y:0}))
+    const gait = {span:.1,last:-1}
     const me = {
       kind:'crab', at, size:.3, pace:0, doing:'under', den:home, might:bold*size, out:false, foe:null,
       hunger:between(.2,.8), sore:0, tired:0, fear:0, calm:0,
@@ -119,7 +121,9 @@ export function crabs(world, beach) {
       },
       meet(match, side) { start(duel(match,side)); me.foe = side ? match.a : match.b },
       /* Somebody is on the doorstep. */
-      roused() { if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) } },
+      roused() {
+        if (!me.out && !danger(1)) { sunk = Math.min(sunk,.9); at.x = home.x; at.z = home.z; start(climb()) }
+      },
       // Nobody can see one dance in the grass. And only on dry sand and right out of its hole: in the wash it has to hold on.
       get game() { return me.doing === 'out' && last !== 'home' && !me.foe && !depth && sunk < .1 && water(at.x,at.z) < .005 && clear(at.x,at.z) },
       // A crab with a gull over it is about to be somewhere else.
@@ -297,7 +301,8 @@ export function crabs(world, beach) {
     /* Goes through the sand on a straight line out from its door, and leaves
        what it is done with behind in little balls. */
     function* sift() {
-      const row = home.rows.reduce((a, b) => b.long < a.long ? b : a), a = home.turn+row.turn, s = Math.sin(a), c = Math.cos(a)
+      const row = home.rows.reduce((a, b) => b.long < a.long ? b : a)
+      const a = home.turn+row.turn, s = Math.sin(a), c = Math.cos(a)
       if (row.long > .75 || !(yield* homeward())) return
       for (let r = .36+row.long*.9; r < 1.35 && me.hunger > .08; r += .115) {
         const x = home.x+s*r, z = home.z+c*r
@@ -338,7 +343,11 @@ export function crabs(world, beach) {
       if (away(at,shell.x,shell.z) > .5) return
       face = Math.atan2(shell.x-at.x,shell.z-at.z)
       yield* wait(.4)
-      while (shell.meat > 0 && shell.on && !shell.by) { yield* scoop(4); shell.meat -= .16; yield* wait(between(.1,.6)) }
+      while (shell.meat > 0 && shell.on && !shell.by) {
+        yield* scoop(4)
+        shell.meat -= .16
+        yield* wait(between(.1,.6))
+      }
       me.hunger *= .5
     }
 
@@ -380,7 +389,10 @@ export function crabs(world, beach) {
     // Wants the hole next door, and has to have it out with whoever is in it.
     function* covet() {
       let other = null, far = 5
-      for (const c of list) if (c !== me && c.den.open > .6 && !c.foe && away(c.den,at.x,at.z) < far) { other = c; far = away(c.den,at.x,at.z) }
+      for (const c of list) if (c !== me && c.den.open > .6 && !c.foe && away(c.den,at.x,at.z) < far) {
+        other = c
+        far = away(c.den,at.x,at.z)
+      }
       if (!other) return yield* settle()
       yield* stroll(other.den.x+.5,other.den.z+.35)
       if (!other.out) other.roused()
@@ -434,7 +446,14 @@ export function crabs(world, beach) {
       me.sore = between(35,70)
       if (side ? match.lean < 0 : match.lean > 0) {
         pose[weak] = holds.rest
-        for (let i = 0; i < 2; i++) { pose[strong] = holds.high; lift = .4; yield* wait(.4); pose[strong] = holds.low; lift = 0; yield* wait(.35) }
+        for (let i = 0; i < 2; i++) {
+          pose[strong] = holds.high
+          lift = .4
+          yield* wait(.4)
+          pose[strong] = holds.low
+          lift = 0
+          yield* wait(.35)
+        }
         if (match.prize && match.prize !== home) take(match.prize)
         return
       }
@@ -447,7 +466,11 @@ export function crabs(world, beach) {
     }
     function take(prize) {
       home.open = prize.open; home.heap = prize.heap
-      home.rows.forEach((row,i) => { row.long = prize.rows[i].long; row.turn = prize.rows[i].turn; for (const part of row.parts) part.rotation.y = row.turn })
+      home.rows.forEach((row,i) => {
+        row.long = prize.rows[i].long
+        row.turn = prize.rows[i].turn
+        for (const part of row.parts) part.rotation.y = row.turn
+      })
       home.put(prize.x,prize.z,prize.turn)
       prize.clear()
     }
@@ -552,7 +575,10 @@ export function crabs(world, beach) {
       vx += (dx*pace-vx)*k; vz += (dz*pace-vz)*k
       // Side on to where it is going, whichever side is nearer.
       let want = face
-      if (goal && me.doing !== 'duel' && d > .08) { const a = Math.atan2(dx,dz)-Math.PI/2; want = Math.abs(turned(a-yaw)) < Math.PI/2 ? a : a+Math.PI }
+      if (goal && me.doing !== 'duel' && d > .08) {
+        const a = Math.atan2(dx,dz)-Math.PI/2
+        want = Math.abs(turned(a-yaw)) < Math.PI/2 ? a : a+Math.PI
+      }
       if (want !== null && !braced) yaw += clamp(turned(want-yaw),-7*dt,7*dt)
       at.x += vx*dt; at.z += vz*dt
       // What lies between here and there it goes round.
@@ -560,7 +586,10 @@ export function crabs(world, beach) {
       me.pace = Math.hypot(vx,vz)
       sunk += clamp(depth-sunk,-rate*dt,rate*dt)
       // Going in or out it clears the way.
-      if (sunk > .1 && sunk < .95 && home.open < .9 && away(at,home.x,home.z) < .4) { home.open = Math.min(.9,home.open+dt*1.6); home.show() }
+      if (sunk > .1 && sunk < .95 && home.open < .9 && away(at,home.x,home.z) < .4) {
+        home.open = Math.min(.9,home.open+dt*1.6)
+        home.show()
+      }
       home.wear(dt)
       root.visible = sunk < .96
       if (!root.visible || !seen) { shown = false; at.y = height(at.x,at.z); return }

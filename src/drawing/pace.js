@@ -28,15 +28,19 @@ export function pace(apply, slowest) {
     /* `coming` says whether something is still on its way. */
     frame(seconds, coming) {
       // Ignore loading, and the gap after a hidden tab comes back.
-      if (done || (skip -= Math.min(seconds,.25)) > 0) return
+      if (done) return
+      skip -= Math.min(seconds,.25)
+      if (skip > 0) return
       if (seconds > .25) { skip = .5; total = 0; times = []; return }
       times.push(seconds)
-      if ((total += seconds) < spell) return
+      total += seconds
+      if (total < spell) return
       const now = typical(), by = coming ? 'middle' : 'mean'
       if (before) {
         if (now[by] > before[by]*.9) {
           done = true
-          apply(level = level-1)
+          level--
+          apply(level)
           return
         }
         before = null
@@ -53,7 +57,8 @@ export function pace(apply, slowest) {
         raised = false
         // Let the change finish fading in before judging it.
         skip = 5
-        apply(++level)
+        level++
+        apply(level)
         return
       }
       slow = 0

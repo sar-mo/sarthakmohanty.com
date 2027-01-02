@@ -27,7 +27,8 @@ export function bowed(slots, {cloudMap, cloudLight, haze, toSun, eyeAt, lit}) {
     const bright = smoothstep(.34,.64,see(cloudMap,vec2(along.mul(.42).add(time.mul(.005)),r.mul(.5).sub(time.mul(.009)))).r).toVar()
     // Down by the grass the air dries last.
     bright.assign(mix(max(bright,mul(.75,low)),add(.75,mul(.25,bright)),bow.x))
-    much.mulAssign(smoothstep(0,.75,bow.y.mul(1.85).sub(sub(1,bright).mul(.8)).sub(sub(1,low).mul(.12))).mul(add(.62,mul(.38,bright))).mul(add(.8,mul(.08,low))).mul(mix(.35,1,smoothstep(-.2,1.3,up))))
+    much.mulAssign(smoothstep(0,.75,bow.y.mul(1.85).sub(sub(1,bright).mul(.8)).sub(sub(1,low).mul(.12)))
+      .mul(add(.62,mul(.38,bright))).mul(add(.8,mul(.08,low))).mul(mix(.35,1,smoothstep(-.2,1.3,up))))
     // The soft edge would swallow the red, so that begins a little further in.
     return vec4(spectrum(clamp(t.sub(.14).div(.8),0,1)),much.mul(add(1,mul(.8,exp(twice(along.sub(bow.z).div(.07)).negate())))))
   },{q:'vec2',drop:'float',time:'float',return:'vec4'})
@@ -45,7 +46,8 @@ export function bowed(slots, {cloudMap, cloudLight, haze, toSun, eyeAt, lit}) {
       c.a.mulAssign(sub(1,smoothstep(.6,1.6,past)).mul(sub(1,smoothstep(1.8,3.4,up))))
       color.assign(mix(color,color.mul(c.rgb).mul(1.4).add(c.rgb.mul(sunlight).mul(.2)),min(1,c.a.mul(.8)).mul(sub(1,bow.x))))
     })
-    const facing = dot(toEye,bowWay).toVar(), t = dot(off,bowWay).negate().div(select(abs(facing).lessThan(.04),.04,facing)).toVar()
+    const facing = dot(toEye,bowWay).toVar()
+    const t = dot(off,bowWay).negate().div(select(abs(facing).lessThan(.04),.04,facing)).toVar()
     If(t.lessThan(0).or(t.greaterThan(room)),() => {
       return color
     })
@@ -86,9 +88,12 @@ export function bowed(slots, {cloudMap, cloudLight, haze, toSun, eyeAt, lit}) {
     // Near ones fall fast and look long, the rest are only a shimmer behind them.
     const lengthwise = bowWay.x.mul(ray.z).sub(bowWay.z.mul(ray.x)).toVar(), much = float(0).toVar(), t = float(0).toVar()
     Loop(2,({i}) => {
-      const fine = select(i.equal(0),90,190).toVar(), row = floor(atan(ray.z,ray.x).mul(fine)).toVar(), lane = fract(sin(row.mul(91.7)).mul(4375.85)).toVar()
+      const fine = select(i.equal(0),90,190).toVar()
+      const row = floor(atan(ray.z,ray.x).mul(fine)).toVar()
+      const lane = fract(sin(row.mul(91.7)).mul(4375.85)).toVar()
       const fall = ray.y.mul(fine).mul(.11).add(time.mul(sub(1.6,mul(.5,float(i)))).mul(add(1,mul(.5,lane)))).add(lane.mul(9)).toVar()
-      const drop = fract(sin(dot(vec2(row,floor(fall)),vec2(41.3,289.1))).mul(45758.5453)).toVar(), tail = fract(fall).toVar()
+      const drop = fract(sin(dot(vec2(row,floor(fall)),vec2(41.3,289.1))).mul(45758.5453)).toVar()
+      const tail = fract(fall).toVar()
       const glint = smoothstep(.55,1,drop).mul(smoothstep(0,.12,tail)).mul(sub(1,tail)).toVar()
       much.addAssign(glint.mul(select(i.equal(0),.42,.34)))
       t.addAssign(drop.sub(.5).mul(.12))
@@ -96,12 +101,14 @@ export function bowed(slots, {cloudMap, cloudLight, haze, toSun, eyeAt, lit}) {
     t.addAssign(sub(.4,ray.y.mul(1.2)))
     // It hangs in veils that drift by, and there is less of it before something close.
     const veil = smoothstep(.34,.64,see(cloudMap,vec2(atan(ray.z,ray.x).mul(.3183).add(time.mul(.012)),ray.y.mul(.35).sub(time.mul(.03)))).r).toVar()
-    much.assign(inside.mul(much.mul(add(.35,mul(.65,veil))).add(.08).add(mul(.24,veil))).mul(smoothstep(.6,7,room)).mul(smoothstep(-.15,.2,t)).mul(sub(1,smoothstep(.8,1.2,t))).mul(add(.7,mul(.3,lengthwise).mul(lengthwise))))
+    much.assign(inside.mul(much.mul(add(.35,mul(.65,veil))).add(.08).add(mul(.24,veil))).mul(smoothstep(.6,7,room))
+      .mul(smoothstep(-.15,.2,t)).mul(sub(1,smoothstep(.8,1.2,t))).mul(add(.7,mul(.3,lengthwise).mul(lengthwise))))
     return bowLay(color,vec4(spectrum(clamp(t,0,1)),much.mul(1.3).mul(bow.y)),sunlight)
   },{color:'vec3',eye:'vec3',ray:'vec3',room:'float',sunlight:'vec3',time:'float',return:'vec3'})
   // The sun on the fine drops everywhere else: a thin bright veil, in drifts, further off.
   const bowMist = Fn(([color,p,centre,sunlight,time]) => {
-    const far = length(p.xz.sub(centre.xz)).toVar(), drift = see(cloudMap,p.xz.mul(.03).sub(vec2(time.mul(.012),time.negate().mul(.005)))).r.toVar()
+    const far = length(p.xz.sub(centre.xz)).toVar()
+    const drift = see(cloudMap,p.xz.mul(.03).sub(vec2(time.mul(.012),time.negate().mul(.005)))).r.toVar()
     // The sky is too far off to have any drifts of it in front.
     drift.assign(mix(smoothstep(.3,.68,drift),.45,smoothstep(25,60,far)))
     return mix(color,haze.mul(.7).add(sunlight.mul(.3)),bow.w.mul(add(.03,mul(.17,smoothstep(3,15,far)))).mul(drift))

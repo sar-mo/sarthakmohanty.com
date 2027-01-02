@@ -19,7 +19,8 @@ export function gulls(world, beach) {
   const {perches} = world.buried
   // The breeze comes in off the sea, and everybody faces it.
   const down = wind.direction, into = Math.atan2(-down.x,-down.z)
-  const water = (x, z) => sea.water(x,z), top = (x, z) => height(x,z)+water(x,z)
+  const water = (x, z) => sea.water(x,z)
+  const top = (x, z) => height(x,z)+water(x,z)
   const crown = new THREE.Vector3()
   const spray = new THREE.Color('#dfe9e6')
   const watched = () => robot.at.x < -7
@@ -54,7 +55,8 @@ export function gulls(world, beach) {
   function live(n) {
     const size = between(1.26,1.4), bold = between(.75,1.3), upright = tall*size
     const figure = gull(zoo,size), {root,torso,legs,jaw,tail,head} = figure, at = root.position
-    const feet = [0,1].map(i => Object.assign(foothold(i),{leg:legs[i]})), gait = {span:.2,last:-1}
+    const feet = [0,1].map(i => Object.assign(foothold(i),{leg:legs[i]}))
+    const gait = {span:.2,last:-1}
     const me = {
       kind:'gull', at, size:.75, pace:0, doing:'away', asleep:false, might:bold*size,
       here:false, flying:false, chasing:null, spot:null, hunger:between(.3,.9), tired:between(0,.4), fear:0, calm:0,
@@ -144,7 +146,10 @@ export function gulls(world, beach) {
     }
     /* From its feet to the wing: down, up, and into the wind if it can. */
     function* rise(from, way) {
-      const wet = me.spot?.kind === 'water', out = way ? Math.atan2(way.x,way.z) : from ? into+clamp(turned(Math.atan2(at.x-from.x,at.z-from.z)-into),-1.9,1.9)*.75 : into
+      const wet = me.spot?.kind === 'water'
+      const out = way ? Math.atan2(way.x,way.z)
+        : from ? into+clamp(turned(Math.atan2(at.x-from.x,at.z-from.z)-into),-1.9,1.9)*.75
+        : into
       me.doing = 'rise'
       if (!from && !way) { look(heads.tall); face = out; yield* wait(between(.4,.8)) }
       look(heads.fly)
@@ -252,7 +257,9 @@ export function gulls(world, beach) {
         p3.set(spot.x,spot.y+sink,spot.z)
         p2.set(spot.x+down.x*long*.36,p3.y+.42,spot.z+down.z*long*.36)
         const left = at.distanceTo(p3), v = 1-u, i = 3*v*v, j = 6*v*u, k = 3*u*u, was = yaw
-        const dx = i*(p1.x-p0.x)+j*(p2.x-p1.x)+k*(p3.x-p2.x), dy = i*(p1.y-p0.y)+j*(p2.y-p1.y)+k*(p3.y-p2.y), dz = i*(p1.z-p0.z)+j*(p2.z-p1.z)+k*(p3.z-p2.z)
+        const dx = i*(p1.x-p0.x)+j*(p2.x-p1.x)+k*(p3.x-p2.x)
+        const dy = i*(p1.y-p0.y)+j*(p2.y-p1.y)+k*(p3.y-p2.y)
+        const dz = i*(p1.z-p0.z)+j*(p2.z-p1.z)+k*(p3.z-p2.z)
         speed = Math.min(fast,Math.sqrt(.42+2.1*left))
         u = Math.min(1,u+speed*dt/Math.max(.4,Math.hypot(dx,dy,dz)))
         const w = 1-u, a = w*w*w, b = 3*w*w*u, c = 3*w*u*u, d = u*u*u
@@ -356,10 +363,16 @@ export function gulls(world, beach) {
       for (let t = 0; t < long;) {
         // Under the wing, along the back, or down the breast.
         const where = Math.random(), s = between(.9,1.8)
-        look(where < .4 ? [side*.1,.05,.06,side*2.25,.55] : where < .7 ? [side*.05,.13,0,side*2.75,.45] : [0,.03,.24,side*.25,1.9])
+        look(where < .4 ? [side*.1,.05,.06,side*2.25,.55]
+          : where < .7 ? [side*.05,.13,0,side*2.75,.45]
+          : [0,.03,.24,side*.25,1.9])
         want.quick = 7
         want.fold = where < .4 ? .9 : 1
-        for (let u = 0; u < s; u += dt) { want.shake = u > .35 ? 1 : 0; want.jaw = want.shake*(.12+.12*Math.sin(clock*24)); yield }
+        for (let u = 0; u < s; u += dt) {
+          want.shake = u > .35 ? 1 : 0
+          want.jaw = want.shake*(.12+.12*Math.sin(clock*24))
+          yield
+        }
         t += s
         want.jaw = want.shake = 0
         if (Math.random() < .3) { look(heads.tall,between(-.8,.8)); yield* wait(between(.4,.9)) }
@@ -473,7 +486,12 @@ export function gulls(world, beach) {
         goal.x = off > .1 || off < -.35 ? line : at.x; goal.z = z; goal.pace = pace
         look(pace > .9 ? heads.threat : off < -.2 ? heads.look : heads.rest)
         want.fold = pace > 1.4 ? .82 : 1
-        if ((bite -= dt) < 0 && off > -.5 && off < .2) { goal = null; yield* peck(Math.random() < .3 ? 2 : 1); want.quick = 9; bite = between(1.2,3) }
+        if ((bite -= dt) < 0 && off > -.5 && off < .2) {
+          goal = null
+          yield* peck(Math.random() < .3 ? 2 : 1)
+          want.quick = 9
+          bite = between(1.2,3)
+        }
         yield
       }
       want.fold = 1
@@ -491,7 +509,10 @@ export function gulls(world, beach) {
         dance = true
         look(heads.look); want.lean = .02; want.quick = 9
         for (let t = between(1.6,2.8); t > 0; t -= dt) {
-          if (Math.random() < dt*3) { want.yaw = between(-.35,.35); if (water(at.x,at.z) > .005) sea.push(at.x+between(-.08,.08),at.z+.05,.1,.5) }
+          if (Math.random() < dt*3) {
+            want.yaw = between(-.35,.35)
+            if (water(at.x,at.z) > .005) sea.push(at.x+between(-.08,.08),at.z+.05,.1,.5)
+          }
           yield
         }
         dance = false
@@ -556,7 +577,8 @@ export function gulls(world, beach) {
       yield* call()
     }
     /* A mussel, and something hard to drop it on. */
-    const anvil = () => perches.find(p => p.kind === 'rock' && away(robot.at,p.at.x,p.at.z) > 3.5 && Math.abs(p.at.z-at.z) < 15 && water(p.at.x+down.x*1.2,p.at.z+down.z*1.2) < .12)
+    const anvil = () => perches.find(p => p.kind === 'rock' && away(robot.at,p.at.x,p.at.z) > 3.5 &&
+      Math.abs(p.at.z-at.z) < 15 && water(p.at.x+down.x*1.2,p.at.z+down.z*1.2) < .12)
     function* mussel() {
       const rock = anvil()
       if (!rock || shell.on) return
@@ -572,9 +594,17 @@ export function gulls(world, beach) {
         // Up to one side of it, over it into the wind, and let go.
         const {x,z} = rock.at, y = rock.at.y+2.7
         cruise = 3.8
-        for (let t = 0; t < 14 && !shy && (away(at,x+down.x*3.6,z+down.z*3.6) > 1.6 || at.y < y-.7); t += dt) { steer(x+down.x*3.6,y,z+down.z*3.6); fly(); yield }
+        for (let t = 0; t < 14 && !shy && (away(at,x+down.x*3.6,z+down.z*3.6) > 1.6 || at.y < y-.7); t += dt) {
+          steer(x+down.x*3.6,y,z+down.z*3.6)
+          fly()
+          yield
+        }
         cruise = 2.9
-        for (let t = 0; t < 4 && !shy && (at.x-x)*down.x+(at.z-z)*down.z > .35; t += dt) { steer(x-down.x*2,y,z-down.z*2); fly(); yield }
+        for (let t = 0; t < 4 && !shy && (at.x-x)*down.x+(at.z-z)*down.z > .35; t += dt) {
+          steer(x-down.x*2,y,z-down.z*2)
+          fly()
+          yield
+        }
         if (shell.by !== me) return
         want.jaw = .85
         shell.drop(rock.at,down,shy || tries > 0 || Math.random() < .55)
@@ -676,12 +706,18 @@ export function gulls(world, beach) {
       }
       const small = watched() && Math.random() < .35 ? life.near({x:-11,z:15.5},4,['duckling']) : null
       if (small && Math.abs(robot.at.z-15) < 12) return yield* prowl(small)
-      last = pick({soar:.7, skim:.6, land:1.6+me.tired+me.hunger, depart:.22, robot:robot.asleep && robot.at.x < -8 && !crowd(robot.at.x,robot.at.z,1.5) ? 3 : 0},last)
+      last = pick({
+        soar:.7, skim:.6, land:1.6+me.tired+me.hunger, depart:.22,
+        robot:robot.asleep && robot.at.x < -8 && !crowd(robot.at.x,robot.at.z,1.5) ? 3 : 0
+      },last)
       if (last === 'robot') { onHead(); yield* land({x:crown.x,y:crown.y,z:crown.z,kind:'robot'}) }
       else if (last !== 'land') yield* acts[last]()
       else {
         const what = pick({sand:.5+.6*me.hunger, perch:.45+.3*me.tired, steal:.16*bold, water:.18+.2*me.tired})
-        yield* land((what === 'sand' ? null : what === 'steal' ? spots.perch(true) : spots[what]()) ?? spots.sand())
+        let spot = null
+        if (what === 'steal') spot = spots.perch(true)
+        else if (what !== 'sand') spot = spots[what]()
+        yield* land(spot ?? spots.sand())
       }
     }
     function* grounded() {
@@ -699,8 +735,14 @@ export function gulls(world, beach) {
       if (!on && last !== 'hunt' && me.hunger > .2 && prey() && Math.random() < .5*bold) { last = 'hunt'; return yield* hunt() }
       if (!on && shell.on && !shell.by && shell.meat > .3 && away(at,shell.x,shell.z) < 5) return yield* feast()
       last = pick({
-        stand:.5, rest:on ? .5+me.tired : .2+.5*me.tired, preen:.45, stretch:.16, call:.1, rise:on ? .3+.5*me.hunger : .16,
-        edge:on ? 0 : .7+1.2*me.hunger, paddle:on ? 0 : .4+.6*me.hunger, mussel:on || shell.on || !anvil() ? 0 : .25+.4*me.hunger, amble:on ? 0 : .3
+        stand:.5,
+        rest:on ? .5+me.tired : .2+.5*me.tired,
+        preen:.45, stretch:.16, call:.1,
+        rise:on ? .3+.5*me.hunger : .16,
+        edge:on ? 0 : .7+1.2*me.hunger,
+        paddle:on ? 0 : .4+.6*me.hunger,
+        mussel:on || shell.on || !anvil() ? 0 : .25+.4*me.hunger,
+        amble:on ? 0 : .3
       },last)
       if (last === 'rise') return yield* rise(null)
       if (last !== 'amble') return yield* acts[last]()
@@ -774,7 +816,12 @@ export function gulls(world, beach) {
         roll += (.05*Math.sin(clock*1.3)-roll)*ease(4,dt)
         return
       }
-      if (me.spot?.kind === 'robot') { onHead(); at.x = crown.x; at.z = crown.z; floor = crown.y; for (const foot of feet) place(foot,foot) }
+      if (me.spot?.kind === 'robot') {
+        onHead()
+        at.x = crown.x; at.z = crown.z
+        floor = crown.y
+        for (const foot of feet) place(foot,foot)
+      }
       at.y += (under(at.x,at.z)+upright*(1-.26*is.crouch)-at.y)*ease(20,dt)
       pitch -= pitch*ease(9,dt); roll -= roll*ease(9,dt)
     }
@@ -783,11 +830,20 @@ export function gulls(world, beach) {
       if (held && (held.t -= dt) < 0) held = null
       // Something over there. It turns one eye on it.
       const alert = held && !me.flying && ['stand','rest','preen','forage','float'].includes(me.doing)
-      const to = alert ? heads.tall : want.head, turn = alert ? clamp(turned(Math.atan2(held.x-at.x,held.z-at.z)-yaw),-1.6,1.6) : want.yaw, q = alert ? ease(15,dt) : k
-      is.x += (to[0]-is.x)*q; is.y += (to[1]-is.y)*q; is.z += (to[2]-is.z)*q; is.yaw += (to[3]+turn-is.yaw)*q; is.tip += (to[4]-is.tip)*q
-      is.lean += (want.lean-is.lean)*k; is.lift += (want.lift-is.lift)*k; is.bend += (want.bend-is.bend)*k; is.sweep += (want.sweep-is.sweep)*k
+      const to = alert ? heads.tall : want.head
+      const turn = alert ? clamp(turned(Math.atan2(held.x-at.x,held.z-at.z)-yaw),-1.6,1.6) : want.yaw
+      const q = alert ? ease(15,dt) : k
+      is.x += (to[0]-is.x)*q; is.y += (to[1]-is.y)*q; is.z += (to[2]-is.z)*q
+      is.yaw += (to[3]+turn-is.yaw)*q
+      is.tip += (to[4]-is.tip)*q
+      is.lean += (want.lean-is.lean)*k
+      is.lift += (want.lift-is.lift)*k
+      is.bend += (want.bend-is.bend)*k
+      is.sweep += (want.sweep-is.sweep)*k
       is.crouch += (want.crouch-is.crouch)*ease(18,dt); is.fold += (want.fold-is.fold)*k
-      is.jaw += (want.jaw-is.jaw)*ease(26,dt); is.leg += (want.leg-is.leg)*ease(5,dt); is.flap += (flap-is.flap)*ease(flap > is.flap ? 9 : 4.5,dt)
+      is.jaw += (want.jaw-is.jaw)*ease(26,dt)
+      is.leg += (want.leg-is.leg)*ease(5,dt)
+      is.flap += (flap-is.flap)*ease(flap > is.flap ? 9 : 4.5,dt)
       // The wing comes down spread and goes up half closed, the hand late.
       if (is.flap > .03) is.beat += dt*(is.flap > 1 ? 21 : 17)
       const b = is.beat, a = is.flap, rising = Math.max(0,Math.cos(b))
@@ -810,7 +866,10 @@ export function gulls(world, beach) {
       if (wet) return
       if (me.flying) for (const leg of legs) {
         // Drawn up under the tail, or let down for landing.
-        leg.x = leg.side*.045; leg.y = lerp(-tall*.93,-.025,aloftness); leg.z = lerp(.07,-.28,aloftness); leg.droop = lerp(-.35,2.8,aloftness)
+        leg.x = leg.side*.045
+        leg.y = lerp(-tall*.93,-.025,aloftness)
+        leg.z = lerp(.07,-.28,aloftness)
+        leg.droop = lerp(-.35,2.8,aloftness)
       } else stride()
       figure.stand()
     }

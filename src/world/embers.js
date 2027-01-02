@@ -121,15 +121,27 @@ export function embers(scene) {
           const {x,z,size,tone} = mote, top = surface(x,z)
           marks.land(x,top,z,size,top > height(x,z)+.015,tone)
           // A fat one breaks up, and the bits jump once more.
-          if (size > .045 && motes.length < limit-2) for (let n = 0; n < 2; n++) add({x,y:top+.03,z,vx:mote.vx*.3+between(-.4,.4),vy:between(.5,1),vz:mote.vz*.3+between(-.4,.4),life:.7,size:size*.42,phase:0,tone,falls:true})
+          if (size > .045 && motes.length < limit-2) for (let n = 0; n < 2; n++) add({
+            x, y:top+.03, z,
+            vx:mote.vx*.3+between(-.4,.4), vy:between(.5,1), vz:mote.vz*.3+between(-.4,.4),
+            life:.7, size:size*.42, phase:0, tone, falls:true
+          })
         }
         if (t >= 1 || hit) { motes.splice(i,1); continue }
-        const drag = Math.exp(-(mote.smoke ? .7 : mote.tone ? .35 : 2.4)*dt)
+        let slowed = 2.4, lift = 1.1
+        if (mote.smoke) {
+          slowed = .7
+          lift = .1
+        } else if (mote.tone) {
+          slowed = .35
+          lift = 2.2*Math.sin(mote.age*5+mote.phase)-.5
+        }
+        const drag = Math.exp(-slowed*dt)
         if (mote.falls) mote.vy -= 10*dt
         else {
           mote.vx = mote.vx*drag + (.45+.8*Math.sin(mote.age*4+mote.phase))*dt
           mote.vz = mote.vz*drag + .8*Math.cos(mote.age*3.3+mote.phase)*dt
-          mote.vy = mote.vy*drag + (mote.smoke ? .1 : mote.tone ? 2.2*Math.sin(mote.age*5+mote.phase)-.5 : 1.1)*dt
+          mote.vy = mote.vy*drag + lift*dt
         }
         mote.x += mote.vx*dt
         mote.y += mote.vy*dt

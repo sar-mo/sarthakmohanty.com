@@ -17,7 +17,10 @@ const more = []
 const toHim = material => {
   const look = looks.get(material)
   if (!look) return material
-  if (!look.made) plains.set(look.made = look.make(true),material)
+  if (!look.made) {
+    look.made = look.make(true)
+    plains.set(look.made,material)
+  }
   return look.made
 }
 const now = material => on ? toHim(material) : plains.get(material) ?? material
@@ -46,7 +49,11 @@ export const inside = {
   now,
   /* Puts it on all of them, down from there. */
   dress,
-  brings(parent, ...things) { for (const thing of things) brought.add(thing); if (joined) parent.add(...things); else waiting.push([parent,things]) },
+  brings(parent, ...things) {
+    for (const thing of things) brought.add(thing)
+    if (joined) parent.add(...things)
+    else waiting.push([parent,things])
+  },
   /* Something that is not even made before that. */
   later(make) { unmade.push(make); if (joined) join() },
   /* Whether it is only there for him. */
@@ -68,7 +75,10 @@ export const inside = {
   build({renderer, scene, camera, post, may, paint}) {
     return built ??= (async () => {
       // Between two pieces the page gets its turn.
-      const turn = async () => { do await new Promise(requestAnimationFrame); while (!may()) }
+      const turn = async () => {
+        do await new Promise(requestAnimationFrame)
+        while (!may())
+      }
       await turn()
       for (; unmade.length; await turn()) unmade.shift()()
       const late = new Set(waiting.flatMap(([,things]) => things))
@@ -93,15 +103,22 @@ export const inside = {
         thing.material = material
       }
       // One thing by itself, the way it looks to him.
-      const alone = drawing({renderer,scene,camera,post}), draw = (thing, into) => dressed(thing,() => alone(thing,into))
+      const alone = drawing({renderer,scene,camera,post})
+      const draw = (thing, into) => dressed(thing,() => alone(thing,into))
       const pass = material => { post.parts.plainly(toHim(material),small); renderer.setRenderTarget(null) }
       // Those for the water are quick, for WebGL mostly knows them by then.
-      const pieces = [...views.values()].map(thing => () => draw(thing)), rest = [...waters.values()].map(thing => () => draw(thing,post.own.around))
-      pieces.push(...passes.map(material => () => pass(material)),...more.map(({once}) => () => once(renderer,paint,draw)))
+      const pieces = [...views.values()].map(thing => () => draw(thing))
+      const rest = [...waters.values()].map(thing => () => draw(thing,post.own.around))
+      pieces.push(...passes.map(material => () => pass(material)))
+      pieces.push(...more.map(({once}) => () => once(renderer,paint,draw)))
       const all = [], busy = new Set()
       for (const piece of [...pieces,...rest]) {
         // Over WebGL the last of the work is only done once something is drawn with it.
-        const one = within(renderer.ahead(piece).then(() => renderer.real || piece()),20).then(() => { ready += .9/(pieces.length+rest.length); busy.delete(one) })
+        const work = renderer.ahead(piece).then(() => renderer.real || piece())
+        const one = within(work,20).then(() => {
+          ready += .9/(pieces.length+rest.length)
+          busy.delete(one)
+        })
         all.push(one)
         busy.add(one)
         await turn()

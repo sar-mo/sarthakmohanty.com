@@ -55,7 +55,13 @@ const facing = ring => {
   for (let i = 2; i < ring.length; i++) sum.add(ring[i-1].clone().sub(ring[0]).cross(ring[i].clone().sub(ring[0])))
   return sum
 }
-const thrower = seed => { let roll = seed*7919; return (a = 0, b = 1) => a+(b-a)*(roll = roll*16807%2147483647)/2147483647 }
+const thrower = seed => {
+  let roll = seed*7919
+  return (a = 0, b = 1) => {
+    roll = roll*16807%2147483647
+    return a+(b-a)*roll/2147483647
+  }
+}
 
 /* ---- Cutting ---- */
 // A stone is a list of flat faces, {way, ring, thin}, and is made as a mason would:
@@ -125,7 +131,8 @@ function chip(stone, count, deep, dice) {
 
 /* The planes round a rock of radius about 1, standing on 0. */
 function quarry({wide = 1, deep = 1, tall, sides, batter, crown, tip}, dice) {
-  const reach = a => Math.hypot(wide*Math.cos(a),deep*Math.sin(a)), round = [], start = dice(0,6.28)
+  const reach = a => Math.hypot(wide*Math.cos(a),deep*Math.sin(a))
+  const round = [], start = dice(0,6.28)
   for (let i = 0; i < sides; i++) {
     const a = start+(i+dice(-.28,.28))/sides*6.283, b = batter+dice(-.1,.14), far = reach(a)*dice(.82,1)
     const way = v(Math.cos(a)*Math.cos(b),Math.sin(b),Math.sin(a)*Math.cos(b))
@@ -144,7 +151,8 @@ function quarry({wide = 1, deep = 1, tall, sides, batter, crown, tip}, dice) {
 
 /* One stone of about radius 1 with its middle at 0, for whoever needs a small one. */
 export function cobble(seed, worn = true) {
-  const dice = thrower(seed), {round,over} = quarry({tall:1.75,sides:worn ? 6 : 5,batter:.1,crown:worn ? 3 : 1,tip:[dice(-1,1),dice(-1,1),.15]},dice)
+  const dice = thrower(seed)
+  const {round,over} = quarry({tall:1.75,sides:worn ? 6 : 5,batter:.1,crown:worn ? 3 : 1,tip:[dice(-1,1),dice(-1,1),.15]},dice)
   let stone = cut(moved(carve([...round,...over]),p => p.setY(p.y-.9)),v(0,-1,0),.8)
   const far = Math.max(...stone.flatMap(({ring}) => ring.map(p => Math.hypot(p.x,p.z))))
   stone = moved(stone,p => v(p.x/far,p.y,p.z/far))
@@ -183,7 +191,8 @@ function hew(kind, size, dice) {
   })
 }
 
-const mossy = ['#6f8443','#7d9048','#5f763f'].map(c => new THREE.Color(c)), lichens = ['#c3c0a4','#b9a45e','#d0cdc0'].map(c => new THREE.Color(c))
+const mossy = ['#6f8443','#7d9048','#5f763f'].map(c => new THREE.Color(c))
+const lichens = ['#c3c0a4','#b9a45e','#d0cdc0'].map(c => new THREE.Color(c))
 const earth = new THREE.Color('#6d5d41'), turf = new THREE.Color('#71863f')
 
 /*
@@ -202,7 +211,10 @@ function dress(stones, at, turn, {color, seams = [], tall}, size, dice) {
   // Something growing on a face: its own outline, cut off where the face ends.
   function grow({way,ring}, middle, wide, high, tint) {
     const u = v(way.y,way.z,way.x).cross(way).normalize(), w = way.clone().cross(u), spin = dice(0,6), sides = high < .02 ? 5 : 7
-    let patch = Array.from({length:sides}, (_, i) => { const a = spin+i/sides*6.283, r = wide*dice(.72,1.12); return middle.clone().addScaledVector(u,Math.cos(a)*r).addScaledVector(w,Math.sin(a)*r) })
+    let patch = Array.from({length:sides}, (_, i) => {
+      const a = spin+i/sides*6.283, r = wide*dice(.72,1.12)
+      return middle.clone().addScaledVector(u,Math.cos(a)*r).addScaledVector(w,Math.sin(a)*r)
+    })
     for (let i = 0; patch && i < ring.length; i++) {
       const out = ring[(i+1)%ring.length].clone().sub(ring[i]).cross(way).normalize()
       patch = trim(patch,out,ring[i].dot(out))
@@ -211,7 +223,10 @@ function dress(stones, at, turn, {color, seams = [], tall}, size, dice) {
     if (high < .02) return lay(patch.map(p => p.addScaledVector(way,high)),tint)
     // Moss is a low cushion, no two sides of it equally light.
     const heart = middleOf(patch), top = patch.map(p => p.clone().lerp(heart,.4).addScaledVector(way,high*dice(.8,1.15)))
-    patch.forEach((p, i) => { const k = (i+1)%patch.length; if (p.distanceTo(patch[k]) > .03) lay([p,patch[k],top[k],top[i]],tone.copy(tint).multiplyScalar(dice(.8,.98))) })
+    patch.forEach((p, i) => {
+      const k = (i+1)%patch.length
+      if (p.distanceTo(patch[k]) > .03) lay([p,patch[k],top[k],top[i]],tone.copy(tint).multiplyScalar(dice(.8,.98)))
+    })
     lay(top,tint)
   }
   const faces = stones.flatMap(stone => moved(stone,p => p.applyAxisAngle(up,turn).add(at)))
@@ -223,7 +238,9 @@ function dress(stones, at, turn, {color, seams = [], tall}, size, dice) {
     let rest = [[ring,1]]
     for (const [y,thick,light] of seams) rest = rest.flatMap(([part,was]) => {
       const low = foot+y*size, slope = v(.12,1,.07).normalize(), from = slope.dot(v(at.x,low,at.z)), to = from+thick*size
-      const under = trim(part,slope,from), above = trim(part,slope.clone().negate(),-to), inner = trim(part,slope,to), band = inner && trim(inner,slope.clone().negate(),-from)
+      const under = trim(part,slope,from), above = trim(part,slope.clone().negate(),-to)
+      const inner = trim(part,slope,to)
+      const band = inner && trim(inner,slope.clone().negate(),-from)
       return [[under,was],[above,was],[band,light]].filter(([points]) => points)
     })
     rest = rest.flatMap(([part,was]) => [[trim(part,up,foot+.45),was],[trim(part,v(0,-1,0),-foot-.45),was]].filter(([points]) => points))
@@ -236,10 +253,16 @@ function dress(stones, at, turn, {color, seams = [], tall}, size, dice) {
     const middle = middleOf(ring)
     const area = expanse(ring)
     if (area < .05 || middle.y < foot) continue
-    const somewhere = out => { const a = ring[Math.floor(dice(0,ring.length))], b = ring[Math.floor(dice(0,ring.length))]; return middle.clone().lerp(a.clone().lerp(b,dice()),out) }
+    const somewhere = out => {
+      const a = ring[Math.floor(dice(0,ring.length))], b = ring[Math.floor(dice(0,ring.length))]
+      return middle.clone().lerp(a.clone().lerp(b,dice()),out)
+    }
     for (let i = 0, n = way.y > -.1 ? Math.min(2,area*.6) : 0; i < n; i++) {
       const spot = somewhere(dice(.1,.8)), kind = lichens[Math.floor(dice(0,3))].clone().lerp(base,.35)
-      for (let k = 0; k < 3; k++) grow(face,spot.clone().add(k ? v(dice(-.17,.17),dice(-.17,.17),dice(-.17,.17)).projectOnPlane(way) : v(0,0,0)),k ? dice(.025,.06) : dice(.06,.13),.008,kind)
+      for (let k = 0; k < 3; k++) {
+        const aside = k ? v(dice(-.17,.17),dice(-.17,.17),dice(-.17,.17)).projectOnPlane(way) : v(0,0,0)
+        grow(face,spot.clone().add(aside),k ? dice(.025,.06) : dice(.06,.13),.008,kind)
+      }
     }
     // Level, or turned from the sun: moss starts by an edge here.
     if (area > .12 && way.y*.8-way.z*.55-way.x*.3 > .6) shady.push([somewhere(dice(.6,.9)),area])
@@ -249,10 +272,15 @@ function dress(stones, at, turn, {color, seams = [], tall}, size, dice) {
   for (const [from,area] of shady.slice(0,5)) {
     const much = Math.min(1,.45+area*.3)*Math.sqrt(size)
     for (let i = 0; i < 4; i++) {
-      const wide = much*(i ? dice(.1,.24) : .34), a = dice(0,6.28), d = i ? much*dice(.2,.52) : 0, middle = from.clone().add(v(Math.cos(a)*d,0,Math.sin(a)*d)), tint = mossy[i%3], high = dice(.02,.045)
+      const wide = much*(i ? dice(.1,.24) : .34), a = dice(0,6.28), d = i ? much*dice(.2,.52) : 0
+      const middle = from.clone().add(v(Math.cos(a)*d,0,Math.sin(a)*d))
+      const tint = mossy[i%3], high = dice(.02,.045)
       for (const face of faces) {
         const off = middle.dot(face.way)-face.ring[0].dot(face.way)
-        if (Math.abs(off) < wide*.75) grow(face,middle.clone().addScaledVector(face.way,-off),Math.sqrt(wide*wide-off*off)*(face.way.y < .4 && face.way.z > -.2 ? .5 : 1),high,tint)
+        if (Math.abs(off) < wide*.75) {
+          const size = Math.sqrt(wide*wide-off*off)*(face.way.y < .4 && face.way.z > -.2 ? .5 : 1)
+          grow(face,middle.clone().addScaledVector(face.way,-off),size,high,tint)
+        }
       }
     }
   }
@@ -266,7 +294,10 @@ function embed(stones, at, turn, dice, {position,colors}) {
     const ring = cut(moved(stone,p => p.applyAxisAngle(up,turn).add(at)),up,at.y).at(-1)?.ring
     if (!ring || ring.some(p => Math.abs(p.y-at.y) > .01)) continue
     const middle = middleOf(ring), steps = []
-    ring.forEach((p, i) => { const q = ring[(i+1)%ring.length], n = Math.max(1,Math.round(p.distanceTo(q)/.3)); for (let k = 0; k < n; k++) steps.push(p.clone().lerp(q,k/n)) })
+    ring.forEach((p, i) => {
+      const q = ring[(i+1)%ring.length], n = Math.max(1,Math.round(p.distanceTo(q)/.3))
+      for (let k = 0; k < n; k++) steps.push(p.clone().lerp(q,k/n))
+    })
     const rows = steps.map(p => {
       const out = p.clone().sub(middle).setY(0).normalize(), r = dice(.08,.24), x = p.x+out.x*r, z = p.z+out.z*r
       return [v(p.x-out.x*.07,height(p.x,p.z)+dice(.05,.17),p.z-out.z*.07),v(x,height(x,z)-.03,z)]
@@ -306,7 +337,8 @@ export function hewn() {
     }
     stand(hew(kind,size,dice),x,z,front,kind,size)
     for (const [right,near,big,tall] of kind.bits) {
-      const bit = {tall:tall/big, sides:5, batter:.12, crown:2, tip:[dice(-1,1),dice(-1,1),dice(.1,.45)], deep:.8, color:kind.color}, r = big*size
+      const bit = {tall:tall/big, sides:5, batter:.12, crown:2, tip:[dice(-1,1),dice(-1,1),dice(.1,.45)], deep:.8, color:kind.color}
+      const r = big*size
       stand(hew(bit,r,dice),x+(right*Math.cos(front)+near*Math.sin(front))*size,z+(near*Math.cos(front)-right*Math.sin(front))*size,front+dice(-1,1),bit,r)
     }
   })

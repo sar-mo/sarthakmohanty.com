@@ -2,10 +2,11 @@ import { Continue, Fn, If, Loop, abs, add, clamp, exp, float, floor, fract, max,
 import { shoreline, offshore } from './land.js'
 import { kept, live, map, see } from './read.js'
 import { long, many } from '../world/combers.js'
-import { period } from '../world/shore.js'
+import { ahead, comes, goes, period, reach } from '../world/shore.js'
 import { box, north, west } from '../world/surge.js'
 
-/* The waves at the shore. shore.js and surge.js have the same sums for the page: change both. */
+/* The waves at the shore. shore.js has the numbers, and the same sums for the page: change both. */
+const lasts = ({least,more}, a) => add(least,mul(more,a))
 export const waves = kept(['flood','combers','surgeMap','surging'],slots => {
   const flood = live(slots.flood,'float'), combers = map(slots.combers), surgeMap = map(slots.surgeMap), surging = live(slots.surging,'float')
   const seaward = Fn(([p]) => {
@@ -22,12 +23,13 @@ export const waves = kept(['flood','combers','surgeMap','surging'],slots => {
     Loop(3,({ i }) => {
       const n = first.add(float(i)).toVar()
       const one = comber(n,z).toVar(), a = one.x
-      const since = t.add(one.y).sub(n.mul(period)).add(.3).toVar(), coming = add(1.6,mul(1.7,a)).toVar(), going = add(2.2,mul(1.1,a)).toVar()
+      const since = t.add(one.y).sub(n.mul(period)).add(ahead).toVar(), coming = lasts(comes,a).toVar(), going = lasts(goes,a).toVar()
       const up = since.div(coming).toVar(), down = since.sub(coming).div(going).toVar()
       If(since.lessThanEqual(-.9).or(down.greaterThanEqual(1)),() => {
         Continue()
       })
-      const far = mul(2.7,sub(1,mul(1.4,max(0,flood)))).mul(a).mul(add(1,mul(.2,sin(z.mul(.9).add(n.mul(2.1))))).add(mul(.12,sin(z.mul(2.3).add(n.mul(4.7))))).add(mul(.045,sin(z.mul(6.1).add(n.mul(1.3)))))).toVar()
+      const uneven = reach.tongues.reduce((sum, {long,close,on}) => sum.add(mul(long,sin(z.mul(close).add(n.mul(on))))),float(1))
+      const far = mul(reach.far,sub(1,mul(reach.flooded,max(0,flood)))).mul(a).mul(uneven).toVar()
       const now = vec2(0).toVar()
       If(up.lessThan(1),() => {
         const yet = max(0,up).toVar()

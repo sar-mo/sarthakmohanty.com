@@ -67,7 +67,11 @@ export function tides(flood, light) {
     get rising() { return tideAt(shown(6e5)) > tideAt(shown()) },
     get moon() { return phaseName(shown()) },
     update(dt) {
-      if ((due -= dt) <= 0) { due = .25; goal = held ?? tideAt(shown()) }
+      due -= dt
+      if (due <= 0) {
+        due = .25
+        goal = held ?? tideAt(shown())
+      }
       // It creeps. When the hour jumps it takes a moment to catch up.
       flood.value += (goal-flood.value)*(1-Math.exp(-1.5*dt))
     }

@@ -62,13 +62,20 @@ function bloom() {
   }
   for (let i = 0; i < 5; i++) {
     const a = i/5*tau+.3, x = Math.cos(a), z = Math.sin(a)
-    index.push(vertex(0,.95,0,[x,0,z],1,0,'#e5707a'),vertex(x*.085,1.075,z*.085,[x,0,z],1,0,'#c23a50'),vertex(x*.075-z*.014,1.05,z*.075+x*.014,[x,0,z],1,0,'#c23a50'))
+    index.push(
+      vertex(0,.95,0,[x,0,z],1,0,'#e5707a'),
+      vertex(x*.085,1.075,z*.085,[x,0,z],1,0,'#c23a50'),
+      vertex(x*.075-z*.014,1.05,z*.075+x*.014,[x,0,z],1,0,'#c23a50')
+    )
     speck(x*.09,1.09,z*.09,.027,'#8a1430')
   }
   // Calyx with five points, and the ring of narrow green tongues under it.
   const green = '#7ea64a', dark = '#4d7d38'
   const seat = ring(-.03,.05,10,2,dark), waist = ring(.1,.1,10,2,green)
-  const points = Array.from({length:10}, (_,i) => { const a = i/10*tau, r = i%2 ? .12 : .145; return vertex(Math.cos(a)*r,i%2 ? .16 : .3,Math.sin(a)*r,[Math.cos(a),.2,Math.sin(a)],2,0,i%2 ? green : '#93b552') })
+  const points = Array.from({length:10}, (_,i) => {
+    const a = i/10*tau, r = i%2 ? .12 : .145
+    return vertex(Math.cos(a)*r,i%2 ? .16 : .3,Math.sin(a)*r,[Math.cos(a),.2,Math.sin(a)],2,0,i%2 ? green : '#93b552')
+  })
   skin(seat,waist); skin(waist,points)
   for (let i = 0; i < 6; i++) {
     const a = (i+.5)/6*tau, x = Math.cos(a), z = Math.sin(a), n = [x,-.3,z]
@@ -76,7 +83,9 @@ function bloom() {
   }
   skin(ring(-stalk-.35,.026,3,2,dark),ring(0,.034,3,2,dark))
   const geometry = new THREE.InstancedBufferGeometry()
-  for (const [name,list,wide] of [['position',position,3],['normal',normal,3],['kind',kind,2],['color',color,3]]) geometry.setAttribute(name,new THREE.Float32BufferAttribute(list,wide))
+  for (const [name,list,wide] of [['position',position,3],['normal',normal,3],['kind',kind,2],['color',color,3]]) {
+    geometry.setAttribute(name,new THREE.Float32BufferAttribute(list,wide))
+  }
   geometry.setIndex(index)
   return geometry
 }
@@ -84,7 +93,8 @@ function bloom() {
 /* Leaves and stems. Each corner knows where its leaf is joined on. */
 function shrub(sites, random, coarse) {
   const out = {position:[],normal:[],color:[],joint:[],leafy:[]}, index = []
-  const p = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), n = new THREE.Vector3(), dome = new THREE.Vector3(), crown = new THREE.Vector3()
+  const p = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3()
+  const n = new THREE.Vector3(), dome = new THREE.Vector3(), crown = new THREE.Vector3()
   const tone = new THREE.Color(), other = new THREE.Color()
   const put = (point, facing, tint, joint, leafy) => {
     out.position.push(point.x,point.y,point.z); out.normal.push(facing.x,facing.y,facing.z)
@@ -141,13 +151,18 @@ function shrub(sites, random, coarse) {
     stem.tips.push(new THREE.Vector3(Math.cos(a)*flat*radius*lump,1.12+v*1.03*lump,Math.sin(a)*flat*radius*lump))
   }
   // And a twig to every place a flower can be.
-  for (const {at,axis} of sites) stems[at.y > 1.85 ? 6 : stems.slice(0,6).reduce((best,s,i) => Math.cos(s.a-Math.atan2(at.z,at.x)) > Math.cos(stems[best].a-Math.atan2(at.z,at.x)) ? i : best,0)].tips.push(at.clone().addScaledVector(axis,-.08))
+  for (const {at,axis} of sites) {
+    const a = Math.atan2(at.z,at.x)
+    const stem = at.y > 1.85 ? stems[6] : stems.slice(0,6).reduce((best,s) => Math.cos(s.a-a) > Math.cos(best.a-a) ? s : best)
+    stem.tips.push(at.clone().addScaledVector(axis,-.08))
+  }
   const way = new THREE.Vector3(), round = new THREE.Vector3()
   for (const {a,top,tips} of stems) {
     const far = tips.reduce((sum,t) => sum.add(t),new THREE.Vector3()).divideScalar(Math.max(1,tips.length)).multiplyScalar(.72)
     far.y = Math.max(far.y,1.05)
     const c = Math.cos(a), s = Math.sin(a)
-    const trunk = new THREE.QuadraticBezierCurve3(new THREE.Vector3(c*(top ? .03 : .15),-.12,s*(top ? .03 : .15)),new THREE.Vector3(c*(top ? .05 : .34),.6,s*(top ? .05 : .34)),far)
+    const foot = top ? .03 : .15, knee = top ? .05 : .34
+    const trunk = new THREE.QuadraticBezierCurve3(new THREE.Vector3(c*foot,-.12,s*foot),new THREE.Vector3(c*knee,.6,s*knee),far)
     limb(trunk,.05,.024,4,4,'#8a7560')
     for (const tip of tips) {
       const from = trunk.getPoint(clamp(.35+tip.y*.28,.4,.95))
@@ -179,7 +194,9 @@ function shrub(sites, random, coarse) {
 function sited(random) {
   const sites = [], facing = new THREE.Vector3(.12,.3,.55)
   for (let i = 0; i < 22; i++) {
-    const group = i < 8 ? 0 : i < 15 ? 1 : 2
+    let group = 2
+    if (i < 8) group = 0
+    else if (i < 15) group = 1
     let best = null, most = -1
     for (let k = 0; k < 70; k++) {
       const a = 1.5+(random()-.5)*4.3, v = lerp(-.12,.88,random()), flat = Math.sqrt(1-v*v)
@@ -191,7 +208,10 @@ function sited(random) {
     const axis = best.clone().setY(best.y-1).normalize().multiplyScalar(.95).addScaledVector(facing,.6+.8*random())
     axis.x += (random()-.5)*.4; axis.y += (random()-.5)*.3
     axis.normalize()
-    sites.push({at:best, axis, group, disc:best.clone().addScaledVector(axis,.24), late:random(), tone:random(), worn:random(), size:.9+.2*random(), stay:-3+random()*12})
+    sites.push({
+      at:best, axis, group, disc:best.clone().addScaledVector(axis,.24),
+      late:random(), tone:random(), worn:random(), size:.9+.2*random(), stay:-3+random()*12
+    })
   }
   return sites
 }
@@ -217,7 +237,8 @@ export function hibiscus(world) {
   const lean = uniforms.lean.value, press = uniforms.press.value, dew = uniforms.dew
 
   /* ---- Leaves and stems ---- */
-  const [leafing,flowering] = shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},scene.children.find(light => light.isDirectionalLight),{tall,stalk}).map(inside.wears)
+  const sun = scene.children.find(light => light.isDirectionalLight)
+  const [leafing,flowering] = shrubMaterials({...sky,...near,...burn.uniforms,...uniforms},sun,{tall,stalk}).map(inside.wears)
   const bush = new THREE.Mesh(leaves,leafing)
   bush.customDepthMaterial = shade(leafing.castShadowPositionNode)
   bush.castShadow = bush.receiveShadow = true
@@ -277,7 +298,8 @@ export function hibiscus(world) {
     site.limp = face(axis.copy(site.axis).setY(site.axis.y*.3-.75).normalize(),new THREE.Quaternion())
     site.day = due(site)
     // On the column, `h` of the way out from the throat.
-    site.seat = (h, into) => into.set(0,stalk+.04+h*1.08,.18*h*h+.05+.09*smooth(h,.3,.6)).multiplyScalar(petal*site.size).applyQuaternion(site.turn).add(site.at).add(swayed(site.at,point))
+    site.seat = (h, into) => into.set(0,stalk+.04+h*1.08,.18*h*h+.05+.09*smooth(h,.3,.6))
+      .multiplyScalar(petal*site.size).applyQuaternion(site.turn).add(site.at).add(swayed(site.at,point))
     // For butterflies, which know a flower by these.
     site.flower = {x:site.at.x, z:site.at.z, get health() { return site.open > .7 && site.health >= 1 ? 1 : 0 }, top:into => site.seat(.95,into)}
   }
@@ -288,13 +310,18 @@ export function hibiscus(world) {
     if (loose.length >= spare) return null
     // The ground is kept nearly clear: an old one goes when another comes.
     if (fallen.length > 4) fallen[0].going = true
-    const rag = {at:site.seat(.3,new THREE.Vector3()), speed:new THREE.Vector3(), turn:site.turn.clone(), rest:new THREE.Quaternion(), state:'fall', petal:onePetal,
-      open:onePetal ? .72 : site.open, wilt, show:site.show, tone:site.tone, worn:site.worn, size:site.size*petal, age:0, fade:0, born:clock, wait:between(8,30), soaked:0, spin:between(-4,4), yaw:between(0,tau),
-      going:false, scorched:false}
+    const rag = {
+      at:site.seat(.3,new THREE.Vector3()), speed:new THREE.Vector3(), turn:site.turn.clone(), rest:new THREE.Quaternion(),
+      state:'fall', petal:onePetal,
+      open:onePetal ? .72 : site.open, wilt, show:site.show, tone:site.tone, worn:site.worn, size:site.size*petal,
+      age:0, fade:0, born:clock, wait:between(8,30), soaked:0, spin:between(-4,4), yaw:between(0,tau),
+      going:false, scorched:false
+    }
     // Out past the leaves, more often toward the sand.
     let best = -9, a = 0, r = 0
     for (let i = 0; i < 8; i++) {
-      const b = Math.atan2(site.at.z-at.z,site.at.x-at.x)+between(-.9,.9), c = radius*between(.95,1.5), x = at.x+Math.cos(b)*c, z = at.z+Math.sin(b)*c
+      const b = Math.atan2(site.at.z-at.z,site.at.x-at.x)+between(-.9,.9)
+      const c = radius*between(.95,1.5), x = at.x+Math.cos(b)*c, z = at.z+Math.sin(b)*c
       let score = sand(x,z)+Math.random()*.6
       for (const other of loose) if (Math.hypot(other.at.x-x,other.at.z-z) < .45) score -= 3
       if (score > best) { best = score; a = b; r = c }
@@ -319,7 +346,10 @@ export function hibiscus(world) {
       const drag = rag.petal ? 3 : .8, sink = rag.petal ? -.75-.3*Math.sin(rag.age*5+rag.yaw) : -3.4
       speed.y += (sink-speed.y)*(1-Math.exp(-(rag.petal ? 3 : 1.5)*dt))
       if (rag.petal) { speed.x += .9*Math.sin(rag.age*3+rag.yaw)*dt; speed.z += .9*Math.cos(rag.age*2.4)*dt }
-      if (gust > .05) { speed.x += (wind.direction.x*gust*6-speed.x)*(1-Math.exp(-drag*dt)); speed.z += (wind.direction.z*gust*6-speed.z)*(1-Math.exp(-drag*dt)) }
+      if (gust > .05) {
+        speed.x += (wind.direction.x*gust*6-speed.x)*(1-Math.exp(-drag*dt))
+        speed.z += (wind.direction.z*gust*6-speed.z)*(1-Math.exp(-drag*dt))
+      }
       p.addScaledVector(speed,dt)
       rag.turn.premultiply(q.setFromAxisAngle(axis.set(.25,1,.15).normalize(),rag.spin*dt))
       if (rag.petal) rag.turn.premultiply(q.setFromAxisAngle(axis.set(1,0,0),2.2*Math.sin(rag.age*4)*dt))
@@ -347,7 +377,10 @@ export function hibiscus(world) {
     // Light and dry, it rolls on a little way whenever the air stirs: down the
     // sand most days, and wherever a real gust is going.
     let go = false
-    if (gust > .4 && Math.random() < dt*gust*1.5) { speed.set(wind.direction.x*gust*3.4,between(1,2),wind.direction.z*gust*3.4); go = true }
+    if (gust > .4 && Math.random() < dt*gust*1.5) {
+      speed.set(wind.direction.x*gust*3.4,between(1,2),wind.direction.z*gust*3.4)
+      go = true
+    }
     else if ((rag.wait -= dt) < 0) {
       rag.wait = between(9,40)
       if (sand(p.x,p.z) > .3) { speed.set(between(-1,-.35),between(.45,.8),between(-.35,.35)); go = true }
@@ -365,7 +398,8 @@ export function hibiscus(world) {
     const h = Math.max(0,p.y-at.y)/tall, b = h*Math.sqrt(h), ph = p.x*2.1+p.y*1.3+p.z*1.7, t = uniforms.time.value
     let dx = lean.x*b+b*.018*Math.sin(t*1.7+ph)+lean.z*b*Math.sin(t*8+ph*1.6)
     let dz = lean.y*b+b*.018*Math.cos(t*1.3+ph)+lean.z*b*Math.sin(t*9.5+ph*2.1)
-    const ox = p.x-press.x, oz = p.z-press.y, l = Math.hypot(ox,oz), give = press.z*(1-smooth(l,.2,1.5))*(.35+.65*h)/Math.max(l,.05)
+    const ox = p.x-press.x, oz = p.z-press.y, l = Math.hypot(ox,oz)
+    const give = press.z*(1-smooth(l,.2,1.5))*(.35+.65*h)/Math.max(l,.05)
     dx += ox*give; dz += oz*give
     return into.set(dx,-.22*(dx*dx+dz*dz),dz)
   }
@@ -401,7 +435,11 @@ export function hibiscus(world) {
     tremble(from,clamp(2.4-near*.3,0,1.6))
     let some = near < 4 ? 2 : 0
     for (const site of sites) {
-      if (some && site.health >= 1 && Math.max(site.open,site.wilt) > .4 && Math.random() < .5) { some--; site.fall = between(.03,.4); site.blown = {x:from.x,z:from.z} }
+      if (some && site.health >= 1 && Math.max(site.open,site.wilt) > .4 && Math.random() < .5) {
+        some--
+        site.fall = between(.03,.4)
+        site.blown = {x:from.x,z:from.z}
+      }
     }
   }})
 
@@ -428,7 +466,9 @@ export function hibiscus(world) {
         Object.assign(site,{open:0,wilt:0,show:0,grow:.05,health:early ? 0 : .3,blown:null,day:next,worn:Math.random()})
       }
       if (burn.fresh && burn.caught(site.at.x,site.at.z,dt) > .5) { site.lost = 1.1; site.fall = 0 }
-      if (site.lost && (site.lost -= dt) <= 0) Object.assign(site,{lost:0,open:0,wilt:0,show:0,grow:0,day:next,health:-(regrow.end+between(4,18))/75})
+      if (site.lost && (site.lost -= dt) <= 0) {
+        Object.assign(site,{lost:0,open:0,wilt:0,show:0,grow:0,day:next,health:-(regrow.end+between(4,18))/75})
+      }
       if (site.health < 1) site.health = Math.min(1,site.health+dt/75)
       const w = wanted(site), well = clamp(site.health,0,1), ready = smooth(well,.75,1), pace = dt/(8+7*site.late)
       if (first) Object.assign(site,{open:w.open,wilt:w.wilt,show:w.show,grow:w.grow})
@@ -446,7 +486,9 @@ export function hibiscus(world) {
         site.dip = clamp(site.dip+site.dipping*dt,-.08,.2)
       }
       site.guest = ease(site.guest,site.bee?.asleep ? 1 : 0,dt/3)
-      if (!first && open === site.open && wilt === site.wilt && show === site.show && grow === site.grow && health === site.health && Math.abs(site.dip-dip) < 1e-5 && guest === site.guest) continue
+      const still = open === site.open && wilt === site.wilt && show === site.show && grow === site.grow &&
+        health === site.health && Math.abs(site.dip-dip) < 1e-5 && guest === site.guest
+      if (!first && still) continue
       moved = true
       const o = site.open*site.open*(3-2*site.open)
       site.turn.slerpQuaternions(site.fresh,site.limp,smooth(site.wilt,.2,1)*.8+.35*site.wilt*site.open+site.dip)
@@ -460,7 +502,10 @@ export function hibiscus(world) {
       carry(rag,dt)
       if (burn.fresh && burn.caught(rag.at.x,rag.at.z,dt) > .5) rag.going = rag.scorched = true
       // Curls up where it lies, and fades into the ground in a day or so.
-      if (rag.state !== 'fall' && !rag.petal) { rag.open = Math.max(0,rag.open-dt/22); rag.wilt = Math.min(1,rag.wilt+dt/34) }
+      if (rag.state !== 'fall' && !rag.petal) {
+        rag.open = Math.max(0,rag.open-dt/22)
+        rag.wilt = Math.min(1,rag.wilt+dt/34)
+      }
       const fade = rag.going || rag.petal && rag.age > 70 ? 1 : smooth(clock-rag.born,20,44)
       if (rag.fade < fade) rag.fade = Math.min(fade,rag.fade+dt/(rag.scorched ? 2.5 : 9))
       if (rag.fade >= 1) { loose.splice(i,1); moved = true }

@@ -9,7 +9,9 @@ export function willowMaterial(slots, low) {
   const {burnAt, charred} = burning(slots), autumn = varyingProperty('vec3','autumn')
   const material = new MeshStandardNodeMaterial({side:DoubleSide,roughness:.9,...solid})
   material.positionNode = Fn(() => {
-    const along = attribute('along','float'), kind = attribute('kind','float'), root = attribute('root','vec4'), stage = attribute('stage','vec4'), bend = attribute('bend','vec4')
+    const along = attribute('along','float'), kind = attribute('kind','float')
+    const root = attribute('root','vec4'), stage = attribute('stage','vec4')
+    const bend = attribute('bend','vec4')
     const rise = stage.x, a = along.mul(rise).toVar(), tall = root.w, q = positionGeometry.toVar()
     const look = vec3(0,fract(bend.w),0).toVar()
     If(kind.greaterThan(.5).and(kind.lessThan(1.5)),() => {
@@ -20,7 +22,8 @@ export function willowMaterial(slots, low) {
     }).ElseIf(kind.greaterThan(1.5),() => {
       // Each waits its turn as a drooping bud, opens, and leaves a pod.
       const f = along.sub(low).div(1-low), turn = stage.y.mul(1.7).sub(f).toVar()
-      const seen = smoothstep(along.mul(.75),along.mul(.75).add(.25),rise).toVar(), open = smoothstep(.04,.2,turn).mul(smoothstep(.72,.84,turn).oneMinus()).toVar()
+      const seen = smoothstep(along.mul(.75),along.mul(.75).add(.25),rise).toVar()
+      const open = smoothstep(.04,.2,turn).mul(smoothstep(.72,.84,turn).oneMinus()).toVar()
       If(kind.lessThan(2.5),() => {
         const bud = smoothstep(.74,.84,turn).oneMinus(), out2 = normalize(positionGeometry.xz.add(1e-5)).toVar()
         const shut = vec3(out2.mul(.06),-.035).xzy

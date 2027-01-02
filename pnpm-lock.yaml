@@ -9,7 +9,7 @@ importers:
   .:
     dependencies:
       three:
-        specifier: ^0.188.0
+        specifier: 0.188.0
         version: 0.188.0
       vite:
         specifier: ^8.4.6

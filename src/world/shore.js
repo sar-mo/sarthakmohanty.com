@@ -3,8 +3,9 @@ import { flood, height, seaward, shoreline, tide } from './terrain.js'
 
 /*
  * When each wave reaches the beach, and how far up it runs. The shaders draw
- * it and the robot's feet, the leaves and the sounds all ask about it, so it is
- * written twice, once for each side, and the two have to agree.
+ * it and the robot's feet, the leaves and the sounds all ask about it. So they
+ * take their numbers from here, and what is still written twice, here and in
+ * shading/waves.js, is held against each other by tests/sums.js.
  *
  * No two waves are alike. Each comes a little early or late, from its own angle,
  * with its own bends and its own size, and the big ones come a few together.
@@ -33,19 +34,24 @@ const bend = (s, z) => { s = Math.max(0,s); return s/(s+2.5)*(.4*Math.sin(z*.13+
 // How long the water a wave sends up the sand takes to come, and to go. A big one goes further and takes
 // longer over it. It starts out no faster than the wave came in and from there on only slows, or it would
 // look as if somebody gave it one last push at the waterline.
-const coming = a => 1.6+1.7*a, going = a => 2.2+1.1*a
+export const comes = {least:1.6, more:1.7}, goes = {least:2.2, more:1.1}
+const lasts = ({least,more}, a) => least+more*a
 // The front of a wave is there a little before its top.
-const ahead = .3
+export const ahead = .3
+// How far up the biggest gets, and how much less far at high tide, when it meets the steeper sand. Its edge
+// has tongues: how long they are, how close together, and how far along the next wave has them.
+export const reach = {far:2.7, flooded:1.4, tongues:[{long:.2,close:.9,on:2.1},{long:.12,close:2.3,on:4.7},{long:.045,close:6.1,on:1.3}]}
 
 /* How far up the sand the water has got, at one place along the beach. */
 export function wash(z, time) {
   const first = Math.floor(time/period)-1
   let edge = 0
   for (let n = first; n < first+3; n++) {
-    const a = strength(n,z), t = time+slant(n,z)-due(n)+ahead, up = t/coming(a), down = (t-coming(a))/going(a)
+    const a = strength(n,z), t = time+slant(n,z)-due(n)+ahead, coming = lasts(comes,a), up = t/coming, down = (t-coming)/lasts(goes,a)
     if (up <= 0 || down >= 1) continue
-    // A high tide meets the steeper sand, and the waves run less far up it.
-    const far = 2.7*(1-1.4*Math.max(0,flood.value))*a*(1+.2*Math.sin(z*.9+n*2.1)+.12*Math.sin(z*2.3+n*4.7)+.045*Math.sin(z*6.1+n*1.3))
+    let uneven = 1
+    for (const {long,close,on} of reach.tongues) uneven += long*Math.sin(z*close+n*on)
+    const far = reach.far*(1-reach.flooded*Math.max(0,flood.value))*a*uneven
     edge = Math.max(edge,far*(up < 1 ? 1-(1-up)**2 : 1-down**1.7))
   }
   return edge

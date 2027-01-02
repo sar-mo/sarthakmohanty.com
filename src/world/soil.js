@@ -18,8 +18,13 @@ import { waves } from '../shading/waves.js'
  */
 export function soilMaterial(options, slots, eyes) {
   const {night, rain, soaked, brim, ambient, direct, toSun, cloudLight, shadowAt, lampLight, flyLight, fireLight} = skyLight(slots)
-  const {clock, blastLight, fromBeam} = burning(slots), {edgeAt, sootAt, filled} = puddling(slots), {seaward} = waves(slots), {closeTo} = nearness(slots)
-  const {hash, grain, piece, stony, strawy, leafy} = graining(slots), {wornAt} = worn(slots), {runoffAt} = running(slots)
+  const {clock, blastLight, fromBeam} = burning(slots)
+  const {edgeAt, sootAt, filled} = puddling(slots)
+  const {seaward} = waves(slots)
+  const {closeTo} = nearness(slots)
+  const {hash, grain, piece, stony, strawy, leafy} = graining(slots)
+  const {wornAt} = worn(slots)
+  const {runoffAt} = running(slots)
   const [turfMap,bedMap,shoreMap,printMap] = [slots.turfMap,slots.bedMap,slots.shoreMap,slots.printMap].map(slot => map(slot))
   const field = varying(vec3(positionGeometry.x,positionGeometry.z,positionGeometry.y.negate()))
   const soilTone = property('vec3','soilTone'), smolder = property('vec3','smolder'), wet = property('float','wet'), under = property('float','under')
@@ -55,7 +60,11 @@ export function soilMaterial(options, slots, eyes) {
     const roof = turf.w.toVar()
     const wetted = float(0).toVar()
     If(soaked.greaterThan(0),() => {
-      const spots = mix(min(dabs(mat2(vec2(.83,.56),vec2(-.56,.83)).mul(p).mul(4.6)),dabs(mat2(vec2(.34,-.94),vec2(.94,.34)).mul(p).mul(6.3).add(3.7))),grain(p.mul(.8)).mul(.7).add(mul(.3,grain(p.mul(4)))),max(smoothstep(0,.02,sub(.02,rain)),smoothstep(.45,.8,soaked))).toVar()
+      const spots = mix(
+        min(dabs(mat2(vec2(.83,.56),vec2(-.56,.83)).mul(p).mul(4.6)),dabs(mat2(vec2(.34,-.94),vec2(.94,.34)).mul(p).mul(6.3).add(3.7))),
+        grain(p.mul(.8)).mul(.7).add(mul(.3,grain(p.mul(4)))),
+        max(smoothstep(0,.02,sub(.02,rain)),smoothstep(.45,.8,soaked))
+      ).toVar()
       wetted.assign(smoothstep(0,.2,soaked.mul(1.35).mul(sub(1,mul(.78,roof))).sub(spots.mul(.95))))
     })
     If(sandy.lessThan(.9),() => {
@@ -138,7 +147,9 @@ export function soilMaterial(options, slots, eyes) {
           const crust = grain(p.mul(vec2(9,13)).add(mul(2,grain(p.mul(4))))).toVar()
           const grit_ = grain(p.mul(vec2(61,53))).toVar()
           const crack = abs(grain(p.mul(vec2(5,6)).add(mul(.6,grain(p.mul(19))))).sub(.5)).toVar()
-          soilTone.mulAssign(add(1,open_.mul(mul(.14,smoothstep(.42,.5,crust).sub(.5)).add(mul(.16,smoothstep(.72,.8,grit_).sub(sub(1,smoothstep(.2,.28,grit_))))).sub(mul(.3,sub(1,smoothstep(.008,.026,crack))).mul(smoothstep(.4,.7,grain(p.mul(1.3).add(7))))))))
+          soilTone.mulAssign(add(1,open_.mul(mul(.14,smoothstep(.42,.5,crust).sub(.5))
+            .add(mul(.16,smoothstep(.72,.8,grit_).sub(sub(1,smoothstep(.2,.28,grit_)))))
+            .sub(mul(.3,sub(1,smoothstep(.008,.026,crack))).mul(smoothstep(.4,.7,grain(p.mul(1.3).add(7))))))))
           soilTone.assign(strawy(soilTone,p,7,2,.3,open_))
           soilTone.assign(stony(soilTone,p,15,11,.3,open_,sunward,wetted))
           soilTone.assign(stony(soilTone,p,6,23,.2,open_,sunward,wetted))
@@ -154,7 +165,9 @@ export function soilMaterial(options, slots, eyes) {
           const mould = mix(vec3(.13,.075,.04),vec3(.26,.15,.07),floor(grain(p.mul(17)).mul(2.99)).div(2)).toVar()
           soilTone.assign(mix(soilTone,mould,littered.mul(.9)))
           Loop(4,({ i }) => {
-            soilTone.assign(leafy(soilTone,p.mul(mat2(vec2(.8,.6),vec2(-.6,.8))).add(float(i).mul(3.7)),add(4.2,mul(.8,float(i))),float(i).mul(13),add(.45,mul(.45,roof)),littered))
+            soilTone.assign(leafy(soilTone,
+              p.mul(mat2(vec2(.8,.6),vec2(-.6,.8))).add(float(i).mul(3.7)),
+              add(4.2,mul(.8,float(i))),float(i).mul(13),add(.45,mul(.45,roof)),littered))
           })
         })
         If(sandy.greaterThan(.3),() => {
@@ -211,7 +224,8 @@ export function soilMaterial(options, slots, eyes) {
       const open_ = max(smoothstep(.35,.75,bare),0).mul(sub(1,smoothstep(.1,.4,sandy))).mul(sub(1,mul(.9,roof))).mul(smoothstep(.1,.5,side)).toVar()
       q.assign(min(q,sub(1.5,mul(.85,smoothstep(-.02,.3,r.x.add(mul(.1,grain(p.mul(6)).sub(.5))).sub(sub(1,brim.mul(.8))))).mul(open_))))
       // What cannot stand runs on down in threads, as long as more is coming.
-      rills.assign(smoothstep(.36,.62,r.y.add(mul(.12,grain(p.mul(vec2(5,5))).sub(.5)))).mul(open_).mul(smoothstep(.1,.5,rain)).mul(brim).mul(sub(1,smoothstep(0,.4,r.x))))
+      rills.assign(smoothstep(.36,.62,r.y.add(mul(.12,grain(p.mul(vec2(5,5))).sub(.5)))).mul(open_)
+        .mul(smoothstep(.1,.5,rain)).mul(brim).mul(sub(1,smoothstep(0,.4,r.x))))
       If(rills.greaterThan(.01),() => {
         const way = r.zw.mul(1.7).toVar()
         const s = fract(clock.mul(.8)).toVar()
@@ -222,7 +236,10 @@ export function soilMaterial(options, slots, eyes) {
     })
     soilTone.mulAssign(mix(.52,1,smoothstep(.95,1.4,q)))
     const puddle = sub(1,smoothstep(.93,1,q)).toVar()
-    wet.assign(max(max(puddle,damp.mul(.34)),max(wetted.mul(bare).mul(sub(1,sandy)).mul(sub(1,roof)).mul(add(.1,mul(.2,brim).mul(smoothstep(.45,.8,n)))),rills.mul(.55))))
+    wet.assign(max(
+      max(puddle,damp.mul(.34)),
+      max(wetted.mul(bare).mul(sub(1,sandy)).mul(sub(1,roof)).mul(add(.1,mul(.2,brim).mul(smoothstep(.45,.8,n)))),rills.mul(.55))
+    ))
     // The bottom of a puddle does not shine. The water over it does that.
     under.assign(sub(1,mul(.8,puddle).mul(sub(1,smoothstep(1.12,1.26,bed.z)))))
     // Where the water closes over what is burnt again it leaves its soot on top.
@@ -251,7 +268,10 @@ export function soilMaterial(options, slots, eyes) {
     If(wetted.greaterThan(.3),() => {
       const bit = floor(p.mul(24)).toVar()
       const gleam = step(.982,hash(bit)).mul(add(.5,mul(.5,sin(clock.mul(1.7).add(hash(bit.add(3)).mul(40)))))).toVar()
-      smolder.addAssign(gleam.mul(wetted).mul(max(bare,sandy.mul(.6))).mul(sub(1,wet)).mul(direct.mul(cloudLight(field)).mul(shadowAt(field)).mul(.9).add(ambient.mul(.18)).add(vec3(1,.62,.34).mul(lampLight(field)).mul(1.2))))
+      smolder.addAssign(gleam.mul(wetted).mul(max(bare,sandy.mul(.6))).mul(sub(1,wet))
+        .mul(direct.mul(cloudLight(field)).mul(shadowAt(field)).mul(.9)
+          .add(ambient.mul(.18))
+          .add(vec3(1,.62,.34).mul(lampLight(field)).mul(1.2))))
     })
     smolder.addAssign(soilTone.add(.015).mul(vec3(1,.4,.12)).mul(fireLight(field)).mul(mix(.9,1.3,night)))
     If(blastLight.greaterThan(0),() => {

@@ -8,7 +8,7 @@ import { soften } from './shading/read.js'
 import { finish } from './drawing/post.js'
 import { drawing } from './drawing/alone.js'
 import { arriving, persist } from './drawing/arriving.js'
-import { readying, finished, within } from './drawing/ready.js'
+import { readying, finished, unlessStuck, within } from './drawing/ready.js'
 import { turns } from './drawing/turns.js'
 import { inside } from './drawing/inside.js'
 import { shadowType } from './drawing/shadows.js'
@@ -62,20 +62,36 @@ renderer.debug.checkShaderErrors = import.meta.env.DEV
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = shadowType
 document.body.prepend(renderer.domElement)
-const watcher = watching({scene,renderer,calm}), {camera, focus, view} = watcher
+const watcher = watching({scene,renderer,calm})
+const {camera, focus, view} = watcher
 
 // The place. It is made in a few turns, so the page can show its first words meanwhile.
 // Without the 1 it would go ahead of whatever waits already, such as the percent. The same life every time keeps its order.
 // Whoever comes in between throws the dice as well, so each turn begins with fresh ones.
 let turn = 100
-const breath = async () => { await new Promise(done => setTimeout(done,fixed ? 0 : 1)); if (!fixed) deal(turn++) }
+const breath = async () => {
+  await new Promise(done => setTimeout(done,fixed ? 0 : 1))
+  if (!fixed) deal(turn++)
+}
 // For what takes too long in one go. The same life every time does it in one go all the same: any turn in
 // between would change the order of things.
-const whole = steps => { for (;;) { const {done, value} = steps.next(); if (done) return value } }
-const turnwise = async steps => { for (;;) { const {done, value} = steps.next(); if (done) return value; await breath() } }
+const whole = steps => {
+  for (;;) {
+    const {done, value} = steps.next()
+    if (done) return value
+  }
+}
+const turnwise = async steps => {
+  for (;;) {
+    const {done, value} = steps.next()
+    if (done) return value
+    await breath()
+  }
+}
 const light = daylight(scene,coarse)
 soften(light.sun.shadow)
-const moon = tides(flood,light), glares = lamps(scene)
+const moon = tides(flood,light)
+const glares = lamps(scene)
 const gusts = wind(light.uniforms)
 const post = finish(renderer,scene,camera,light.uniforms,light.sun,coarse)
 const burn = burnField()
@@ -83,7 +99,8 @@ const shore = coast(coarse)
 // Somebody waits for what the picture begins with, so the graphics card gets to know that as soon as it
 // is there. All the rest comes in behind it, one thing after the other.
 const alone = drawing({renderer,scene,camera,post})
-const ready = readying({renderer,scene,camera,post,aside:shore}), queue = turns({renderer,scene,camera,post,draw:alone})
+const ready = readying({renderer,scene,camera,post,aside:shore})
+const queue = turns({renderer,scene,camera,post,draw:alone})
 // What is drawn wherever it is may well be gone again by the time he is here. And the same life every
 // time has to be made in the same order, with nothing in between: even a name for a shader is a roll.
 watcher.resize(post,0)
@@ -114,7 +131,8 @@ puddleTops(scene,light.uniforms,burn,etched)
 const drops = dew(scene,light.uniforms,trail,coarse)
 door.loaded('place',0.6)
 await breath()
-const sowing = grass(scene,burn,light.uniforms,obstacles,trail,coarse), lawn = fixed ? whole(sowing) : await turnwise(sowing)
+const sowing = grass(scene,burn,light.uniforms,obstacles,trail,coarse)
+const lawn = fixed ? whole(sowing) : await turnwise(sowing)
 const distance = horizon(scene,soil,(land,lie) => afar(land,lie,lawn,coarse))
 renderer.shine?.(scene,light.sun)
 const stones = pebbles(loose,obstacles)
@@ -164,7 +182,10 @@ const eyes = looking(scene,heavens(scene,light.uniforms,light.sun),lids(renderer
 const visit = visiting({canvas:renderer.domElement, camera, player, head:() => head, mind:() => mind, eyes, calm, coarse, away:() => door.open, ready:() => settled && !fire.locked,
   // By himself again at once, unless somebody keeps walking.
   left:() => robot.release()})
-const controls = controlling({him:visit, canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes, spotted:(x,y) => spots.touch(x,y,focus), pointed:(x,y) => spots.point(x,y,focus), touched:(x,y) => touched(x,y)})
+const controls = controlling({
+  him:visit, canvas:renderer.domElement, watcher, coarse, door, busy:() => panel.open, eyes,
+  spotted:(x,y) => spots.touch(x,y,focus), pointed:(x,y) => spots.point(x,y,focus), touched:(x,y) => touched(x,y)
+})
 const {glance, direction} = controls
 const touched = poking({burn, flowers, clocks, flock, life, oak, plank, puddles, sparks, stones, listen, drips:dripping, wetness:weather.wet})
 const portrait = portraits({renderer, scene, post, scales:[sparks.scale,glowing.scale,drops.scale], night:light.uniforms.night})
@@ -225,8 +246,10 @@ const keepUp = pace(level => {
 },coarse ? 50 : 26)
 function settleDetail(dt) {
   const ease = (value,goal) => value+THREE.MathUtils.clamp(goal-value,-.12*dt,.12*dt)
-  lawn.thin(detail.grass = ease(detail.grass,[1,.62,.42][keepUp.level]))
-  post.simplify(detail.simple = ease(detail.simple,keepUp.level > 1 ? 1 : 0))
+  detail.grass = ease(detail.grass,[1,.62,.42][keepUp.level])
+  lawn.thin(detail.grass)
+  detail.simple = ease(detail.simple,keepUp.level > 1 ? 1 : 0)
+  post.simplify(detail.simple)
 }
 resize()
 window.addEventListener('resize',resize)
@@ -239,7 +262,9 @@ function nameToggle() {
 }
 toggle.addEventListener('click', () => { light.toggle(); nameToggle(); toggle.blur(); listen.dusk(light.dark) })
 nameToggle()
-const panel = panels({eyes, prepare:() => { if (settled) eyes.prepare().catch(() => {}) }, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, gusts, edge, resize, mind:() => mind,
+const panel = panels({
+  eyes, weather, bow, light, moon, renderer, watcher, post, keepUp, robot, player, life, gusts, edge, resize, mind:() => mind,
+  prepare() { if (settled) eyes.prepare().catch(() => {}) },
   // Nothing else goes on meanwhile, or it would be measured too, and the detail would go down.
   async measure(told) {
     if (!settled) throw new Error('still loading')
@@ -247,7 +272,8 @@ const panel = panels({eyes, prepare:() => { if (settled) eyes.prepare().catch(()
     renderer.setAnimationLoop(null)
     try { return await prices({renderer,scene,post,told,draw}) } finally { renderer.setAnimationLoop(frame) }
   },
-  arrive() { walk?.settle(); mind?.settle(); watcher.settle(player,height(player.x,player.z)) }})
+  arrive() { walk?.settle(); mind?.settle(); watcher.settle(player,height(player.x,player.z)) }
+})
 
 // The animals and the taller plants. Fetched while the ground is being laid.
 const fetched = persist(() => import('./wildlife.js'))
@@ -307,8 +333,8 @@ function frame(now) {
   // With 90 they get all of them: half would be too few, and two out of three would jerk.
   if (coarse && now-last < 9.5) return
   if (held) {
-    if (shown > 3) { last = now; return }
     last = now
+    if (shown > 3) return
     deal(50+shown)
   }
   panel.begin(now)
@@ -320,16 +346,22 @@ function frame(now) {
 function think(now) {
   const passed = (now-last)/1000
   last = now
-  keepUp.frame(passed,!settled || !!coming)
+  // Nor while the painting takes its share of the work.
+  const busy = !settled || !!coming || held || !fixed && !!post.cross?.on
+  keepUp.frame(passed,busy)
   settleDetail(Math.min(.04,passed))
   const dt = Math.max(.001,Math.min(.04,passed)*panel.rate)
   time += dt
 
   // Who is in charge, and where that takes him.
   visit.update(dt)
-  const steering = controls.read(dt) && !visit.coming, firing = controls.firing && !visit.coming
+  const steering = controls.read(dt) && !visit.coming
+  const firing = controls.firing && !visit.coming
   const taken = robot.taken(dt,steering || controls.calling,firing,eyes.on) && !visit.coming || panel.still
-  if (taken !== driven) document.body.classList.toggle('driven',driven = taken)
+  if (taken !== driven) {
+    driven = taken
+    document.body.classList.toggle('driven',driven)
+  }
   mind.sill = eyes.on ? eyes.sill : null
   mind.update(dt,driven,fire.charge)
   panel.perform()
@@ -384,7 +416,12 @@ function think(now) {
   watcher.update(dt,time,{player, ground:height(player.x,player.z), driven, drive:robot.motion.velocity, friend:driven ? null : mind.beside, frame:driven ? null : mind.frame, framing:door.update(dt), fire, close:mind.close, glance:glanced, visit})
   distance.visible = sea.far = eyes.on
   light.update(dt,time,focus,eyes.on ? eyes.facing : null,camera)
-  if (light.night > .5 !== dark) { document.body.classList.toggle('night',dark = light.night > .5); nameToggle() }
+  const night = light.night > .5
+  if (night !== dark) {
+    dark = night
+    document.body.classList.toggle('night',dark)
+    nameToggle()
+  }
   camera.updateMatrixWorld()
 
   // The rest of him, now that it is known where he stands and who is looking.
@@ -433,7 +470,9 @@ function show(dt) {
   // round, as long as he is not leaving footprints in it.
   if (lapping && (eyes.on ? player.x < 6 : sea.seen)) {
     ebb += dt
-    if (ebb > (eyes.on && player.x > -8 && !coastNear() ? .12 : coarse ? .03 : 0)) {
+    const usual = coarse ? .03 : 0
+    const pause = eyes.on && player.x > -8 && !coastNear() ? .12 : usual
+    if (ebb > pause) {
       const reach = eyes.on ? 30 : (camera.top*1.87+camera.right*.32)/Math.min(1,glance.zoom)+1
       shore.render(renderer,ebb,focus.z,reach)
       ebb = 0
@@ -458,7 +497,8 @@ function show(dt) {
 async function painted() {
   const asked = within(sight.ask(),9)
   post.cross.prepare()
-  const known = within(renderer.ahead(paint),6).catch(() => {})
+  // The finished painting stays for as long as its last shaders need. Nobody misses anything meanwhile.
+  const known = unlessStuck(hear => renderer.ahead(paint,hear)).catch(() => {})
   // One that never gets done holds nobody up for good.
   const painting = await asked
   if (painting) await known
@@ -496,7 +536,9 @@ const washed = async () => { await ready.shore(); lapping = true }
 async function open() {
   await Promise.all([arrival,laid,surveyed('all')])
   // On a slow connection nobody waits for the animals.
-  late = !await Promise.race([fetched.then(() => true),new Promise(done => setTimeout(done,Math.max(0,12000-performance.now())))])
+  const arrived = fetched.then(() => true)
+  const tooLong = new Promise(done => setTimeout(done,Math.max(0,12000-performance.now())))
+  late = !await Promise.race([arrived,tooLong])
   if (!late) await populate()
   // The same life every time has to begin with everything there.
   if (!fixed) {
@@ -504,7 +546,8 @@ async function open() {
     // then, as he has in the picture that is there until now, so that one can turn into the other.
     deal(4)
     for (let i = 0; i < 6; i++) think(last+40)
-    post.own.resting = true
+    // His likeness in the puddle may come later where a painting lies over it until then. Any other picture would lose it for a moment.
+    post.own.resting = !!sight.ask
     queue.rest()
   }
   await ready.build(focus,queue.here,much => door.loaded('paint',.9*much))

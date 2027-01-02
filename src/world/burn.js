@@ -79,7 +79,8 @@ export function burnField() {
       uniforms.blast.value.set(from.x,from.z,end.x,end.z)
       uniforms.blastAge.value = 0
       uniforms.blastPush.value = 1
-      const now = last = uniforms.clock.value
+      const now = uniforms.clock.value
+      last = now
       const cell = size/cells
       scar = {beam,at:now}
       for (let s = .5; s < length; s += cell*.7) {
@@ -99,7 +100,8 @@ export function burnField() {
       map.needsUpdate = true
     },
     disc(center, radius) {
-      const now = last = uniforms.clock.value
+      const now = uniforms.clock.value
+      last = now
       const cell = size/cells*.8
       for (let x = -radius; x <= radius; x += cell) for (let z = -radius; z <= radius; z += cell) {
         const edge = Math.hypot(x,z)/(radius*(.85+.15*Math.sin(Math.atan2(z,x)*5)))

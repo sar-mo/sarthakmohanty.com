@@ -9,7 +9,9 @@ import { bare } from './kit.js'
 /* `pads` are the crown of the oak, `grove` where it stands, and the rest the numbers rain.js starts with. */
 export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, spray, tide}) {
   const {rain, brim, ambient, direct, night, cover, toSun, cloudLight, lampLight, fireLight} = skyLight(uniforms)
-  const clock = live(uniforms.clock,'float'), middle = live(uniforms.middle,'vec3'), lean = live(uniforms.lean,'vec2'), him = live(uniforms.him,'vec4'), flood = live(uniforms.flood,'float')
+  const clock = live(uniforms.clock,'float'), middle = live(uniforms.middle,'vec3')
+  const lean = live(uniforms.lean,'vec2'), him = live(uniforms.him,'vec4')
+  const flood = live(uniforms.flood,'float')
   const luck = attribute('luck','vec4'), tint = varyingProperty('vec4','tint'), out = vec4(2,2,2,1)
   const seen = p => cameraViewMatrix.mul(vec4(p,1))
   // Where this drop comes down this time round, how long it has been going, and on what
@@ -20,8 +22,11 @@ export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, 
     If(luck.w.lessThanEqual(pow(rain,.85)),() => {
       // From his height there is time to follow one all the way down.
       // Keep its speed for the whole flight, even as the shower gathers.
-      const speed = select(flat,pace,mix(5.6,9.2,fract(luck.x.mul(13).add(luck.z.mul(5))))).toVar(), duration = select(flat,fall,float(15).div(speed)).toVar()
-      const period = duration.add(spray).add(luck.y.mul(.2)).toVar(), t = clock.div(period).add(luck.z.mul(7)).toVar(), turn = floor(t).toVar(), gone = fract(t).mul(period).toVar()
+      const speed = select(flat,pace,mix(5.6,9.2,fract(luck.x.mul(13).add(luck.z.mul(5))))).toVar()
+      const duration = select(flat,fall,float(15).div(speed)).toVar()
+      const period = duration.add(spray).add(luck.y.mul(.2)).toVar()
+      const t = clock.div(period).add(luck.z.mul(7)).toVar(), turn = floor(t).toVar()
+      const gone = fract(t).mul(period).toVar()
       // It is either on its way or it has landed, and the other mesh draws the other one.
       If(landed ? gone.greaterThan(duration).and(gone.lessThanEqual(duration.add(spray))) : gone.lessThanEqual(duration),() => {
         const thrown = fract(vec2(luck.x.add(turn.mul(.7548777)),luck.y.add(turn.mul(.5698403))).add(fract(luck.z.mul(vec2(17,31)))))
@@ -62,11 +67,13 @@ export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, 
           const long = select(flat,mix(.42,.8,near).mul(rain.mul(.8).add(.6)).add(heavy.mul(.4)),speed.mul(mix(.027,.055,near)).mul(mix(.72,1,rain))).toVar()
           const up = duration.sub(gone).mul(speed).toVar(), way = vec3(lean.x.negate(),1,lean.y.negate()).toVar()
           If(flat,() => { way.assign(normalize(way)) })
-          const p = land.add(way.mul(up.add(position.y.mul(min(long,select(flat,high,15).sub(up)))))).toVar(), put = seen(p).toVar()
+          const p = land.add(way.mul(up.add(position.y.mul(min(long,select(flat,high,15).sub(up)))))).toVar()
+          const put = seen(p).toVar()
           // Looking up, parallel drops converge. Set the width across each
           // projected path, even at the edges of a wide view.
           const v = mat3(cameraViewMatrix).mul(way).toVar()
-          const run = select(flat,v.xy,v.xy.mul(put.z.negate()).add(put.xy.mul(v.z))).toVar(), on = run.div(max(length(run),.0001)).toVar()
+          const run = select(flat,v.xy,v.xy.mul(put.z.negate()).add(put.xy.mul(v.z))).toVar()
+          const on = run.div(max(length(run),.0001)).toVar()
           const width = mix(.014,.025,heavy).toVar(), depth = max(0,put.z.negate()).toVar()
           If(flat.not(),() => { width.assign(clamp(width,depth.mul(.002),depth.mul(.003)).mul(position.y.mul(.42).oneMinus())) })
           put.xy.addAssign(vec2(on.y,on.x.negate()).mul(position.x).mul(width))
@@ -77,14 +84,18 @@ export function rainNodes(uniforms, {pads:leaves, grove, box, high, pace, fall, 
             // Sun catches the rain head-on. Farther drops disappear into the haze.
             const glint = max(0,dot(normalize(p.sub(cameraPosition)),toSun)), away = put.z.negate()
             color.rgb.addAssign(direct.mul(pow(glint,12)).mul(cover.oneMinus()).mul(1.4))
-            color.a.mulAssign(mix(1,.62,smoothstep(6,16,away)).mul(smoothstep(.18,.7,away)).mul(smoothstep(11,15,up).oneMinus()).mul(smoothstep(11,22,away).oneMinus()))
+            color.a.mulAssign(mix(1,.62,smoothstep(6,16,away)).mul(smoothstep(.18,.7,away))
+              .mul(smoothstep(11,15,up).oneMinus()).mul(smoothstep(11,22,away).oneMinus()))
           })
           tint.assign(color)
         })
         return at
       })()
       // A bright head and a paler tail, and nothing in between: it is one dab of paint.
-      material.fragmentNode = Fn(() => vec4(tint.rgb.mul(select(along.lessThan(.3),1.12,.94)),tint.a.mul(select(along.lessThan(.3),1,select(along.lessThan(.72),.62,.3)))))()
+      material.fragmentNode = Fn(() => vec4(
+        tint.rgb.mul(select(along.lessThan(.3),1.12,.94)),
+        tint.a.mul(select(along.lessThan(.3),1,select(along.lessThan(.72),.62,.3)))
+      ))()
       return material
     },
     splashes(how) {

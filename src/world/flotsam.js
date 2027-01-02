@@ -15,7 +15,10 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
   scene.add(mesh)
   const tint = new THREE.Color(), place = new THREE.Matrix4(), quaternion = new THREE.Quaternion(), size = new THREE.Vector3()
   const leaves = Array.from({length:count}, (_,i) => {
-    const leaf = {at:new THREE.Vector3(), turn:new THREE.Euler(0,0,0,'YXZ'), speed:new THREE.Vector3(), spin:0, size:between(.17,.27), phase:between(0,9), air:false, fading:0, age:between(0,60), lasts:between(60,140)}
+    const leaf = {
+      at:new THREE.Vector3(), turn:new THREE.Euler(0,0,0,'YXZ'), speed:new THREE.Vector3(), spin:0,
+      size:between(.17,.27), phase:between(0,9), air:false, fading:0, age:between(0,60), lasts:between(60,140)
+    }
     // Mostly in little gatherings, the way things wash up together.
     const z = -13+26*((i%5)+.5)/5+between(-2.2,2.2), s = i%3 ? between(-2.9,-.4) : between(.1,3.4)
     leaf.at.set(waterline(z)-s,0,z)
@@ -31,7 +34,8 @@ export function flotsam(scene, sea, {geometry, material, tones}, coarse) {
     /* Take in a leaf that has come down on the water. */
     take(at, turn, wide, color) {
       if (sea.water(at.x,at.z) < .01) return false
-      const i = next = (next+7)%count, leaf = leaves[i]
+      next = (next+7)%count
+      const i = next, leaf = leaves[i]
       leaf.at.copy(at)
       leaf.turn.copy(turn)
       Object.assign(leaf,{size:wide, age:0, air:false, fading:0, spin:between(-1,1)})

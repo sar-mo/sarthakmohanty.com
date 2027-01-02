@@ -8,7 +8,8 @@ export function haloNodes(how) {
   const scale = live(how.uniforms.scale,'float')
   const material = bare(how), kind = varyingProperty('vec4','kind'), tight = varyingProperty('float','tight')
   material.vertexNode = Fn(() => {
-    const look = attribute('look','vec4'), at = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionGeometry,1)).toVar()
+    const look = attribute('look','vec4')
+    const at = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionGeometry,1)).toVar()
     // From above w is 1.
     const metre = scale.div(at.w).toVar()
     kind.assign(look)

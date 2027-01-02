@@ -13,7 +13,8 @@ export const soft = Fn(([p]) => {
 },{p: 'vec2',return: 'float'})
 /* And smoothly through space, by whichever dice are thrown there. */
 export const softly = dice => Fn(([p]) => {
-  const i = floor(p).toVar(), f = fract(p).toVar(), at = (x, y, z) => dice(i.add(vec3(x,y,z)))
+  const i = floor(p).toVar(), f = fract(p).toVar()
+  const at = (x, y, z) => dice(i.add(vec3(x,y,z)))
   f.assign(f.mul(f).mul(vec3(3).sub(f.mul(2))))
   return mix(mix(mix(at(0,0,0),at(1,0,0),f.x),mix(at(0,1,0),at(1,1,0),f.x),f.y),mix(mix(at(0,0,1),at(1,0,1),f.x),mix(at(0,1,1),at(1,1,1),f.x),f.y),f.z)
 },{p: 'vec3',return: 'float'})

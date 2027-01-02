@@ -25,7 +25,7 @@ const {smoothstep, lerp} = THREE.MathUtils
  * How much cloud there is in front of a place in the sky, from 0 to 1. The same sum as in
  * the shader, without the paint: the meadow has to get dark when the sun goes in.
  */
-function cloudAt({x,y,z}, sky, sheets, time) {
+export function cloudAt({x,y,z}, sky, sheets, time) {
   const {skies, cloudDrift, cloudMap, rays} = sky, drift = cloudDrift.value, flat = Math.hypot(x,z), rise = y/Math.max(flat,.02)
   if (y < .004) return 0
   const west = skies.value[0], east = skies.value[1], side = smoothstep(x/Math.max(flat,.4),-.8,.8)

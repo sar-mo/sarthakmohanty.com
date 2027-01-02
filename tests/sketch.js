@@ -8,24 +8,48 @@
  */
 import { writeFileSync } from 'node:fs'
 import { browser } from './browser.js'
+import { first } from './first.js'
 import { source } from './server.js'
 
 const shapes = {tall:{w:547, h:928, middle:.4}, wide:{w:1441, h:500, middle:.48}}
-// What there is to be seen: the ground, him, whatever has flat sides, plants, leaves on a tree, water, and the trail.
-const kinds = {bare:1, he:2, hard:3, plant:4, leaf:5, wet:6, trail:7}, {bare, he, hard, plant, leaf, wet, trail} = kinds
-const away = ([ax,ay], [bx,by]) => Math.hypot(ax-bx,ay-by), long = line => line.reduce((sum,at,i) => i ? sum+away(at,line[i-1]) : 0,0)
+// What there is to be seen: the ground, him, whatever has flat sides, plants, leaves on a tree, water, the trail, and his likeness in a puddle.
+const kinds = {bare:1, he:2, hard:3, plant:4, leaf:5, wet:6, trail:7, twin:8}, {bare, he, hard, plant, leaf, wet, trail, twin} = kinds
+const away = ([ax,ay], [bx,by]) => Math.hypot(ax-bx,ay-by)
+const long = line => line.reduce((sum,at,i) => i ? sum+away(at,line[i-1]) : 0,0)
 
 /* Runs in the page. Gives the outlines, as [kind, corners], and of what kind each spot of the picture is. */
-async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
-  const {looking} = await import('/tests/seen.js'), fine = 3, {W, H, N, ...look} = looking(w,h,fine)
-  const what = (await look.numbered(kind => kind)).filter((_,i) => i%4 === 0), facing = await look.facing(), far = await look.depth()
+async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail, twin}}) {
+  const {looking} = await import('/tests/seen.js')
+  const fine = 3, {W, H, N, ...look} = looking(w,h,fine)
+  const what = (await look.numbered([kind => kind])).filter((_,i) => i%4 === 0)
+  const facing = await look.facing()
+  const far = await look.depth()
+  // Water and the trail have no edge of their own, so theirs come from the sums that make the land.
+  const step = 2, across = (w/step|0)+1, down = (h/step|0)+1
+  const water = look.ground(step,across,down,look.water), path = look.ground(step,across,down,look.path)
+  const spot = (x, y) => Math.min(down-1,Math.round(y/step))*across+Math.min(across-1,Math.round(x/step))
+
+  // He is in the puddle as well, wherever nothing stands in front of it.
+  const below = await look.numbered([kind => kind],{twin:true})
+  const facingBelow = await look.facing({twin:true})
+  const farBelow = await look.depth({twin:true})
+  const pool = i => what[i] <= bare && water[spot(i%W/fine,(i/W|0)/fine)] > 0
+  const puddle = Uint8Array.from({length:N},(_,i) => +pool(i))
+  for (let i = 0; i < N; i++) {
+    if (!puddle[i] || !below[i*4]) continue
+    what[i] = twin
+    facing.set(facingBelow.subarray(i*4,i*4+3),i*4)
+  }
+  const deep = i => what[i] === twin ? farBelow(i) : far(i)
   const turned = (i, j) => [0,1,2].reduce((sum,k) => sum+(facing[i*4+k]-127.5)*(facing[j*4+k]-127.5),0)/16256
 
   // An edge is where one thing ends, one stands before another, or a flat side ends.
-  const edge = new Uint8Array(N), gap = {[he]:.16, [hard]:.16, [plant]:.12, [leaf]:.5}, corner = {[he]:Math.cos(.35), [hard]:Math.cos(.3)}
+  const edge = new Uint8Array(N), gap = {[he]:.16, [hard]:.16, [plant]:.12, [leaf]:.5, [twin]:.3}, corner = {[he]:Math.cos(.35), [hard]:Math.cos(.3), [twin]:Math.cos(.6)}
   for (let y = 1; y < H-2; y++) for (let x = 1; x < W-2; x++) for (const step of [1,W]) {
     const i = y*W+x, j = i+step, a = what[i], b = what[j]
-    if (a === b && (a <= bare || Math.abs(far(i)-far(j)) <= gap[a] && !(turned(i,j) < corner[a]))) continue
+    if (a === b && (a <= bare || Math.abs(deep(i)-deep(j)) <= gap[a] && !(turned(i,j) < corner[a]))) continue
+    // Where the puddle ends he does not.
+    if ((a === twin || b === twin) && !(puddle[i] && puddle[j])) continue
     edge[b > bare && a <= bare ? j : i] = 1
   }
   // Worn down until it is one dot wide (Zhang and Suen).
@@ -36,7 +60,8 @@ async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
       for (let y = 1; y < H-1; y++) for (let x = 1; x < W-1; x++) {
         const i = y*W+x
         if (!edge[i]) continue
-        const [n,ne,e,se,s,sw,west,nw] = [i-W,i-W+1,i+1,i+W+1,i+W,i+W-1,i-1,i-W-1].map(j => edge[j]), ring = [n,ne,e,se,s,sw,west,nw], many = ring.reduce((a,b) => a+b)
+        const [n,ne,e,se,s,sw,west,nw] = [i-W,i-W+1,i+1,i+W+1,i+W,i+W-1,i-1,i-W-1].map(j => edge[j])
+        const ring = [n,ne,e,se,s,sw,west,nw], many = ring.reduce((a,b) => a+b)
         if (many < 2 || many > 6 || ring.filter((on,k) => !on && ring[(k+1)%8]).length !== 1) continue
         if (second ? n && west && (e || s) : e && s && (n || west)) continue
         gone.push(i)
@@ -47,10 +72,28 @@ async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
   }
   // Followed from dot to dot, loose ends first.
   const around = [1,-1,W,-W,W+1,W-1,1-W,-W-1], used = new Uint8Array(N), lines = []
-  const walk = at => { const line = []; for (;;) { const to = around.map(d => at+d).find(j => edge[j] && !used[j]); if (!to) return line; used[to] = 1; line.push(at = to) } }
-  const dots = [...edge.keys()].filter(i => edge[i] && i > W && i < N-W), ends = dots.filter(i => around.filter(d => edge[i+d]).length === 1)
-  for (const i of [...ends,...dots]) if (!used[i]) { used[i] = 1; const on = walk(i); lines.push([...walk(i).reverse(),i,...on]) }
-  const smooth = line => line.map((_,i) => { const k = Math.min(3,i,line.length-1-i), near = line.slice(i-k,i+k+1); return [0,1].map(n => near.reduce((sum,at) => sum+at[n],0)/near.length) })
+  const walk = at => {
+    const line = []
+    for (;;) {
+      const to = around.map(d => at+d).find(j => edge[j] && !used[j])
+      if (!to) return line
+      used[to] = 1
+      line.push(to)
+      at = to
+    }
+  }
+  const dots = [...edge.keys()].filter(i => edge[i] && i > W && i < N-W)
+  const ends = dots.filter(i => around.filter(d => edge[i+d]).length === 1)
+  for (const i of [...ends,...dots]) {
+    if (used[i]) continue
+    used[i] = 1
+    const on = walk(i), back = walk(i)
+    lines.push([...back.reverse(),i,...on])
+  }
+  const smooth = line => line.map((_,i) => {
+    const k = Math.min(3,i,line.length-1-i), near = line.slice(i-k,i+k+1)
+    return [0,1].map(n => near.reduce((sum,at) => sum+at[n],0)/near.length)
+  })
   // Without the corners that make no difference.
   function thin(line, much) {
     const a = line[0], b = line.at(-1), span = Math.hypot(b[0]-a[0],b[1]-a[1])
@@ -58,53 +101,80 @@ async function trace({w, h, kinds:{bare, he, hard, plant, leaf, wet, trail}}) {
     const most = line.reduce((best,at,i) => off(at) > off(line[best]) ? i : best,0)
     return line.length < 3 || off(line[most]) < much ? [a,b] : [...thin(line.slice(0,most+1),much).slice(0,-1),...thin(line.slice(most),much)]
   }
-  const long = line => line.reduce((sum,[x,y],i) => i ? sum+Math.hypot(x-line[i-1][0],y-line[i-1][1]) : 0,0), found = []
+  const long = line => line.reduce((sum,[x,y],i) => i ? sum+Math.hypot(x-line[i-1][0],y-line[i-1][1]) : 0,0)
+  const found = []
   for (const line of lines) {
-    const votes = [0,0,0,0,0,0,0,0]
+    const votes = Array(9).fill(0)
     for (const i of line) for (const d of [0,1,-1,W,-W]) if (what[i+d] > bare) votes[what[i+d]]++
-    const kind = votes.indexOf(Math.max(...votes)), way = thin(smooth(line.map(i => [i%W/fine,(i/W|0)/fine])),kind === he ? .28 : kind === hard ? .5 : .55)
+    const kind = votes.indexOf(Math.max(...votes))
+    const way = thin(smooth(line.map(i => [i%W/fine,(i/W|0)/fine])),kind === he ? .28 : kind === hard ? .5 : .55)
     if (kind && long(way) >= (kind === he ? 3 : 5.5)) found.push([kind,way])
   }
 
-  // Water and the trail have no edge of their own, so theirs come from the sums that make the land.
-  const step = 2, across = (w/step|0)+1, down = (h/step|0)+1, [water,path] = [look.water,look.path].map(tell => look.ground(step,across,down,tell))
-  const spot = (x, y) => Math.min(down-1,Math.round(y/step))*across+Math.min(across-1,Math.round(x/step)), under = (x, y) => what[Math.min(H-1,Math.round(y*fine))*W+Math.min(W-1,Math.round(x*fine))]
+  const under = (x, y) => what[Math.min(H-1,Math.round(y*fine))*W+Math.min(W-1,Math.round(x*fine))]
   for (const [kind,field] of [[wet,water],[trail,path]]) {
-    const next = new Map(), name = at => at.map(n => n.toFixed(3)).join(), tie = (a, b) => { for (const [p,q] of [[a,b],[b,a]]) next.set(name(p),[...next.get(name(p)) ?? [],q]) }
+    const next = new Map(), name = at => at.map(n => n.toFixed(3)).join()
+    const tie = (a, b) => {
+      for (const [p,q] of [[a,b],[b,a]]) next.set(name(p),[...next.get(name(p)) ?? [],q])
+    }
     for (let y = 0; y < down-1; y++) for (let x = 0; x < across-1; x++) {
       const square = [[x,y],[x+1,y],[x+1,y+1],[x,y+1]], v = square.map(([x,y]) => field[y*across+x]), cuts = []
       // Always from the same end, so that two squares agree on it to the last digit.
       for (const [a,b] of [[0,1],[1,2],[3,2],[0,3]]) if (v[a] > 0 !== v[b] > 0) cuts.push(square[a].map((n,i) => (n+(square[b][i]-n)*v[a]/(v[a]-v[b]))*step))
       for (let i = 0; i+1 < cuts.length; i += 2) tie(cuts[i],cuts[i+1])
     }
-    const done = new Set(), follow = at => { const line = []; for (;;) { at = next.get(name(at))?.find(to => !done.has(name(to))); if (!at) return line; done.add(name(at)); line.push(at) } }
+    const done = new Set()
+    const follow = at => {
+      const line = []
+      for (;;) {
+        at = next.get(name(at))?.find(to => !done.has(name(to)))
+        if (!at) return line
+        done.add(name(at))
+        line.push(at)
+      }
+    }
     for (const key of next.keys()) {
       if (done.has(key)) continue
       done.add(key)
       const at = key.split(',').map(Number), on = follow(at)
       let run = []
-      const end = () => { if (long(run) > 14) found.push([kind,thin(smooth(run),.5)]); run = [] }
-      for (const [x,y] of [...follow(at).reverse(),at,...on]) under(x,y) <= bare && (kind === wet || water[spot(x,y)] < 0) ? run.push([x,y]) : end()
+      const end = () => {
+        if (long(run) > 14) found.push([kind,thin(smooth(run),.5)])
+        run = []
+      }
+      for (const [x,y] of [...follow(at).reverse(),at,...on]) {
+        if ((under(x,y) <= bare || under(x,y) === twin) && (kind === wet || water[spot(x,y)] < 0)) run.push([x,y])
+        else end()
+      }
       end()
     }
   }
   const spots = []
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const kind = what[(y*fine+1)*W+x*fine+1]; spots.push(kind > bare ? kind : water[spot(x,y)] > 0 ? wet : bare) }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const kind = what[(y*fine+1)*W+x*fine+1], land = water[spot(x,y)] > 0 ? wet : bare
+    spots.push(kind > bare && kind !== twin ? kind : land)
+  }
   return {lines:found, spots:spots.join('')}
 }
 
 /* Out of that, which stroke comes when. The same every time. */
-function plan({lines, spots}, {w, h, middle}) {
+function plan({lines:all, spots}, {w, h, middle}) {
+  const lines = all.filter(([kind]) => kind !== twin)
   let seed = 11
-  const roll = () => (seed = seed*16807%2147483647)/2147483647, off = much => (roll()+roll()-1)*much
+  const roll = () => {
+    seed = seed*16807%2147483647
+    return seed/2147483647
+  }
+  const off = much => (roll()+roll()-1)*much
   const him = [w/2,h*middle-6], reach = Math.hypot(w,h)/2, strokes = []
   const mean = all => [0,1].map(i => all.reduce((sum,at) => sum+at[i],0)/all.length)
   // Takes whatever `cost` likes best, again and again.
   function choose(left, cost) {
     const chosen = []
     while (left.length) {
-      const costs = left.map(one => cost(one,chosen.at(-1),chosen.length)), [one] = left.splice(costs.indexOf(Math.min(...costs)),1)
-      chosen.push(one)
+      const costs = left.map(one => cost(one,chosen.at(-1),chosen.length))
+      const cheapest = costs.indexOf(Math.min(...costs))
+      chosen.push(...left.splice(cheapest,1))
     }
     return chosen
   }
@@ -127,7 +197,9 @@ function plan({lines, spots}, {w, h, middle}) {
   // What lies close together and is of one kind is one thing, though no larger than what one would do in one go.
   const things = [], near = {[he]:[60,400], [hard]:[7,240], [plant]:[13,80], [leaf]:[14,75], [wet]:[1,1], [trail]:[1,1]}
   for (const [kind,line] of lines.sort((a,b) => long(b[1])-long(a[1]))) {
-    const [close,most] = near[kind], fits = thing => thing.kind === kind && line.every(at => away(at,thing.first) < most) && thing.lines.some(other => other.some(a => line.some(b => away(a,b) < close)))
+    const [close,most] = near[kind]
+    const touches = other => other.some(a => line.some(b => away(a,b) < close))
+    const fits = thing => thing.kind === kind && line.every(at => away(at,thing.first) < most) && thing.lines.some(touches)
     const thing = things.find(fits)
     if (thing) thing.lines.push(line)
     else things.push({kind,lines:[line],first:line[line.length>>1]})
@@ -154,7 +226,8 @@ function plan({lines, spots}, {w, h, middle}) {
     const early = 1-n/things.length
     return Math.abs(away(thing.at,last?.at ?? him)/reach-.42)*.9+(away(thing.at,him)/reach*.4-(large(thing) ? .55 : 0))*early+roll()*.75
   })]
-  const size = ([left,right,top,bottom]) => (right-left)*(bottom-top), framed = things.filter(({kind}) => kind === hard).sort((a,b) => size(b.box)-size(a.box)).slice(0,3)
+  const size = ([left,right,top,bottom]) => (right-left)*(bottom-top)
+  const framed = things.filter(({kind}) => kind === hard).sort((a,b) => size(b.box)-size(a.box)).slice(0,3)
   const weight = {[he]:1.1, [hard]:1.25, [plant]:.82, [leaf]:.85, [wet]:1, [trail]:.9}
   for (const thing of order) {
     const {kind, lines, box:[left,right,top,bottom]} = thing, parts = thing.parts = [], straight = kind === he || kind === hard
@@ -162,7 +235,10 @@ function plan({lines, spots}, {w, h, middle}) {
     // For him and the largest a few faint lines first, to find the shape.
     if (thing.alone || framed.includes(thing)) {
       const x = (left+right)/2, y = top+(bottom-top)*.35
-      for (const line of [[[x+off(6),top-9],[x+off(6),bottom+7]],[[left-8,bottom+off(5)],[right+9,bottom+off(5)]],[[left-6,y+off(5)],[right+6,y+off(5)]]]) parts.push({line,width:.45,straight})
+      const upright = [[x+off(6),top-9],[x+off(6),bottom+7]]
+      const foot = [[left-8,bottom+off(5)],[right+9,bottom+off(5)]]
+      const level = [[left-6,y+off(5)],[right+6,y+off(5)]]
+      for (const line of [upright,foot,level]) parts.push({line,width:.45,straight})
     }
     for (const line of lines) {
       parts.push({line,width:weight[kind]*(.85+roll()*.3),straight})
@@ -178,7 +254,11 @@ function plan({lines, spots}, {w, h, middle}) {
     if (what[i] === bare || area[i] >= 0) continue
     const all = [i], kind = what[i]
     area[i] = areas.length
-    for (const j of all) for (const [to,inside] of [[j-1,j%w > 0],[j+1,j%w < w-1],[j-w,j >= w],[j+w,j < w*(h-1)]]) if (inside && area[to] < 0 && what[to] === kind) { area[to] = areas.length; all.push(to) }
+    for (const j of all) for (const [to,inside] of [[j-1,j%w > 0],[j+1,j%w < w-1],[j-w,j >= w],[j+w,j < w*(h-1)]]) {
+      if (!inside || area[to] >= 0 || what[to] !== kind) continue
+      area[to] = areas.length
+      all.push(to)
+    }
     areas.push({kind,all})
   }
   for (const {all} of areas) if (all.length < 90) for (const i of all.splice(0)) area[i] = -1
@@ -187,7 +267,9 @@ function plan({lines, spots}, {w, h, middle}) {
   const first = areas.push(...patches)-patches.length
   for (let i = 0; i < w*h; i++) {
     if (area[i] >= 0) continue
-    const x = i%w, y = i/w|0, at = [x+13*Math.sin(y*.045+1)+7*Math.sin(y*.13+x*.02),y+13*Math.sin(x*.05)+7*Math.sin(x*.12-y*.03)], far = patches.map(({middle}) => away(middle,at))
+    const x = i%w, y = i/w|0
+    const at = [x+13*Math.sin(y*.045+1)+7*Math.sin(y*.13+x*.02),y+13*Math.sin(x*.05)+7*Math.sin(x*.12-y*.03)]
+    const far = patches.map(({middle}) => away(middle,at))
     const mine = far.indexOf(Math.min(...far))
     area[i] = first+mine
     patches[mine].all.push(i)
@@ -195,7 +277,9 @@ function plan({lines, spots}, {w, h, middle}) {
   const brushes = {[bare]:[10,-.95], [he]:[6,-1], [hard]:[8,-1.15], [leaf]:[8,-.75], [wet]:[8,-.12]}
   const paints = areas.flatMap(({kind, all}, own) => {
     if (all.length < 40) return []
-    const [thick,lean] = brushes[kind], width = thick*(.88+roll()*.24), turn = lean+off(kind === bare ? .5 : .25), cos = Math.cos(turn), sin = Math.sin(turn), parts = []
+    const [thick,lean] = brushes[kind], width = thick*(.88+roll()*.24)
+    const turn = lean+off(kind === bare ? .5 : .25), cos = Math.cos(turn), sin = Math.sin(turn)
+    const parts = []
     let [left,right,top,bottom] = [1e9,-1e9,1e9,-1e9]
     for (const i of all) {
       const x = i%w, y = i/w|0, u = x*cos+y*sin, v = y*cos-x*sin
@@ -205,7 +289,10 @@ function plan({lines, spots}, {w, h, middle}) {
     for (const [much,shift] of [[.42,0],[.86,.5]]) {
       const step = width*.8
       let line = [], back = false
-      const end = () => { if (line.length > 1) parts.push({line,width:width*much,brush:true}); line = [] }
+      const end = () => {
+        if (line.length > 1) parts.push({line,width:width*much,brush:true})
+        line = []
+      }
       for (let v = top+step*(.25+shift); v < bottom+step*.3; v += step) {
         const spans = [], place = u => [u*cos-v*sin,u*sin+v*cos]
         for (let u = left-2; u <= right+3; u += 2) {
@@ -228,12 +315,22 @@ function plan({lines, spots}, {w, h, middle}) {
     }
     return parts.length ? [{kind,parts,at:mean(all.map(i => [i%w,i/w|0]))}] : []
   })
-  const row = choose(paints,({kind, at}, last, n) => Math.abs(away(at,last?.at ?? him)/reach-.5)+roll()*.8+(kind === he ? n < 3 ? 9 : -3 : 0))
+  // A few others get their color before him.
+  const row = choose(paints,({kind, at}, last, n) => {
+    const turn = n < 3 ? 9 : -3
+    return Math.abs(away(at,last?.at ?? him)/reach-.5)+roll()*.8+(kind === he ? turn : 0)
+  })
   hands(row,6,.6,1,({line}) => 4+long(line)**.9)
+
+  // His likeness last, and faintly: water has no hard lines.
+  const likeness = all.filter(([kind]) => kind === twin).sort((a,b) => long(b[1])-long(a[1]))
+  hands([{parts:likeness.map(([,line]) => ({line,width:.6,straight:true}))}],1,.5,.68,({line}) => 8+long(line)**.8*2.2)
 
   let before = 0
   return strokes.sort((a,b) => a.from-b.from).map(({from, till, line, width, straight, brush}) => {
-    const fine = brush ? 1 : 2, start = Math.round(from*2000), row = [start-before,Math.max(1,Math.round((till-from)*2000)),brush ? -Math.round(width) : Math.round(width*5)+(straight ? 100 : 0)]
+    const fine = brush ? 1 : 2, start = Math.round(from*2000)
+    const tool = brush ? -Math.round(width) : Math.round(width*5)+(straight ? 100 : 0)
+    const row = [start-before,Math.max(1,Math.round((till-from)*2000)),tool]
     let [x,y] = [0,0]
     before = start
     for (const at of line) {
@@ -245,14 +342,13 @@ function plan({lines, spots}, {w, h, middle}) {
   }).join('\n')
 }
 
-const site = await source(), before = `addEventListener('DOMContentLoaded',() => new MutationObserver(() => {
-  if (!document.body.classList.contains('loading') && window.robot) robot.renderer.setAnimationLoop(null)
-}).observe(document.body,{attributes:true}))`
+const site = await source()
 for (const [shape,size] of Object.entries(shapes)) {
-  const page = await browser({size:'phone',before}), {w, h} = size
-  await page.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:true})
+  const phone = shape === 'tall', page = await browser({size:phone ? 'phone' : 'desk',before:first})
+  const {w, h} = size
+  await page.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:phone})
   await page.goto(`${site.origin}/?webgl&hour=13`)
-  if (!await page.until('window.robot && !document.body.classList.contains("loading")',90)) throw Error(`never opened: ${page.errors}`)
+  if (!await page.until('window.first',90)) throw Error(`never opened: ${page.errors}`)
   const drawing = plan(await page.run(`return (${trace})(${JSON.stringify({w,h,kinds})})`),size)
   writeFileSync(new URL(`../public/sight/${shape}.txt`,import.meta.url),drawing)
   console.log(shape,`${drawing.split('\n').length} strokes, ${(drawing.length/1000).toFixed(0)} KB`)

@@ -4,6 +4,19 @@ import { kindOf } from './alone.js'
    the waiting: work that goes on by itself has to be told how long it has. */
 export const within = (wait, seconds) => Promise.race([wait,new Promise(done => setTimeout(done,seconds*1000))])
 
+/* An iPhone may need half a minute for its shaders, and drawing in between has the page stand still behind the
+   rest. So it only goes on without them once none has come for ten seconds. `work` says whenever one has. */
+export async function unlessStuck(work, told) {
+  let heard = performance.now(), look
+  const quiet = () => performance.now()-heard > 10000
+  const hear = much => {
+    heard = performance.now()
+    told?.(much)
+  }
+  const stuck = new Promise(done => { look = setInterval(() => { if (quiet()) done() },200) })
+  try { return await Promise.race([work(hear,quiet),stuck]) } finally { clearInterval(look) }
+}
+
 const pause = (ms = 0) => new Promise(done => setTimeout(done,ms))
 
 /* When the graphics card is through with all that it has been given so far. */
@@ -48,13 +61,8 @@ export function readying({renderer, scene, camera, post, aside}) {
       // nothing for as long as they take, and the percent would stand still.
       for (const {material} of things) if (material.map) renderer.initTexture(material.map)
       pause().then(() => aside.built(renderer)).catch(() => {})
-      // An iPhone may need half a minute for all of them, and drawing in between has the page stand still behind
-      // the rest. So it only goes on without them once none has come for ten seconds.
-      let heard = performance.now()
-      const quiet = () => performance.now()-heard > 10000
-      const hear = much => { heard = performance.now(); told(much) }
-      const stuck = new Promise(done => { const look = setInterval(() => { if (!quiet()) return; clearInterval(look); done() },200) })
-      await Promise.race([renderer.piecemeal(() => post.render(0,focus),hear,new Set(things.map(kindOf)).size,quiet),stuck])
+      const kinds = new Set(things.map(kindOf)).size
+      await unlessStuck((hear, quiet) => renderer.piecemeal(() => post.render(0,focus),hear,kinds,quiet),told)
     },
     /* Draws everything once, to be painted over in the same frame. */
     rehearse,

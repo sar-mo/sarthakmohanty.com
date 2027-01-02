@@ -16,8 +16,11 @@ export function duneNodes(plain, sky, clock) {
   material.positionNode = Fn(() => {
     const p = positionLocal.toVar()
     // The same slow swells that cross the meadow, off the sea.
-    const swell = smoothstep(.35,.75,see(cloudMap,p.xz.mul(.05).sub(vec2(time.mul(.045),time.mul(-.016)))).r), bend = positionGeometry.y.mul(positionGeometry.y).mul(.55)
-    return p.add(bend.mul(vec3(.94,-.16,-.34)).mul(swell.mul(.5).add(.12).add(sin(time.mul(2.6).add(p.x.mul(2.1)).add(p.z.mul(1.3))).mul(.07)).add(gustAt(p.xz).mul(1.3))))
+    const swell = smoothstep(.35,.75,see(cloudMap,p.xz.mul(.05).sub(vec2(time.mul(.045),time.mul(-.016)))).r)
+    const bend = positionGeometry.y.mul(positionGeometry.y).mul(.55)
+    return p.add(bend.mul(vec3(.94,-.16,-.34)).mul(swell.mul(.5).add(.12)
+      .add(sin(time.mul(2.6).add(p.x.mul(2.1)).add(p.z.mul(1.3))).mul(.07))
+      .add(gustAt(p.xz).mul(1.3))))
   })()
   // Shaded where it stands, not where the wind has it.
   material.receivedShadowPositionNode = varying(modelWorldMatrix.mul(instanceMatrix).mul(vec4(positionGeometry,1)).xyz)

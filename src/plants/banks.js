@@ -13,7 +13,10 @@ function bulrush(span, heads, {broken = false, ripe = false} = {}) {
   for (let i = 0; i < 7; i++) {
     const k = i/6*2-1, old = i%4 === 3, tall = span(1.05,1.6)*(1-.22*k*k), x = k*.15, z = span(-.07,.07)
     const turn = k > 0 ? span(-.5,.5) : 3.14+span(-.5,.5)
-    s.blade(x,z,turn,tall*(old ? .8 : 1),.05+Math.abs(k)*span(.16,.42),.115,old ? husk : deep,old ? straw : mix(green,grey,span(0,1)),{joints:3,droop:old ? span(.3,.5) : span(.02,.2),belly:.15})
+    s.blade(x,z,turn,
+      tall*(old ? .8 : 1),.05+Math.abs(k)*span(.16,.42),.115,
+      old ? husk : deep,old ? straw : mix(green,grey,span(0,1)),
+      {joints:3,droop:old ? span(.3,.5) : span(.02,.2),belly:.15})
   }
   let tip
   for (let i = 0; i < heads; i++) {
@@ -23,7 +26,11 @@ function bulrush(span, heads, {broken = false, ripe = false} = {}) {
     s.thin = 0
     s.turned(at(h),[[0,.024],[.035,.07],[.18,.076],[.28,.064],[.32,.018]],6,['#3f2416','#58331e','#6b4128','#7a4d30','#8c5f3c'],{lean:[lx,lz]})
     // Gone to seed: the head has burst and the down hangs out of it.
-    if (ripe && !i) s.turned([at(h)[0]+.02,h+.1,at(h)[2]+.01],[[0,.03],[.05,.085],[.12,.075],[.2,.09],[.25,.02]],5,['#a48a64','#d8c7a4','#c2ab84','#e6d9bc','#b79f78'],{lean:[lx+.12,lz]})
+    if (ripe && !i) {
+      s.turned([at(h)[0]+.02,h+.1,at(h)[2]+.01],
+        [[0,.03],[.05,.085],[.12,.075],[.2,.09],[.25,.02]],5,
+        ['#a48a64','#d8c7a4','#c2ab84','#e6d9bc','#b79f78'],{lean:[lx+.12,lz]})
+    }
     s.thin = 1
     s.stem([at(h+.3),at(h+.45)],.022,'#a88a55')
     if (!i) tip = at(h+.31)
@@ -51,7 +58,11 @@ function reed(span, plume, fine = false) {
   // The plume: loose tresses, all falling to the lee side.
   if (plume && fine) for (let i = 0; i < 26; i++) {
     const p = at(.8+.2*i/26), a = i*2.4, long = .16+.1*Math.sin(3.14*i/26), out = [Math.cos(a)*.35+.65,Math.sin(a)*.4]
-    s.strip([p,[p[0]+long*.5*out[0],p[1]+.1,p[2]+long*.5*out[1]],[p[0]+long*out[0]+.03,p[1]+.045,p[2]+long*out[1]]],.034,'#8a6a56',i%3 ? '#cdb395' : '#b9907c',{belly:.4,flat:true,across:[-out[1]*.5,.8,out[0]*.5]})
+    s.strip([
+      p,
+      [p[0]+long*.5*out[0],p[1]+.1,p[2]+long*.5*out[1]],
+      [p[0]+long*out[0]+.03,p[1]+.045,p[2]+long*out[1]]
+    ],.034,'#8a6a56',i%3 ? '#cdb395' : '#b9907c',{belly:.4,flat:true,across:[-out[1]*.5,.8,out[0]*.5]})
   }
   else if (plume) for (let i = 0; i < 3; i++) {
     const p = at(.84+i*.06), side = i%2 ? -.3 : 1, long = .22+.03*i
@@ -76,7 +87,12 @@ function rush(span) {
 /* Pendulous sedge: a fountain of leaves, and arching stems hung with catkins. */
 function sedge(span) {
   const s = sprig()
-  for (let i = 0; i < 11; i++) s.blade(0,0,i*2.4+span(-.2,.2),span(.26,.5),span(.24,.5),.095,'#2f5029',mix('#6b9640','#a2a853',span(0,.7)),{joints:3,droop:span(.35,.72),belly:.4})
+  for (let i = 0; i < 11; i++) {
+    s.blade(0,0,i*2.4+span(-.2,.2),
+      span(.26,.5),span(.24,.5),.095,
+      '#2f5029',mix('#6b9640','#a2a853',span(0,.7)),
+      {joints:3,droop:span(.35,.72),belly:.4})
+  }
   for (let i = 0; i < 3; i++) {
     const side = [1,-1,.4][i], tall = span(.66,.84)
     s.stem([[0,0,0],[side*.07,tall*.68,.03],[side*.2,tall*.97,.06],[side*.36,tall*.93,.08]],.055,'#5c7a3c','#8a9150')
@@ -130,7 +146,11 @@ function flag(span, flowers, fine = false) {
       // From close by it is broader, bent down in the middle, with dark lines on its yellow.
       if (fine) {
         const over = [[0,.03,.02],[.05,.07,.045],[.1,.08,.075],[.145,.045,.095],[.168,-.02,.088],[.17,-.085,.03]]
-        const row = over.map(([r,h,w],j) => [-1,-.35,0,.35,1].map(e => s.put([x+c*r-d*w*e*.8,y+h+.012*e*e,z+d*r+c*w*e*.8],e ? mix('#c98a22','#f8d24e',Math.min(1,j/3)) : j < 4 ? '#8d5a1f' : '#eab83a',[c*.4-d*e*.2,.85,d*.4+c*e*.2])))
+        const row = over.map(([r,h,w],j) => [-1,-.35,0,.35,1].map(e => {
+          let color = j < 4 ? '#8d5a1f' : '#eab83a'
+          if (e) color = mix('#c98a22','#f8d24e',Math.min(1,j/3))
+          return s.put([x+c*r-d*w*e*.8,y+h+.012*e*e,z+d*r+c*w*e*.8],color,[c*.4-d*e*.2,.85,d*.4+c*e*.2])
+        }))
         s.skin(row,true)
         s.folded([x,y+.03,z],[Math.cos(a+1.05)*.06,.15,Math.sin(a+1.05)*.06],.06,'#dfa62a','#f8da6a',{rows:4,at:.6})
         continue
@@ -163,7 +183,8 @@ function petals(count, long, rise, wide, from, to, turn) {
   for (let i = 0; i < count; i++) {
     const a = turn+i/count*6.283, c = Math.cos(a), d = Math.sin(a)
     const at = (r, y, w) => [c*r-d*w,y,d*r+c*w]
-    const root = s.put(at(.03,.03,0),from), l = s.put(at(long*.58,rise*.45,-wide/2),half), r = s.put(at(long*.58,rise*.45,wide/2),half), tip = s.put(at(long,rise,0),to)
+    const root = s.put(at(.03,.03,0),from), l = s.put(at(long*.58,rise*.45,-wide/2),half)
+    const r = s.put(at(long*.58,rise*.45,wide/2),half), tip = s.put(at(long,rise,0),to)
     for (const [a,b,c] of [[root,l,r],[l,tip,r]]) { s.face(a,b,c); s.face(a,c,b) }
   }
   return s.done(0)
@@ -237,7 +258,10 @@ export function banks(world) {
 
   // Lilies in the slack water at the pond's upstream corner, each on its own
   // long stalk: free to wander a hand's breadth and no more.
-  const floater = (root, r) => { zoo.add(root); return {root,home:{x:root.position.x,z:root.position.z},r,x:0,z:0,vx:0,vz:0,dip:0,sink:0} }
+  const floater = (root, r) => {
+    zoo.add(root)
+    return {root,home:{x:root.position.x,z:root.position.z},r,x:0,z:0,vx:0,vz:0,dip:0,sink:0}
+  }
   const leaves = [pad(span),pad(span),pad(span,true)]
   const afloat = [[-9.75,-1.02,.37],[-9.32,-.6,.27],[-10.4,-1.3,.31],[-10,-.36,.22],[-8.98,-1,.21],[-10.62,-.72,.17]].slice(0,coarse ? 4 : 6).map(([x,off,r],i) => {
     const root = new THREE.Group(), leaf = zoo.part(leaves[i%3],['#ffffff','#e9f0d8','#fff4e0'][i%3])
@@ -248,7 +272,11 @@ export function banks(world) {
     return floater(root,r)
   })
   const bloom = new THREE.Group()
-  const rings = [[8,.27,.1,.13,'#d58f8f','#f0c9bd',0],[7,.22,.17,.12,'#e6b0a6','#f8e2d2',.4],[5,.12,.19,.09,'#f1d3bd','#fcf1de',.1]].map(ring => zoo.part(petals(...ring)))
+  const rings = [
+    [8,.27,.1,.13,'#d58f8f','#f0c9bd',0],
+    [7,.22,.17,.12,'#e6b0a6','#f8e2d2',.4],
+    [5,.12,.19,.09,'#f1d3bd','#fcf1de',.1]
+  ].map(ring => zoo.part(petals(...ring)))
   const heart = sprig()
   heart.turned([0,.05,0],[[0,.05],[.1,.055],[.12,0]],6,['#c07f1e','#e9b43a'])
   bloom.add(...rings,zoo.part(heart.done(0)))
@@ -276,7 +304,9 @@ export function banks(world) {
     one.x += one.vx*dt
     one.z += one.vz*dt
     // It lies on the water, so it tips with every ring that passes under it.
-    const e = r*.7, sx = (puddles.level(x+e,z)-puddles.level(x-e,z))/(2*e), sz = (puddles.level(x,z+e)-puddles.level(x,z-e))/(2*e)
+    const e = r*.7
+    const sx = (puddles.level(x+e,z)-puddles.level(x-e,z))/(2*e)
+    const sz = (puddles.level(x,z+e)-puddles.level(x,z-e))/(2*e)
     const ease = 1-Math.exp(-14*dt)
     one.sink += (trodden-one.sink)*(1-Math.exp(-(trodden ? 12 : 2.2)*dt))
     one.dip += (limit(puddles.level(x,z)*.5,-.05,.07)-one.dip)*ease
@@ -292,12 +322,21 @@ export function banks(world) {
   const drop = new THREE.Color()
   function stir(dt, now) {
     if (fish.again > 0 && (fish.again -= dt) <= 0) puddles.push(fish.x+.06,fish.z,.1,.7)
-    if (fish.among.length && (fish.along -= dt) <= 0) { fish.among.shift().nudge(4.5,1.6); fish.along = .3+Math.random()*.4 }
+    if (fish.among.length) {
+      fish.along -= dt
+      if (fish.along <= 0) {
+        fish.among.shift().nudge(4.5,1.6)
+        fish.along = .3+Math.random()*.4
+      }
+    }
     if ((fish.wait -= dt) > 0) return
     // They feed at the surface when the light is going.
     fish.wait = (now.hour > 16 && now.hour < 20 || now.dawn > .3 ? 18 : 55)*(.5+Math.random())
     if (near(pond,4.5) || swimmers.length && Math.random() < .6) return
-    if (Math.random() < .3) { fish.among = heads.filter(one => one.x < -11.5 && one.x > -15).sort((a,b) => a.x-b.x); return }
+    if (Math.random() < .3) {
+      fish.among = heads.filter(one => one.x < -11.5 && one.x > -15).sort((a,b) => a.x-b.x)
+      return
+    }
     const a = Math.random()*6.28, r = Math.random()*.9
     fish.x = pond.x-.3+Math.cos(a)*r
     fish.z = pond.z+.2+Math.sin(a)*r*.7
@@ -311,7 +350,11 @@ export function banks(world) {
   const down = fluff(world), from = new THREE.Vector3(), waits = new Map(ripened.map(stalk => [stalk,0]))
   // The brown heads can be landed on: `at` moves with the stalk, and sit() lets
   // it feel the weight, from 0 to 1.
-  const perches = heads.map(stalk => ({kind:'reed', at:stalk.top(new THREE.Vector3()), stalk, sit:(load, dx, dz) => stalk.sit(load,dx,dz), get free() { return stalk.health > .9 }}))
+  const perches = heads.map(stalk => ({
+    kind:'reed', at:stalk.top(new THREE.Vector3()), stalk,
+    sit:(load, dx, dz) => stalk.sit(load,dx,dz),
+    get free() { return stalk.health > .9 }
+  }))
   return {
     perches,
     update(dt, time) {

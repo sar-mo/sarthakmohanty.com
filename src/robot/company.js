@@ -78,7 +78,9 @@ export function company({blink, body, both, dab, during, either, free, intent, j
     // will do, but not with his back to the viewer: then he goes the rest of the way round.
     const seen = () => (at.x-player.x)*toUs.x+(at.z-player.z)*toUs.z > .5*flat(at,player)
     let crept = 0
-    if (stand) yield* during(travel(stand,2.4,.15,() => flat(at,player) < friend.bears(creep)+.15 || fits(friend,player) && crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8,1.4),dt => {
+    const enough = () => flat(at,player) < friend.bears(creep)+.15 ||
+      fits(friend,player) && crept > (seen() ? 1.6 : 3.2) && flat(at,player) < keep+.8
+    if (stand) yield* during(travel(stand,2.4,.15,enough,1.4),dt => {
       const near = flat(at,player) < keep+2
       if (near) crept += dt
       intent.speed = near ? creep : 2.4
@@ -137,7 +139,10 @@ export function company({blink, body, both, dab, during, either, free, intent, j
       now.wiggle = .7
       if (round < rounds-1) {
         // With his back to the viewer nobody would know: round he comes to show it.
-        if (!seen()) { intent.gaze = null; intent.yaw = viewYaw; yield* rest(.75); intent.gaze = at; intent.yaw = null }
+        if (!seen()) {
+          yield* rest(.75,{gaze:null, yaw:viewYaw})
+          Object.assign(intent,{gaze:at, yaw:null})
+        }
         yield* rest(.35)
         continue
       }

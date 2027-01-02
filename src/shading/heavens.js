@@ -72,7 +72,7 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
     return whole.add(smoothstep(.42,.58,v.sub(whole))).div(3)
   },{at: 'float',return: 'float'})
   // Water shows only the large things. Whoever is `brief` gets no more than that.
-  const heavensAt = Fn(([ray,sunlight,time,brief]) => {
+  const look = hiding => Fn(([ray,sunlight,time,brief]) => {
     const up = max(ray.y,0).toVar()
     const near = max(0,dot(ray,orb.xyz)).toVar()
     const rise = ray.y.div(max(length(ray.xz),.02)).toVar()
@@ -278,6 +278,7 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
         left.mulAssign(sub(1,on))
       })
     })
+    if (hiding) return vec3(left.oneMinus())
     sky.assign(sum.add(sky.mul(left)))
     // Under the edge of it, far out over the sea, it is light.
     If(here.y.greaterThan(0).and(up.lessThan(.11)).and(ray.x.lessThan(0)),() => {
@@ -314,6 +315,8 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
     // It all goes into the haze at the bottom.
     return mix(brink,sky,smoothstep(-.004,.05,ray.y))
   },{ray: 'vec3',sunlight: 'vec3',time: 'float',brief: 'bool',return: 'vec3'})
+  // And only how much cloud is in front there, which tests/sums.js holds against cloudAt().
+  const heavensAt = look(false), hiddenAt = look(true)
   const glimpseAt = Fn(([ray,sunlight,time]) => {
     return heavensAt(ray,sunlight,time,true)
   },{ray: 'vec3',sunlight: 'vec3',time: 'float',return: 'vec3'})
@@ -361,5 +364,5 @@ export const heavens = kept(['zenith','dome','orb','luna','skies','rays','heapMa
   const hazed = Fn(([color,ray,far,low,sunlight]) => {
     return color.add(rimAt(ray).sub(low).mul(smoothstep(14,118,far))).add(shaftsAt(ray,sunlight).mul(smoothstep(5,70,far)))
   },{color: 'vec3',ray: 'vec3',far: 'float',low: 'vec3',sunlight: 'vec3',return: 'vec3'})
-  return {zenith, starDice, rimAt, heavensAt, glimpseAt, skimAt, overheadAt, hazed}
+  return {zenith, starDice, rimAt, heavensAt, hiddenAt, glimpseAt, skimAt, overheadAt, hazed}
 })

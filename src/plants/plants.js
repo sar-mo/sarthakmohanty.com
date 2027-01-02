@@ -14,7 +14,10 @@ function daisy(span, stems = 1, fine = false) {
   function wide(p, n, i) {
     const [x,h,z] = p, l = Math.hypot(...n), rays = 17
     s.pipe([[0,0,0],[x*.2,h*.28,z*.2],[x*.45,h*.55,z*.4],[x*.75,h*.8,z*.7],p],.0085,.0062,'#3f6a30','#7d9c4c')
-    for (let k = 0; k < 5; k++) s.folded([x*.2,.06+k*.075,z*.2],[Math.cos(k*2.4+i)*(.12-.01*k),.07,Math.sin(k*2.4+i)*(.12-.01*k)],.042,'#3d672f','#6f9845',{rows:6,teeth:.3,droop:.2})
+    for (let k = 0; k < 5; k++) {
+      const way = [Math.cos(k*2.4+i)*(.12-.01*k),.07,Math.sin(k*2.4+i)*(.12-.01*k)]
+      s.folded([x*.2,.06+k*.075,z*.2],way,.042,'#3d672f','#6f9845',{rows:6,teeth:.3,droop:.2})
+    }
     for (let k = 0; k < rays; k++) {
       const luck = (Math.sin(k*12.9+i*7+h*90)*43.7)%1
       s.petal([x,h-.004*(k%2),z],n,i+(k+.22*luck)/rays*6.283,.026,.119*(1-.07*Math.abs(luck)),.036,'#e4dfc6','#fffdf5',{cup:-.05,droop:.1+.16*luck,shuts:true})
@@ -60,7 +63,8 @@ function parsley(span, seeding = false, fine = false) {
       for (let j = 0; j < many; j++) {
         const [e,f] = round(j*2.4+i,over*Math.sqrt((j+.4)/many)), q = (e*e+f*f)/(over*over)
         // A small dome, turned the way its spoke goes.
-        const p = [at[0]+e,at[1]+r*.42*(1-q)-(e*out[0]+f*out[2])*.7,at[2]+f], lie = [out[0]*.5+e/over*.5,1,out[2]*.5+f/over*.5]
+        const p = [at[0]+e,at[1]+r*.42*(1-q)-(e*out[0]+f*out[2])*.7,at[2]+f]
+        const lie = [out[0]*.5+e/over*.5,1,out[2]*.5+f/over*.5]
         if (seeding) s.folded([p[0],p[1]-.02,p[2]],[lie[0]*.02,.05,lie[2]*.02],.02,under,j%3 ? white : '#c09a68',{rows:2})
         else s.floret(p,r*(.24+.08*q)*(j%4 ? 1 : .86),5,j%5 ? '#fffcee' : '#f6efd8',j%3 ? '#dfe4b4' : '#c9d694',lie,j*1.7+i)
         if (j%3 === 0) s.strip([[at[0],at[1]-r*.35,at[2]],p],.0045,'#9db36c','#c3cf9a')
@@ -101,9 +105,12 @@ function parsley(span, seeding = false, fine = false) {
    the side the light comes from, biggest and oldest at the bottom. */
 function foxglove(span, fine = false) {
   const s = sprig(), h = span(1.25,1.5), lean = span(-.06,.06), at = y => [lean*y,y,.03*y]
-  for (let i = 0; i < 7; i++) { const a = i*2.4, long = span(.3,.4); const from = [Math.cos(a)*.03,.04,Math.sin(a)*.03], way = [Math.cos(a)*long,.13,Math.sin(a)*long]
+  for (let i = 0; i < 7; i++) {
+    const a = i*2.4, long = span(.3,.4)
+    const from = [Math.cos(a)*.03,.04,Math.sin(a)*.03], way = [Math.cos(a)*long,.13,Math.sin(a)*long]
     if (fine) s.folded(from,way,.19,'#3d6635','#7fa351',{lift:.05,rows:8,teeth:.07,droop:.25,fold:.22})
-    else s.leaf(from,way,.19,'#3d6635','#7fa351',{lift:.04}) }
+    else s.leaf(from,way,.19,'#3d6635','#7fa351',{lift:.04})
+  }
   if (fine) s.pipe([at(0),at(h*.3),at(h*.6),at(h)],.018,.007,'#557a3d','#93a95c',7)
   else s.stem([at(0),at(h*.5),at(h)],.05,'#557a3d','#8aa356')
   const n = 13
@@ -112,26 +119,48 @@ function foxglove(span, fine = false) {
     const c = Math.cos(a), d = Math.sin(a), neck = [x+c*size*.5,y+size*.35,z+d*size*.5]
     s.pipe([[x,y,z],neck],.006,.005,'#7f9a52','#a08a78',3)
     s.thin = .55
-    if (t > .8) { s.folded(neck,[c*size*.9,-size*.5,d*size*.9],size*1.1,'#93a45e','#d9b6c6',{rows:4}); s.puff([x+c*.026,y,z+d*.026],size*.95,'#d3b2c0','#93a45e',{flat:1.2,turn:i,sides:7}); s.thin = 1; return }
-    const out = [c*.62,-.78,d*.62], u = unit([-d,0,c]), w = [out[1]*u[2]-out[2]*u[1],out[2]*u[0]-out[0]*u[2],out[0]*u[1]-out[1]*u[0]], sides = 8
+    if (t > .8) {
+      s.folded(neck,[c*size*.9,-size*.5,d*size*.9],size*1.1,'#93a45e','#d9b6c6',{rows:4})
+      s.puff([x+c*.026,y,z+d*.026],size*.95,'#d3b2c0','#93a45e',{flat:1.2,turn:i,sides:7})
+      s.thin = 1
+      return
+    }
+    const out = [c*.62,-.78,d*.62], u = unit([-d,0,c])
+    const w = [out[1]*u[2]-out[2]*u[1],out[2]*u[0]-out[0]*u[2],out[0]*u[1]-out[1]*u[0]]
+    const sides = 8
     const ring = (far, r, tone, flip, lip = 0) => Array.from({length:sides}, (_,k) => {
       const b = (k+.5)/sides*6.283, x1 = Math.cos(b)*r, y1 = Math.sin(b)*r*.86, low = lip*Math.max(0,y1*(w[1] < 0 ? 1 : -1)/r)
       const n = [0,1,2].map(j => (u[j]*Math.cos(b)+w[j]*Math.sin(b))*flip+(j === 1 ? .35 : 0))
-      return s.put([0,1,2].map(j => neck[j]+out[j]*(far+low*size)+u[j]*x1+w[j]*y1),Array.isArray(tone) && k%2 ? tone[1] : Array.isArray(tone) ? tone[0] : tone,unit(n))
+      const spot = [0,1,2].map(j => neck[j]+out[j]*(far+low*size)+u[j]*x1+w[j]*y1)
+      return s.put(spot,Array.isArray(tone) ? tone[k%2] : tone,unit(n))
     })
-    const skin = [ring(0,size*.3,'#a85a88',1),ring(size*.6,size*.62,['#c26f9d','#b8648f'],1),ring(size*1.45,size*.7,['#d98fb4','#cd80a8'],1),ring(size*1.9,size*1.02,['#efc0d4','#e6abc6'],1,.5)]
-    const inner = [ring(size*1.88,size*.98,['#f7dfe8','#f2d2df'],-1,.5),ring(size*1.1,size*.56,['#f0cfdc','#a34f78'],-1),ring(size*.4,size*.36,'#8c4468',-1)]
+    const skin = [
+      ring(0,size*.3,'#a85a88',1),
+      ring(size*.6,size*.62,['#c26f9d','#b8648f'],1),
+      ring(size*1.45,size*.7,['#d98fb4','#cd80a8'],1),
+      ring(size*1.9,size*1.02,['#efc0d4','#e6abc6'],1,.5)
+    ]
+    const inner = [
+      ring(size*1.88,size*.98,['#f7dfe8','#f2d2df'],-1,.5),
+      ring(size*1.1,size*.56,['#f0cfdc','#a34f78'],-1),
+      ring(size*.4,size*.36,'#8c4468',-1)
+    ]
     s.skin(skin)
     s.skin(inner)
     s.thin = 1
   }
   for (let i = 0; i < n; i++) {
-    const t = i/(n-1), y = h*(.42+.55*t), size = .075*(1-.68*t), [x,,z] = at(y), a = 1.15+(i%3-1)*1.0+span(-.15,.15), c = Math.cos(a), d = Math.sin(a), out = size*1.5
+    const t = i/(n-1), y = h*(.42+.55*t), size = .075*(1-.68*t), [x,,z] = at(y)
+    const a = 1.15+(i%3-1)*1.0+span(-.15,.15), c = Math.cos(a), d = Math.sin(a), out = size*1.5
     if (fine) { bell([x,y,z],a,size,t,i); continue }
     // Buds at the very top; below them the open bells, tipped downward.
     s.thin = .4
     if (t > .8) s.puff([x+c*.03,y,z+d*.03],size*1.15,'#c9b48e','#93a45e',{flat:1.1,turn:i,sides:4})
-    else s.turned([x+c*out*1.25,y-size*1.35,z+d*out*1.25],[[0,size*1.02],[size*.5,size*.74],[size*1.4,size*.62],[size*2,0]],5,['#f3d3e0','#d98fb4','#c26f9d','#a85a88'],{turn:i,lean:[-c*.55,-d*.55]})
+    else {
+      s.turned([x+c*out*1.25,y-size*1.35,z+d*out*1.25],
+        [[0,size*1.02],[size*.5,size*.74],[size*1.4,size*.62],[size*2,0]],5,
+        ['#f3d3e0','#d98fb4','#c26f9d','#a85a88'],{turn:i,lean:[-c*.55,-d*.55]})
+    }
     s.thin = 1
   }
   return s.done(.6,at(h))
@@ -143,7 +172,8 @@ function crowfoot(span) {
   const s = sprig()
   for (let i = 0; i < 6; i++) {
     const z = (i-2.5)*.1, long = span(.8,1.25)
-    s.strip([[.45,.012,z*.4],[.1,.018,z+span(-.04,.04)],[-long*.5,.014,z*1.25+span(-.06,.06)],[-long,.008,z*1.1]],.1,'#3f6b3a','#7da04c',{end:.02,belly:.3,across:[0,0,1],n:[0,1,0]})
+    const line = [[.45,.012,z*.4],[.1,.018,z+span(-.04,.04)],[-long*.5,.014,z*1.25+span(-.06,.06)],[-long,.008,z*1.1]]
+    s.strip(line,.1,'#3f6b3a','#7da04c',{end:.02,belly:.3,across:[0,0,1],n:[0,1,0]})
   }
   for (let i = 0; i < 9; i++) s.puff([span(-.75,.35),.055,span(-.24,.24)],.05,'#fdf9ea','#e9cf63',{flat:.55,turn:i})
   return s.done(0)
@@ -201,7 +231,10 @@ function marram(span, ears = 1) {
   for (let i = 0; i < 15; i++) {
     const a = i*2.4, inner = i/15, tall = span(.5,.7)+.32*inner, out = span(.3,.46)*(1.15-.5*inner)
     const lee = .3, dx = Math.cos(a)*out+lee*.94, dz = Math.sin(a)*out-lee*.2, dead = i < 3 || i%8 === 6
-    s.blade(Math.cos(a)*.08,Math.sin(a)*.08,Math.atan2(dz,dx),tall,Math.hypot(dx,dz),.075,dead ? '#9c8a5c' : '#5a7a4c',dead ? '#d9c790' : mix('#93a96f','#b6bf82',span(0,1)),{joints:3,droop:span(.28,.5)-.2*inner})
+    s.blade(Math.cos(a)*.08,Math.sin(a)*.08,Math.atan2(dz,dx),
+      tall,Math.hypot(dx,dz),.075,
+      dead ? '#9c8a5c' : '#5a7a4c',dead ? '#d9c790' : mix('#93a96f','#b6bf82',span(0,1)),
+      {joints:3,droop:span(.28,.5)-.2*inner})
   }
   for (let i = 0; i < ears; i++) {
     const x = .12-.2*i, h = span(1,1.12)

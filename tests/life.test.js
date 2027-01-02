@@ -1,6 +1,7 @@
 /* Left alone, or driven about, he should have a good time and nothing should break. */
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { browser } from './browser.js'
 import { differ, replay } from './replay.js'
 import { source } from './server.js'
 
@@ -21,7 +22,10 @@ test('minutes of life', {concurrency:process.env.CI ? 2 : 5}, async t => {
       assert.ok(things.size >= 10,`only did ${[...things].join(', ')}`)
       assert.ok(things.has('company'),'never visited anybody')
       let still = 0, longest = 0
-      for (const second of seconds) longest = Math.max(longest,still = dull.has(doing(second)) ? still+1 : 0)
+      for (const second of seconds) {
+        still = dull.has(doing(second)) ? still+1 : 0
+        longest = Math.max(longest,still)
+      }
       assert.ok(longest <= 25,`nothing happened for ${longest} s`)
     })),
     t.test('driven',async () => {
@@ -36,4 +40,14 @@ test('minutes of life', {concurrency:process.env.CI ? 2 : 5}, async t => {
       assert.equal(differ(a.seconds,b.seconds),null)
     })
   ])
+})
+
+// The two would drift apart without anybody noticing: he would get wet feet where there is no water.
+test('the page and the shaders come to the same', async () => {
+  const page = await browser({size:'small'})
+  try {
+    await page.goto(`${site.origin}/robots.txt`)
+    assert.deepEqual(await page.run('return (await import("/tests/sums.js")).differences()'),[])
+    assert.deepEqual(page.errors,[])
+  } finally { await page.close() }
 })

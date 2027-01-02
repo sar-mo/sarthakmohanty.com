@@ -22,7 +22,11 @@ export function lids(canvas, post, calm) {
     const width = post.frame.width-2, height = post.frame.height-2, key = `${width} ${height} ${Math.round(light*8)}`
     if (key === painted) return
     painted = key
-    const byte = value => 255*Math.max(0,value <= .0031308 ? value*12.92 : 1.055*value**(1/2.4)-.055), step = (a, b, x) => { const t = Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t) }
+    const byte = value => 255*Math.max(0,value <= .0031308 ? value*12.92 : 1.055*value**(1/2.4)-.055)
+    const step = (a, b, x) => {
+      const t = Math.min(1,Math.max(0,(x-a)/(b-a)))
+      return t*t*(3-2*t)
+    }
     ;[low,high].forEach((lid,i) => {
       const down = lid.height = Math.ceil(height*tall[1-i])
       lid.width = width
@@ -30,8 +34,14 @@ export function lids(canvas, post, calm) {
       const colours = new Uint32Array(2*height), four = new Uint8ClampedArray(colours.buffer)
       for (let n = 0; n < 2*height; n++) {
         // How far this spot is past the edge. There is a little light on that, and shade beyond it.
-        const past = (n-height+.5)*2/height, rim = step(0,.012,past)*(1-step(.02,.055,past)), deep = Math.exp(-Math.max(0,past)*7)*light
-        four.set(past < 0 ? [47,38,63,255*.4*step(-.16,0,past)] : [[.011,.04,.2],[.008,.03,.16],[.017,.06,.28]].map(([own,near,edge]) => byte((own+near*deep)*(1-rim)+edge*light*rim)).concat(255),n*4)
+        const past = (n-height+.5)*2/height
+        if (past < 0) {
+          four.set([47,38,63,255*.4*step(-.16,0,past)],n*4)
+          continue
+        }
+        const rim = step(0,.012,past)*(1-step(.02,.055,past)), deep = Math.exp(-past*7)*light
+        const color = [[.011,.04,.2],[.008,.03,.16],[.017,.06,.28]].map(([own,near,edge]) => byte((own+near*deep)*(1-rim)+edge*light*rim))
+        four.set([...color,255],n*4)
       }
       const all = new Uint32Array(data.buffer)
       for (let x = 0; x < width; x++) {
@@ -43,7 +53,10 @@ export function lids(canvas, post, calm) {
       pen.putImageData(picture,0,0)
     })
   }
-  const now = () => moving ? from+(to-from)*(moving[0].effect.getComputedTiming().progress ?? 1) : veiled ? 0 : resting
+  const now = () => {
+    if (moving) return from+(to-from)*(moving[0].effect.getComputedTiming().progress ?? 1)
+    return veiled ? 0 : resting
+  }
 
   /* All the way, from wherever they are by now. Somebody who would rather have nothing fly about gets a
      curtain in place of them. Done once the browser says so, not the page. */
@@ -91,8 +104,10 @@ export function lids(canvas, post, calm) {
     /* How far they are down while nobody opens or closes them. */
     rest(amount) {
       if (!box || amount === resting && low.style.transform) return
-      resting = amount;
-      [low.style.transform,high.style.transform] = place(amount)
+      resting = amount
+      const [lower,upper] = place(amount)
+      low.style.transform = lower
+      high.style.transform = upper
     }
   }
 }

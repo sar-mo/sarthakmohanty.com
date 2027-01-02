@@ -168,7 +168,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
         look = .25
         const {night, dawn, hour} = life.now, damp = life.weather.wet.value
         const edge = hour > 16.8 && hour < 21.5 || hour > 4.5 && hour < 9
-        wanted = Math.max(damp,dawn,edge ? .9 : 0) > .5 ? list.length : night > .5 ? 3 : 2
+        if (Math.max(damp,dawn,edge ? .9 : 0) > .5) wanted = list.length
+        else wanted = night > .5 ? 3 : 2
         // One comes up where it has been stamping.
         if (drum > 3.5) {
           const worm = list.find(worm => worm.state === 'under')
@@ -180,7 +181,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
         if (worm.state === 'under') {
           if (think && (worm.wait -= .25) < 0) {
             worm.wait = between(4,12)
-            if (list.filter(worm => worm.state !== 'under').length < wanted && find(from) && Math.hypot(from.x-robot.at.x,from.z-robot.at.z) > 1.8) surface(worm,from.x,from.z)
+            if (list.filter(worm => worm.state !== 'under').length < wanted && find(from) &&
+              Math.hypot(from.x-robot.at.x,from.z-robot.at.z) > 1.8) surface(worm,from.x,from.z)
           }
           continue
         }
@@ -216,7 +218,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
           for (let i = 0; i < links; i++) {
             // Where it bunches up it is short and fat, where it reaches, thin.
             const bunch = Math.sin(worm.wave-i*.56), l = worm.long/links*(1-.36*bunch)
-            along(worm,s -= l,to)
+            s -= l
+            along(worm,s,to)
             lay(worm,i,to,from,thick*(1+.27*bunch))
             nodes[i].visible = from.y > worm.hole.y-.06 || worm.dug > 0
             from.copy(to)
@@ -230,7 +233,8 @@ export function worms({zoo, life, robot, obstacles, coarse}) {
           if (worm.age > .6) { bury(worm); continue }
         }
         if (worm.state === 'held' || worm.state === 'recoil') {
-          const reach = from.subVectors(worm.tip,worm.hole).length(), stretch = clamp(reach/worm.long,.25,3), fat = thick*clamp(1/Math.sqrt(stretch),.78,1.2)
+          const reach = from.subVectors(worm.tip,worm.hole).length()
+          const stretch = clamp(reach/worm.long,.25,3), fat = thick*clamp(1/Math.sqrt(stretch),.78,1.2)
           from.copy(worm.tip)
           for (let i = 0; i < links; i++) {
             const t = (i+1)/links

@@ -95,7 +95,8 @@ export function spider(world) {
     const meets = []
     const start = between(0,.3)
     for (let r = 0; r < radii; r++) {
-      const angle = angles[r] = start+(r+between(-.17,.17))/radii*2*Math.PI, met = edge(angle)
+      const angle = start+(r+between(-.17,.17))/radii*2*Math.PI, met = edge(angle)
+      angles[r] = angle
       const outer = Math.min(.435,met.far*.93), dx = Math.cos(angle), dy = Math.sin(angle)
       meets.push({r,...met})
       lay(rim+r,heart[0]+dx*met.far,heart[1]+dy*met.far)
@@ -127,8 +128,10 @@ export function spider(world) {
   draft()
   const total = threads.length, drawn = total, count = total+1
   // The threads as they are: which knots they join now, and how long they are.
-  const A = Uint16Array.from({length:count},(_,i) => threads[i]?.a ?? tail), B = Uint16Array.from({length:count},(_,i) => threads[i]?.b ?? tail)
-  const rest = Float32Array.from({length:count},(_,i) => threads[i]?.rest ?? 1), kind = Uint8Array.from({length:count},(_,i) => threads[i]?.kind ?? FRAME)
+  const A = Uint16Array.from({length:count},(_,i) => threads[i]?.a ?? tail)
+  const B = Uint16Array.from({length:count},(_,i) => threads[i]?.b ?? tail)
+  const rest = Float32Array.from({length:count},(_,i) => threads[i]?.rest ?? 1)
+  const kind = Uint8Array.from({length:count},(_,i) => threads[i]?.kind ?? FRAME)
   // 0 not there, 1 holding, 2 broken and hanging from one end.
   const held = new Uint8Array(count).fill(1), shown = new Float32Array(count).fill(1), dewy = new Float32Array(count)
   held[drawn] = shown[drawn] = 0
@@ -161,7 +164,10 @@ export function spider(world) {
   mesh.setAttribute('from',from); mesh.setAttribute('to',to); mesh.setAttribute('trait',trait)
   mesh.instanceCount = all
   const stout = [1.25,1.2,.9,.72]
-  for (let i = 0; i < all; i++) { trait.array[i*4+2] = Math.random(); trait.array[i*4+3] = i < count ? stout[kind[i]]*between(.92,1.08) : -1 }
+  for (let i = 0; i < all; i++) {
+    trait.array[i*4+2] = Math.random()
+    trait.array[i*4+3] = i < count ? stout[kind[i]]*between(.92,1.08) : -1
+  }
   // The line it hangs by has to be seen.
   trait.array[drawn*4+3] = 1.9
   const clock = {value:0}, grain = {value:.03}
@@ -316,7 +322,9 @@ export function spider(world) {
     const dawn = life.now.dawn, rain = life.weather.rain.value
     const most = Math.max(clamp((dawn-.12)*1.5,0,1),clamp(rain*1.2,0,1))
     // It gathers slowly, and goes a little at a time once the sun is up.
-    for (let i = 0; i < total; i++) dewy[i] = settled ? held[i] ? dewy[i]+clamp(most-dewy[i],-dt*.03,dt*(rain > .1 ? .05 : .006)) : 0 : most*between(.75,1.05)
+    for (let i = 0; i < total; i++) dewy[i] = !settled ? most*between(.75,1.05)
+      : held[i] ? dewy[i]+clamp(most-dewy[i],-dt*.03,dt*(rain > .1 ? .05 : .006))
+      : 0
     settled = true
     load.fill(0)
     for (let i = 0; i < total; i++) if (held[i]) { load[A[i]] += dewy[i]*.16; load[B[i]] += dewy[i]*.16 }
@@ -334,7 +342,8 @@ export function spider(world) {
   const place = [...heart], pace = [0,0], nook = [.075,.8]
   // What it needs: food, and to be left alone. Both change slowly.
   const mood = {hunger:between(.3,.7), nerves:.2}
-  let facing = -Math.PI/2, wantFacing = facing, speed = 0, tuck = 0, dip = 0, calm = 0, resting = between(8,20), looking = between(1.5,3), renewal = between(150,330)
+  let facing = -Math.PI/2, wantFacing = facing, speed = 0, tuck = 0, dip = 0
+  let calm = 0, resting = between(8,20), looking = between(1.5,3), renewal = between(150,330)
   let state = 'hub', pause = 0, jobs = [], done = 0, trailing = -1, out = 0, threat = 0, spared = 0, ripping = 0, gusted = false
   const lift = new THREE.Vector3(), spin = new THREE.Vector3(), pluck = {leg:null,t:1}
   const setOff = next => { state = next; speed = 0 }
@@ -408,7 +417,10 @@ export function spider(world) {
     const add = (to, {quick = .42, wait = 0, ...more} = {}) => jobs.push({to,quick:quick*1.75,wait:wait*.55,...more})
     // Eats the old one first, a mouthful at each stop. Silk is dear.
     const mouthfuls = [[.34,[3,4]],[.2,[1,2]],[.1,[0]]]
-    for (let r = 0; r < radii; r++) for (const [s,ks] of r%2 ? [...mouthfuls].reverse() : mouthfuls) add(onSpoke(r,s),{eat:r,ks,quick:.55,wait:between(.05,.15)})
+    for (let r = 0; r < radii; r++) {
+      const inOrder = r%2 ? [...mouthfuls].reverse() : mouthfuls
+      for (const [s,ks] of inOrder) add(onSpoke(r,s),{eat:r,ks,quick:.55,wait:between(.05,.15)})
+    }
     add(at2(corner+1),{eat:-1,wait:.8})
     // The bridge goes across the top, along the rail.
     const chain = (line, ids, more) => line.slice(1).forEach((b,i) => add(at2(b),{from:line[i],lay:[ids[i]],...more}))
@@ -477,7 +489,13 @@ export function spider(world) {
       mood.hunger = Math.max(0,mood.hunger-.001)
       dip = .5
     }
-    if (job.fresh) { live.fill(0); held.fill(0); for (let i = 0; i < 4; i++) { live[i] = 1; planned(i) }; broken = false; reckon() }
+    if (job.fresh) {
+      live.fill(0)
+      held.fill(0)
+      for (let i = 0; i < 4; i++) { live[i] = 1; planned(i) }
+      broken = false
+      reckon()
+    }
     if (job.lay) { for (const i of job.lay) fasten(i); trailing = -1; dip = 1; reckon() }
     // Leans on it to see that it holds.
     if (job.test) for (let i = corner; i < tail; i++) if (live[i] && Math.hypot(plan[i*2]-place[0],plan[i*2+1]-place[1]) < .2) jolt(i,0,-.006,0)
@@ -502,7 +520,11 @@ export function spider(world) {
     root.add(...Object.values(bodies))
     root.visible = false
     zoo.add(root)
-    return {root,bodies,wings:pair,at:root.position,kind:'fly',phase:'away',timer:0,wait:between(14,40),knot:-1,velocity:new THREE.Vector3(),wrapped:0,until:0,loop:0}
+    return {
+      root,bodies,wings:pair,at:root.position,velocity:new THREE.Vector3(),
+      kind:'fly',phase:'away',timer:0,wait:between(14,40),
+      knot:-1,wrapped:0,until:0,loop:0
+    }
   })()
   function dress(what, size = 1) {
     for (const [name,part] of Object.entries(guest.bodies)) part.visible = name === what
@@ -541,7 +563,8 @@ export function spider(world) {
     g.timer += dt
     const flying = g.phase === 'fly' || g.phase === 'free'
     if (g.kind !== 'leaf') g.wings.forEach((part,i) => {
-      const beat = flying ? Math.sin(time*90)*.9 : g.phase === 'stuck' && Math.sin(time*3.1+Math.sin(time*7)) > .1 ? Math.sin(time*110)*.5 : .12
+      const beat = flying ? Math.sin(time*90)*.9
+        : g.phase === 'stuck' && Math.sin(time*3.1+Math.sin(time*7)) > .1 ? Math.sin(time*110)*.5 : .12
       part.rotation.z = (i ? -1 : 1)*beat
     })
     const n = g.knot*3
@@ -561,7 +584,9 @@ export function spider(world) {
       push.multiplyScalar(quick/d)
       // It has no idea there is anything there: loops about on the way.
       const loose = smoothstep(d,.3,2.2)*(g.kind === 'leaf' ? .5 : 1.25)
-      push.x += Math.sin(time*2.3+g.loop)*loose; push.y += Math.sin(time*3.7+g.loop*2)*loose*.8; push.z += Math.cos(time*1.9+g.loop*3)*loose
+      push.x += Math.sin(time*2.3+g.loop)*loose
+      push.y += Math.sin(time*3.7+g.loop*2)*loose*.8
+      push.z += Math.cos(time*1.9+g.loop*3)*loose
       g.velocity.lerp(push,1-Math.exp(-5*dt))
       g.at.addScaledVector(g.velocity,dt)
       const tumble = g.kind === 'leaf' ? time : 0
@@ -632,7 +657,10 @@ export function spider(world) {
         spared = 3
       }
     }
-    if (bird && spared < 0 && Math.hypot(bird.at.x-middle.x,bird.at.y-middle.y,bird.at.z-middle.z) < .55) { tear(bird.at,.4); spared = 6 }
+    if (bird && spared < 0 && Math.hypot(bird.at.x-middle.x,bird.at.y-middle.y,bird.at.z-middle.z) < .55) {
+      tear(bird.at,.4)
+      spared = 6
+    }
     // A strong gust finds the weak places, about every other time.
     if (wind.at(middle) > .6) {
       rattle(dt*.6)
@@ -756,8 +784,11 @@ export function spider(world) {
       const x = leg.rest[0]*small, y = leg.rest[1]*small
       const u = place[0]+c*y+s*x+pace[0]*.05, v = place[1]+s*y-c*x+pace[1]*.05
       const off = Math.hypot(leg.at[0]-u,leg.at[1]-v)
-      if (state === 'drop') { leg.at[0] += (u-leg.at[0])*Math.min(1,20*dt); leg.at[1] += (v-leg.at[1])*Math.min(1,20*dt); leg.step = 1 }
-      else if (leg.step >= 1 && off > .052 && (!up[1-leg.group] || off > .13)) {
+      if (state === 'drop') {
+        leg.at[0] += (u-leg.at[0])*Math.min(1,20*dt)
+        leg.at[1] += (v-leg.at[1])*Math.min(1,20*dt)
+        leg.step = 1
+      } else if (leg.step >= 1 && off > .052 && (!up[1-leg.group] || off > .13)) {
         footing(u+pace[0]*.05,v+pace[1]*.05,want)
         // Not worth moving for a hair.
         if (Math.hypot(want[0]-leg.at[0],want[1]-leg.at[1]) > .02) {
@@ -820,7 +851,7 @@ export function spider(world) {
     A[drawn] = Math.max(0,trailing)
     held[drawn] = trailing >= 0 && live[trailing] ? 1 : 0
     for (let i = 0; i < count; i++) {
-      const goal = held[i] ? held[i] === 2 ? .85 : 1 : 0
+      const goal = !held[i] ? 0 : held[i] === 2 ? .85 : 1
       shown[i] = i === drawn ? goal : shown[i]+clamp(goal-shown[i],-dt*2.2,1)
       w[i*4] = shown[i]
       w[i*4+1] = dewy[i]

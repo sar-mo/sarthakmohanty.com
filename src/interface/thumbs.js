@@ -22,7 +22,10 @@ export function thumbs(surface, {push, pinch, touch, look, looks}) {
   const fingers = new Map()
   const doing = what => [...fingers.values()].filter(finger => finger.doing === what)
   let apart = 0
-  const gap = () => { const [a,b] = doing('pinch'); return b ? Math.max(24,Math.hypot(a.x-b.x,a.y-b.y)) : 0 }
+  const gap = () => {
+    const [a,b] = doing('pinch')
+    return b ? Math.max(24,Math.hypot(a.x-b.x,a.y-b.y)) : 0
+  }
 
   function mean(finger, what) {
     clearTimeout(finger.wait)
@@ -116,7 +119,10 @@ export function thumbs(surface, {push, pinch, touch, look, looks}) {
     if (!finger) return
     // A busy page may take it for one that rests before it hears that it has long gone. The times are right.
     const still = !finger.doing || finger.doing === 'aim' && Math.hypot(finger.x-finger.from.x,finger.y-finger.from.y) < slack
-    if (event.type === 'pointerup' && still && event.timeStamp-finger.landed < (finger.means.his ? 1200 : patience+40)) finger.means.tap()
+    if (event.type === 'pointerup' && still) {
+      const longest = finger.means.his ? 1200 : patience+40
+      if (event.timeStamp-finger.landed < longest) finger.means.tap()
+    }
     // The finger that is left over from a pinch does not start walking.
     mean(finger,finger.doing === 'pinch' ? 'pinch' : 'nothing')
     fingers.delete(event.pointerId)
@@ -138,7 +144,9 @@ export function thumbs(surface, {push, pinch, touch, look, looks}) {
       if (fired && !shot && this.aim) ring.classList.add('shot')
       shot = fired
       amount = fired ? 1 : Math.round(amount*40)/40
-      if (amount !== shown) ring.style.setProperty('--charge',shown = amount)
+      if (amount === shown) return
+      shown = amount
+      ring.style.setProperty('--charge',amount)
     },
     release() { for (const finger of fingers.values()) mean(finger,'nothing'); fingers.clear() }
   }

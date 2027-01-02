@@ -32,10 +32,19 @@ export function showers(sky, gusts) {
     // As long as a last drop falls there has to be something left for it to fall from. So it
     // breaks up first, and only goes when there is next to nothing coming out of it.
     const over = phase === 'clear' || easing && age > clears-4
-    const goal = over && rain.value < .015 ? fair : over || easing && rain.value < .07 ? leaving : split || easing ? parting : kinds[kind].over
-    const [west,east] = sky.skies.value, shine = goal === fair ? 0 : split || easing || goal === leaving ? .8 : kinds[kind].rays
+    let goal
+    if (over && rain.value < .015) goal = fair
+    else if (over || easing && rain.value < .07) goal = leaving
+    else if (split || easing) goal = parting
+    else goal = kinds[kind].over
+    const [west,east] = sky.skies.value
+    let shine = .8
+    if (goal === fair) shine = 0
+    else if (!split && !easing && goal !== leaving) shine = kinds[kind].rays
     // Rain has to have a cloud to come out of, so it does not dawdle on the way in.
-    const pace = goal === fair ? 9 : phase === 'gathering' ? 5.5 : 4.5
+    let pace = 4.5
+    if (goal === fair) pace = 9
+    else if (phase === 'gathering') pace = 5.5
     west.lerp(goal,1-Math.exp(-dt/pace))
     east.lerp(goal === kinds[kind]?.over && kinds[kind].away || goal,1-Math.exp(-dt/(pace*1.7)))
     sky.rays.value.x += (shine-sky.rays.value.x)*(1-Math.exp(-dt/4))
@@ -62,7 +71,11 @@ export function showers(sky, gusts) {
     begin(name) {
       if (phase === 'gathering' || phase === 'raining') { kind = name ?? kind; return }
       const draw = Math.random()
-      kind = name ?? (draw < .24 && sky.night.value < .3 ? 'sunshower' : draw < .4 ? 'drizzle' : draw < .7 ? 'shower' : 'downpour')
+      let drawn = 'downpour'
+      if (draw < .24 && sky.night.value < .3) drawn = 'sunshower'
+      else if (draw < .4) drawn = 'drizzle'
+      else if (draw < .7) drawn = 'shower'
+      kind = name ?? drawn
       veil = cover.value
       blown = false
       // Now and then the clouds part in the middle of it, and the sun comes down through the rain.

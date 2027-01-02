@@ -40,7 +40,10 @@ export function panels({eyes, weather, bow, light, moon, renderer, watcher, post
       animals() {
         const kinds = {}
         for (const {kind} of life.all) kinds[kind] = (kinds[kind] ?? 0)+1
-        return Object.fromEntries(Object.entries(kinds).map(([kind,count]) => [kind,`${count}${count > 1 ? ',' : ''} ${life.near(player,Infinity,[kind])?.doing ?? ''}`]))
+        return Object.fromEntries(Object.entries(kinds).map(([kind,count]) => {
+          const doing = life.near(player,Infinity,[kind])?.doing ?? ''
+          return [kind,`${count}${count > 1 ? ',' : ''} ${doing}`]
+        }))
       },
       // Hands back the controls first, then asks once it has them.
       act(name) { if (still) return; robot.release(); request = name },

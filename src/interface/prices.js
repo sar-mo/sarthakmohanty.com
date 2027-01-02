@@ -14,7 +14,10 @@ export async function prices({renderer, scene, post, draw, told}) {
   // Asking for a pixel waits until the graphics chip is really done.
   // WebGPU says so itself.
   const queue = renderer.backend?.device?.queue
-  const done = () => { renderer.setRenderTarget(null); return queue ? queue.onSubmittedWorkDone() : gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel) }
+  const done = () => {
+    renderer.setRenderTarget(null)
+    return queue ? queue.onSubmittedWorkDone() : gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+  }
   // It draws shadows once a frame, so each picture has to count as one.
   const paint = () => { renderer.next?.(); draw() }
   const kinds = {}
@@ -30,8 +33,10 @@ export async function prices({renderer, scene, post, draw, told}) {
   for (const [name,list] of Object.entries(kinds)) {
     let masks
     parts[name] = off => {
-      if (off) { masks = list.map(thing => thing.layers.mask); for (const thing of list) thing.layers.mask = 0 }
-      else list.forEach((thing,i) => { thing.layers.mask = masks[i] })
+      if (off) {
+        masks = list.map(thing => thing.layers.mask)
+        for (const thing of list) thing.layers.mask = 0
+      } else list.forEach((thing,i) => { thing.layers.mask = masks[i] })
     }
   }
   const render = renderer.render, [gather,compose,lens,soften] = post.materials.map(inside.now)
@@ -61,8 +66,13 @@ export async function prices({renderer, scene, post, draw, told}) {
     for (let turn = 0; turn < turns; turn++) for (const name of names) {
       told(Math.round(100*(turn+names.indexOf(name)/names.length)/turns))
       // Whichever comes first has the worse of it, so they take turns at that as well.
-      const less = async () => { parts[name](true); try { return (await once())[0] } finally { parts[name](false) } }
-      const early = turn%2 ? await less() : 0, [all,own] = await once(), late = turn%2 ? early : await less()
+      const less = async () => {
+        parts[name](true)
+        try { return (await once())[0] } finally { parts[name](false) }
+      }
+      const early = turn%2 ? await less() : 0
+      const [all,own] = await once()
+      const late = turn%2 ? early : await less()
       whole.push(all)
       script.push(own)
       ;(saved[name] ??= []).push(all-late)

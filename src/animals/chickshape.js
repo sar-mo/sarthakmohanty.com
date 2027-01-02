@@ -10,7 +10,11 @@ import { blades, joined, skin } from './finch.js'
 const down = '#ffda66', soft = '#ffe592', pale = '#ffeaa8', crown = '#fcce66'
 const quill = '#74879c', bar = '#fff3d2', bill = '#ee7f22', lip = '#ffe67c', gape = '#f2603a', deep = '#a92c2c', shank = '#dc8250', dark = '#1c1518'
 // It lives in the shade, and has to be seen there.
-export const glow = geometry => { const {array} = geometry.attributes.color; for (let i = 0; i < array.length; i++) array[i] *= 1.6; return geometry }
+export const glow = geometry => {
+  const {array} = geometry.attributes.color
+  for (let i = 0; i < array.length; i++) array[i] *= 1.6
+  return geometry
+}
 
 // Each ball: how high its middle is, half its height, width and depth, and how much wider it is below.
 const body = {y:.053, h:.047, w:.0665, d:.064, sag:.14}, head = {y:.032, h:.047, w:.0575, d:.0545, sag:.1}
@@ -115,9 +119,21 @@ export function hatchling(zoo) {
   for (const piece of [upper,lower,throat,corners]) piece.position.set(0,.02,.053)
   eyes.position.y = eyeline
   tuft.position.y = .076
-  const wings = shape.wings.map((wing, i) => { const node = zoo.part(glow(wing)); node.position.set(i ? .052 : -.052,.08,.004); body.add(node); node.scale.setScalar(1.3); return node })
+  const wings = shape.wings.map((wing, i) => {
+    const node = zoo.part(glow(wing))
+    node.position.set(i ? .052 : -.052,.08,.004)
+    body.add(node)
+    node.scale.setScalar(1.3)
+    return node
+  })
   glow(shape.foot)
-  const feet = [-1,1].map(side => { const node = zoo.part(shape.foot); node.position.set(side*.026,0,.014); node.rotation.y = side*.25; legs.add(node); return node })
+  const feet = [-1,1].map(side => {
+    const node = zoo.part(shape.foot)
+    node.position.set(side*.026,0,.014)
+    node.rotation.y = side*.25
+    legs.add(node)
+    return node
+  })
   neck.position.y = nape
   neck.add(skull,eyes,tuft,upper,lower,throat,corners)
   body.add(trunk,neck)

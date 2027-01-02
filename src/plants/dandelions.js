@@ -25,7 +25,10 @@ function planted(amount) {
   const heads = []
   for (let i = 0; i < 4000 && heads.length < amount; i++) {
     let pick = dice()*100, x, z, thick = 0
-    const clump = clumps.find(([,,,share]) => (pick -= share) < 0)
+    const clump = clumps.find(([,,,share]) => {
+      pick -= share
+      return pick < 0
+    })
     const angle = dice()*2*Math.PI, away = dice()
     if (clump) {
       thick = 1-away
@@ -40,9 +43,14 @@ function planted(amount) {
     const kind = dice(), luck = dice(), tall = dice(), wide = dice()
     if (wet(x,z) < 1.5 || boulderSpots.some(([a,b,r]) => Math.hypot(x-a,z-b) < r*1.15)) continue
     if (heads.some(head => Math.hypot(head.x-x,head.z-z) < .27+.12*wide)) continue
-    const stage = kind < .62 ? clock : kind < .85 ? flower : kind < .94 ? bud : bare
+    let stage = bare
+    if (kind < .62) stage = clock
+    else if (kind < .85) stage = flower
+    else if (kind < .94) stage = bud
     // Clocks stand up on long stalks, flowers and buds stay down in the grass.
-    const length = stage === clock ? .42+.3*tall+.2*thick : stage === bare ? .45+.25*tall : .3+.2*tall
+    let length = .3+.2*tall
+    if (stage === clock) length = .42+.3*tall+.2*thick
+    else if (stage === bare) length = .45+.25*tall
     heads.push({x,y:height(x,z),z,length,luck,stage,size:.095+.085*wide*wide+.025*thick,
       // Part of a clock may have gone already.
       worn:stage === clock && dice() < .24 ? .35+.35*dice() : 0,blown:-200})
@@ -114,7 +122,9 @@ export function dandelions(scene, burn, sky, scale, coarse, gusts) {
   cloud.setAttribute('blown',blown)
   cloud.setAttribute('parted',parted)
   const [stemmed,topped,flown] = clockMaterials(uniforms,{stages,landing,breeze})
-  const stalkMesh = new THREE.Mesh(stalks,inside.wears(stemmed)), discPoints = new THREE.Points(discs,inside.wears(topped)), seedPoints = new THREE.Points(cloud,flown())
+  const stalkMesh = new THREE.Mesh(stalks,inside.wears(stemmed))
+  const discPoints = new THREE.Points(discs,inside.wears(topped))
+  const seedPoints = new THREE.Points(cloud,flown())
   scene.add(stalkMesh,discPoints,seedPoints)
   stalks.boundingSphere = discs.boundingSphere = new THREE.Sphere().setFromPoints(heads.map(({x,y,z}) => new THREE.Vector3(x,y,z)))
   stalks.boundingSphere.radius += 1.5

@@ -110,7 +110,11 @@ function model(zoo, i) {
       // The feet stay where they pushed off until the legs are straight.
       const stay = air ? Math.min(u,.24)*stride*(1-smoothstep(u,.34,.94)) : 0, kick = air ? smoothstep(u,.06,.3)*(1-smoothstep(u,.45,.9)) : 0
       const over = air ? sin(smoothstep(u,.16,.97)*PI) : 0
-      foot.position.set(side*.088,lerp(.004,p[I.hindY],back)+over*.07+(side === 1 ? thump*.08 : 0),lerp(-.135,p[I.hindZ],back)-stay-kick*.14+(air ? 0 : .012*turned*sin(time*19+side)))
+      foot.position.set(
+        side*.088,
+        lerp(.004,p[I.hindY],back)+over*.07+(side === 1 ? thump*.08 : 0),
+        lerp(-.135,p[I.hindZ],back)-stay-kick*.14+(air ? 0 : .012*turned*sin(time*19+side))
+      )
       foot.rotation.x = p[I.hindP]*back+kick*1.35+over*.25
       // The leg hangs from the body and the foot does not, so the ankle has to be
       // found from the body's side, and the foot never gets further than the leg.
@@ -342,7 +346,10 @@ export function rabbits(world) {
     const mate = pair[1-b.i], night = life.now.night
     if (mate.crop && away(b.at,outside)<1.35) return go(b,{x:21.3,z:2.95},'watch')
     // With company it stays where it is, and keeps an ear on him.
-    if (b.guest > 0) return b.doing === 'listen' ? wait(b,...(Math.random() < .5 ? ['wash','wash',2.15] : ['graze','graze',1.25])) : wait(b,'listen','sit',between(.8,1.6))
+    if (b.guest > 0) {
+      if (b.doing !== 'listen') return wait(b,'listen','sit',between(.8,1.6))
+      return Math.random() < .5 ? wait(b,'wash','wash',2.15) : wait(b,'graze','graze',1.25)
+    }
     if (b.retry <= 0 && b.hungry > .64 && away(robot.at,outside) > 2.1 && !mate.crop && !mate.hidden && !mate.panic && carrots.length) {
       const crop = carrots.find(c => c.left > .75 && away(robot.at,c.at)>2.1)
       if (crop) { b.crop = crop; return go(b,outside,'enter') }
@@ -354,7 +361,8 @@ export function rabbits(world) {
     if (b.doing !== 'graze' && Math.random() < .35) return wait(b,'graze','graze',1.25)
     for (let i=0;i<8;i++) {
       const x = b.home.x+between(-2.6,1.85), z = between(2.55,4.28)
-      if ((!mate.crop || hypot(x-outside.x,z-outside.z) > 1.35) && clear(x,z) && hypot(x-mate.at.x,z-mate.at.z) > 1 && hypot(x-robot.at.x,z-robot.at.z)>1.8) {
+      if ((!mate.crop || hypot(x-outside.x,z-outside.z) > 1.35) && clear(x,z) &&
+        hypot(x-mate.at.x,z-mate.at.z) > 1 && hypot(x-robot.at.x,z-robot.at.z)>1.8) {
         b.leap = !b.crop && b.rest <= 0 && Math.random() < .22 && hypot(x-b.at.x,z-b.at.z) > 1.2
         if (b.leap) b.rest = between(30,80)
         return go(b,{x,z},'graze')
@@ -396,7 +404,10 @@ export function rabbits(world) {
           b.left = .5
           return
         }
-        if (away(b.home,robot.at) < 2.65 || life.hot(b.home.x,b.home.z+.6,2) || life.weather.rain.value > .45) { b.left = 1; return }
+        if (away(b.home,robot.at) < 2.65 || life.hot(b.home.x,b.home.z+.6,2) || life.weather.rain.value > .45) {
+          b.left = 1
+          return
+        }
         b.heading = b.yaw = 0
         b.root.visible = true; b.panic = false
         return wait(b,'peek','flat',.74)
@@ -412,7 +423,8 @@ export function rabbits(world) {
     const danger = b.bears(robot.pace)
     if (d < danger || life.weather.rain.value > .45) b.alarm = 1
     // Up on its haunches first, to see who that is.
-    if (nearing.on && d < danger+3 && robot.pace > .35 && !b.crop && !b.food && b.guest <= 0 && !b.air && ['graze','wash','rest','stretch'].includes(b.doing)) {
+    if (nearing.on && d < danger+3 && robot.pace > .35 &&
+      !b.crop && !b.food && b.guest <= 0 && !b.air && ['graze','wash','rest','stretch'].includes(b.doing)) {
       b.heading = Math.atan2(robot.at.x-b.at.x,robot.at.z-b.at.z)
       wait(b,'listen',Math.random() < .5 ? 'stand' : 'sit',between(1.4,2.6))
     }

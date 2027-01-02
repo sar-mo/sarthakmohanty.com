@@ -10,12 +10,16 @@ import { clearOf, dithered } from '../shading/skyward.js'
 /* The leaves and the flowers of the bush, for hibiscus.js. `tall` is the bush, `stalk` how far a flower stands off its twig. */
 export function shrubMaterials(slots, sun, {tall, stalk}) {
   const {burnAt, charred} = burning(slots), {aside} = nearness(slots), {toSun} = skyLight(slots)
-  const time = live(slots.time,'float'), foot = live(slots.foot,'vec3'), lean = live(slots.lean,'vec3'), press = live(slots.press,'vec4'), dew = live(slots.dew,'float')
-  const sunlight = live({get value() { return sun.color }},'vec3'), power = live({get value() { return sun.intensity }},'float')
+  const time = live(slots.time,'float'), foot = live(slots.foot,'vec3')
+  const lean = live(slots.lean,'vec3'), press = live(slots.press,'vec4')
+  const dew = live(slots.dew,'float')
+  const sunlight = live({get value() { return sun.color }},'vec3')
+  const power = live({get value() { return sun.intensity }},'float')
   const charring = varyingProperty('float','charring'), sunny = varyingProperty('float','sunny')
 
   const bent = Fn(([p]) => {
-    const h = max(0,p.y.sub(foot.y)).div(tall).toVar(), b = h.mul(sqrt(h)).toVar(), ph = p.x.mul(2.1).add(p.y.mul(1.3)).add(p.z.mul(1.7)).toVar()
+    const h = max(0,p.y.sub(foot.y)).div(tall).toVar(), b = h.mul(sqrt(h)).toVar()
+    const ph = p.x.mul(2.1).add(p.y.mul(1.3)).add(p.z.mul(1.7)).toVar()
     const d = lean.xy.mul(b).add(b.mul(.018).mul(vec2(sin(time.mul(1.7).add(ph)),cos(time.mul(1.3).add(ph))))).toVar()
     d.addAssign(lean.z.mul(b).mul(vec2(sin(time.mul(8).add(ph.mul(1.6))),sin(time.mul(9.5).add(ph.mul(2.1))))))
     const off = p.xz.sub(press.xy).toVar(), l = length(off).toVar()
@@ -46,7 +50,9 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
 
   /* ---- Leaves and stems ---- */
   function leaves(eyes) {
-    const material = new MeshStandardNodeMaterial({side:DoubleSide,...solid}), joint = attribute('joint','vec3'), leafy = attribute('leafy','float'), leafiness = varyingProperty('float','leafiness')
+    const material = new MeshStandardNodeMaterial({side:DoubleSide,...solid})
+    const joint = attribute('joint','vec3'), leafy = attribute('leafy','float')
+    const leafiness = varyingProperty('float','leafiness')
     material.roughnessNode = mix(1,.4,leafiness.mul(charring.oneMinus()))
     // Lit from both sides alike; see flora.js.
     material.normalNode = normalViewGeometry
@@ -58,7 +64,9 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
       sunny.assign(leafy.mul(smoothstep(-.1,.6,dot(normalize(joint.sub(foot).sub(vec3(0,1.1,0))),toSun))))
       const q = mix(p,joint,charring.mul(.93).mul(leafy)).add(bent(joint)).toVar()
       // Leaves turn a little on their stalks as well.
-      q.y.addAssign(leafy.mul(distance(p,joint)).mul(sin(time.mul(2.3).add(joint.x.mul(9)).add(joint.z.mul(7))).mul(.05).add(lean.z.mul(1.6).mul(sin(time.mul(8.5).add(joint.x.mul(31)).add(joint.y.mul(23)))))))
+      q.y.addAssign(leafy.mul(distance(p,joint))
+        .mul(sin(time.mul(2.3).add(joint.x.mul(9)).add(joint.z.mul(7))).mul(.05)
+          .add(lean.z.mul(1.6).mul(sin(time.mul(8.5).add(joint.x.mul(31)).add(joint.y.mul(23)))))))
       return q
     },() => {
       const color = vertexColor().rgb
@@ -78,10 +86,13 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
     const turn = k.mul(1.2566).add(t.mul(.12)).add(shut.mul(u).mul(wilt.mul(2.1).add(1.2))).toVar()
     // The middle line of a petal is part of a circle: a little inward and it
     // is a bud, outward and it is a funnel with its lip turned back.
-    const a = mix(mix(.3,.17,wilt),.62,open).toVar(), b = mix(mix(-.3,-.13,wilt),fract(luck.mul(5)).mul(.3).add(1.86).add(wilt.mul(1.2)),open), c = b.sub(a).toVar()
+    const a = mix(mix(.3,.17,wilt),.62,open).toVar()
+    const b = mix(mix(-.3,-.13,wilt),fract(luck.mul(5)).mul(.3).add(1.86).add(wilt.mul(1.2)),open)
+    const c = b.sub(a).toVar()
     If(abs(c).lessThan(.01),() => { c.assign(.01) })
     const size = mix(mix(.2,.8,show),1,open).mul(wilt.mul(.06).oneMinus()).toVar(), slope = a.add(c.mul(u)).toVar()
-    const r = size.mul(cos(a).sub(cos(slope))).div(c).add(mix(mix(.05,.035,wilt),.02,open)).toVar(), y = size.mul(sin(slope).sub(sin(a))).div(c).add(open.mul(.1)).toVar()
+    const r = size.mul(cos(a).sub(cos(slope))).div(c).add(mix(mix(.05,.035,wilt),.02,open)).toVar()
+    const y = size.mul(sin(slope).sub(sin(a))).div(c).add(open.mul(.1)).toVar()
     r.mulAssign(traits.x.mul(1.3).mul(shut).mul(smoothstep(.15,.6,t)).add(1))
     const wide = pow(sin(min(1,u.mul(1.22)).mul(1.5708)),1.35).mul(.7).add(.3).mul(.5).mul(t.mul(.1).mul(t).oneMinus())
     const out1 = vec2(cos(turn),sin(turn)).toVar(), over = vec2(out1.y.negate(),out1.x), x = s.mul(wide).toVar()
@@ -97,12 +108,17 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
   const facing = Fn(([kind,at,plain,looks,traits]) => {
     If(kind.x.greaterThanEqual(.5),() => { return plain })
     const petal = (x, y) => petalAt(x,y,at.z,kind.y,looks,traits)
-    const dx = petal(at.x.add(.08),at.y).sub(petal(at.x.sub(.08),at.y)).toVar(), dy = petal(at.x,at.y.add(.05)).sub(petal(at.x,max(0,at.y.sub(.05)))).toVar()
+    const dx = petal(at.x.add(.08),at.y).sub(petal(at.x.sub(.08),at.y)).toVar()
+    const dy = petal(at.x,at.y.add(.05)).sub(petal(at.x,max(0,at.y.sub(.05)))).toVar()
     return normalize(cross(dy,dx).add(vec3(0,1e-5,0)))
   },{kind:'vec2',at:'vec3',plain:'vec3',looks:'vec4',traits:'vec4',return:'vec3'})
   function flowers(eyes) {
-    const material = new MeshStandardNodeMaterial({side:DoubleSide,...solid}), silk = varyingProperty('vec4','silk'), worn = varyingProperty('vec2','worn'), bead = property('float','bead')
-    const kind = attribute('kind','vec2'), holder = attribute('holder','vec4'), turned = attribute('turned','vec4'), looks = attribute('looks','vec4'), traits = attribute('traits','vec4')
+    const material = new MeshStandardNodeMaterial({side:DoubleSide,...solid})
+    const silk = varyingProperty('vec4','silk'), worn = varyingProperty('vec2','worn')
+    const bead = property('float','bead')
+    const kind = attribute('kind','vec2'), holder = attribute('holder','vec4')
+    const turned = attribute('turned','vec4'), looks = attribute('looks','vec4')
+    const traits = attribute('traits','vec4')
     const spun = v => v.add(cross(turned.xyz,cross(turned.xyz,v).add(turned.w.mul(v))).mul(2))
     material.roughnessNode = mix(.68,.12,bead)
     material.emissiveNode = through(silk.z.mul(vec3(1.25,.95,.8)))
@@ -113,7 +129,8 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
         silken.assign(vec4(at.xy,1,at.z))
       }).ElseIf(kind.x.lessThan(1.5),() => {
         // Tucked in while the petals are shut.
-        const h = at.y, l = mix(show.mul(.55),1.08,smoothstep(0,.7,open)).mul(wilt.mul(.1).mul(open.oneMinus()).oneMinus()).toVar()
+        const h = at.y
+        const l = mix(show.mul(.55),1.08,smoothstep(0,.7,open)).mul(wilt.mul(.1).mul(open.oneMinus()).oneMinus()).toVar()
         q.assign(vec3(at.xz.mul(mix(.35,1,open)),h.mul(l).add(.02)).xzy)
         q.z.addAssign(h.mul(.17).mul(h).mul(l).mul(open))
       }).Else(() => {
@@ -141,7 +158,8 @@ export function shrubMaterials(slots, sun, {tall, stalk}) {
         const s = silk.x, t = silk.y, coral = mix(vec3(.95,.235,.15),vec3(.97,.32,.22),worn.y).toVar()
         // Lighter where it thins toward the edge, crimson down in the throat.
         coral.assign(mix(coral,vec3(1,.5,.37),smoothstep(.4,1,t).mul(.6).add(s.mul(.25).mul(s).mul(t))))
-        const line = abs(fract(s.mul(3).add(.5)).sub(.5)).mul(2), vein = smoothstep(.1,.42,line).oneMinus().mul(smoothstep(.3,.85,t).oneMinus()).toVar()
+        const line = abs(fract(s.mul(3).add(.5)).sub(.5)).mul(2)
+        const vein = smoothstep(.1,.42,line).oneMinus().mul(smoothstep(.3,.85,t).oneMinus()).toVar()
         const throat = smoothstep(.17,.56,t.sub(vein.mul(.18))).oneMinus(), c = mix(coral,vec3(.27,.008,.035),throat).toVar()
         c.assign(mix(c,vec3(.5,.03,.06),vein.mul(.45)))
         // Yesterday's: darker, bluer, a little dry at the lip.
