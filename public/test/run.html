@@ -1,23 +1,37 @@
 <!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Test</title>
 <script>
 // One opening of the site, as it is or with something changed, watched from the page around it. See index.html.
-const way = new URLSearchParams(location.search), seen = window.seen = {n:0,shaders:0,asked:0,built:0,pictures:0,wait:0,said:[]}
-const say = text => { text = String(text).slice(0,140); if (seen.said.length < 6 && !seen.said.includes(text)) seen.said.push(text) }
+const way = new URLSearchParams(location.search), began = performance.now(), ms = () => Math.round(performance.now()-began)
+// The page around it keeps this also when the site starts itself over in here.
+const seen = parent.seen ??= {n:0,log:[],busy:[],shaders:0,asked:0,built:0,pictures:0,wait:0,said:[]}
+const note = text => { seen.log.push(ms()+' '+String(text).slice(0,160)); if (seen.log.length > 14) seen.log.splice(4,1); parent.write?.() }
+const say = text => { note('! '+text); text = String(text).slice(0,140); if (seen.said.length < 6 && !seen.said.includes(text)) seen.said.push(text) }
 addEventListener('error',({message}) => message && say(message))
 addEventListener('unhandledrejection',({reason}) => say(reason?.message ?? reason))
 const was = console.error; console.error = (...all) => { say(all.join(' ')); was(...all) }
 if (window.GPUAdapter) {
   const {requestDevice} = GPUAdapter.prototype
-  GPUAdapter.prototype.requestDevice = async function (...all) { const device = await requestDevice.apply(this,all); seen.gpu = true; device.lost.then(({reason, message}) => { seen.lost = `${reason} ${message}`.trim() }); return device }
+  GPUAdapter.prototype.requestDevice = async function (...all) { const device = await requestDevice.apply(this,all); seen.gpu = true; note(`device ${this.info?.vendor} ${this.info?.architecture}`); device.addEventListener('uncapturederror',({error}) => note(error.constructor.name+' '+error.message)); device.lost.then(({reason, message}) => { seen.lost = `${reason} ${message}`.trim(); note('LOST '+seen.lost) }); return device }
   const queue = GPUQueue.prototype, {submit} = queue
   let from = 0
   // How long the graphics card needs for what it was given, looked at one at a time.
   seen.waiting = () => from ? performance.now()-from : 0
-  queue.submit = function (...all) { submit.apply(this,all); seen.n++; if (!from) { from = performance.now(); this.onSubmittedWorkDone().then(() => { seen.wait = Math.max(seen.wait,performance.now()-from); from = 0 },() => {}) } }
-  const {createShaderModule, createRenderPipelineAsync, createTexture} = GPUDevice.prototype
+  queue.submit = function (...all) { if (way.has('still')) return; submit.apply(this,all); seen.n++; if (!from) { from = performance.now(); this.onSubmittedWorkDone().then(() => { seen.wait = Math.max(seen.wait,performance.now()-from); from = 0 },() => {}) } }
+  let before = Promise.resolve()
+  const {createShaderModule, createRenderPipelineAsync, createRenderPipeline, createTexture} = GPUDevice.prototype
   Object.assign(GPUDevice.prototype,{
-    createShaderModule(what) { seen.shaders++; return createShaderModule.call(this,what) },
-    createRenderPipelineAsync(what) { seen.asked++; const made = createRenderPipelineAsync.call(this,what); made.then(() => seen.built++,error => say(error.message)); return made },
+    createShaderModule(what) { seen.shaders++; seen.text = (seen.text ?? 0)+what.code.length; return createShaderModule.call(this,what) },
+    createRenderPipelineAsync(what) {
+      // Three uses the same list again for the next one.
+      const name = (what.label ?? '').replace('renderPipeline_','')+'#'+(++seen.asked), copy = {...what,vertex:{...what.vertex},fragment:what.fragment && {...what.fragment},primitive:{...what.primitive},multisample:{...what.multisample}}
+      if (!copy.depthStencil) delete copy.depthStencil
+      const begin = () => { seen.busy.push(name); parent.write?.(); const made = createRenderPipelineAsync.call(this,copy); made.then(() => { seen.built++; seen.busy.splice(seen.busy.indexOf(name),1); seen.last = name },error => say(name+' '+error.message)); return made }
+      if (!way.has('single')) return begin()
+      const made = before.then(begin,begin)
+      before = made.catch(() => {})
+      return made
+    },
+    createRenderPipeline(what) { note('at once: '+what.label); return createRenderPipeline.call(this,what) },
     createTexture(what) { const [w, h = 1, d = 1] = Array.isArray(what.size) ? what.size : [what.size.width,what.size.height,what.size.depthOrArrayLayers]; seen.pictures += w*h*d*(/16f/.test(what.format) ? 8 : 4)*(what.sampleCount ?? 1)/1048576; return createTexture.call(this,what) }
   })
 }
