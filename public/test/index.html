@@ -7,8 +7,8 @@ h1{font-size:24px;margin:0 0 4px}button{width:100%;padding:14px;border:0;border-
 <h1>Help make this site faster</h1><p>This measures how fast your phone gets the site ready. It opens the site once and then measures for about two minutes. Please keep this page open.</p>
 <p>The times go to Sarthak, along with your browser, iOS version and screen size. No name, no photos, nothing else.</p><button>Allow and start</button><p id="now"></p><small></small>
 <script type="module">
-import {build} from './line.js'
-// phone-test-8
+import {build} from '/test/line.js'
+// phone-test-9
 const button = document.querySelector('button'), now = document.querySelector('#now'), rest = document.querySelector('small'), run = Math.random().toString(36).slice(2,8)
 const phone = `iOS ${/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? '?'} · ${screen.width}x${screen.height}@${devicePixelRatio} · WebGPU ${navigator.gpu ? 'yes' : 'no'} · cores ${navigator.hardwareConcurrency}`
 const done = []
@@ -18,7 +18,7 @@ const pause = ms => new Promise(done => setTimeout(done,ms))
 const number = () => `${(Math.random()*.9+.1).toFixed(7)}e-9`
 const workers = []
 function aside(at, ...data) {
-  const worker = workers[at] ??= new Worker('./line.js',{type:'module'})
+  const worker = workers[at] ??= new Worker('/test/line.js',{type:'module'})
   return new Promise((done, fail) => { worker.onmessage = ({data}) => done(data); worker.onerror = error => fail(Error(error.message || 'worker failed')); worker.postMessage(data) })
 }
 /* As even as possible: the longest text first, each to the line with the least. */
@@ -81,7 +81,7 @@ async function start() {
   await site()
   await send()
   await pause(location.hostname === '127.0.0.1' ? 300 : 5000)
-  const all = await (await fetch('./shaders.json')).json()
+  const all = await (await fetch('/test/shaders.json')).json()
   const spread = many => odd => Promise.all(share(all,many).map((part, at) => aside(at,part,odd)))
   const here = less => odd => build(all,odd,less).then(one => [one])
   let last
