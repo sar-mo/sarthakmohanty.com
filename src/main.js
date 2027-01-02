@@ -86,7 +86,7 @@ const alone = drawing({renderer,scene,camera,post})
 const ready = readying({renderer,scene,camera,post,aside:shore}), queue = turns({renderer,scene,camera,post,draw:alone})
 // What is drawn wherever it is may well be gone again by the time he is here. And the same life every
 // time has to be made in the same order, with nothing in between: even a name for a shader is a roll.
-watcher.resize(post,false)
+watcher.resize(post,0)
 const buried = relics(scene,light.uniforms,coarse)
 const trail = trails()
 const weather = showers(light.uniforms,gusts)
@@ -214,13 +214,13 @@ const arrival = loadRobot().then(made => {
 
 // Detail changes over several seconds, so nobody sees it happen.
 const detail = {grass:1, simple:0}
-let struggling = false
-const resize = () => watcher.resize(post,struggling)
+let rough = 0
+const resize = () => watcher.resize(post,rough)
 // Phones aim for a smooth 60, so they get help sooner. On a computer a steady
 // 30 is usually the browser saving power.
 const keepUp = pace(level => {
-  if (struggling === level > 0) return
-  struggling = level > 0
+  if (rough === level) return
+  rough = level
   if (Math.min(innerWidth,innerHeight) < 600) resize()
 },coarse ? 50 : 26)
 function settleDetail(dt) {

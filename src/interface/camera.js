@@ -31,7 +31,8 @@ export function watcher({scene, renderer, calm}) {
       const {wide} = this, half = wide * (whole ? 11.5 : Math.max(6.2, Math.min(11.5, 6.8 * innerHeight / innerWidth)))
       // A phone fits more of the field on a smaller screen, so its pixels are finer
       // and the robot is drawn with as many as it gets anywhere else.
-      const block = whole || Math.min(innerWidth,innerHeight) < 600 && !rough ? 1 : 2
+      // Where it cannot keep up they get coarser, but never so much that it looks broken.
+      const block = whole ? 1 : Math.min(innerWidth,innerHeight) < 600 ? [1,1.4,1.75][rough] : 2
       const width = Math.ceil(innerWidth / block)
       const tall = Math.ceil(innerHeight / block)
       // Square pixels, plus one spare around the edge.

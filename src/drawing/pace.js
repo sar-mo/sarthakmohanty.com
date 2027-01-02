@@ -1,12 +1,15 @@
 /*
  * Eases the scene's detail down on machines that cannot keep up. Each step is
  * a trial: if frames do not get faster, something else is setting the pace (a
- * battery saver, say), so the detail goes back and stays.
+ * battery saver, say), so the detail goes back and stays. One that has kept up for a while
+ * gets its detail back, since it may only have been busy or hot. That is a trial as well.
  */
 export function pace(apply, slowest) {
   // By the clock, and not by the picture: whoever has the fewest of them needs help the soonest.
   const spell = 1.7
   let level = 0
+  // How many spells in a row were slow, or good, and how often it may still get its detail back.
+  let slow = 0, good = 0, chances = 2, raised = false
   let before = null
   let done = false
   let skip = 1
@@ -39,12 +42,29 @@ export function pace(apply, slowest) {
         before = null
       }
       if (now[by] > 1/slowest) {
-        if (level === 2) { done = true; return }
-        before = now
+        good = 0
+        // That was too much for it, so it is not tried again.
+        if (raised) chances = 0
+        // Anything can be held up for a moment.
+        else if (++slow < 2) return
+        slow = 0
+        if (level === 2) return
+        if (!raised) before = now
+        raised = false
         // Let the change finish fading in before judging it.
         skip = 5
         apply(++level)
+        return
       }
+      slow = 0
+      raised = false
+      if (!level || !chances || now[by] > .9/slowest) return good = 0
+      if (++good < 6) return
+      good = 0
+      chances--
+      raised = true
+      skip = 5
+      apply(--level)
     }
   }
 }

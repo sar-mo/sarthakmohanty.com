@@ -2,6 +2,8 @@
  * Playing by hand. There are no buttons: a finger that drags walks him about, one
  * that rests on a spot has him aim at it and fire, and one that only taps touches the
  * world. Two at once can walk and aim, or, if they come down together, lean in closer.
+ * Through his eyes the left hand walks and the right one looks about, which nobody would guess. So
+ * there the stick waits in its corner, see index.html, and goes back to it.
  */
 // A tap that slips a little is still a tap, and not a wish to drive.
 const slack = 10
@@ -10,6 +12,8 @@ const patience = 260
 // How far the knob travels, and how much of that is already full speed.
 const reach = 31
 const full = 17
+// Around the stick in its corner, a finger that lands so near has taken hold of it.
+const near = 64
 
 export function thumbs(surface, {push, pinch, touch, look, looks}) {
   const stick = document.querySelector('#stick'), knob = stick.firstElementChild, ring = document.querySelector('#aim')
@@ -22,12 +26,39 @@ export function thumbs(surface, {push, pinch, touch, look, looks}) {
 
   function mean(finger, what) {
     clearTimeout(finger.wait)
-    if (finger.doing === 'walk') { stick.classList.remove('held'); push(0,0) }
+    if (finger.doing === 'walk') { stick.classList.remove('held'); push(0,0); leave() }
     if (finger.doing === 'aim') ring.classList.remove('held')
     finger.doing = what
     if (what === 'walk') stick.classList.add('held')
     if (what === 'aim') { follow(finger); ring.classList.add('held') }
     if (['walk','aim','look'].includes(what)) document.body.classList.add('thumbs')
+  }
+  /* Back to its corner, or nowhere to be seen, and then not before it has faded. */
+  function leave() {
+    knob.style.translate = ''
+    setTimeout(() => { if (!doing('walk').length) stick.style.translate = '' },looks() ? 0 : 300)
+  }
+  /* Where it waits, if it does and a finger at `x`, `y` has taken hold of it. */
+  function corner(x, y) {
+    if (!looks() || doing('walk').length) return null
+    const box = stick.getBoundingClientRect(), middle = {x:box.x+box.width/2,y:box.y+box.height/2}
+    return Math.hypot(x-middle.x,y-middle.y) < near ? middle : null
+  }
+  function walk(finger) {
+    const {from} = finger
+    let x = finger.x-from.x, y = finger.y-from.y
+    const far = Math.hypot(x,y)
+    // Past the rim the whole thing comes along, so turning back is immediate.
+    if (far > reach) {
+      from.x += x*(1-reach/far)
+      from.y += y*(1-reach/far)
+      x *= reach/far
+      y *= reach/far
+    }
+    stick.style.translate = `${from.x}px ${from.y}px`
+    knob.style.translate = `${x}px ${y}px`
+    const speed = 1/Math.max(full,Math.hypot(x,y))
+    push(x*speed,y*speed)
   }
   const follow = ({x,y}) => { ring.style.translate = `${x}px ${y}px` }
 
@@ -43,6 +74,12 @@ export function thumbs(surface, {push, pinch, touch, look, looks}) {
       mean(finger,'pinch')
       apart = gap()
       return
+    }
+    const held = corner(finger.x,finger.y)
+    if (held) {
+      finger.from = held
+      mean(finger,'walk')
+      return walk(finger)
     }
     // What it came down on is what it means, wherever that has got to when it lifts.
     finger.means = touch(finger.x,finger.y)
@@ -62,10 +99,8 @@ export function thumbs(surface, {push, pinch, touch, look, looks}) {
     }
     if (finger.doing === 'aim') return follow(finger)
     if (finger.doing === 'look') return look(dx,dy)
-    let x = finger.x-from.x, y = finger.y-from.y
-    const far = Math.hypot(x,y)
     if (finger.doing !== 'walk') {
-      if (far < slack || finger.doing) return
+      if (Math.hypot(finger.x-from.x,finger.y-from.y) < slack || finger.doing) return
       // One of them walks. With that taken, the other can only be pointing.
       const taken = doing('walk').length
       // Through his eyes the right hand turns his head, as people expect.
@@ -74,17 +109,7 @@ export function thumbs(surface, {push, pinch, touch, look, looks}) {
       mean(finger,taken ? 'aim' : 'walk')
       if (taken) return
     }
-    // Past the rim the whole thing comes along, so turning back is immediate.
-    if (far > reach) {
-      from.x += x*(1-reach/far)
-      from.y += y*(1-reach/far)
-      x *= reach/far
-      y *= reach/far
-    }
-    stick.style.translate = `${from.x}px ${from.y}px`
-    knob.style.translate = `${x}px ${y}px`
-    const speed = 1/Math.max(full,Math.hypot(x,y))
-    push(x*speed,y*speed)
+    walk(finger)
   })
   const lift = event => {
     const finger = fingers.get(event.pointerId)
